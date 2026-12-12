@@ -14,6 +14,7 @@ from pathlib import Path
 import cops
 from cops.catalog import ROOT
 from cops.orchestration_store import RunConflict, RunStore, error_response, run_response
+from cops.triad_workflow import TriadWorkflow
 
 
 def main(state_root: Path) -> None:
@@ -47,6 +48,29 @@ def main(state_root: Path) -> None:
         raise AssertionError("installed run did not survive reopen with exact evidence")
     if run_response(reopened)["run"] != reopened or error_response(RunConflict())["error"]["code"] != "conflict":
         raise AssertionError("installed response helpers returned inconsistent payloads")
+
+    triad = TriadWorkflow(store)
+    state = triad.start("c" * 64, critical=False)
+    payload = json.dumps(
+        {
+            "schema_version": "cops.triad-result/v1",
+            "run_id": state["run_id"],
+            "plan_sha256": state["plan_sha256"],
+            "handoff_id": "installed-primary",
+            "predecessor_handoff_id": state["predecessor_handoff_id"],
+            "role": "primary",
+            "revision": 0,
+            "material_objection": False,
+            "authorization_expansion": False,
+            "objections": [],
+        },
+        separators=(",", ":"),
+        sort_keys=True,
+    ).encode()
+    state = triad.submit(state["run_id"], state["version"], "primary", payload)
+    recovered = TriadWorkflow(RunStore(state_root, checkout, "b" * 64)).resume(state["run_id"])
+    if state != recovered or recovered["status"] != "complete" or recovered["execution_authorized"]:
+        raise AssertionError("installed Triad workflow did not complete and recover without authority")
 
 
 if __name__ == "__main__":

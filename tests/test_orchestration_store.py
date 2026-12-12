@@ -90,7 +90,7 @@ def test_installed_wheel_run_store_and_schemas(tmp_path):
     )
     assert report.returncode == 0, report.stdout + report.stderr
     assert json.loads(report.stdout)["orchestration_run_store"] == (
-        "installed create, append, reopen and schemas verified"
+        "installed create, append, Triad replay, reopen and schemas verified"
     )
 
 

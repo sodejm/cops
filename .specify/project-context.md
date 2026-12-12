@@ -19,8 +19,14 @@ bytes in a private SQLite database bound to a caller-supplied checkout and
 snapshot identity. Its versioned run and MCP-response JSON schemas are
 application data contracts. The store does not dispatch agents, implement MCP
 transport, or grant execution authority. See the
-[run-store specification](../specs/orchestration-run-store.spec.md) and
+[run-store specification](../specs/orchestration-run-store.spec.md) and the
 [retirement decision](../docs/decisions/0002-lab-engine-retirement.md).
+
+`cops.triad_workflow.TriadWorkflow` adds deterministic normal and critical
+review replay with zero through three revisions after the initial round. It
+retains objections and escalates unresolved or authorization-expanding results;
+completion remains non-authoritative. See the
+[Triad workflow specification](../specs/triad-workflow.spec.md).
 
 The Linux SSH supervisor supports an explicit owner-configured offline-only
 construction path. Its standard scoped mode remains the default; offline mode
