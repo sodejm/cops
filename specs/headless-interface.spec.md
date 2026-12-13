@@ -1,6 +1,6 @@
 # Local headless Triad interface (#334)
 
-## Offline Detection Quality operations (#361)
+## Offline Detection Quality operations (#361, #362)
 
 The general `cops operations` interface registers exactly one operation,
 `detection-quality-review`. It runs the two packaged synthetic Detection Quality
@@ -56,6 +56,28 @@ Precision and recall remain withheld while telemetry is missing. This does not
 qualify a live detector. The existing Triad CLI/MCP, five Copilot tools,
 `request`, directory-based `ask`, host adapters, and pilot checkpoints remain
 independent of this operation state.
+
+### Durable specialist assignment and return (#362)
+
+Each claimed Sentinel or Splunk stage now persists one
+`cops.detection-quality-assignment/v1` before evaluation. It binds the run,
+stage, claim version, policy, installed input and runtime snapshot digests,
+resolved registered specialist, packaged skill implementation and digest,
+ordered fixture case IDs, and completion condition. The target is resolved
+from the installed registration, not a caller field. Status exposes the
+active assignment, and accepted receipts include its assignment ID and report
+digest. The fixed evaluator emits a `cops.detection-quality-return/v1` bound
+to that assignment. Return acceptance verifies all bindings, the packaged
+report schema, case semantics, and the canonical digest of the exact synthetic
+report. Replay verifies the saved assignment and receipt without evaluating.
+
+An identical return redelivery gets the original receipt even after restart
+or a later stage. A conflicting return, stale claim, cancellation, changed
+input, runtime snapshot drift, altered report, or changed registered target
+fails closed. Concurrent deliveries have one durable winner. The local host
+still owns specialist invocation; the target label and checksum are integrity
+and routing evidence, not an authenticated remote producer identity. The
+interface adds no peer transport, scheduler, executable plan or authority.
 
 ## Scope and authority
 

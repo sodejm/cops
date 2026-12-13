@@ -48,7 +48,13 @@ retains its claim. `cancel` is terminal, including during evaluation, and a late
 result cannot override it. Completed runs are terminal too. Receipts bind the
 results to the packaged inputs; the private checkout-bound store and this
 operation are independent of the directory-based pilot checkpoints above.
-Results describe synthetic fixtures and do not authorize execution.
+Results describe synthetic fixtures and do not authorize execution. A claimed
+stage exposes a durable assignment for the exact registered Detection Engineer
+skill, input digest and ordered cases. The fixed local evaluator returns a
+typed report bound to that assignment; acceptance verifies the full synthetic
+report against the canonical oracle. An identical return delivered twice
+reconciles to one receipt, including after restart. A conflicting or late
+return fails closed. These bindings do not authenticate a separate agent.
 
 ## Routing decisions
 
@@ -63,8 +69,8 @@ COPS already uses Squad for contributor coordination. Squad gives each assignmen
 | Work item | Owner and dependency | Status and acceptance evidence |
 | --- | --- | --- |
 | Register Detection Quality in the headless operation lifecycle | Coordinator owner, scoped delivery in [#361](https://github.com/sodejm/cops/issues/361), building on [#334](https://github.com/sodejm/cops/issues/334). | Delivered in the bounded general operations interface: idempotent start, status, advance, cancel, recover and resume, with verified suite receipts and a public run ID. Broader #334 scope remains open. |
-| Specify a typed specialist handoff and return for offline fixture reviews | Workbench and evidence owners, follow-up [#362](https://github.com/sodejm/cops/issues/362). Reuse the existing SpecialistHandoff evidence fields where they match. | An assignment identifies the request, stage, owner, skill, input digest, expected cases and completion condition. The return identifies that assignment and its report digest. The coordinator rejects a different owner, stale inputs, incomplete output or a return for another request. A duplicate return has one effect. |
+| Specify a typed specialist handoff and return for offline fixture reviews | Workbench and evidence owners, scoped [#362](https://github.com/sodejm/cops/issues/362). | Implemented: each claim persists the exact registered target, skill, input and snapshot digests, ordered cases and completion condition. The typed return binds the assignment and exact report digest; rejection and exact redelivery are covered by acceptance tests. |
 | Calibrate selection and clarification | Routing owner, extend the held-out corpus in [#336](https://github.com/sodejm/cops/issues/336) and the clarification work in [#337](https://github.com/sodejm/cops/issues/337). | Blind evaluation reports correct owner **and** skill, missed eligible requests, unwanted starts and unnecessary questions separately. Include negation, exclusions, quotation, novel paraphrases and two independent asks. Every unwanted start in the boundary suite fails the gate. One clarified answer can complete the original request. |
 | Qualify long-running recovery for a second defensive artifact review | Coordinator and validation owners, after the lifecycle and handoff items. | Exercise termination before and after acceptance, two simultaneous resumes, cancellation during evaluation, a stale return, and exhausted time or step budgets. Accepted stages stay accepted. One terminal result contains evidence for every required stage, and no new assignment starts after cancellation. |
 
-The operation has one locally owned run and two durable suite receipts. The remaining work includes the typed specialist handoff in #362 and broader #334 scope; this delivery does not establish cross-host or specialist execution. The pilot does not require a second scheduler, agent message bus, or global routing threshold change.
+The operation has one locally owned run and two durable suite receipts. Broader #334 scope remains; this delivery does not establish cross-host or independently authenticated specialist execution. The pilot does not require a second scheduler, agent message bus, or global routing threshold change.

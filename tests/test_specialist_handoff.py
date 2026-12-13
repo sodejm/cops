@@ -11,6 +11,7 @@ from copy import deepcopy
 from pathlib import Path
 
 import jsonschema
+import pytest
 
 from cops.catalog import ROOT
 from cops.contracts.lifecycle import ContractError
@@ -29,6 +30,26 @@ from cops.routing import (
     review_with_skeptic,
 )
 from cops.routing.handoff import _resolve_workflow_target
+
+
+def test_detection_quality_registered_target() -> None:
+    target = _resolve_workflow_target(
+        {"skill_id": "detection-quality-review", "capability_id": "cops-detection-engineer"},
+        "cops-detection-engineer",
+    )
+    assert target == {
+        "skill_id": "detection-quality-review",
+        "capability_id": "cops-detection-engineer",
+        "implementation": "plugins/detection-hunting/detection-quality-workbench/skills/detection-quality-review/SKILL.md",
+        "implementation_digest": target["implementation_digest"],
+    }
+    assert target["implementation_digest"].startswith("sha256:")
+    for specialist in ("cops-purple-team-coordinator", "cops-threat-hunter"):
+        with pytest.raises(MissingCapabilityError):
+            _resolve_workflow_target(
+                {"skill_id": "detection-quality-review", "capability_id": "cops-detection-engineer"},
+                specialist,
+            )
 
 
 class TestSpecialistWorkflowHandoff(unittest.TestCase):

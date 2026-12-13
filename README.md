@@ -120,6 +120,11 @@ resume with the returned version. An active evaluator retains its claim.
 
 The `operations mcp` command exposes the same lifecycle over local stdio. These
 synthetic results do not qualify a live detection and never authorize execution.
+Each stage claim records the registered Detection Engineer skill and an ordered
+fixture assignment. Status shows an active assignment; completed receipts bind
+the accepted report to that assignment. Exact return retries recover the same
+receipt, while changed or late returns fail closed. The skill label and digest
+verify packaged inputs, not the identity of a separate agent.
 See the [headless interface contract](specs/headless-interface.spec.md) for the
 request schemas and recovery boundaries.
 

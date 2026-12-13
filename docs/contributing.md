@@ -148,6 +148,10 @@ the named subprocess and Gherkin behavior cases; the full gate builds and
 checks the installed wheel separately. Run the installed-wheel acceptance
 case once against the final implementation revision with
 `.venv/bin/python -m pytest -q tests/test_triad_headless.py::test_installed_wheel_cross_transport_workflow`.
+For Detection Quality specialist assignment or return changes, also run
+`.venv/bin/python -m pytest -q tests/test_operations_assignments.py` and
+`make check-offline-wheel PYTHON=.venv/bin/python`. These verify the durable
+binding, exact redelivery and the installed package across CLI/MCP restarts.
 
 Before pushing or opening a pull request, run the complete validation gate and verify that your changes satisfy documentation and test coverage for the active issue:
 

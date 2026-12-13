@@ -316,11 +316,32 @@ def _assert_headless_operations(cops: Path, cwd: Path, state_home: Path) -> None
         "false_negatives": 0,
     }
 
+    def bound_receipts(state: dict[str, object], count: int) -> None:
+        receipts = state.get("receipts")
+        if not isinstance(receipts, list) or len(receipts) != count:
+            raise AcceptanceError("installed operations returned an incomplete specialist receipt set")
+        ids: set[str] = set()
+        for receipt in receipts:
+            if not isinstance(receipt, dict):
+                raise AcceptanceError("installed operations returned an invalid specialist receipt")
+            assignment_id, report_sha256 = receipt.get("assignment_id"), receipt.get("report_sha256")
+            if (
+                not isinstance(assignment_id, str)
+                or len(assignment_id) != 64
+                or not isinstance(report_sha256, str)
+                or len(report_sha256) != 64
+                or assignment_id in ids
+            ):
+                raise AcceptanceError("installed operations returned unbound specialist evidence")
+            ids.add(assignment_id)
+
     first = cli("start", start("wheel-operations-cli-to-mcp"))
     if mcp("status", request("status", first)) != first:
         raise AcceptanceError("installed operations MCP did not recover CLI admission")
     first = mcp("advance", request("advance", first))
+    bound_receipts(first, 1)
     first = cli("resume", request("resume", first))
+    bound_receipts(first, 2)
     if first.get("status") != "completed" or first.get("totals") != oracle:
         raise AcceptanceError("installed operations CLI did not complete the fixed fixture oracle")
     if mcp("status", request("status", first)) != first:
@@ -330,6 +351,7 @@ def _assert_headless_operations(cops: Path, cwd: Path, state_home: Path) -> None
     if cli("status", request("status", second)) != second:
         raise AcceptanceError("installed operations CLI did not recover MCP admission")
     second = cli("resume", request("resume", second))
+    bound_receipts(second, 2)
     if second.get("status") != "completed" or second.get("totals") != oracle:
         raise AcceptanceError("installed operations CLI did not complete MCP admission")
     if mcp("status", request("status", second)) != second:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import stat
 import subprocess
@@ -10,9 +11,10 @@ from pathlib import Path
 from typing import Any
 
 from cops.catalog import ROOT
-from cops.evidence.canonical import digest
+from cops.evidence.canonical import canonical, digest
 from cops.evidence.filesystem import open_directory_no_symlinks
 from cops.orchestration_store import RunIntegrityError
+from cops.routing.handoff import MissingCapabilityError, _resolve_workflow_target
 from cops.workflows import detection_quality as pilot
 
 OPERATION = "detection-quality-review"
@@ -25,8 +27,15 @@ _STAGE_ORACLE = {
     STAGES[0]: ("sentinel_kql", (11, 9, 2, 0, 0), "IPAddress"),
     STAGES[1]: ("splunk_spl", (7, 6, 1, 0, 0), "ScriptBlockText"),
 }
+# Canonical reports from the fixed, shipped evaluator and synthetic fixtures.
+# Replay checks these digests without executing evaluator code or trusting a
+# producer-supplied digest. A fixture or evaluator change requires review here.
+_REPORT_ORACLE = {
+    STAGES[0]: "d31c047e80771d373888a6d4acdbaf1b9b212bf0240d56f721ae78dcbfacaf58",
+    STAGES[1]: "06c19ff53717942736f5beb643e5b300cd103edd466fe92d8f209ae7284c165a",
+}
 _EVALUATOR_FILES = ("__init__.py", "cli.py", "evaluator.py", "models.py", "reporting.py", "static_analysis.py")
-_CONTRACT_ERRORS = (OSError, ValueError, KeyError, TypeError, IndexError)
+_CONTRACT_ERRORS = (OSError, ValueError, KeyError, TypeError, IndexError, MissingCapabilityError)
 _RUNTIME_FILES = (
     "_schema_validation.py",
     "catalog.py",
@@ -42,6 +51,7 @@ _RUNTIME_FILES = (
     "routing/catalog.py",
     "routing/classifier.py",
     "routing/detection_quality.py",
+    "routing/handoff.py",
     "routing/models.py",
     "workflows/detection_quality.py",
 )
@@ -71,6 +81,8 @@ def snapshot_sha256() -> str:
             **{f"runtime/{name}": source / name for name in _RUNTIME_FILES},
             "registration/agents": ROOT / "agents/registry.json",
             "registration/plugins": ROOT / "catalog/plugins.json",
+            "registration/capabilities": ROOT / "catalog/capabilities.json",
+            "registration/handoff-schema": ROOT / "catalog/schemas/specialist-handoff.schema.json",
             "registration/package": _PACKAGE / "package.json",
         }
         return digest(
@@ -119,15 +131,106 @@ def evaluate(stage: str) -> dict[str, Any]:
         raise EvaluationFailed("packaged evaluator failed") from error
 
 
-def verified_receipt(
-    run_id: str,
-    policy_sha256: str,
-    claim_version: int,
-    stage: str,
-    report: dict[str, Any],
+def assignment_for(
+    run_id: str, policy_sha256: str, claim_version: int, stage: str, input_sha256: str, snapshot: str
 ) -> dict[str, Any]:
-    """Recheck the report and bind it to the exact run, policy, stage, and claim."""
+    """Derive the sole permitted local specialist assignment from installed inputs."""
     try:
+        if stage not in STAGES or type(claim_version) is not int or claim_version < 2:
+            raise ValueError("invalid assignment stage or version")
+        resolved = _resolve_workflow_target(
+            {"skill_id": SELECTION["skill"], "capability_id": SELECTION["specialist"]},
+            SELECTION["specialist"],
+            registry_path=ROOT / "agents/registry.json",
+        )
+        if resolved["implementation"] != (
+            "plugins/detection-hunting/detection-quality-workbench/skills/detection-quality-review/SKILL.md"
+        ):
+            raise ValueError("unexpected specialist implementation")
+        fixture = json.loads(_regular_file(_PACKAGE / "fixtures" / f"{stage}.json").read_bytes())
+        cases = fixture["cases"]
+        case_ids = [case["case_id"] for case in cases]
+        if fixture["target_rule_id"] != stage or not case_ids or len(set(case_ids)) != len(case_ids):
+            raise ValueError("invalid assignment cases")
+        target = {
+            "specialist_id": SELECTION["specialist"],
+            "plugin_id": SELECTION["workbench"],
+            "skill_id": SELECTION["skill"],
+            "category": "detection-hunting",
+            "implementation": resolved["implementation"],
+            "implementation_digest": resolved["implementation_digest"],
+        }
+        body = {
+            "schema_version": "cops.detection-quality-assignment/v1",
+            "operation": OPERATION,
+            "run_id": run_id,
+            "stage": stage,
+            "claim_version": claim_version,
+            "policy_sha256": policy_sha256,
+            "input_sha256": input_sha256,
+            "snapshot_sha256": snapshot,
+            "target": target,
+            "expected_case_ids": case_ids,
+            "completion": "Return the offline report for this exact assignment and fixture order.",
+        }
+        return {**body, "assignment_id": digest(["cops.detection-quality-assignment/v1", body])}
+    except _CONTRACT_ERRORS as error:
+        raise RunIntegrityError("specialist assignment could not be verified") from error
+
+
+def execute_assignment(assignment: dict[str, Any]) -> dict[str, Any]:
+    """Run only the fixed offline evaluator for a verified assignment."""
+    try:
+        expected = assignment_for(
+            assignment["run_id"],
+            assignment["policy_sha256"],
+            assignment["claim_version"],
+            assignment["stage"],
+            assignment["input_sha256"],
+            assignment["snapshot_sha256"],
+        )
+        if canonical(assignment) != canonical(expected) or input_fingerprint() != assignment["input_sha256"]:
+            raise RunIntegrityError("assignment binding changed")
+        if snapshot_sha256() != assignment["snapshot_sha256"]:
+            raise RunIntegrityError("assignment snapshot changed")
+        report = evaluate(assignment["stage"])
+        return {
+            "schema_version": "cops.detection-quality-return/v1",
+            "assignment_id": assignment["assignment_id"],
+            "run_id": assignment["run_id"],
+            "stage": assignment["stage"],
+            "claim_version": assignment["claim_version"],
+            "policy_sha256": assignment["policy_sha256"],
+            "binding": dict(assignment["target"]),
+            "report": report,
+            "report_sha256": digest(report),
+        }
+    except _CONTRACT_ERRORS as error:
+        raise RunIntegrityError("assignment execution failed verification") from error
+
+
+def verified_receipt(assignment: dict[str, Any], producer_return: dict[str, Any]) -> dict[str, Any]:
+    """Verify a typed return against its persisted assignment and fixed oracle."""
+    try:
+        expected = {
+            "schema_version": "cops.detection-quality-return/v1",
+            "assignment_id": assignment["assignment_id"],
+            "run_id": assignment["run_id"],
+            "stage": assignment["stage"],
+            "claim_version": assignment["claim_version"],
+            "policy_sha256": assignment["policy_sha256"],
+            "binding": assignment["target"],
+            "report": producer_return["report"],
+            "report_sha256": digest(producer_return["report"]),
+        }
+        if canonical(producer_return, max_bytes=65536, max_depth=16) != canonical(
+            expected, max_bytes=65536, max_depth=16
+        ):
+            raise RunIntegrityError("specialist return binding changed")
+        stage = assignment["stage"]
+        if producer_return["report_sha256"] != _REPORT_ORACLE[stage]:
+            raise RunIntegrityError("report differs from the fixed synthetic oracle")
+        report = producer_return["report"]
         pilot.verify(_PACKAGE, stage, report)
         platform, counts, missing = _STAGE_ORACLE[stage]
         metrics = report["metrics"]
@@ -147,12 +250,19 @@ def verified_receipt(
         ):
             raise RunIntegrityError("report does not match the fixed synthetic oracle")
         receipt_digest = digest(
-            ["cops.detection-quality-receipt/v1", run_id, policy_sha256, claim_version, stage, report],
+            [
+                "cops.detection-quality-receipt/v2",
+                assignment["assignment_id"],
+                producer_return["report_sha256"],
+                report,
+            ],
             max_bytes=65536,
         )
         return {
             "rule_id": stage,
             "platform": platform,
+            "assignment_id": assignment["assignment_id"],
+            "report_sha256": producer_return["report_sha256"],
             "receipt_digest": receipt_digest,
             "metrics": metrics,
             "missing_fields": missing_fields,

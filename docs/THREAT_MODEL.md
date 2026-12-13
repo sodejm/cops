@@ -81,6 +81,19 @@ same-user process or hostile storage. Results describe synthetic fixture coverag
 not production detection efficacy, and `execution_authorized` remains false.
 There is no remote listener or live SIEM connection in this operation.
 
+Issue #362 persists a typed assignment at each claim and binds its registered
+specialist, installed skill implementation, policy, input, runtime snapshot,
+ordered cases and claim version. The fixed local evaluator produces a typed
+return. Acceptance checks the exact assignment, report schema, case semantics
+and canonical digest for each shipped synthetic suite. Replay verifies the
+saved assignment, return and receipt without rerunning the evaluator. An exact
+redelivery returns its original receipt; a conflicting, stale, foreign or late
+return cannot replace it. Concurrent delivery is fenced by the per-run lock
+and versioned event append. A same-user attacker who can rewrite trusted code
+and the fixed oracle can still forge a coherent local history. The recorded
+specialist name is a resolved target label, not proof of an independently
+authenticated agent or of live detector efficacy.
+
 The exact integrated revision needs independent human security review, including
 admission, storage permissions, claim recovery, cancellation races, replay and
 installed-wheel evidence. The maintainer assignment remains pending before the

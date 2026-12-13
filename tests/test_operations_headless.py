@@ -161,6 +161,8 @@ def assert_oracle(state):
     )
     for receipt, (platform, counts, missing, case_ids) in zip(receipts, expected, strict=True):
         assert re.fullmatch(r"[a-f0-9]{64}", receipt["receipt_digest"])
+        assert re.fullmatch(r"[a-f0-9]{64}", receipt["assignment_id"])
+        assert re.fullmatch(r"[a-f0-9]{64}", receipt["report_sha256"])
         assert receipt["platform"] == platform
         assert receipt["missing_fields"] == [missing]
         assert {key: receipt["metrics"][key] for key in ORACLE} == dict(zip(ORACLE, counts, strict=True))
@@ -429,28 +431,28 @@ def alter_verified_evidence(db, damage):
         event = json.loads(raw)
         events[event["event"]] = (row_digest, event)
 
-    run_id, policy_digest = db.execute("SELECT run_id, plan_sha256 FROM binding").fetchone()
+    _, policy_digest = db.execute("SELECT run_id, plan_sha256 FROM binding").fetchone()
     if damage == "fingerprint":
         admission_digest, admission = events["admitted"]
         admission["policy"]["input_sha256"] = "b" * 64
         policy_digest = digest(admission["policy"])
         db.execute("UPDATE binding SET plan_sha256 = ?", (policy_digest,))
         replace_event(db, admission_digest, admission)
+        return
 
     old_digest, accepted = events["accepted"]
     if damage == "report":
-        accepted["report"]["static_checks"]["missing_fields"] = ["InventedField"]
+        accepted["producer_return"]["report"]["static_checks"]["missing_fields"] = ["InventedField"]
+        accepted["producer_return"]["report_sha256"] = digest(accepted["producer_return"]["report"])
     if damage == "receipt":
         accepted["receipt_digest"] = "b" * 64
     else:
         accepted["receipt_digest"] = digest(
             [
-                "cops.detection-quality-receipt/v1",
-                run_id,
-                policy_digest,
-                accepted["claim_version"],
-                accepted["rule_id"],
-                accepted["report"],
+                "cops.detection-quality-receipt/v2",
+                accepted["assignment_id"],
+                accepted["producer_return"]["report_sha256"],
+                accepted["producer_return"]["report"],
             ]
         )
     replace_event(db, old_digest, accepted)
@@ -573,6 +575,29 @@ def handoff_in_both_directions(private_checkout):
 @then("the handoffs produce two verified runs with the bundled fixture totals")
 def verified_handoffs(completed_checkouts):
     assert len(run_files(completed_checkouts)) == 2
+
+
+@scenario(
+    "../specs/features/detection_quality_headless.feature", "Restarted transports preserve bound specialist returns"
+)
+def test_bound_returns_after_transport_restart():
+    pass
+
+
+@when("the Sentinel stage completes through CLI and Splunk resumes through MCP", target_fixture="bound_review")
+def resumed_bound_review(private_checkout):
+    initial = start(private_checkout, "bound-restart", via=cli)
+    sentinel = change(private_checkout, "advance", initial, via=cli)
+    assert change(private_checkout, "status", sentinel, via=mcp) == sentinel
+    terminal = change(private_checkout, "resume", sentinel, via=mcp)
+    assert change(private_checkout, "status", terminal, via=cli) == terminal
+    return terminal
+
+
+@then("both receipts bind distinct assignments and the fixed report oracle")
+def bound_receipts_match_oracle(bound_review):
+    assert_oracle(bound_review)
+    assert bound_review["receipts"][0]["assignment_id"] != bound_review["receipts"][1]["assignment_id"]
 
 
 @scenario("../specs/features/detection_quality_headless.feature", "Discovery leaves private state empty")
