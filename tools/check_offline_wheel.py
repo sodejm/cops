@@ -269,7 +269,7 @@ def check(wheel_directory: Path) -> dict[str, object]:
                 ],
                 cwd=run_root,
             )
-            run_store_result = "installed create, append, reopen and schemas verified"
+            run_store_result = "installed create, append, Triad replay, reopen and schemas verified"
         assets = _installed_asset_root(python, run_root)
         _assert_report_exports(cops, assets, run_root)
         expected = _installed_skill_names(python, run_root)

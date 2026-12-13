@@ -328,6 +328,7 @@ and high-impact review.
 ## Implementation evidence inventory
 
 - `cops/orchestration_store.py`, the orchestration-run and MCP-response schemas, `specs/orchestration-run-store.spec.md`, and focused unit/BDD tests: private POSIX checkout binding, atomic transition history, exact-byte evidence integrity, closed public payloads and synthetic recovery/concurrency cases. This establishes local consistency only; independent human review and separate execution authorization remain pending.
+- `cops/triad_workflow.py`, `specs/triad-workflow.spec.md`, and focused unit/BDD and installed-wheel checks: closed run/plan/predecessor/role/revision bindings, ordered critical review, bounded revision replay, append-only objection history, and fail-closed authorization-expansion escalation. Role labels are assigned by a trusted caller but are not authenticated principals; persisted completion is not execution approval, and independent human security review remains pending.
 
 - `cops/execution/store.py`: inspect at the baseline revision; evidence scope is limited to this component.
 - `plugins/AGENTS.md`: inspect at the baseline revision; evidence scope is limited to this component.
