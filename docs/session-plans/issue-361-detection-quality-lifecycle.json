@@ -28,6 +28,6 @@
     {"kind": "success", "entrypoint": "Clean installed wheel", "given": "An isolated install outside the checkout", "when": "CLI and MCP lifecycle smoke runs", "then": "Both transports reach the fixed 18/15/3/0/0 fixture oracle", "paths": ["tools/check_offline_wheel.py", "tests/test_operations_headless.py"], "runner": "pytest", "test": "tests/test_operations_headless.py::test_installed_wheel_lifecycle"}
   ],
   "pending": ["Independent Sentinel review, hosted required checks, platform qualification and post-merge verification remain outstanding."],
-  "baseline_evidence": "The general operations selectors are to be recorded after test-first implementation and before product behavior changes.",
-  "delivery_notes": "Historical issue #361 checkpoint is unmerged and its branch was unavailable; reconstruct against merged architecture. No implementation acceptance or hosted check claim is made at planning stage."
+  "baseline_evidence": "On intact baseline commit 10f0e09, before product behavior changed, tests/test_operations_headless.py produced 17 failures in 3.02 seconds. Each reached argparse's invalid choice for the absent 'operations' command. The 14 named acceptance selectors were collected, with three parameterized cases expanding the run to 17 tests. The baseline test file passed Ruff and staged whitespace checks.",
+  "delivery_notes": "Historical issue #361 checkpoint was unmerged and its branch unavailable; this implementation is reconstructed against merged architecture at origin/main 7563dd2. The test-first failing baseline is recorded above. Hosted and post-merge evidence remain outstanding."
 }

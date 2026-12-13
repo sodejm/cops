@@ -240,6 +240,102 @@ def _assert_headless_triad(cops: Path, cwd: Path, state_home: Path) -> None:
         raise AcceptanceError("installed MCP did not recover the CLI-advanced review")
 
 
+def _assert_headless_operations(cops: Path, cwd: Path, state_home: Path) -> None:
+    """Verify the fixed Detection Quality lifecycle across installed transports."""
+
+    if os.name != "posix" or not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY"):
+        return
+    state_home.mkdir(mode=0o700)
+
+    def verified(response: object, context: str) -> dict[str, object]:
+        if not isinstance(response, dict) or response.get("ok") is not True:
+            raise AcceptanceError(f"installed operations {context} did not succeed")
+        state = response.get("result")
+        if (
+            not isinstance(state, dict)
+            or state.get("schema_version") != "cops.operation-state/v1"
+            or state.get("execution_authorized") is not False
+        ):
+            raise AcceptanceError(f"installed operations {context} returned unsafe state")
+        return state
+
+    def cli(action: str, request: dict[str, object]) -> dict[str, object]:
+        completed = _require_success(
+            [str(cops), "operations", action],
+            cwd=cwd,
+            state_home=state_home,
+            input_text=json.dumps(request, separators=(",", ":")),
+        )
+        try:
+            response = json.loads(completed.stdout)
+        except json.JSONDecodeError as error:
+            raise AcceptanceError(f"installed operations CLI {action} returned invalid JSON") from error
+        return verified(response, f"CLI {action}")
+
+    def mcp(action: str, request: dict[str, object]) -> dict[str, object]:
+        message = {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {"name": f"cops_{action}", "arguments": request},
+        }
+        completed = _require_success(
+            [str(cops), "operations", "mcp"],
+            cwd=cwd,
+            state_home=state_home,
+            input_text=json.dumps(message, separators=(",", ":")) + "\n",
+        )
+        try:
+            response = json.loads(completed.stdout)["result"]["structuredContent"]
+        except (json.JSONDecodeError, KeyError, TypeError) as error:
+            raise AcceptanceError(f"installed operations MCP {action} returned invalid JSON-RPC") from error
+        return verified(response, f"MCP {action}")
+
+    def start(request_id: str) -> dict[str, object]:
+        return {
+            "schema_version": "cops.operations-start-request/v1",
+            "operation": "detection-quality-review",
+            "request_id": request_id,
+            "request_text": "Run both Detection Quality fixture sets and report the gaps.",
+        }
+
+    def request(action: str, state: dict[str, object]) -> dict[str, object]:
+        value: dict[str, object] = {
+            "schema_version": f"cops.operations-{action}-request/v1",
+            "run_id": state["run_id"],
+        }
+        if action != "status":
+            value["expected_version"] = state["version"]
+        return value
+
+    oracle = {
+        "total_cases": 18,
+        "evaluated_cases": 15,
+        "schema_error_cases": 3,
+        "false_positives": 0,
+        "false_negatives": 0,
+    }
+
+    first = cli("start", start("wheel-operations-cli-to-mcp"))
+    if mcp("status", request("status", first)) != first:
+        raise AcceptanceError("installed operations MCP did not recover CLI admission")
+    first = mcp("advance", request("advance", first))
+    first = cli("resume", request("resume", first))
+    if first.get("status") != "completed" or first.get("totals") != oracle:
+        raise AcceptanceError("installed operations CLI did not complete the fixed fixture oracle")
+    if mcp("status", request("status", first)) != first:
+        raise AcceptanceError("installed operations MCP did not replay CLI terminal state")
+
+    second = mcp("start", start("wheel-operations-mcp-to-cli"))
+    if cli("status", request("status", second)) != second:
+        raise AcceptanceError("installed operations CLI did not recover MCP admission")
+    second = cli("resume", request("resume", second))
+    if second.get("status") != "completed" or second.get("totals") != oracle:
+        raise AcceptanceError("installed operations CLI did not complete MCP admission")
+    if mcp("status", request("status", second)) != second:
+        raise AcceptanceError("installed operations MCP did not replay CLI terminal state")
+
+
 def _assert_skill_tree(root: Path, client: str, expected: set[str]) -> list[Path]:
     paths = root / (".agents/skills" if client == "codex" else ".opencode/skills")
     discovered = {path.name for path in paths.iterdir() if path.is_dir() and not path.is_symlink()}
@@ -372,6 +468,7 @@ def check(wheel_directory: Path) -> dict[str, object]:
             )
             run_store_result = "installed create, append, Triad replay, reopen and schemas verified"
         _assert_headless_triad(cops, run_root, work / "triad-state")
+        _assert_headless_operations(cops, run_root, work / "operations-state")
         assets = _installed_asset_root(python, run_root)
         _assert_report_exports(cops, assets, run_root)
         expected = _installed_skill_names(python, run_root)
@@ -388,6 +485,9 @@ def check(wheel_directory: Path) -> dict[str, object]:
         "detection_quality_review": "installed run and resume verified",
         "orchestration_run_store": run_store_result,
         "headless_triad": "installed CLI and MCP bidirectional restart verified"
+        if run_store_result.startswith("installed")
+        else "not exercised: POSIX no-follow directory access unavailable",
+        "headless_operations": "installed CLI and MCP bidirectional fixed fixture oracle verified"
         if run_store_result.startswith("installed")
         else "not exercised: POSIX no-follow directory access unavailable",
         "local_detection_review": True,
