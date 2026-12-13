@@ -17,7 +17,7 @@ import stat
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from cops.evidence.filesystem import SecureDirectoryError, open_directory_no_symlinks
 
@@ -25,6 +25,7 @@ _DIGEST = re.compile(r"[0-9a-f]{64}\Z")
 _RUN_ID = re.compile(r"[0-9a-f]{32}\Z")
 _LABEL = re.compile(r"[A-Za-z][A-Za-z0-9._-]{0,63}\Z")
 _DB_NAME = "run.sqlite3"
+_RESERVATIONS_NAME = "reservations.sqlite3"
 _MAX_TRANSITIONS = 1024
 _MAX_EVIDENCE_BYTES = 65536
 _MAX_JSON_DEPTH = 16
@@ -98,6 +99,17 @@ def _run_id(value: str) -> str:
 def _label(value: str, name: str) -> str:
     if not isinstance(value, str) or _LABEL.fullmatch(value) is None:
         raise ValueError(f"{name} must be a bounded opaque identifier")
+    return value
+
+
+def _request_id(value: str) -> str:
+    if (
+        not isinstance(value, str)
+        or not 1 <= len(value) <= 128
+        or not value.isascii()
+        or any(ord(c) < 32 or ord(c) == 127 for c in value)
+    ):
+        raise ValueError("request_id must be 1-128 printable ASCII characters")
     return value
 
 
@@ -264,7 +276,7 @@ class RunStore:
         except OSError as error:
             raise RunIntegrityError("run directory changed") from error
 
-    def _create_run_files(self, run_id: str) -> None:
+    def _create_run_files(self, run_id: str, *, recover: bool = False) -> None:
         root_fd = namespace_fd = run_fd = db_fd = -1
         try:
             root_fd = open_directory_no_symlinks(self.state_root)
@@ -277,16 +289,26 @@ class RunStore:
                 pass
             namespace_fd = os.open(self.checkout_key, _DIR_FLAGS, dir_fd=root_fd)
             _private_dir(namespace_fd)
-            os.mkdir(run_id, mode=0o700, dir_fd=namespace_fd)
+            try:
+                os.mkdir(run_id, mode=0o700, dir_fd=namespace_fd)
+            except FileExistsError:
+                if not recover:
+                    raise
             run_fd = os.open(run_id, _DIR_FLAGS, dir_fd=namespace_fd)
             _private_dir(run_fd)
-            db_fd = os.open(
-                _DB_NAME,
-                os.O_CREAT | os.O_EXCL | os.O_RDWR | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0),
-                0o600,
-                dir_fd=run_fd,
-            )
+            try:
+                db_fd = os.open(
+                    _DB_NAME,
+                    os.O_CREAT | os.O_EXCL | os.O_RDWR | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0),
+                    0o600,
+                    dir_fd=run_fd,
+                )
+            except FileExistsError:
+                if not recover:
+                    raise
+                db_fd = os.open(_DB_NAME, _OPEN_FLAGS, dir_fd=run_fd)
             _file_metadata(os.fstat(db_fd))
+            self._check_run_path(run_id, run_fd)
         except OSError as error:
             raise RunStoreError("private run storage is unavailable") from error
         finally:
@@ -295,10 +317,10 @@ class RunStore:
                     os.close(fd)
 
     @staticmethod
-    def _check_sidecars(run_fd: int) -> None:
+    def _check_sidecars(run_fd: int, name: str = _DB_NAME) -> None:
         for suffix in ("-journal", "-wal", "-shm"):
             try:
-                metadata = os.stat(_DB_NAME + suffix, dir_fd=run_fd, follow_symlinks=False)
+                metadata = os.stat(name + suffix, dir_fd=run_fd, follow_symlinks=False)
             except FileNotFoundError:
                 continue
             if suffix != "-journal":
@@ -306,7 +328,7 @@ class RunStore:
             _file_metadata(metadata)
 
     @contextmanager
-    def _connection(self, run_id: str, *, write: bool, initialize: bool = False) -> Iterator[sqlite3.Connection]:
+    def _connection(self, run_id: str, *, write: bool) -> Iterator[sqlite3.Connection]:
         """Open one verified database; callers manage their own transactions."""
 
         db_fd = -1
@@ -327,9 +349,7 @@ class RunStore:
                     db.execute("PRAGMA foreign_keys = ON")
                     db.execute("PRAGMA busy_timeout = 5000")
                     db.execute("PRAGMA synchronous = FULL")
-                    if initialize:
-                        db.execute("PRAGMA journal_mode = DELETE")
-                    elif db.execute("PRAGMA journal_mode").fetchone()[0] != "delete":
+                    if db.execute("PRAGMA journal_mode").fetchone()[0] != "delete":
                         raise RunIntegrityError("unsupported SQLite journal mode")
                     if db.execute("PRAGMA trusted_schema").fetchone()[0] != 0 or db.execute("PRAGMA foreign_keys").fetchone()[0] != 1:
                         raise RunStoreError("SQLite integrity controls unavailable")
@@ -353,7 +373,15 @@ class RunStore:
                     os.close(db_fd)
 
     @staticmethod
-    def _initialize(db: sqlite3.Connection, run_id: str, checkout_key: str, checkout_identity: tuple[int, int], snapshot: str, plan: str) -> None:
+    def _initialize(
+        db: sqlite3.Connection,
+        run_id: str,
+        checkout_key: str,
+        checkout_identity: tuple[int, int],
+        snapshot: str,
+        plan: str,
+        initial: tuple[dict[str, str], str, bytes] | None = None,
+    ) -> None:
         db.execute("BEGIN IMMEDIATE")
         try:
             for statement in (
@@ -383,6 +411,18 @@ class RunStore:
                 "INSERT INTO binding VALUES (1, ?, ?, ?, ?, ?, ?, 0)",
                 (run_id, checkout_key, str(checkout_identity[0]), str(checkout_identity[1]), snapshot, plan),
             )
+            if initial is not None:
+                handoff, digest, evidence = initial
+                db.execute("INSERT INTO evidence(sha256, json_bytes) VALUES (?, ?)", (digest, evidence))
+                db.execute(
+                    "INSERT INTO handoffs(handoff_id, from_actor, to_actor, sequence) VALUES (?, ?, ?, 1)",
+                    (handoff["handoff_id"], handoff["from_actor"], handoff["to_actor"]),
+                )
+                db.execute(
+                    "INSERT INTO history(version, handoff_id, evidence_sha256, status) VALUES (1, ?, ?, 'recorded')",
+                    (handoff["handoff_id"], digest),
+                )
+                db.execute("UPDATE binding SET version = 1 WHERE singleton = 1")
             db.execute("PRAGMA user_version = 1")
             db.commit()
         except BaseException:
@@ -395,11 +435,224 @@ class RunStore:
         run_id = secrets.token_hex(16)
         self._create_run_files(run_id)
         try:
-            with self._connection(run_id, write=True, initialize=True) as db:
+            with self._connection(run_id, write=True) as db:
                 self._initialize(db, run_id, self.checkout_key, self._checkout_identity, self.snapshot_sha256, plan)
             return self.read_run(run_id)
         except sqlite3.Error as error:
             raise RunIntegrityError("database initialization failed") from error
+
+    @contextmanager
+    def _reservation_connection(self) -> Iterator[sqlite3.Connection]:
+        """Open the private checkout reservation index with the run-store safeguards."""
+
+        self._check_checkout()
+        root_fd = namespace_fd = file_fd = -1
+        try:
+            root_fd = open_directory_no_symlinks(self.state_root)
+            _private_dir(root_fd)
+            if _identity(os.fstat(root_fd)) != self._root_identity:
+                raise RunIntegrityError("private state root changed")
+            try:
+                os.mkdir(self.checkout_key, mode=0o700, dir_fd=root_fd)
+            except FileExistsError:
+                pass
+            namespace_fd = os.open(self.checkout_key, _DIR_FLAGS, dir_fd=root_fd)
+            _private_dir(namespace_fd)
+            namespace_path = self.state_root / self.checkout_key
+
+            def check_namespace() -> None:
+                reopened = open_directory_no_symlinks(namespace_path)
+                try:
+                    _private_dir(reopened)
+                    if _identity(os.fstat(reopened)) != _identity(os.fstat(namespace_fd)):
+                        raise RunIntegrityError("checkout namespace changed")
+                finally:
+                    os.close(reopened)
+
+            check_namespace()
+            try:
+                file_fd = os.open(
+                    _RESERVATIONS_NAME,
+                    os.O_CREAT | os.O_EXCL | os.O_RDWR | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0),
+                    0o600,
+                    dir_fd=namespace_fd,
+                )
+            except FileExistsError:
+                file_fd = os.open(_RESERVATIONS_NAME, _OPEN_FLAGS, dir_fd=namespace_fd)
+            original = os.fstat(file_fd)
+            _file_metadata(original)
+            self._check_sidecars(namespace_fd, _RESERVATIONS_NAME)
+            uri = (namespace_path / _RESERVATIONS_NAME).as_uri() + "?mode=rw&nofollow=1"
+            db = sqlite3.connect(uri, uri=True, isolation_level=None, timeout=5.0)
+            try:
+                check_namespace()
+                current = os.stat(_RESERVATIONS_NAME, dir_fd=namespace_fd, follow_symlinks=False)
+                _file_metadata(current)
+                if _identity(current) != _identity(original):
+                    raise RunIntegrityError("reservation index changed")
+                db.execute("PRAGMA trusted_schema = OFF")
+                db.execute("PRAGMA foreign_keys = ON")
+                db.execute("PRAGMA busy_timeout = 5000")
+                db.execute("PRAGMA synchronous = FULL")
+                if db.execute("PRAGMA journal_mode").fetchone()[0] != "delete":
+                    raise RunIntegrityError("unsupported reservation journal mode")
+                if (
+                    db.execute("PRAGMA trusted_schema").fetchone()[0] != 0
+                    or db.execute("PRAGMA foreign_keys").fetchone()[0] != 1
+                    or db.execute("PRAGMA synchronous").fetchone()[0] != 2
+                ):
+                    raise RunStoreError("SQLite reservation integrity controls unavailable")
+                yield db
+            finally:
+                db.close()
+                self._check_sidecars(namespace_fd, _RESERVATIONS_NAME)
+                check_namespace()
+                self._check_checkout()
+                current = os.stat(_RESERVATIONS_NAME, dir_fd=namespace_fd, follow_symlinks=False)
+                _file_metadata(current)
+                if _identity(current) != _identity(original):
+                    raise RunIntegrityError("reservation index changed")
+        except (OSError, SecureDirectoryError) as error:
+            raise RunStoreError("private reservation storage is unavailable") from error
+        finally:
+            for fd in (file_fd, namespace_fd, root_fd):
+                if fd >= 0:
+                    os.close(fd)
+
+    def _reservation_schema(self, db: sqlite3.Connection) -> None:
+        """Initialize an empty index or verify its checkout and snapshot binding."""
+
+        db.execute("BEGIN IMMEDIATE")
+        try:
+            version = db.execute("PRAGMA user_version").fetchone()[0]
+            if version == 0:
+                if db.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone() is not None:
+                    raise RunIntegrityError("incomplete reservation schema")
+                db.execute("""CREATE TABLE binding (
+                    singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+                    checkout_key TEXT NOT NULL, checkout_dev TEXT NOT NULL,
+                    checkout_ino TEXT NOT NULL, snapshot_sha256 TEXT NOT NULL
+                )""")
+                db.execute("""CREATE TABLE requests (
+                    request_id TEXT PRIMARY KEY, run_id TEXT NOT NULL UNIQUE,
+                    plan_sha256 TEXT NOT NULL, policy_sha256 TEXT NOT NULL
+                )""")
+                db.execute("INSERT INTO binding VALUES (1, ?, ?, ?, ?)", (
+                    self.checkout_key, str(self._checkout_identity[0]),
+                    str(self._checkout_identity[1]), self.snapshot_sha256,
+                ))
+                db.execute("PRAGMA user_version = 1")
+            elif version != 1:
+                raise RunIntegrityError("incompatible reservation schema")
+            if db.execute("PRAGMA quick_check(1)").fetchone()[0] != "ok":
+                raise RunIntegrityError("reservation integrity check failed")
+            rows = db.execute(
+                "SELECT checkout_key, checkout_dev, checkout_ino, snapshot_sha256 FROM binding LIMIT 2"
+            ).fetchall()
+            expected = [
+                (
+                    self.checkout_key, str(self._checkout_identity[0]),
+                    str(self._checkout_identity[1]), self.snapshot_sha256,
+                )
+            ]
+            if rows != expected:
+                raise RunIntegrityError("reservation checkout or snapshot binding changed")
+            db.commit()
+        except BaseException:
+            db.rollback()
+            raise
+
+    def create_run_idempotent(
+        self,
+        request_id: str,
+        plan_sha256: str,
+        policy_bytes: bytes,
+        handoff: dict[str, str],
+        evidence_for_run: Callable[[str], bytes],
+    ) -> dict[str, Any]:
+        """Reserve one run and atomically initialize its first transition.
+
+        A committed reservation survives interruption before run creation. A
+        retry finishes an empty database and verifies any already saved run.
+        """
+
+        request = _request_id(request_id)
+        plan = _digest(plan_sha256, "plan_sha256")
+        if not isinstance(policy_bytes, bytes) or not 1 <= len(policy_bytes) <= _MAX_EVIDENCE_BYTES:
+            raise ValueError("policy_bytes must be bounded bytes")
+        policy_digest = hashlib.sha256(policy_bytes).hexdigest()
+        clean_handoff = _handoff(handoff)
+        if not callable(evidence_for_run):
+            raise TypeError("evidence_for_run must be callable")
+        try:
+            with self._reservation_connection() as db:
+                self._reservation_schema(db)
+                db.execute("BEGIN IMMEDIATE")
+                try:
+                    row = db.execute(
+                        "SELECT run_id, plan_sha256, policy_sha256 FROM requests WHERE request_id = ?", (request,)
+                    ).fetchone()
+                    if row is None:
+                        run_id = secrets.token_hex(16)
+                        db.execute("INSERT INTO requests VALUES (?, ?, ?, ?)", (request, run_id, plan, policy_digest))
+                    else:
+                        run_id, saved_plan, saved_policy = row
+                        if (
+                            not isinstance(run_id, str) or _RUN_ID.fullmatch(run_id) is None
+                            or not isinstance(saved_plan, str) or _DIGEST.fullmatch(saved_plan) is None
+                            or not isinstance(saved_policy, str) or _DIGEST.fullmatch(saved_policy) is None
+                        ):
+                            raise RunIntegrityError("invalid saved reservation")
+                        if saved_plan != plan or saved_policy != policy_digest:
+                            raise RunConflict("request_id already binds another policy")
+                    db.commit()  # The reservation must outlive any interrupted run creation.
+                except BaseException:
+                    db.rollback()
+                    raise
+
+                db.execute("BEGIN IMMEDIATE")  # Serialize recovery and creation for this checkout.
+                try:
+                    row = db.execute(
+                        "SELECT run_id, plan_sha256, policy_sha256 FROM requests WHERE request_id = ?", (request,)
+                    ).fetchone()
+                    if row != (run_id, plan, policy_digest):
+                        raise RunIntegrityError("reservation changed during initialization")
+                    evidence = evidence_for_run(run_id)
+                    evidence_digest, _source = _evidence(evidence)
+                    self._create_run_files(run_id, recover=True)
+                    with self._connection(run_id, write=True) as run_db:
+                        saved_version = run_db.execute("PRAGMA user_version").fetchone()[0]
+                        if saved_version == 0:
+                            if run_db.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone() is not None:
+                                raise RunIntegrityError("incomplete run schema")
+                            self._initialize(
+                                run_db, run_id, self.checkout_key, self._checkout_identity,
+                                self.snapshot_sha256, plan, (clean_handoff, evidence_digest, evidence),
+                            )
+                        elif saved_version != 1:
+                            raise RunIntegrityError("incompatible database version")
+                    run = self.read_run(run_id)
+                    if (
+                        run["version"] < 1 or run["plan_sha256"] != plan
+                        or run["handoffs"][0] != clean_handoff
+                        or run["history"][0]["evidence_sha256"] != evidence_digest
+                    ):
+                        raise RunIntegrityError("reserved run policy mismatch")
+                    saved_evidence = next(
+                        (item["json"].encode("utf-8") for item in run["evidence"] if item["sha256"] == evidence_digest),
+                        None,
+                    )
+                    if saved_evidence != evidence:
+                        raise RunIntegrityError("reserved run policy bytes changed")
+                    db.commit()
+                    return run
+                except BaseException:
+                    db.rollback()
+                    raise
+        except sqlite3.IntegrityError as error:
+            raise RunIntegrityError("reservation constraint failed") from error
+        except sqlite3.Error as error:
+            raise RunIntegrityError("reservation operation failed") from error
 
     def _load(self, db: sqlite3.Connection, run_id: str) -> dict[str, Any]:
         if db.execute("PRAGMA user_version").fetchone()[0] != 1:

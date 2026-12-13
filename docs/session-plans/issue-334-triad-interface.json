@@ -168,7 +168,9 @@
         "cops/orchestration_store.py",
         "cops/triad_workflow.py",
         "cops/triad_operations.py",
-        "tests/test_triad_headless.py"
+        "tests/test_triad_headless.py",
+        "tests/test_orchestration_store.py",
+        "tests/test_triad_workflow.py"
       ],
       "runner": "pytest",
       "test": "tests/test_triad_headless.py::test_start_idempotency_and_interrupted_initialization"
@@ -228,7 +230,9 @@
         "cops/orchestration_store.py",
         "cops/triad_workflow.py",
         "cops/triad_operations.py",
-        "tests/test_triad_headless.py"
+        "tests/test_triad_headless.py",
+        "tests/test_orchestration_store.py",
+        "tests/test_triad_workflow.py"
       ],
       "runner": "pytest",
       "test": "tests/test_triad_headless.py::test_integrity_and_storage_fail_closed"

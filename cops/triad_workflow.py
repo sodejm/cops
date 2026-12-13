@@ -112,7 +112,8 @@ class TriadWorkflow:
             raise TypeError("store must be a RunStore")
         self.store = store
 
-    def start(self, plan_sha256: str, *, critical: bool, revision_limit: int | None = None) -> dict[str, Any]:
+    @staticmethod
+    def _start_policy(plan_sha256: str, critical: bool, revision_limit: int | None) -> int:
         if type(critical) is not bool:
             raise ValueError("critical must be a boolean")
         if revision_limit is None:
@@ -125,6 +126,10 @@ class TriadWorkflow:
             raise ValueError("normal runs cannot configure review revisions")
         if not isinstance(plan_sha256, str) or _DIGEST.fullmatch(plan_sha256) is None:
             raise ValueError("plan_sha256 must be a lowercase SHA-256 digest")
+        return limit
+
+    def start(self, plan_sha256: str, *, critical: bool, revision_limit: int | None = None) -> dict[str, Any]:
+        limit = self._start_policy(plan_sha256, critical, revision_limit)
 
         run = self.store.create_run(plan_sha256)
         policy = {
@@ -139,6 +144,30 @@ class TriadWorkflow:
             0,
             {"handoff_id": "triad-policy", "from_actor": "coordinator", "to_actor": "primary"},
             _canonical(policy),
+        )
+        return self.resume(run["run_id"])
+
+    def start_idempotent(
+        self, request_id: str, plan_sha256: str, critical: bool, revision_limit: int | None = None
+    ) -> dict[str, Any]:
+        """Recover the same verified run for a checkout-bound request ID."""
+
+        limit = self._start_policy(plan_sha256, critical, revision_limit)
+        normalized = _canonical({"plan_sha256": plan_sha256, "critical": critical, "revision_limit": limit})
+
+        def policy_for_run(run_id: str) -> bytes:
+            return _canonical({
+                "schema_version": "cops.triad-policy/v1",
+                "run_id": run_id,
+                "plan_sha256": plan_sha256,
+                "critical": critical,
+                "revision_limit": limit,
+            })
+
+        run = self.store.create_run_idempotent(
+            request_id, plan_sha256, normalized,
+            {"handoff_id": "triad-policy", "from_actor": "coordinator", "to_actor": "primary"},
+            policy_for_run,
         )
         return self.resume(run["run_id"])
 

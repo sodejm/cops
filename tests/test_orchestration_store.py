@@ -184,3 +184,40 @@ def test_sqlite_connection_enforces_integrity_settings(store):
             db.execute("INSERT INTO history(version, handoff_id, evidence_sha256, status) VALUES(1,'missing','" + "0" * 64 + "','recorded')")
         db.rollback()
     assert db_path.is_file()
+
+
+def test_historical_run_records_remain_readable_after_reservation_index_exists(store):
+    historical = store.create_run(PLAN)
+    original = store.read_run(historical["run_id"])
+    from cops.triad_workflow import TriadWorkflow
+
+    new = TriadWorkflow(store).start_idempotent("historical-neighbor", PLAN, False)
+    assert new["run_id"] != historical["run_id"]
+    assert store.read_run(historical["run_id"]) == original
+    assert historical["version"] == 0
+
+
+def test_reservation_index_is_private_and_snapshot_bound(store):
+    from cops.triad_workflow import TriadWorkflow
+
+    first = TriadWorkflow(store).start_idempotent("bound-request", PLAN, False)
+    registry = store.state_root / store.checkout_key / "reservations.sqlite3"
+    assert registry.stat().st_mode & 0o777 == 0o600
+    assert registry.parent.stat().st_mode & 0o777 == 0o700
+    different_snapshot = RunStore(store.state_root, store.checkout_dir, "c" * 64)
+    with pytest.raises(RunIntegrityError):
+        TriadWorkflow(different_snapshot).start_idempotent("another-request", PLAN, False)
+    assert TriadWorkflow(store).resume(first["run_id"]) == first
+
+
+def test_unsafe_reservation_index_fails_closed(store):
+    from cops.triad_workflow import TriadWorkflow
+
+    workflow = TriadWorkflow(store)
+    first = workflow.start_idempotent("index-permission", PLAN, False)
+    registry = store.state_root / store.checkout_key / "reservations.sqlite3"
+    os.chmod(registry, 0o644)
+    with pytest.raises(RunStoreError):
+        workflow.start_idempotent("index-permission", PLAN, False)
+    os.chmod(registry, 0o600)
+    assert workflow.resume(first["run_id"]) == first
