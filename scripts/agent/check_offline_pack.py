@@ -10,6 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 INSTALLED_RUNTIME_CASE = "test_installed_runtimes_are_self_contained"
+INSTALLED_TRIAD_CASE = "test_installed_wheel_cross_transport_workflow"
 OFFLINE_MODULES = (
     "tests/test_pack_artifacts.py",
     "tests/test_governance_evidence_package.py",
@@ -29,13 +30,15 @@ OFFLINE_MODULES = (
     "tests/test_report_exports.py",
     "tests/test_offline_research.py",
     "tests/test_sbom.py",
+    "tests/test_triad_headless.py",
     "tests/step_defs/test_skill_install_steps.py",
     "tests/step_defs/test_sentinel_native_skill_steps.py",
+    "tests/step_defs/test_triad_headless_steps.py",
 )
 
 
 def pytest_commands(python: str, *, coverage: bool = False) -> tuple[list[str], list[str]]:
-    other_tests = ["-k", f"not {INSTALLED_RUNTIME_CASE}"]
+    other_tests = ["-k", f"not {INSTALLED_RUNTIME_CASE} and not {INSTALLED_TRIAD_CASE}"]
     installed_runtime = ["tests/test_skill_install.py", "-k", INSTALLED_RUNTIME_CASE]
     if coverage:
         # Temporary source copies duplicate code and can disappear before reporting.

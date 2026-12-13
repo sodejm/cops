@@ -103,10 +103,14 @@ def test_invalid_ids_and_payloads_leave_storage_unchanged(store):
         with pytest.raises(ValueError):
             store.read_run(run_id)
     malformed = (
-        b'{"x":1,"x":2}', b'{"x": NaN}', b'{"x": 1e999}', b'{',
-        b'\xff', b'{"x":1}' + b' ' * 65536,
-        b'[' * 17 + b'0' + b']' * 17,
-        b'{"x":' * 17 + b'0' + b'}' * 17,
+        b'{"x":1,"x":2}',
+        b'{"x": NaN}',
+        b'{"x": 1e999}',
+        b"{",
+        b"\xff",
+        b'{"x":1}' + b" " * 65536,
+        b"[" * 17 + b"0" + b"]" * 17,
+        b'{"x":' * 17 + b"0" + b"}" * 17,
     )
     for evidence in malformed:
         with pytest.raises(ValueError):
@@ -156,9 +160,7 @@ def test_unsafe_storage_is_rejected(store, tmp_path):
 
 def test_corrupt_evidence_and_unknown_database_versions_fail_closed(store):
     run = store.create_run(PLAN)
-    run = store.append_transition(
-        run["run_id"], 0, {"handoff_id": "h1", "from_actor": "a", "to_actor": "b"}, EVIDENCE
-    )
+    run = store.append_transition(run["run_id"], 0, {"handoff_id": "h1", "from_actor": "a", "to_actor": "b"}, EVIDENCE)
     db_path = _db_path(store, run["run_id"])
     with sqlite3.connect(db_path) as db:
         db.execute("UPDATE evidence SET json_bytes = ?", (b'{"tampered":true}',))
@@ -181,6 +183,76 @@ def test_sqlite_connection_enforces_integrity_settings(store):
     with store._connection(run["run_id"], write=True) as db:
         db.execute("BEGIN IMMEDIATE")
         with pytest.raises(sqlite3.IntegrityError):
-            db.execute("INSERT INTO history(version, handoff_id, evidence_sha256, status) VALUES(1,'missing','" + "0" * 64 + "','recorded')")
+            db.execute(
+                "INSERT INTO history(version, handoff_id, evidence_sha256, status) VALUES(1,'missing','"
+                + "0" * 64
+                + "','recorded')"
+            )
         db.rollback()
     assert db_path.is_file()
+
+
+def test_historical_run_records_remain_readable_after_reservation_index_exists(store):
+    historical = store.create_run(PLAN)
+    original = store.read_run(historical["run_id"])
+    from cops.triad_workflow import TriadWorkflow
+
+    new = TriadWorkflow(store).start_idempotent("historical-neighbor", PLAN, False)
+    assert new["run_id"] != historical["run_id"]
+    assert store.read_run(historical["run_id"]) == original
+    assert historical["version"] == 0
+
+
+def test_reservation_index_is_private_and_requests_are_snapshot_bound(store):
+    from cops.triad_workflow import TriadWorkflow
+
+    first = TriadWorkflow(store).start_idempotent("bound-request", PLAN, False)
+    registry = store.state_root / store.checkout_key / "reservations.sqlite3"
+    assert registry.stat().st_mode & 0o777 == 0o600
+    assert registry.parent.stat().st_mode & 0o777 == 0o700
+    different_snapshot = RunStore(store.state_root, store.checkout_dir, "c" * 64)
+    with pytest.raises(RunIntegrityError):
+        TriadWorkflow(different_snapshot).start_idempotent("bound-request", PLAN, False)
+    second = TriadWorkflow(different_snapshot).start_idempotent("another-request", PLAN, False)
+    assert second["run_id"] != first["run_id"]
+    assert second["snapshot_sha256"] == "c" * 64
+    with pytest.raises(RunIntegrityError):
+        TriadWorkflow(different_snapshot).resume(first["run_id"])
+    assert TriadWorkflow(store).resume(first["run_id"]) == first
+
+
+def test_legacy_reservation_index_migrates_without_rebinding_old_request(store):
+    from cops.triad_workflow import TriadWorkflow
+
+    first = TriadWorkflow(store).start_idempotent("legacy-request", PLAN, False)
+    registry = store.state_root / store.checkout_key / "reservations.sqlite3"
+    with sqlite3.connect(registry) as db:
+        db.execute("BEGIN IMMEDIATE")
+        db.execute("""CREATE TABLE requests_v1 (
+            request_id TEXT PRIMARY KEY, run_id TEXT NOT NULL UNIQUE,
+            plan_sha256 TEXT NOT NULL, policy_sha256 TEXT NOT NULL
+        )""")
+        db.execute("INSERT INTO requests_v1 SELECT request_id, run_id, plan_sha256, policy_sha256 FROM requests")
+        db.execute("DROP TABLE requests")
+        db.execute("ALTER TABLE requests_v1 RENAME TO requests")
+        db.execute("PRAGMA user_version = 1")
+        db.commit()
+    updated = RunStore(store.state_root, store.checkout_dir, "c" * 64)
+    second = TriadWorkflow(updated).start_idempotent("post-update", PLAN, False)
+    assert second["snapshot_sha256"] == "c" * 64
+    with pytest.raises(RunIntegrityError):
+        TriadWorkflow(updated).start_idempotent("legacy-request", PLAN, False)
+    assert TriadWorkflow(store).start_idempotent("legacy-request", PLAN, False) == first
+
+
+def test_unsafe_reservation_index_fails_closed(store):
+    from cops.triad_workflow import TriadWorkflow
+
+    workflow = TriadWorkflow(store)
+    first = workflow.start_idempotent("index-permission", PLAN, False)
+    registry = store.state_root / store.checkout_key / "reservations.sqlite3"
+    os.chmod(registry, 0o644)
+    with pytest.raises(RunStoreError):
+        workflow.start_idempotent("index-permission", PLAN, False)
+    os.chmod(registry, 0o600)
+    assert workflow.resume(first["run_id"]) == first

@@ -18,6 +18,7 @@
 | `cops/authorization.py` | Interactive operator authorization gate and cryptographic receipt validation |
 | `cops/orchestration_store.py` | Private, checkout-bound persistence for local orchestration run handoffs and evidence; no dispatch authority |
 | `cops/triad_workflow.py` | Offline normal/critical review replay over the run store with bounded revisions, objection retention and fail-closed escalation; no execution authority |
+| `cops/triad_operations.py`, `cops/triad_cli.py`, `cops/triad_mcp.py` | Shared allowlisted Triad operation contract and thin JSON CLI/local stdio MCP transports |
 | `cops/evidence/filesystem.py`, `cops/evidence/redaction.py` | Static filesystem identity and redaction shared by offline readers |
 | `cops/evidence/`, `cops/connectors/` | Opt-in evidence contracts and bounded acquisition SDK for repository tooling |
 | `catalog/categories.json` | Stable capability taxonomy |
@@ -59,6 +60,9 @@ permission to execute. See the [run store contract](../specs/orchestration-run-s
 and [lab-engine retirement decision](decisions/0002-lab-engine-retirement.md). The
 [Triad workflow contract](../specs/triad-workflow.spec.md) defines ordered,
 bounded review replay over that store.
+The [headless interface contract](../specs/headless-interface.spec.md) exposes
+verified state and bounded evidence submission to local host agents. The host
+retains peer, model and execution control; CLI and MCP have no network listener.
 
 A package owns its v1.0.0 root `plugin.json`, Codex `.codex-plugin/plugin.json`, Claude
 `.claude-plugin/plugin.json`, product skills, optional agents, scripts, examples,

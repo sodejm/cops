@@ -31,7 +31,9 @@ def _bounded_text(value: str) -> str:
     return value[-MAX_OUTPUT:]
 
 
-def _run(command: list[str], *, cwd: Path, state_home: Path | None = None) -> subprocess.CompletedProcess[str]:
+def _run(
+    command: list[str], *, cwd: Path, state_home: Path | None = None, input_text: str | None = None
+) -> subprocess.CompletedProcess[str]:
     """Run an explicitly owned local command with bounded diagnostic output."""
 
     environment = {
@@ -44,6 +46,7 @@ def _run(command: list[str], *, cwd: Path, state_home: Path | None = None) -> su
     result = subprocess.run(
         command,
         cwd=cwd,
+        input=input_text,
         # SystemRoot is necessary for child-process startup on Windows.  Do
         # not let a contributor's checkout imports leak into this wheel test.
         env=environment,
@@ -58,9 +61,9 @@ def _run(command: list[str], *, cwd: Path, state_home: Path | None = None) -> su
 
 
 def _require_success(
-    command: list[str], *, cwd: Path, state_home: Path | None = None
+    command: list[str], *, cwd: Path, state_home: Path | None = None, input_text: str | None = None
 ) -> subprocess.CompletedProcess[str]:
-    result = _run(command, cwd=cwd, state_home=state_home)
+    result = _run(command, cwd=cwd, state_home=state_home, input_text=input_text)
     if result.returncode:
         detail = result.stderr.strip() or result.stdout.strip()
         raise AcceptanceError(f"command failed ({result.returncode}): {' '.join(command)}\n{_bounded_text(detail)}")
@@ -139,6 +142,102 @@ def _assert_detection_quality_review(cops: Path, cwd: Path, state: Path) -> None
         or json.dumps(str(state))[1:-1] in json.dumps(replay)
     ):
         raise AcceptanceError("installed detection-quality review did not safely resume saved fixture receipts")
+
+
+def _assert_headless_triad(cops: Path, cwd: Path, state_home: Path) -> None:
+    """Resume installed Triad reviews across both transports and fresh processes."""
+
+    if os.name != "posix" or not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY"):
+        return
+    state_home.mkdir(mode=0o700)
+
+    def cli(action: str, request: dict[str, object]) -> dict[str, object]:
+        completed = _require_success(
+            [str(cops), "triad", action],
+            cwd=cwd,
+            state_home=state_home,
+            input_text=json.dumps(request, separators=(",", ":")),
+        )
+        try:
+            envelope = json.loads(completed.stdout)
+        except json.JSONDecodeError as error:
+            raise AcceptanceError(f"installed Triad CLI {action} returned invalid JSON") from error
+        if not isinstance(envelope, dict) or envelope.get("ok") is not True:
+            raise AcceptanceError(f"installed Triad CLI {action} failed")
+        state = envelope.get("result")
+        if not isinstance(state, dict) or state.get("execution_authorized") is not False:
+            raise AcceptanceError(f"installed Triad CLI {action} returned unsafe state")
+        return state
+
+    def mcp(name: str, request: dict[str, object]) -> dict[str, object]:
+        message = {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {"name": name, "arguments": request},
+        }
+        completed = _require_success(
+            [str(cops), "triad", "mcp"],
+            cwd=cwd,
+            state_home=state_home,
+            input_text=json.dumps(message, separators=(",", ":")) + "\n",
+        )
+        try:
+            response = json.loads(completed.stdout)
+            envelope = response["result"]["structuredContent"]
+        except (json.JSONDecodeError, KeyError, TypeError) as error:
+            raise AcceptanceError(f"installed Triad MCP {name} returned invalid JSON-RPC") from error
+        if not isinstance(envelope, dict) or envelope.get("ok") is not True:
+            raise AcceptanceError(f"installed Triad MCP {name} failed")
+        state = envelope.get("result")
+        if not isinstance(state, dict) or state.get("execution_authorized") is not False:
+            raise AcceptanceError(f"installed Triad MCP {name} returned unsafe state")
+        return state
+
+    def start(request_id: str) -> dict[str, object]:
+        return {
+            "schema_version": "cops.triad-start-request/v1",
+            "request_id": request_id,
+            "plan_sha256": "a" * 64,
+            "critical": False,
+        }
+
+    def status(state: dict[str, object]) -> dict[str, object]:
+        return {"schema_version": "cops.triad-status-request/v1", "run_id": state["run_id"]}
+
+    def advance(state: dict[str, object], handoff_id: str) -> dict[str, object]:
+        evidence = {
+            "schema_version": "cops.triad-result/v1",
+            "run_id": state["run_id"],
+            "plan_sha256": state["plan_sha256"],
+            "handoff_id": handoff_id,
+            "predecessor_handoff_id": state["predecessor_handoff_id"],
+            "role": state["expected_role"],
+            "revision": state["revision"],
+            "material_objection": False,
+            "authorization_expansion": False,
+            "objections": [],
+        }
+        return {
+            "schema_version": "cops.triad-advance-request/v1",
+            "run_id": state["run_id"],
+            "expected_version": state["version"],
+            "evidence_json": json.dumps(evidence, separators=(",", ":")),
+        }
+
+    first = cli("start", start("wheel-cli-to-mcp"))
+    if mcp("cops_status", status(first)) != first:
+        raise AcceptanceError("installed MCP did not recover the CLI-started review")
+    first = mcp("cops_advance", advance(first, "wheel-cli-primary"))
+    if first.get("status") != "complete" or cli("status", status(first)) != first:
+        raise AcceptanceError("installed CLI did not recover the MCP-advanced review")
+
+    second = mcp("cops_start", start("wheel-mcp-to-cli"))
+    if cli("status", status(second)) != second:
+        raise AcceptanceError("installed CLI did not recover the MCP-started review")
+    second = cli("advance", advance(second, "wheel-mcp-primary"))
+    if second.get("status") != "complete" or mcp("cops_status", status(second)) != second:
+        raise AcceptanceError("installed MCP did not recover the CLI-advanced review")
 
 
 def _assert_skill_tree(root: Path, client: str, expected: set[str]) -> list[Path]:
@@ -244,7 +343,9 @@ def check(wheel_directory: Path) -> dict[str, object]:
 
     wheel = _wheel_from(wheel_directory)
     with tempfile.TemporaryDirectory(prefix="cops-wheel-acceptance-") as temporary:
-        work = Path(temporary)
+        # macOS may return /var here, which is a symlink to /private/var.
+        # The run store deliberately rejects symlinked path components.
+        work = Path(temporary).resolve()
         run_root = work / "outside-checkout"
         run_root.mkdir()
         venv = work / "venv"
@@ -270,6 +371,7 @@ def check(wheel_directory: Path) -> dict[str, object]:
                 cwd=run_root,
             )
             run_store_result = "installed create, append, Triad replay, reopen and schemas verified"
+        _assert_headless_triad(cops, run_root, work / "triad-state")
         assets = _installed_asset_root(python, run_root)
         _assert_report_exports(cops, assets, run_root)
         expected = _installed_skill_names(python, run_root)
@@ -285,6 +387,9 @@ def check(wheel_directory: Path) -> dict[str, object]:
         "offline_diagnostics": "sentinel-hunt-workbench ready",
         "detection_quality_review": "installed run and resume verified",
         "orchestration_run_store": run_store_result,
+        "headless_triad": "installed CLI and MCP bidirectional restart verified"
+        if run_store_result.startswith("installed")
+        else "not exercised: POSIX no-follow directory access unavailable",
         "local_detection_review": True,
         "local_report_export": True,
         "retired_execution_rejected": True,

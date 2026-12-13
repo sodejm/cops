@@ -477,6 +477,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
     subparsers.add_parser("mcp", help="serve the offline defensive MCP tools over standard input and output")
+    triad = subparsers.add_parser("triad", help="serve the offline checkout-bound Triad review interface")
+    triad_sub = triad.add_subparsers(dest="triad_command", required=True)
+    for action in ("list", "start", "advance", "status", "mcp"):
+        triad_sub.add_parser(action)
     listing = subparsers.add_parser("list", help="list plugins, or runnable offline skills with --skills")
     listing.add_argument("--skills", action="store_true", help="list runnable offline skills and flows")
     listing.add_argument("--json", action="store_true", help="JSON output (requires --skills)")
@@ -825,6 +829,10 @@ def main(argv: list[str] | None = None, *, root: Path = ROOT) -> int:
 
         serve_mcp()
         return 0
+    if args.command == "triad":
+        from .triad_cli import main as triad_main
+
+        return triad_main(args.triad_command)
     if args.command == "list" and args.json and not args.skills:
         parser.error("list --json requires --skills")
     if args.command in {"run", "resume"} or (args.command == "list" and args.skills):

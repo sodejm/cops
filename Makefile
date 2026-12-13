@@ -2,7 +2,7 @@ PYTHON ?= python3
 .PHONY: doctor list-plugins validate-packages check-packages generate-marketplaces \
 	check-marketplaces validate-contract check-docs sync-agent-adapters check-agent-adapters \
 	check-prerequisites check-issue-coverage setup-hooks generate-playbooks check-playbooks \
-	build-wheel check-offline-wheel test-fast check check-full
+	build-wheel check-offline-wheel test-fast check-headless check check-full
 
 check-docs:
 	"$(PYTHON)" scripts/agent/validate_docs.py
@@ -75,6 +75,11 @@ TEST_FAST_CASES := \
 
 test-fast:
 	"$(PYTHON)" -m pytest -q $(TEST_FAST_CASES)
+
+# The installed-wheel workflow is exercised by check-offline-wheel during the
+# full gate; keep this scoped target quick for the CLI/MCP behavior loop.
+check-headless:
+	"$(PYTHON)" -m pytest -q tests/test_triad_headless.py tests/step_defs/test_triad_headless_steps.py -k 'not installed_wheel_cross_transport_workflow'
 
 check: check-prerequisites
 	"$(PYTHON)" scripts/agent/check.py
