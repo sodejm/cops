@@ -59,6 +59,34 @@ human review. Unsafe storage, unsupported platforms, integrity failure and
 runtime snapshot drift must fail closed. Review coverage is tracked under
 [R-HEADLESS](security/REVIEW_COVERAGE.md).
 
+## Local headless Detection Quality operations boundary
+
+The host supplies bounded JSON to the operations CLI or local stdio MCP. The
+registered operation selects only the packaged synthetic Sentinel and Splunk
+suites; caller-selected paths, commands, reports, destinations, credentials
+and authority are outside its request contract. Discovery is inert. The
+operation binds the request, selected workbench, packaged inputs and runtime
+snapshot to private persistent state. Receipts and input fingerprints are
+verified again on replay. The host and its operating-system identity remain
+trusted; local hashes are integrity checks, not signatures or protection against
+a same-user attacker who can change both code and evidence.
+
+A process lock protects an active evaluation while versioned storage claims and
+receipts fence competing advances. Recovery reclaims an abandoned claim without
+evaluation; cancellation can commit while evaluation runs and a late result
+must not replace it. Lost responses require status reconciliation. Unsafe
+storage, incompatible snapshots and altered evidence fail closed. These controls
+address duplicate or stale state transitions, not denial of service by a
+same-user process or hostile storage. Results describe synthetic fixture coverage,
+not production detection efficacy, and `execution_authorized` remains false.
+There is no remote listener or live SIEM connection in this operation.
+
+The exact integrated revision needs independent human security review, including
+admission, storage permissions, claim recovery, cancellation races, replay and
+installed-wheel evidence. The maintainer assignment remains pending before the
+affected release; see [R-DQ-HEADLESS](security/REVIEW_COVERAGE.md). Automated
+tests and this source-based model do not constitute that review.
+
 ## Generated orchestration agents
 
 `agents/profiles/cops-orchestrator.agent.md` and the 27 registered specialist

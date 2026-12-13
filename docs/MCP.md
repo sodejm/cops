@@ -23,6 +23,28 @@ assume Codex, Claude, Copilot, Antigravity, and ChatGPT use the same file or sup
 the same transports and authentication flows. Link current official client docs
 from project-specific setup documentation.
 
+## General operations transport
+
+`python3 -m cops operations mcp` (or installed `cops operations mcp`)
+serves the bounded Detection Quality review over newline-delimited JSON-RPC 2.0
+on local stdio. `tools/list` is inert and declares `cops_start`, `cops_advance`,
+`cops_status`, `cops_cancel`, `cops_recover`, and `cops_resume` from the same
+allowlist as `operations list`. Each call uses the closed, versioned request in
+the [headless interface contract](../specs/headless-interface.spec.md); the
+shared response contains a verified state or a sanitized error. The server has
+no network listener and stdout carries protocol responses.
+
+Start binds a request ID to the original request and packaged inputs; an identical
+retry returns the same run and a changed request conflicts. Status verifies the
+saved state without evaluating and resolves a lost response. Advance evaluates
+the next suite; resume evaluates outstanding suites in order. After a version
+conflict, inspect status before retrying. Recover reclaims an abandoned claim
+without evaluation, while an active evaluator retains its claim. Cancel can
+commit during evaluation; late results cannot override cancellation. Completed
+and cancelled runs are terminal. The checkout-bound private store and this
+lifecycle are separate from the Triad and Copilot interfaces. The synthetic
+receipts do not authorize execution or qualify live detections.
+
 ## Local Triad review transport
 
 `python3 -m cops triad mcp` (or installed `cops triad mcp`) serves three

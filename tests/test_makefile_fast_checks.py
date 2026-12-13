@@ -67,7 +67,8 @@ def test_headless_check_selects_subprocess_acceptance_without_rebuilding_wheel()
             "-q",
             "tests/test_triad_headless.py",
             "tests/step_defs/test_triad_headless_steps.py",
+            "tests/test_operations_headless.py",
             "-k",
-            "not installed_wheel_cross_transport_workflow",
+            "not installed_wheel_cross_transport_workflow and not installed_wheel_lifecycle",
         ]
     ]
