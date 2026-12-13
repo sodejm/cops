@@ -128,6 +128,7 @@ def _replay(run: dict[str, Any], input_sha256: str) -> dict[str, Any]:
 
     receipts = []
     claim_version = None
+    active_assignment = None
     cancelled = False
     for transition, handoff in zip(run["history"], run["handoffs"], strict=True):
         version = transition["version"]
@@ -140,29 +141,35 @@ def _replay(run: dict[str, Any], input_sha256: str) -> dict[str, Any]:
         stage = quality.STAGES[len(receipts)]
         event = events[transition["evidence_sha256"]]
         match event.get("event"):
-            case "claimed" if claim_version is None and event == {"event": "claimed", "rule_id": stage}:
+            case "claimed" if claim_version is None:
+                assignment = quality.assignment_for(
+                    run_id, run["plan_sha256"], version, stage, input_sha256, run["snapshot_sha256"]
+                )
+                if canonical(event) != canonical({"event": "claimed", "rule_id": stage, "assignment": assignment}):
+                    raise RunIntegrityError("saved assignment changed")
                 claim_version = version
+                active_assignment = assignment
             case "recovered" if (
                 claim_version is not None
                 and type(event.get("claim_version")) is int
                 and event == {"event": "recovered", "claim_version": claim_version}
             ):
                 claim_version = None
+                active_assignment = None
             case "cancelled" if event == {"event": "cancelled"}:
                 cancelled = True
             case "accepted" if claim_version is not None:
                 if (
-                    set(event) != {"event", "rule_id", "claim_version", "report", "receipt_digest"}
-                    or event["rule_id"] != stage
-                    or type(event["claim_version"]) is not int
-                    or event["claim_version"] != claim_version
+                    set(event) != {"event", "assignment_id", "producer_return", "receipt_digest"}
+                    or event["assignment_id"] != active_assignment["assignment_id"]
                 ):
                     raise RunIntegrityError("receipt does not match its active claim")
-                receipt = quality.verified_receipt(run_id, run["plan_sha256"], claim_version, stage, event["report"])
+                receipt = quality.verified_receipt(active_assignment, event["producer_return"])
                 if event["receipt_digest"] != receipt["receipt_digest"]:
                     raise RunIntegrityError("saved receipt digest changed")
                 receipts.append(receipt)
                 claim_version = None
+                active_assignment = None
             case _:
                 raise RunIntegrityError("invalid operation transition")
 
@@ -182,6 +189,7 @@ def _replay(run: dict[str, Any], input_sha256: str) -> dict[str, Any]:
         "execution_authorized": False,
         "evidence_scope": "bundled synthetic fixtures, offline reference evaluator",
         "next_suite": None if status in _TERMINAL else quality.STAGES[len(receipts)],
+        "assignment": active_assignment if status == "evaluating" else None,
         "receipts": receipts,
         "totals": {key: sum(receipt["metrics"][key] for receipt in receipts) for key in quality.COUNTS},
     }
@@ -274,6 +282,71 @@ class OperationsLifecycle:
         self._validate_run(run_id)
         return self._read(self._store(), run_id)
 
+    def assignment(self, run_id: str) -> dict[str, Any] | None:
+        """Read the verified active assignment without changing durable state."""
+        return self.status(run_id)["assignment"]
+
+    def claim(self, run_id: str, expected_version: int) -> dict[str, Any]:
+        """Persist the exact specialist assignment before evaluation begins."""
+        self._validate_mutation(run_id, expected_version)
+        store = self._store()
+        state = self._read(store, run_id, expected_version)
+        if state["status"] != "ready":
+            raise RunConflict("operation is not ready for a claim")
+        with _evaluation_lock(store, run_id) as check_lock:
+            state = self._read(store, run_id, expected_version)
+            claimed = self._claim_locked(store, state, check_lock)
+        return claimed["assignment"]
+
+    @staticmethod
+    def _accepted_event(run: dict[str, Any], assignment_id: str) -> dict[str, Any] | None:
+        evidence = {item["sha256"]: json.loads(item["json"]) for item in run["evidence"]}
+        for transition in run["history"]:
+            event = evidence[transition["evidence_sha256"]]
+            if event.get("event") == "accepted" and event.get("assignment_id") == assignment_id:
+                return event
+        return None
+
+    def accept_return(self, run_id: str, producer_return: dict[str, Any]) -> dict[str, Any]:
+        """Commit one verified return; reconcile identical retries from durable evidence."""
+        self._validate_run(run_id)
+        try:
+            return_bytes = canonical(producer_return, max_bytes=65536, max_depth=16)
+            verified_return = json.loads(return_bytes)
+            assignment_id = verified_return["assignment_id"]
+            if not isinstance(assignment_id, str) or _DIGEST.fullmatch(assignment_id) is None:
+                raise ValueError("invalid assignment ID")
+        except (ValueError, KeyError, TypeError) as error:
+            raise RunIntegrityError("invalid specialist return") from error
+        store = self._store()
+        for _ in range(5):
+            run = store.read_run(run_id)
+            state = _verified_state(store, run)
+            accepted = self._accepted_event(run, assignment_id)
+            if accepted is not None:
+                if canonical(accepted["producer_return"], max_bytes=65536, max_depth=16) != return_bytes:
+                    raise RunConflict("conflicting return for accepted assignment")
+                return next(receipt for receipt in state["receipts"] if receipt["assignment_id"] == assignment_id)
+            assignment = state["assignment"]
+            if assignment is None or assignment["assignment_id"] != assignment_id:
+                raise RunConflict("specialist assignment is not active")
+            receipt = quality.verified_receipt(assignment, verified_return)
+            try:
+                self._record(
+                    store,
+                    state,
+                    {
+                        "event": "accepted",
+                        "assignment_id": assignment_id,
+                        "producer_return": verified_return,
+                        "receipt_digest": receipt["receipt_digest"],
+                    },
+                )
+            except RunConflict:
+                continue
+            return receipt
+        raise RunConflict("specialist return was superseded")
+
     @staticmethod
     def _record(store: RunStore, state: dict[str, Any], event: dict[str, Any]) -> dict[str, Any]:
         version = state["version"]
@@ -308,37 +381,30 @@ class OperationsLifecycle:
             check_lock()
             return self._record(store, state, {"event": "recovered", "claim_version": expected_version})
 
-    def _advance_locked(self, store: RunStore, state: dict[str, Any], check_lock: Callable[[], None]) -> dict[str, Any]:
+    def _claim_locked(self, store: RunStore, state: dict[str, Any], check_lock: Callable[[], None]) -> dict[str, Any]:
         # Reserve room for the claim, its receipt or recovery, and cancellation.
         if state["version"] > _MAX_TRANSITIONS - 3:
             raise RunConflict("operation history limit reached")
-        stage = state["next_suite"]
         check_lock()
-        claimed = self._record(store, state, {"event": "claimed", "rule_id": stage})
+        assignment = quality.assignment_for(
+            state["run_id"], digest(_policy(state["request_sha256"], state["input_sha256"], state["snapshot_sha256"])),
+            state["version"] + 1, state["next_suite"], state["input_sha256"], state["snapshot_sha256"],
+        )
+        claimed = self._record(store, state, {"event": "claimed", "rule_id": state["next_suite"], "assignment": assignment})
         claim_version = state["version"] + 1
         if claimed["status"] != "evaluating" or claimed["version"] != claim_version:
             raise RunConflict("evaluation claim was superseded")
+        return claimed
+
+    def _advance_locked(self, store: RunStore, state: dict[str, Any], check_lock: Callable[[], None]) -> dict[str, Any]:
+        claimed = self._claim_locked(store, state, check_lock)
         try:
-            report = quality.evaluate(stage)
+            producer_return = quality.execute_assignment(claimed["assignment"])
         except quality.EvaluationFailed as error:
             raise OperationsLifecycleError(error.code) from error
-
-        policy_digest = digest(_policy(state["request_sha256"], state["input_sha256"], state["snapshot_sha256"]))
-        receipt = quality.verified_receipt(state["run_id"], policy_digest, claim_version, stage, report)
         check_lock()
-        # This CAS deliberately uses the exact claim version. Cancel can commit
-        # independently, and a late evaluator can never replace that transition.
-        return self._record(
-            store,
-            claimed,
-            {
-                "event": "accepted",
-                "rule_id": stage,
-                "claim_version": claim_version,
-                "report": report,
-                "receipt_digest": receipt["receipt_digest"],
-            },
-        )
+        self.accept_return(state["run_id"], producer_return)
+        return self._read(store, state["run_id"])
 
     def _run_pending(self, run_id: str, expected_version: int, *, resume: bool) -> dict[str, Any]:
         self._validate_mutation(run_id, expected_version)

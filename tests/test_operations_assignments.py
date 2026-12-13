@@ -147,6 +147,40 @@ def test_substituted_return_binding_rejected(lifecycle, field, value):
     assert lifecycle.status(state["run_id"]) == before
 
 
+def test_numeric_type_substitution_rejected_on_first_return(lifecycle):
+    state = admitted(lifecycle)
+    assignment = assigned(lifecycle, state)
+    result = produced(assignment)
+    changed = copy.deepcopy(result)
+    changed["claim_version"] = float(result["claim_version"])
+    before = lifecycle.status(state["run_id"])
+    with pytest.raises((RunIntegrityError, RunConflict)):
+        lifecycle.accept_return(state["run_id"], changed)
+    assert lifecycle.status(state["run_id"]) == before
+
+
+def test_caller_mutation_after_verification_cannot_poison_history(lifecycle, monkeypatch):
+    state = admitted(lifecycle)
+    assignment = assigned(lifecycle, state)
+    result = produced(assignment)
+    original = copy.deepcopy(result)
+    verify = quality.verified_receipt
+
+    def mutate_caller(valid_assignment, captured_return):
+        receipt = verify(valid_assignment, captured_return)
+        result["claim_version"] = float(result["claim_version"])
+        return receipt
+
+    monkeypatch.setattr(quality, "verified_receipt", mutate_caller)
+    receipt = lifecycle.accept_return(state["run_id"], result)
+    assert receipt["assignment_id"] == assignment["assignment_id"]
+    restarted = OperationsLifecycle(lifecycle._checkout_root, lifecycle._state_dir)
+    assert restarted.status(state["run_id"])["receipts"] == [receipt]
+    assert restarted.accept_return(state["run_id"], original) == receipt
+    with pytest.raises(RunConflict):
+        restarted.accept_return(state["run_id"], result)
+
+
 @pytest.mark.parametrize("field", ["specialist_id", "plugin_id", "skill_id", "category", "implementation", "implementation_digest"])
 def test_substituted_return_target_rejected(lifecycle, field):
     state = admitted(lifecycle)
@@ -169,7 +203,10 @@ def test_changed_installed_inputs_fail_closed(lifecycle, monkeypatch, tmp_path, 
     package = private_root / "plugins/detection-hunting/detection-quality-workbench"
     package.parent.mkdir(parents=True)
     shutil.copytree(quality._PACKAGE, package)
-    for name in ("agents/registry.json", "catalog/plugins.json", "catalog/capabilities.json"):
+    for name in (
+        "agents/registry.json", "catalog/plugins.json", "catalog/capabilities.json",
+        "catalog/schemas/specialist-handoff.schema.json",
+    ):
         source = quality.ROOT / name
         target = private_root / name
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -190,7 +227,7 @@ def test_changed_installed_inputs_fail_closed(lifecycle, monkeypatch, tmp_path, 
         lifecycle.status(state["run_id"])
 
 
-@pytest.mark.parametrize("damage", ["missing", "duplicate", "substituted", "label", "outcome", "gap", "totals"])
+@pytest.mark.parametrize("damage", ["missing", "duplicate", "substituted", "label", "outcome", "gap", "totals", "details"])
 def test_semantic_report_substitution_rejected(lifecycle, damage):
     state = admitted(lifecycle)
     assignment = assigned(lifecycle, state)
@@ -212,6 +249,8 @@ def test_semantic_report_substitution_rejected(lifecycle, damage):
         report["static_checks"]["missing_fields"] = ["InventedField"]
     elif damage == "totals":
         report["metrics"]["total_cases"] += 1
+    elif damage == "details":
+        cases[0]["details"] = "Hostile replacement of a case explanation."
     # A hostile producer can recompute a hash. Semantic verification must still reject it.
     altered["report_sha256"] = digest(report)
     before = lifecycle.status(state["run_id"])
@@ -289,6 +328,12 @@ def test_conflicting_redelivery_rejected(lifecycle):
     changed["report_sha256"] = digest(changed["report"])
     with pytest.raises((RunIntegrityError, RunConflict)):
         lifecycle.accept_return(state["run_id"], changed)
+    assert lifecycle.status(state["run_id"]) == after_first
+    # Python considers 2 and 2.0 equal, but the typed JSON return is different.
+    wrong_type = copy.deepcopy(result)
+    wrong_type["claim_version"] = float(result["claim_version"])
+    with pytest.raises((RunIntegrityError, RunConflict)):
+        lifecycle.accept_return(state["run_id"], wrong_type)
     assert lifecycle.status(state["run_id"]) == after_first
     assert lifecycle.accept_return(state["run_id"], result) == receipt
 

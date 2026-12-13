@@ -33,6 +33,7 @@ _RUNTIME_FIXTURES = (
     "cops/contracts/fixtures/valid_detection_validation_outcomes.json",
 )
 _AUDIT_FILES = (
+    "catalog/capabilities.json",
     "catalog/plugins.json",
     "catalog/scenarios.json",
     "catalog/attack_reference.json",
