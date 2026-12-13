@@ -56,6 +56,9 @@ integer used for compare-and-swap. Exactly one concurrent submission at a
 version may commit. A stale retry conflicts; `status` then supplies the
 accepted version, current role, predecessor, objection history, escalation
 reason, and handoff receipts so the host can reconcile a lost response.
+Before an advance commits, the workflow projects its complete response and
+rejects evidence that would make the state exceed the 1 MiB response limit.
+The previous verified state remains available through `status` after rejection.
 
 `status` performs verified replay without advancing the review. A normal
 primary result completes. A critical review orders primary, skeptic, auditor,
@@ -70,7 +73,8 @@ directory. Its absolute symlink-free directory is the checkout binding. The
 state root is the private `cops-triad` child of the existing absolute
 `XDG_STATE_HOME` (or the platform's local user-state directory when unset).
 The runtime snapshot is a deterministic SHA-256 over the installed or source
-Triad implementation bytes. Reopening with a different checkout identity,
+Triad service, transport, workflow, store, and storage-security helper bytes.
+Reopening with a different checkout identity,
 snapshot, unsafe storage, incompatible history, or tampered evidence fails
 closed. The API accepts no storage path, command, destination, executable plan,
 credential, signing material, or authorization claim.
@@ -88,10 +92,10 @@ remote transport.
 
 | Disposition | Components and reason |
 | --- | --- |
-| Reuse | Strict offline validation patterns, useful operation declarations, protocol test vectors, and behavioral scenarios inform this narrower contract. |
-| Replace | Its duplicate lifecycle, persistence, review runtime, and execution-oriented service are superseded by the merged `RunStore` and `TriadWorkflow`. |
-| Defer | The general operations inventory, broad lifecycle management, bundle export, and unrelated operations remain beyond this #334 slice. |
-| Exclude | Retired lab-engine behavior, remote execution, caller-controlled authority, and additional MCP runtime dependencies are outside the authorized boundary. |
+| Reuse | The closed JSON and bounded-input patterns in `cops/operations/contracts.py`, operation declaration fields in `catalog/operations.json`, and real stdio vectors in `tests/test_cops_mcp.py` and `specs/features/headless_agent_interface.feature` inform the narrower Triad contract. The offline-only checks in `tests/test_headless_operations.py` remain useful scenarios. This slice implements its own three declared operations and acceptance tests. |
+| Replace | `cops/operations/runs.py`, `runtime.py`, `service.py`, and `cops/mcp/server.py` contain a parallel run lifecycle and transport. The merged `cops/orchestration_store.py` and `cops/triad_workflow.py` own Triad state, policy, replay, and authority boundaries; the new shared Triad service and stdio adapter expose them without copying that runtime. |
+| Defer | `catalog/features.json`, the plugin `org.cops/operations.json` manifests, `cops/operations/inventory.py`, `delegation.py`, and `bundle.py` cover package-wide operation mapping, broader lifecycle/delegation, and standalone export. Those remain separate #334 work; this PR supplies only Triad discovery and review. |
+| Exclude | The older lab-style exported runtime, worker-backed dispatch, caller-controlled authority, and `requirements-mcp.txt` / `pyproject.toml` MCP SDK addition would expand this slice's execution or dependency surface. The local transport uses the standard library and never grants execution authority. |
 
 Draft PR #370 remains untouched. Issue #334 stays open for its broader
 acceptance work. Synthetic fixtures, wheel installation, hosted checks, native

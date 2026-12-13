@@ -34,7 +34,10 @@ def test_main_runs_both_explicit_groups(monkeypatch):
         "tests/test_skill_install.py",
     } <= set(modules)
     case = "test_installed_runtimes_are_self_contained"
-    assert offline[-2:] == ["-k", f"not {case}"]
+    assert offline[-2:] == [
+        "-k",
+        f"not {case} and not {check_offline_pack.INSTALLED_TRIAD_CASE}",
+    ]
     assert isolated[4:] == ["tests/test_skill_install.py", "-k", case]
 
 
@@ -73,7 +76,13 @@ def test_coverage_runs_disjoint_groups_before_one_report(monkeypatch):
     ]
     case = "test_installed_runtimes_are_self_contained"
     assert calls == [
-        [*prefix, "-m", "pytest", "-k", f"not {case}"],
+        [
+            *prefix,
+            "-m",
+            "pytest",
+            "-k",
+            f"not {case} and not {check_offline_pack.INSTALLED_TRIAD_CASE}",
+        ],
         [*prefix, "--append", "-m", "pytest", "tests/test_skill_install.py", "-k", case],
         [python, "-m", "coverage", "report"],
     ]

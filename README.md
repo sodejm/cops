@@ -172,6 +172,22 @@ python3 -m cops specialists
 
 When the selected profile is marked critical, or you pass `--critical`, the router returns a proposed **Triad Orchestration** plan with a Primary Specialist, Domain Skeptic, Evidence Auditor, and handoff steps. It does not launch agents or execute the task. Read the **[Specialist Agents Guide](docs/specialist-agents.md)** for routing, handoff, and authorization boundaries.
 
+To persist a local Triad review, discover its offline operations with
+`python3 -m cops triad list` or `cops triad list` after installation. Start a
+normal review by sending one JSON object to stdin:
+
+```bash
+printf '%s\n' '{"schema_version":"cops.triad-start-request/v1","request_id":"example-review-1","plan_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","critical":false}' | python3 -m cops triad start
+```
+
+The response supplies the server-generated run ID, version, expected role and
+predecessor. Use those fields to bind a `cops.triad-result/v1` evidence JSON
+string in `triad advance`; use `triad status` to recover after a lost response
+or restart. `triad mcp` exposes the same three operations over local stdio.
+The host manages peers and the conversation; a completed review never grants
+execution authority. See the [headless interface contract](specs/headless-interface.spec.md)
+for the exact requests, retry behavior, limits and platform boundary.
+
 Add `--suggest-model --model-catalog model-catalog.json` to receive offline model
 and reasoning-effort suggestions from fresh host evidence. Daybreak, Fable,
 Mythos, Astra, and other families qualify only through exact availability,

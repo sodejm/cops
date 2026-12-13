@@ -55,3 +55,19 @@ def test_full_check_does_not_depend_on_fast_subset():
         ["probe python", "scripts/agent/check_prerequisites.py"],
         ["probe python", "scripts/agent/check.py"],
     ]
+
+
+def test_headless_check_selects_subprocess_acceptance_without_rebuilding_wheel():
+    commands = dry_run("check-headless")
+    assert commands == [
+        [
+            "probe python",
+            "-m",
+            "pytest",
+            "-q",
+            "tests/test_triad_headless.py",
+            "tests/step_defs/test_triad_headless_steps.py",
+            "-k",
+            "not installed_wheel_cross_transport_workflow",
+        ]
+    ]

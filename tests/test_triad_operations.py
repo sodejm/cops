@@ -10,9 +10,23 @@ from pathlib import Path
 
 import pytest
 
-from cops.triad_operations import OperationError, discovery, parse_json_object, tool_declarations
+from cops.triad_operations import OperationError, _snapshot_sha256, discovery, parse_json_object, tool_declarations
 
 SOURCE = Path(__file__).resolve().parents[1]
+
+
+def test_runtime_snapshot_includes_storage_security_helper(monkeypatch: pytest.MonkeyPatch) -> None:
+    original = Path.read_bytes
+    before = _snapshot_sha256()
+
+    def changed_helper(path: Path) -> bytes:
+        content = original(path)
+        if path.name == "filesystem.py" and path.parent.name == "evidence":
+            return content + b"\n# changed storage boundary\n"
+        return content
+
+    monkeypatch.setattr(Path, "read_bytes", changed_helper)
+    assert _snapshot_sha256() != before
 
 
 def _operator(tmp_path: Path) -> tuple[Path, Path, dict[str, str]]:
@@ -33,8 +47,8 @@ def _operator(tmp_path: Path) -> tuple[Path, Path, dict[str, str]]:
         b'{"nested":{"key":1,"key":2}}',
         b'{"value":NaN}',
         b'{"value":1e999}',
-        b'\xff',
-        b'{',
+        b"\xff",
+        b"{",
     ],
 )
 def test_parser_rejects_noncanonical_or_unbounded_json(raw: bytes) -> None:
@@ -59,13 +73,23 @@ def test_discovery_and_mcp_declarations_share_closed_schemas(tmp_path: Path, mon
 @pytest.mark.parametrize(
     "payload",
     [
-        b'{"schema_version":"cops.triad-start-request/v1","request_id":"x","request_id":"y","plan_sha256":"' + b"a" * 64 + b'","critical":false}',
-        b'{"schema_version":"cops.triad-start-request/v1","request_id":"x","plan_sha256":"' + b"a" * 64 + b'","critical":false,"revision_limit":null}',
-        b'{"schema_version":"cops.triad-start-request/v1","request_id":"x","plan_sha256":"' + b"a" * 64 + b'","critical":false,"revision_limit":true}',
-        b'{"schema_version":"cops.triad-start-request/v1","request_id":"x","plan_sha256":"' + b"a" * 64 + b'","critical":false,"command":"echo forbidden"}',
-        b'{"schema_version":"cops.triad-start-request/v1","request_id":"x","plan_sha256":"' + b"a" * 64 + b'","critical":NaN}',
-        b'{} {}',
-        b'\xff',
+        b'{"schema_version":"cops.triad-start-request/v1","request_id":"x","request_id":"y","plan_sha256":"'
+        + b"a" * 64
+        + b'","critical":false}',
+        b'{"schema_version":"cops.triad-start-request/v1","request_id":"x","plan_sha256":"'
+        + b"a" * 64
+        + b'","critical":false,"revision_limit":null}',
+        b'{"schema_version":"cops.triad-start-request/v1","request_id":"x","plan_sha256":"'
+        + b"a" * 64
+        + b'","critical":false,"revision_limit":true}',
+        b'{"schema_version":"cops.triad-start-request/v1","request_id":"x","plan_sha256":"'
+        + b"a" * 64
+        + b'","critical":false,"command":"echo forbidden"}',
+        b'{"schema_version":"cops.triad-start-request/v1","request_id":"x","plan_sha256":"'
+        + b"a" * 64
+        + b'","critical":NaN}',
+        b"{} {}",
+        b"\xff",
     ],
 )
 def test_cli_rejects_invalid_requests_without_storage(tmp_path: Path, payload: bytes) -> None:

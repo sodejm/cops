@@ -50,7 +50,12 @@ _DEFINITIONS: dict[str, dict[str, Any]] = {
         "input_schema": _schema(
             "cops.triad-start-request/v1",
             {
-                "request_id": {"type": "string", "pattern": r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$", "minLength": 1, "maxLength": 128},
+                "request_id": {
+                    "type": "string",
+                    "pattern": r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
+                    "minLength": 1,
+                    "maxLength": 128,
+                },
                 "plan_sha256": {"type": "string", "pattern": r"^[0-9a-f]{64}$"},
                 "critical": {"type": "boolean"},
                 "revision_limit": {"type": "integer", "minimum": 0, "maximum": 3},
@@ -61,7 +66,11 @@ _DEFINITIONS: dict[str, dict[str, Any]] = {
         "effects": ["Create or recover private review evidence in the host checkout."],
         "limits": {"revision_limit": "Critical 0-3, default 2; normal 0.", "execution_authorized": False},
         "retry": "Identical request IDs recover the same verified run; changed normalized inputs conflict.",
-        "feature_reference": ["specs/headless-interface.spec.md", "specs/triad-workflow.spec.md", "specs/orchestration-run-store.spec.md"],
+        "feature_reference": [
+            "specs/headless-interface.spec.md",
+            "specs/triad-workflow.spec.md",
+            "specs/orchestration-run-store.spec.md",
+        ],
     },
     "cops_advance": {
         "description": "Record one expected-role result at the verified run version.",
@@ -70,7 +79,10 @@ _DEFINITIONS: dict[str, dict[str, Any]] = {
             {
                 "run_id": {"type": "string", "pattern": r"^[0-9a-f]{32}$"},
                 "expected_version": {"type": "integer", "minimum": 0},
-                "evidence_json": {"type": "string", "description": "Original UTF-8 cops.triad-result/v1 JSON, at most 65,536 bytes."},
+                "evidence_json": {
+                    "type": "string",
+                    "description": "Original UTF-8 cops.triad-result/v1 JSON, at most 65,536 bytes.",
+                },
             },
             ["run_id", "expected_version", "evidence_json"],
         ),
@@ -78,7 +90,11 @@ _DEFINITIONS: dict[str, dict[str, Any]] = {
         "effects": ["Append one verified review evidence transition."],
         "limits": {"evidence_bytes": 65536, "execution_authorized": False},
         "retry": "A stale version conflicts; read status to reconcile a lost response.",
-        "feature_reference": ["specs/headless-interface.spec.md", "specs/triad-workflow.spec.md", "specs/orchestration-run-store.spec.md"],
+        "feature_reference": [
+            "specs/headless-interface.spec.md",
+            "specs/triad-workflow.spec.md",
+            "specs/orchestration-run-store.spec.md",
+        ],
     },
     "cops_status": {
         "description": "Replay and verify the current offline Triad review state.",
@@ -91,7 +107,11 @@ _DEFINITIONS: dict[str, dict[str, Any]] = {
         "effects": ["Read and verify private review evidence without advancing it."],
         "limits": {"response_bytes": _MAX_RESPONSE_BYTES, "execution_authorized": False},
         "retry": "Read again to recover the latest verified version and handoff receipt.",
-        "feature_reference": ["specs/headless-interface.spec.md", "specs/triad-workflow.spec.md", "specs/orchestration-run-store.spec.md"],
+        "feature_reference": [
+            "specs/headless-interface.spec.md",
+            "specs/triad-workflow.spec.md",
+            "specs/orchestration-run-store.spec.md",
+        ],
     },
 }
 _OPERATIONS = {"start": "cops_start", "advance": "cops_advance", "status": "cops_status"}
@@ -167,8 +187,16 @@ def _require_fields(value: Any, name: str) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise OperationError("invalid_request")
     fields = {
-        "cops_start": ({"schema_version", "request_id", "plan_sha256", "critical"}, {"revision_limit"}, "cops.triad-start-request/v1"),
-        "cops_advance": ({"schema_version", "run_id", "expected_version", "evidence_json"}, set(), "cops.triad-advance-request/v1"),
+        "cops_start": (
+            {"schema_version", "request_id", "plan_sha256", "critical"},
+            {"revision_limit"},
+            "cops.triad-start-request/v1",
+        ),
+        "cops_advance": (
+            {"schema_version", "run_id", "expected_version", "evidence_json"},
+            set(),
+            "cops.triad-advance-request/v1",
+        ),
         "cops_status": ({"schema_version", "run_id"}, set(), "cops.triad-status-request/v1"),
     }
     required, optional, version = fields[name]
@@ -180,19 +208,29 @@ def _require_fields(value: Any, name: str) -> dict[str, Any]:
 def _validate(name: str, value: Any) -> dict[str, Any]:
     request = _require_fields(value, name)
     if name == "cops_start":
-        if (not isinstance(request["request_id"], str) or _REQUEST_ID.fullmatch(request["request_id"]) is None
-                or not isinstance(request["plan_sha256"], str) or _DIGEST.fullmatch(request["plan_sha256"]) is None
-                or type(request["critical"]) is not bool):
+        if (
+            not isinstance(request["request_id"], str)
+            or _REQUEST_ID.fullmatch(request["request_id"]) is None
+            or not isinstance(request["plan_sha256"], str)
+            or _DIGEST.fullmatch(request["plan_sha256"]) is None
+            or type(request["critical"]) is not bool
+        ):
             raise OperationError("invalid_request")
         limit = request.get("revision_limit")
-        if "revision_limit" in request and (type(limit) is not int or not 0 <= limit <= 3 or (not request["critical"] and limit != 0)):
+        if "revision_limit" in request and (
+            type(limit) is not int or not 0 <= limit <= 3 or (not request["critical"] and limit != 0)
+        ):
             raise OperationError("invalid_request")
     else:
         if not isinstance(request["run_id"], str) or _RUN_ID.fullmatch(request["run_id"]) is None:
             raise OperationError("invalid_request")
         if name == "cops_advance":
             evidence = request["evidence_json"]
-            if type(request["expected_version"]) is not int or request["expected_version"] < 0 or not isinstance(evidence, str):
+            if (
+                type(request["expected_version"]) is not int
+                or request["expected_version"] < 0
+                or not isinstance(evidence, str)
+            ):
                 raise OperationError("invalid_request")
             try:
                 if len(evidence.encode("utf-8", "strict")) > 65536:
@@ -222,7 +260,14 @@ def _snapshot_sha256() -> str:
 
     digest = hashlib.sha256()
     source_dir = Path(__file__).resolve().parent
-    for name in ("orchestration_store.py", "triad_workflow.py", "triad_operations.py", "triad_cli.py", "triad_mcp.py"):
+    for name in (
+        "evidence/filesystem.py",
+        "orchestration_store.py",
+        "triad_workflow.py",
+        "triad_operations.py",
+        "triad_cli.py",
+        "triad_mcp.py",
+    ):
         content = (source_dir / name).read_bytes()
         digest.update(name.encode("ascii") + b"\0" + len(content).to_bytes(8, "big") + content)
     return digest.hexdigest()
@@ -246,7 +291,11 @@ def _success(value: Any) -> dict[str, Any]:
 def error_response(code: str) -> dict[str, Any]:
     if code not in _PUBLIC_MESSAGES:
         code = "internal_error"
-    return {"schema_version": _RESPONSE_VERSION, "ok": False, "error": {"code": code, "message": _PUBLIC_MESSAGES[code]}}
+    return {
+        "schema_version": _RESPONSE_VERSION,
+        "ok": False,
+        "error": {"code": code, "message": _PUBLIC_MESSAGES[code]},
+    }
 
 
 def execute(operation: str, request: Any = None) -> dict[str, Any]:
@@ -264,26 +313,35 @@ def execute(operation: str, request: Any = None) -> dict[str, Any]:
         workflow = _workflow()
         if name == "cops_start":
             state = workflow.start_idempotent(
-                validated["request_id"], validated["plan_sha256"], validated["critical"], validated.get("revision_limit")
+                validated["request_id"],
+                validated["plan_sha256"],
+                validated["critical"],
+                validated.get("revision_limit"),
             )
         elif name == "cops_advance":
             state = workflow.resume(validated["run_id"])
             state = workflow.submit(
-                validated["run_id"], validated["expected_version"], state["expected_role"],
+                validated["run_id"],
+                validated["expected_version"],
+                state["expected_role"],
                 validated["evidence_json"].encode("utf-8"),
             )
         else:
             state = workflow.resume(validated["run_id"])
-        if not isinstance(state, dict) or state.get("schema_version") != "cops.triad-state/v1" or state.get("execution_authorized") is not False:
+        if (
+            not isinstance(state, dict)
+            or state.get("schema_version") != "cops.triad-state/v1"
+            or state.get("execution_authorized") is not False
+        ):
             raise OperationError("integrity_error")
         return _success(state)
     except OperationError as error:
         return error_response(error.code)
     except RunStoreError as error:
         return error_response(error.code)
-    except (ValueError, TypeError, UnicodeError):
+    except ValueError, TypeError, UnicodeError:
         return error_response("invalid_request")
-    except (OSError, OverflowError):
+    except OSError, OverflowError:
         return error_response("storage_unavailable")
     except Exception:
         return error_response("internal_error")

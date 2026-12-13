@@ -13,7 +13,6 @@ from pathlib import Path
 
 import pytest
 
-
 SOURCE = Path(__file__).resolve().parents[1]
 PLAN = "a" * 64
 SCHEMA = "cops.triad-response/v1"
@@ -33,7 +32,9 @@ def operator(tmp_path: Path) -> dict:
     return {"state": state, "checkout": checkout, "env": env}
 
 
-def cli(operator: dict, action: str, request: dict | None = None, *, executable: str | None = None, cwd: Path | None = None) -> dict:
+def cli(
+    operator: dict, action: str, request: dict | None = None, *, executable: str | None = None, cwd: Path | None = None
+) -> dict:
     argv = [executable] if executable else [sys.executable, "-m", "cops"]
     completed = subprocess.run(
         [*argv, "triad", action],
@@ -98,7 +99,9 @@ def status_request(run_id: str) -> dict:
     return {"schema_version": "cops.triad-status-request/v1", "run_id": run_id}
 
 
-def evidence(state: dict, handoff: str, *, material: bool = False, expansion: bool = False, objections: tuple = ()) -> str:
+def evidence(
+    state: dict, handoff: str, *, material: bool = False, expansion: bool = False, objections: tuple = ()
+) -> str:
     payload = {
         "schema_version": "cops.triad-result/v1",
         "run_id": state["run_id"],
@@ -167,9 +170,15 @@ def test_normal_cli_review_completes(operator):
 def test_escalation_retains_reason_and_authority_boundary(operator):
     capped = good(cli(operator, "start", start_request("at-cap", critical=True, revision_limit=0)))
     capped = good(cli(operator, "advance", advance_request(capped, "primary-0")))
-    capped = good(mcp(operator, "cops_advance", advance_request(
-        capped, "skeptic-0", material=True, objections=({"code": "proof", "summary": "Proof is incomplete."},)
-    )))
+    capped = good(
+        mcp(
+            operator,
+            "cops_advance",
+            advance_request(
+                capped, "skeptic-0", material=True, objections=({"code": "proof", "summary": "Proof is incomplete."},)
+            ),
+        )
+    )
     capped = good(cli(operator, "advance", advance_request(capped, "auditor-0")))
     assert capped["status"] == "escalated" and capped["escalation_reason"] == "revision_limit"
     assert capped["objection_log"][0]["code"] == "proof"
@@ -264,6 +273,22 @@ def test_invalid_and_forbidden_evidence_fails_closed(operator):
         assert good(cli(operator, "status", status_request(state["run_id"]))) == state
 
 
+def test_objection_growth_rejected_before_append(operator):
+    state = good(cli(operator, "start", start_request("bounded-history", critical=True, revision_limit=3)))
+    objections = tuple({"code": f"o{index}", "summary": "界" * 600} for index in range(32))
+    for index in range(12):
+        reply = cli(operator, "advance", advance_request(state, f"large-{index}", material=True, objections=objections))
+        if not reply["ok"]:
+            rejected(reply, code="invalid_request")
+            assert good(mcp(operator, "cops_status", status_request(state["run_id"]))) == state
+            recovered = good(cli(operator, "advance", advance_request(state, f"small-{index}")))
+            assert recovered["version"] == state["version"] + 1
+            return
+        state = good(reply)
+        assert state["status"] == "waiting"
+    pytest.fail("repeated bounded objections never reached the response limit")
+
+
 def test_integrity_and_storage_fail_closed(operator):
     state = good(cli(operator, "start", start_request("integrity")))
     state = good(cli(operator, "advance", advance_request(state, "primary-0")))
@@ -329,7 +354,9 @@ def test_installed_wheel_cross_transport_workflow(operator, tmp_path):
     )
     assert build.returncode == 0, build.stderr
     venv = tmp_path / "installed"
-    create = subprocess.run([sys.executable, "-m", "venv", str(venv)], capture_output=True, text=True, timeout=60, check=False)
+    create = subprocess.run(
+        [sys.executable, "-m", "venv", str(venv)], capture_output=True, text=True, timeout=60, check=False
+    )
     assert create.returncode == 0, create.stderr
     python = venv / "bin" / "python"
     wheels = list(wheelhouse.glob("cops-*.whl"))
@@ -348,8 +375,16 @@ def test_installed_wheel_cross_transport_workflow(operator, tmp_path):
         "env": {key: value for key, value in operator["env"].items() if key != "PYTHONPATH"},
     }
     entry = str(venv / "bin" / "cops")
-    initial = good(cli(installed, "start", start_request("installed-review"), executable=entry))
-    assert good(mcp({**installed, "env": {**installed["env"], "PATH": str(venv / "bin") + os.pathsep + installed["env"].get("PATH", "")}}, "cops_status", status_request(initial["run_id"]))) == initial
-    progressed = good(cli(installed, "advance", advance_request(initial, "installed-primary"), executable=entry))
-    assert progressed["status"] == "complete"
-    assert good(cli(installed, "status", status_request(initial["run_id"]), executable=entry)) == progressed
+    cli_started = good(cli(installed, "start", start_request("installed-cli-to-mcp"), executable=entry))
+    assert good(mcp(installed, "cops_status", status_request(cli_started["run_id"]))) == cli_started
+    mcp_advanced = good(mcp(installed, "cops_advance", advance_request(cli_started, "installed-primary-mcp")))
+    assert mcp_advanced["status"] == "complete"
+    assert good(cli(installed, "status", status_request(cli_started["run_id"]), executable=entry)) == mcp_advanced
+
+    mcp_started = good(mcp(installed, "cops_start", start_request("installed-mcp-to-cli")))
+    assert good(cli(installed, "status", status_request(mcp_started["run_id"]), executable=entry)) == mcp_started
+    cli_advanced = good(
+        cli(installed, "advance", advance_request(mcp_started, "installed-primary-cli"), executable=entry)
+    )
+    assert cli_advanced["status"] == "complete"
+    assert good(mcp(installed, "cops_status", status_request(mcp_started["run_id"]))) == cli_advanced

@@ -32,6 +32,33 @@ bundled-case inventory assertion was added at
 
 COPS distributes security operations plugins and skills, local validation/marketplace tooling and execution/approval support. Capabilities vary by component: the Sentinel hunt workbench is offline and credential-free; other integrations can reach live APIs. No global offline or harmless-execution assumption applies.
 
+## Local headless Triad review boundary
+
+The `triad` JSON CLI and local stdio MCP accept untrusted requests from a
+host process. Closed versioned schemas, bounded UTF-8 input and output,
+duplicate-key and nonfinite-number rejection, and a fixed operation allowlist
+limit what those requests can express. Evidence is data: a role label does not
+authenticate the author, and a plan digest does not attest the plan's safety.
+The host controls peer launch, conversation content, models and any separately
+authorized execution. No Triad state grants execution authority.
+
+The host-selected checkout and deterministic runtime snapshot bind the private
+run store and idempotency reservation. A request cannot choose the state path,
+command, destination, credential or signing material. Atomic version checks
+prevent two competing advances from both committing, and verified replay
+detects changed evidence and binding metadata. Private file permissions and
+symlink checks protect against accidental disclosure and path redirection;
+same-user processes and the local OS remain within the trust boundary.
+Integrity hashes detect alteration but do not authenticate a contributor or
+protect against an attacker with control of the same user account and code.
+
+Local subprocess and installed-wheel checks demonstrate parser, persistence,
+restart and offline behavior in their tested environment. They do not prove
+native host integration, multi-user isolation, source provenance or independent
+human review. Unsafe storage, unsupported platforms, integrity failure and
+runtime snapshot drift must fail closed. Review coverage is tracked under
+[R-HEADLESS](security/REVIEW_COVERAGE.md).
+
 ## Generated orchestration agents
 
 `agents/profiles/cops-orchestrator.agent.md` and the 27 registered specialist

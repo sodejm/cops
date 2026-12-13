@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+from copy import deepcopy
 from typing import Any
 
 from cops.orchestration_store import RunConflict, RunIntegrityError, RunStore
@@ -29,6 +30,7 @@ _RESULT_FIELDS = {
     "authorization_expansion",
     "objections",
 }
+MAX_STATE_RESPONSE_BYTES = 1048576
 
 
 def _pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -156,16 +158,20 @@ class TriadWorkflow:
         normalized = _canonical({"plan_sha256": plan_sha256, "critical": critical, "revision_limit": limit})
 
         def policy_for_run(run_id: str) -> bytes:
-            return _canonical({
-                "schema_version": "cops.triad-policy/v1",
-                "run_id": run_id,
-                "plan_sha256": plan_sha256,
-                "critical": critical,
-                "revision_limit": limit,
-            })
+            return _canonical(
+                {
+                    "schema_version": "cops.triad-policy/v1",
+                    "run_id": run_id,
+                    "plan_sha256": plan_sha256,
+                    "critical": critical,
+                    "revision_limit": limit,
+                }
+            )
 
         run = self.store.create_run_idempotent(
-            request_id, plan_sha256, normalized,
+            request_id,
+            plan_sha256,
+            normalized,
             {"handoff_id": "triad-policy", "from_actor": "coordinator", "to_actor": "primary"},
             policy_for_run,
         )
@@ -194,6 +200,15 @@ class TriadWorkflow:
             raise RunConflict("duplicate Triad handoff")
 
         target = self._target_after(state, value)
+        projected = deepcopy(state)
+        projected["version"] = expected_version + 1
+        self._apply_result(projected, value)
+        envelope = {"schema_version": "cops.triad-response/v1", "ok": True, "result": projected}
+        if (
+            len(json.dumps(envelope, ensure_ascii=True, allow_nan=False, separators=(",", ":")).encode("ascii"))
+            > MAX_STATE_RESPONSE_BYTES
+        ):
+            raise ValueError("Triad state exceeds the bounded response size")
         self.store.append_transition(
             run_id,
             expected_version,
@@ -212,6 +227,38 @@ class TriadWorkflow:
             return "auditor"
         material = state["round_has_material_objection"] or result["material_objection"]
         return "primary" if material and state["revision"] < state["revision_limit"] else "coordinator"
+
+    @staticmethod
+    def _apply_result(state: dict[str, Any], value: dict[str, Any]) -> None:
+        for objection in value["objections"]:
+            state["objection_log"].append(
+                {
+                    **objection,
+                    "material": value["material_objection"],
+                    "role": value["role"],
+                    "revision": value["revision"],
+                    "handoff_id": value["handoff_id"],
+                }
+            )
+        state["handoff_ids"].append(value["handoff_id"])
+        state["predecessor_handoff_id"] = value["handoff_id"]
+        state["round_has_material_objection"] |= value["material_objection"]
+        if value["authorization_expansion"]:
+            state.update(status="escalated", expected_role=None, escalation_reason="authorization_expansion")
+        elif not state["critical"]:
+            state.update(status="complete", expected_role=None)
+        elif value["role"] == "primary":
+            state["expected_role"] = "skeptic"
+        elif value["role"] == "skeptic":
+            state["expected_role"] = "auditor"
+        elif state["round_has_material_objection"] and state["revision"] >= state["revision_limit"]:
+            state.update(status="escalated", expected_role=None, escalation_reason="revision_limit")
+        elif state["round_has_material_objection"]:
+            state["revision"] += 1
+            state["expected_role"] = "primary"
+            state["round_has_material_objection"] = False
+        else:
+            state.update(status="complete", expected_role=None)
 
     def resume(self, run_id: str) -> dict[str, Any]:
         run = self.store.read_run(run_id)
@@ -259,34 +306,15 @@ class TriadWorkflow:
                 "role": state["expected_role"],
                 "revision": state["revision"],
             }
-            if any(value[name] != bound for name, bound in expected.items()) or value["handoff_id"] != handoff["handoff_id"]:
+            if (
+                any(value[name] != bound for name, bound in expected.items())
+                or value["handoff_id"] != handoff["handoff_id"]
+            ):
                 raise RunIntegrityError("saved Triad result binding mismatch")
             expected_target = self._target_after(state, value)
             if handoff != {"handoff_id": value["handoff_id"], "from_actor": value["role"], "to_actor": expected_target}:
                 raise RunIntegrityError("saved Triad handoff routing mismatch")
-            for objection in value["objections"]:
-                state["objection_log"].append(
-                    {**objection, "material": value["material_objection"], "role": value["role"], "revision": value["revision"], "handoff_id": value["handoff_id"]}
-                )
-            state["handoff_ids"].append(value["handoff_id"])
-            state["predecessor_handoff_id"] = value["handoff_id"]
-            state["round_has_material_objection"] |= value["material_objection"]
-            if value["authorization_expansion"]:
-                state.update(status="escalated", expected_role=None, escalation_reason="authorization_expansion")
-            elif not state["critical"]:
-                state.update(status="complete", expected_role=None)
-            elif value["role"] == "primary":
-                state["expected_role"] = "skeptic"
-            elif value["role"] == "skeptic":
-                state["expected_role"] = "auditor"
-            elif state["round_has_material_objection"] and state["revision"] >= state["revision_limit"]:
-                state.update(status="escalated", expected_role=None, escalation_reason="revision_limit")
-            elif state["round_has_material_objection"]:
-                state["revision"] += 1
-                state["expected_role"] = "primary"
-                state["round_has_material_objection"] = False
-            else:
-                state.update(status="complete", expected_role=None)
+            self._apply_result(state, value)
             if index != history["version"]:
                 raise RunIntegrityError("noncontiguous Triad history")
         return state

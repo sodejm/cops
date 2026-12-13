@@ -42,7 +42,9 @@
         "cops/cli.py",
         "tests/test_triad_operations.py",
         "tests/test_triad_headless.py",
-        "tests/step_defs/test_triad_headless_steps.py"
+        "tests/step_defs/test_triad_headless_steps.py",
+        "scripts/agent/check_offline_pack.py",
+        "tests/test_makefile_fast_checks.py"
       ],
       "verify": {
         "command": ".venv/bin/python -m pytest -ra tests/test_triad_headless.py tests/step_defs/test_triad_headless_steps.py",
@@ -59,7 +61,12 @@
         "docs/THREAT_MODEL.md",
         "docs/security/REVIEW_COVERAGE.md",
         "docs/session-plans/issue-334-triad-interface.json",
-        "tests/test_triad_headless.py"
+        "tests/test_triad_headless.py",
+        "scripts/agent/check_offline_pack.py",
+        "tests/test_makefile_fast_checks.py",
+        "README.md",
+        "docs/MCP.md",
+        "docs/contributing.md"
       ],
       "verify": {
         "command": "make check-headless PYTHON=.venv/bin/python && make check PYTHON=.venv/bin/python && make check-full PYTHON=.venv/bin/python && git diff --check",
@@ -264,6 +271,48 @@
       ],
       "runner": "pytest",
       "test": "tests/test_triad_headless.py::test_installed_wheel_cross_transport_workflow"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "CLI advance and MCP status",
+      "given": "A critical review with repeated individually valid objections near the 1 MiB response bound",
+      "when": "One more advance would exceed the response limit",
+      "then": "The advance is rejected before commit and the previous verified version remains available through status",
+      "paths": [
+        "cops/triad_workflow.py",
+        "cops/triad_operations.py",
+        "tests/test_triad_headless.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_triad_headless.py::test_objection_growth_rejected_before_append"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "make check-headless",
+      "given": "The maintained normal and scoped test selectors",
+      "when": "The check-headless target is dry run",
+      "then": "The subprocess acceptance is selected once while the installed-wheel check remains a separate gate",
+      "paths": [
+        "Makefile",
+        "scripts/agent/check_offline_pack.py",
+        "tests/test_check_offline_pack.py",
+        "tests/test_makefile_fast_checks.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_makefile_fast_checks.py::test_headless_check_selects_subprocess_acceptance_without_rebuilding_wheel"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "Triad runtime snapshot",
+      "given": "A change to the private storage security helper",
+      "when": "A new Triad runtime snapshot is computed",
+      "then": "The snapshot changes and old runs cannot silently reopen under a changed storage boundary",
+      "paths": [
+        "cops/triad_operations.py",
+        "tests/test_triad_operations.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_triad_operations.py::test_runtime_snapshot_includes_storage_security_helper"
     }
   ],
   "pending": [],

@@ -14,10 +14,10 @@ import re
 import secrets
 import sqlite3
 import stat
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from cops.evidence.filesystem import SecureDirectoryError, open_directory_no_symlinks
 
@@ -174,7 +174,7 @@ def _evidence(value: bytes) -> tuple[str, str]:
             items += len(node)
             if items > _MAX_JSON_ITEMS:
                 raise ValueError("evidence JSON has too many items")
-            for child in (node.values() if isinstance(node, dict) else node):
+            for child in node.values() if isinstance(node, dict) else node:
                 bounded(child, depth + 1)
         elif isinstance(node, float) and not math.isfinite(node):
             raise ValueError("evidence JSON contains a non-finite number")
@@ -351,7 +351,10 @@ class RunStore:
                     db.execute("PRAGMA synchronous = FULL")
                     if db.execute("PRAGMA journal_mode").fetchone()[0] != "delete":
                         raise RunIntegrityError("unsupported SQLite journal mode")
-                    if db.execute("PRAGMA trusted_schema").fetchone()[0] != 0 or db.execute("PRAGMA foreign_keys").fetchone()[0] != 1:
+                    if (
+                        db.execute("PRAGMA trusted_schema").fetchone()[0] != 0
+                        or db.execute("PRAGMA foreign_keys").fetchone()[0] != 1
+                    ):
                         raise RunStoreError("SQLite integrity controls unavailable")
                     if db.execute("PRAGMA synchronous").fetchone()[0] != 2:
                         raise RunStoreError("SQLite synchronous mode unavailable")
@@ -520,7 +523,7 @@ class RunStore:
                     os.close(fd)
 
     def _reservation_schema(self, db: sqlite3.Connection) -> None:
-        """Initialize an empty index or verify its checkout and snapshot binding."""
+        """Bind the index to this checkout and each reservation to its snapshot."""
 
         db.execute("BEGIN IMMEDIATE")
         try:
@@ -535,28 +538,56 @@ class RunStore:
                 )""")
                 db.execute("""CREATE TABLE requests (
                     request_id TEXT PRIMARY KEY, run_id TEXT NOT NULL UNIQUE,
-                    plan_sha256 TEXT NOT NULL, policy_sha256 TEXT NOT NULL
+                    plan_sha256 TEXT NOT NULL, policy_sha256 TEXT NOT NULL,
+                    snapshot_sha256 TEXT NOT NULL
                 )""")
-                db.execute("INSERT INTO binding VALUES (1, ?, ?, ?, ?)", (
-                    self.checkout_key, str(self._checkout_identity[0]),
-                    str(self._checkout_identity[1]), self.snapshot_sha256,
-                ))
-                db.execute("PRAGMA user_version = 1")
-            elif version != 1:
+                db.execute(
+                    "INSERT INTO binding VALUES (1, ?, ?, ?, ?)",
+                    (
+                        self.checkout_key,
+                        str(self._checkout_identity[0]),
+                        str(self._checkout_identity[1]),
+                        self.snapshot_sha256,
+                    ),
+                )
+                db.execute("PRAGMA user_version = 2")
+            elif version == 1:
+                # The first index schema bound the entire checkout to one
+                # snapshot. Migrate its reservations without weakening their
+                # original snapshot binding or blocking new runs after upgrade.
+                old_snapshot = db.execute("SELECT snapshot_sha256 FROM binding WHERE singleton = 1").fetchone()
+                if (
+                    old_snapshot is None
+                    or not isinstance(old_snapshot[0], str)
+                    or _DIGEST.fullmatch(old_snapshot[0]) is None
+                ):
+                    raise RunIntegrityError("invalid reservation snapshot binding")
+                db.execute("""CREATE TABLE requests_v2 (
+                    request_id TEXT PRIMARY KEY, run_id TEXT NOT NULL UNIQUE,
+                    plan_sha256 TEXT NOT NULL, policy_sha256 TEXT NOT NULL,
+                    snapshot_sha256 TEXT NOT NULL
+                )""")
+                db.execute(
+                    "INSERT INTO requests_v2 SELECT request_id, run_id, plan_sha256, policy_sha256, ? FROM requests",
+                    (old_snapshot[0],),
+                )
+                db.execute("DROP TABLE requests")
+                db.execute("ALTER TABLE requests_v2 RENAME TO requests")
+                db.execute("PRAGMA user_version = 2")
+            elif version != 2:
                 raise RunIntegrityError("incompatible reservation schema")
             if db.execute("PRAGMA quick_check(1)").fetchone()[0] != "ok":
                 raise RunIntegrityError("reservation integrity check failed")
             rows = db.execute(
                 "SELECT checkout_key, checkout_dev, checkout_ino, snapshot_sha256 FROM binding LIMIT 2"
             ).fetchall()
-            expected = [
-                (
-                    self.checkout_key, str(self._checkout_identity[0]),
-                    str(self._checkout_identity[1]), self.snapshot_sha256,
-                )
-            ]
-            if rows != expected:
-                raise RunIntegrityError("reservation checkout or snapshot binding changed")
+            if (
+                len(rows) != 1
+                or rows[0][:3] != (self.checkout_key, str(self._checkout_identity[0]), str(self._checkout_identity[1]))
+                or not isinstance(rows[0][3], str)
+                or _DIGEST.fullmatch(rows[0][3]) is None
+            ):
+                raise RunIntegrityError("reservation checkout binding changed")
             db.commit()
         except BaseException:
             db.rollback()
@@ -590,19 +621,36 @@ class RunStore:
                 db.execute("BEGIN IMMEDIATE")
                 try:
                     row = db.execute(
-                        "SELECT run_id, plan_sha256, policy_sha256 FROM requests WHERE request_id = ?", (request,)
+                        "SELECT run_id, plan_sha256, policy_sha256, snapshot_sha256 FROM requests WHERE request_id = ?",
+                        (request,),
                     ).fetchone()
                     if row is None:
                         run_id = secrets.token_hex(16)
-                        db.execute("INSERT INTO requests VALUES (?, ?, ?, ?)", (request, run_id, plan, policy_digest))
+                        db.execute(
+                            "INSERT INTO requests VALUES (?, ?, ?, ?, ?)",
+                            (
+                                request,
+                                run_id,
+                                plan,
+                                policy_digest,
+                                self.snapshot_sha256,
+                            ),
+                        )
                     else:
-                        run_id, saved_plan, saved_policy = row
+                        run_id, saved_plan, saved_policy, saved_snapshot = row
                         if (
-                            not isinstance(run_id, str) or _RUN_ID.fullmatch(run_id) is None
-                            or not isinstance(saved_plan, str) or _DIGEST.fullmatch(saved_plan) is None
-                            or not isinstance(saved_policy, str) or _DIGEST.fullmatch(saved_policy) is None
+                            not isinstance(run_id, str)
+                            or _RUN_ID.fullmatch(run_id) is None
+                            or not isinstance(saved_plan, str)
+                            or _DIGEST.fullmatch(saved_plan) is None
+                            or not isinstance(saved_policy, str)
+                            or _DIGEST.fullmatch(saved_policy) is None
+                            or not isinstance(saved_snapshot, str)
+                            or _DIGEST.fullmatch(saved_snapshot) is None
                         ):
                             raise RunIntegrityError("invalid saved reservation")
+                        if saved_snapshot != self.snapshot_sha256:
+                            raise RunIntegrityError("reservation runtime snapshot changed")
                         if saved_plan != plan or saved_policy != policy_digest:
                             raise RunConflict("request_id already binds another policy")
                     db.commit()  # The reservation must outlive any interrupted run creation.
@@ -613,9 +661,10 @@ class RunStore:
                 db.execute("BEGIN IMMEDIATE")  # Serialize recovery and creation for this checkout.
                 try:
                     row = db.execute(
-                        "SELECT run_id, plan_sha256, policy_sha256 FROM requests WHERE request_id = ?", (request,)
+                        "SELECT run_id, plan_sha256, policy_sha256, snapshot_sha256 FROM requests WHERE request_id = ?",
+                        (request,),
                     ).fetchone()
-                    if row != (run_id, plan, policy_digest):
+                    if row != (run_id, plan, policy_digest, self.snapshot_sha256):
                         raise RunIntegrityError("reservation changed during initialization")
                     evidence = evidence_for_run(run_id)
                     evidence_digest, _source = _evidence(evidence)
@@ -626,14 +675,20 @@ class RunStore:
                             if run_db.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone() is not None:
                                 raise RunIntegrityError("incomplete run schema")
                             self._initialize(
-                                run_db, run_id, self.checkout_key, self._checkout_identity,
-                                self.snapshot_sha256, plan, (clean_handoff, evidence_digest, evidence),
+                                run_db,
+                                run_id,
+                                self.checkout_key,
+                                self._checkout_identity,
+                                self.snapshot_sha256,
+                                plan,
+                                (clean_handoff, evidence_digest, evidence),
                             )
                         elif saved_version != 1:
                             raise RunIntegrityError("incompatible database version")
                     run = self.read_run(run_id)
                     if (
-                        run["version"] < 1 or run["plan_sha256"] != plan
+                        run["version"] < 1
+                        or run["plan_sha256"] != plan
                         or run["handoffs"][0] != clean_handoff
                         or run["history"][0]["evidence_sha256"] != evidence_digest
                     ):
@@ -661,21 +716,31 @@ class RunStore:
             raise RunIntegrityError("database integrity check failed")
         if db.execute("PRAGMA foreign_key_check").fetchone() is not None:
             raise RunIntegrityError("database foreign key check failed")
-        rows = db.execute("SELECT run_id, checkout_key, checkout_dev, checkout_ino, snapshot_sha256, plan_sha256, version FROM binding LIMIT 2").fetchall()
+        rows = db.execute(
+            "SELECT run_id, checkout_key, checkout_dev, checkout_ino, snapshot_sha256, plan_sha256, version FROM binding LIMIT 2"
+        ).fetchall()
         if len(rows) != 1:
             raise RunIntegrityError("invalid run binding")
         saved_id, key, dev, ino, snapshot, plan, version = rows[0]
         if (
-            saved_id != run_id or key != self.checkout_key
-            or dev != str(self._checkout_identity[0]) or ino != str(self._checkout_identity[1])
-            or snapshot != self.snapshot_sha256 or not isinstance(plan, str)
-            or _DIGEST.fullmatch(plan) is None or type(version) is not int
+            saved_id != run_id
+            or key != self.checkout_key
+            or dev != str(self._checkout_identity[0])
+            or ino != str(self._checkout_identity[1])
+            or snapshot != self.snapshot_sha256
+            or not isinstance(plan, str)
+            or _DIGEST.fullmatch(plan) is None
+            or type(version) is not int
             or not 0 <= version <= _MAX_TRANSITIONS
         ):
             raise RunIntegrityError("run binding drift or corruption")
-        handoff_rows = db.execute("SELECT handoff_id, from_actor, to_actor, sequence FROM handoffs ORDER BY sequence LIMIT 1025").fetchall()
+        handoff_rows = db.execute(
+            "SELECT handoff_id, from_actor, to_actor, sequence FROM handoffs ORDER BY sequence LIMIT 1025"
+        ).fetchall()
         evidence_rows = db.execute("SELECT sha256, json_bytes FROM evidence LIMIT 1025").fetchall()
-        history_rows = db.execute("SELECT version, handoff_id, evidence_sha256, status FROM history ORDER BY version LIMIT 1025").fetchall()
+        history_rows = db.execute(
+            "SELECT version, handoff_id, evidence_sha256, status FROM history ORDER BY version LIMIT 1025"
+        ).fetchall()
         if len(history_rows) != version or len(handoff_rows) != version or len(evidence_rows) > version:
             raise RunIntegrityError("inconsistent run row counts")
         handoffs = []
@@ -703,11 +768,15 @@ class RunStore:
         seen = set()
         for index, (saved_version, handoff_id, digest, status) in enumerate(history_rows, 1):
             if (
-                saved_version != index or handoff_id != handoffs[index - 1]["handoff_id"]
-                or digest not in evidence_by_hash or status != "recorded"
+                saved_version != index
+                or handoff_id != handoffs[index - 1]["handoff_id"]
+                or digest not in evidence_by_hash
+                or status != "recorded"
             ):
                 raise RunIntegrityError("invalid saved history")
-            history.append({"version": index, "handoff_id": handoff_id, "evidence_sha256": digest, "status": "recorded"})
+            history.append(
+                {"version": index, "handoff_id": handoff_id, "evidence_sha256": digest, "status": "recorded"}
+            )
             if digest not in seen:
                 evidence.append({"sha256": digest, "json": evidence_by_hash[digest]})
                 seen.add(digest)
@@ -736,7 +805,9 @@ class RunStore:
         except sqlite3.Error as error:
             raise RunIntegrityError("saved run could not be read") from error
 
-    def append_transition(self, run_id: str, expected_version: int, handoff: dict[str, str], evidence: bytes) -> dict[str, Any]:
+    def append_transition(
+        self, run_id: str, expected_version: int, handoff: dict[str, str], evidence: bytes
+    ) -> dict[str, Any]:
         _run_id(run_id)
         if type(expected_version) is not int or not 0 <= expected_version < _MAX_TRANSITIONS:
             raise ValueError("expected_version is outside the supported range")
@@ -758,13 +829,21 @@ class RunStore:
                     next_version = expected_version + 1
                     db.execute(
                         "INSERT INTO handoffs(handoff_id, from_actor, to_actor, sequence) VALUES (?, ?, ?, ?)",
-                        (clean_handoff["handoff_id"], clean_handoff["from_actor"], clean_handoff["to_actor"], next_version),
+                        (
+                            clean_handoff["handoff_id"],
+                            clean_handoff["from_actor"],
+                            clean_handoff["to_actor"],
+                            next_version,
+                        ),
                     )
                     db.execute(
                         "INSERT INTO history(version, handoff_id, evidence_sha256, status) VALUES (?, ?, ?, 'recorded')",
                         (next_version, clean_handoff["handoff_id"], digest),
                     )
-                    changed = db.execute("UPDATE binding SET version = ? WHERE singleton = 1 AND version = ?", (next_version, expected_version))
+                    changed = db.execute(
+                        "UPDATE binding SET version = ? WHERE singleton = 1 AND version = ?",
+                        (next_version, expected_version),
+                    )
                     if changed.rowcount != 1:
                         raise RunConflict("version conflict")
                     db.commit()
