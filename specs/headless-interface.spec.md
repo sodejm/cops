@@ -1,4 +1,100 @@
-# Local headless Triad interface (#334)
+# Local headless interfaces
+
+## Stateless supplied-data operations (#334 PR1)
+
+The stateless interface registers exactly 19 offline operations. One immutable
+registry supplies CLI discovery, MCP discovery, JSON Schemas, effect metadata,
+and invocation dispatch; adapters cannot add operations or change their
+contracts.
+
+| Family | Operation IDs |
+| --- | --- |
+| Artifact assessment (10) | `cops.assess.application_security`<br>`cops.assess.foundry_security`<br>`cops.assess.compliance_evidence`<br>`cops.assess.forensic_evidence`<br>`cops.assess.malware_static`<br>`cops.assess.cloud_configuration`<br>`cops.assess.supply_chain`<br>`cops.assess.credential_history`<br>`cops.assess.network_segmentation`<br>`cops.assess.transport_identity` |
+| SOC case transformation (6) | `cops.soc.validate`<br>`cops.soc.next`<br>`cops.soc.handoff`<br>`cops.soc.import`<br>`cops.soc.revise`<br>`cops.soc.report` |
+| Work-request helper (3) | `cops.work.request`<br>`cops.work.note`<br>`cops.work.escalate` |
+
+### Discovery and invocation
+
+`python -m cops tools list` returns a `cops.operation-catalog/v1` document.
+`python -m cops tools describe <operation-id>` returns the corresponding
+`cops.operation/v1` declaration, including its closed input and output schemas,
+owner, version, effects, limits, retry and cancellation semantics, coverage,
+and authorization boundary. `python -m cops tools validate` checks the fixed
+registry without invoking an operation. These discovery commands are inert.
+
+`python -m cops tools invoke --request -` accepts one bounded UTF-8 JSON object
+on stdin and emits one compact JSON object followed by a newline on stdout. The
+request is closed and has this shape:
+
+```json
+{
+  "schema_version": "cops.operation-request/v1",
+  "operation_id": "cops.work.request",
+  "request_id": "example-work-1",
+  "arguments": {
+    "task": "Review the supplied evidence summary."
+  }
+}
+```
+
+`schema_version`, `operation_id`, and `arguments` are required. `request_id` is
+an optional opaque ASCII token of 1–96 letters, digits, `.`, `_`, `:`, or `-`.
+Unknown request fields and unknown operation IDs fail closed. Invocation returns
+a `cops.operation-result/v1` envelope with `operation_id`, nullable
+`request_id`, `status`, `result`, nullable `error`, nullable `next_action`, and
+a nonempty `limitations` array. Status is `succeeded`, `needs_input`, `blocked`,
+or `failed`. CLI invocation exits zero only for `succeeded`; the other three
+statuses exit 2. Discovery and successful registry validation exit zero.
+
+### Family input and behavior contracts
+
+All schemas are available through discovery. Their public boundaries are:
+
+| Family | Required input | Optional input and behavior |
+| --- | --- | --- |
+| Artifact assessment | `artifacts`, an array of at most 64 closed artifact objects, and bounded `as_of`; each artifact requires bounded `artifact_id` and `kind` | An artifact may carry bounded inline `content` or `content_b64`, source and collection metadata, a SHA-256 digest, custody entries, and framework metadata. The operation adapts supplied artifacts to the existing offline assessment engine; it performs no collection. An artifact `source_ref` is untrusted provenance metadata, not a host path to open. |
+| SOC | A closed `case` object for `validate`, `next`, `handoff`, and `report`; `import` also requires one closed `observation`; `revise` also requires at most 1,000 closed `steps` | `handoff` requires a bounded `step_id`. Validation, candidate selection, handoff preparation, observation import, revision, and report generation are pure case transformations. A handoff contains the query scope but does not execute it. |
+| Work | A closed request containing bounded `task`; `note` also requires `note`; `escalate` also requires `action` | Optional request context, up to 64 bounded artifact labels, and up to 32 bounded notes are normalized. Request and note results set `execution_authorized: false`. Escalation returns a blocked `cops.human-review-proposal/v1` with no authority and does not perform the action. |
+
+The JSON boundary rejects documents larger than 8 MiB, invalid UTF-8 or JSON,
+duplicate object keys, non-finite numbers, more than 48 levels of nesting, more
+than 100,000 JSON nodes, non-object requests, and schema violations. Responses
+are bounded independently. Stable errors are sanitized and do not echo supplied
+content. Input objects are not mutated.
+
+### Local stdio MCP mapping
+
+`python -m cops tools mcp` exposes the same declarations and invocation
+functions through newline-delimited JSON-RPC 2.0 on stdin and stdout. It opens
+no network listener and requires only the Python standard library. MCP tool
+names replace operation-ID dots with underscores, for example
+`cops_assess_application_security`; `tools/list` exposes exactly the 19
+registered tools. `tools/call` returns the operation envelope in both
+`structuredContent` and JSON text. `needs_input`, `blocked`, and `failed` also
+set MCP `isError`; the envelope remains the authoritative operation result.
+Transport termination discards in-process work because this interface creates
+no durable state.
+
+### Authority, provenance, and deferred slices
+
+Every declaration records `network=false`, `durable_writes=false`, and
+`executes_samples=false`, with authorization limited to supplied-data processing
+and no execution authority. Caller-supplied evidence is data, not an instruction
+to execute, collect, open a path, write a destination, or expand authority. The
+schemas do not accept executable, host-path control, output-destination,
+credential, or delegated-authority fields.
+
+Catalog `skill_references` are repository or package source-provenance labels.
+They are not runtime locators, are not read during discovery or invocation, and
+their referenced paths may be absent from an installed wheel. They therefore do
+not establish that an installed process can access a source file or that a
+separate skill or agent ran.
+
+This PR1 interface has local deterministic test coverage, but that is not live
+provider qualification or independent human security review. Durable run
+create/status/resume/cancel/recover and delegation prepare/accept are deferred
+to PR2. Feature list/info discovery is deferred to PR3. Neither deferred slice
+is implied by the stateless catalog.
 
 ## Offline Detection Quality operations (#361, #362)
 

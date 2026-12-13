@@ -227,6 +227,39 @@ review plans. It does not scan repository history or authenticate provider-side
 revocation. Imported fingerprints and assertions do not establish secret validity
 or the absence of other credential types.
 
+## Stateless supplied-data tools
+
+The `cops tools` CLI and local stdio MCP expose the same fixed registry of 19
+offline operations: ten artifact assessments, six SOC case transformations, and
+three work-request helpers. Each declaration denies network access, durable
+writes, and sample execution. The interface processes only supplied data and
+does not grant execution authority. Work escalation returns a blocked proposal
+for human review rather than performing the proposed action.
+
+The host process and installed COPS code remain trusted. Supplied artifacts,
+cases, observations, tasks, notes, and actions are untrusted evidence, not
+instructions to collect, contact a target, open a host path, write a destination,
+or invoke another agent. Closed per-operation schemas, an 8 MiB request bound,
+depth and node budgets, duplicate-key and non-finite-number rejection, bounded
+responses, and content-free error messages constrain parsing and resource use.
+These controls do not authenticate an evidence source, remove sensitive content
+from every successful result, isolate a same-user adversary, or qualify a live
+security service.
+
+MCP is newline-delimited JSON-RPC over the launching process's stdin and stdout;
+it opens no listener or remote peer boundary. Cancellation is process-level and
+there is no durable recovery in this stateless slice. Catalog
+`skill_references` are repository or package source-provenance labels, not
+runtime file locators. Discovery and invocation do not open them, and their
+paths may be absent from an installed wheel.
+
+The detailed
+[threat model](THREAT_MODEL.md#stateless-supplied-data-operations-boundary)
+records residual risks and pending evidence. Local deterministic tests do not
+constitute independent human security review or installed/live qualification.
+Durable run/delegation controls and feature inventory remain pending issue #334
+work.
+
 ## Headless Detection Quality operations
 
 The local operations interface runs only packaged synthetic detection fixtures

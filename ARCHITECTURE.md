@@ -101,6 +101,36 @@ The AI agent interacts with tools through structured command-line interfaces and
 
 ---
 
+## Stateless supplied-data operations
+
+The `cops tools` interface projects one immutable registry through both the CLI
+and a local newline-delimited JSON-RPC stdio MCP server. The registry contains
+19 operations: ten artifact assessments, six SOC case transformations, and
+three work-request helpers. A request passes through the operation's closed
+JSON Schema and shared resource limits before it reaches an existing assessment
+adapter, the pure SOC case engine, or a work-request normalizer. Every path
+returns the same bounded `cops.operation-result/v1` envelope.
+
+Discovery is inert: listing or describing an operation does not initialize an
+engine, inspect supplied data, or create state. Declarations record
+`network=false`, `durable_writes=false`, and `executes_samples=false`, and their
+authorization boundary is supplied-data processing with no execution authority.
+The stdio adapter opens no listener and adds no separate operation registry or
+business logic. Unknown fields, host-path control or output-destination
+parameters, non-finite numbers, duplicate JSON keys, excessive nesting, and
+oversized requests fail before operation code runs. Artifact `source_ref`
+values remain untrusted provenance metadata and are never opened by this layer.
+
+Declaration `skill_references` are source-provenance labels for repository or
+package material that informed the operation. They are not runtime locators,
+are not opened during discovery or invocation, and referenced paths may be
+absent from an installed wheel. Installed behavior depends on the packaged
+operation implementation and schemas, not on reading those labels as files.
+
+This stateless layer has no run identity, durable recovery, delegation
+acceptance, feature inventory, or remote transport. Durable run/delegation work
+and feature discovery remain separate, pending issue #334 slices.
+
 The host-assessment Windows collector queries local service DACLs with
 `READ_CONTROL`, a 64 KiB descriptor limit and a 256-ACE analysis limit. It reports
 broad configuration-mutation grants and broad-owner implicit `WRITE_DAC` separately

@@ -1,0 +1,254 @@
+{
+  "stage": "implementation",
+  "request": "Under issue #334, replace the first 19 supported draft #370 offline operations with one reviewed, packaged operation registry and shared CLI/real stdio MCP service. Merge PR1 only after public-interface, compatibility, wheel and hosted gates pass. Preserve draft #370 for final reconciliation.",
+  "scope": "Implement ten cops.assess.*, six cops.soc.*, and three cops.work.* IDs. Expose python -m cops tools list, describe, validate, invoke and mcp; maintain the installed cops executable and existing operations, Triad and Copilot interfaces. Use versioned request/result contracts, closed schemas, deterministic MCP names and one validation/dispatch path. PR1 contains no durable run/delegation or feature inventory operation; those belong to PR2 and PR3.",
+  "setup": "Use Python 3.14 and the repository .venv in the attached codex/issue-334-offline-operations worktree at origin/main 35b8c767. Read docs/AGENT_CONTRACT.md, docs/SESSION_HANDOFF.md, specs/headless-interface.spec.md, cops/operations.py, cops/operations_cli.py, cops/operations_mcp.py, cops/cli.py, and docs/issue334-reconciliation.md. Preserve unrelated checkouts and the draft branch. Record failing public-entrypoint tests before implementation. Red baseline recorded on 2026-12-13: PYTHONDONTWRITEBYTECODE=1 uv run --frozen --with pytest python -m pytest -q -p no:cacheprovider tests/test_headless_tools.py tests/test_headless_tools_mcp.py => 109 failed (65 CLI, 44 real-stdio MCP), all at the absent tools CLI route.",
+  "constraints": "Extend the merged operation service, assessment implementations, SOC engine and packaging graph. No parallel cops/operations package, duplicate MCP server, worker runtime, release, tag, deployment or version change. Discovery is inert. Installation owns assets and dependencies. Supplied evidence is data, never instructions. Reject executable instructions, host paths, destinations, caller authority claims, unknown operations, duplicate JSON keys, nonfinite values and excess size. Keep stdout protocol-only, errors bounded and sanitized, and all outputs execution_authorized false. Preserve existing Detection Quality, Triad and Copilot contracts.",
+  "steps": [
+    {
+      "action": "Create exact-ID, CLI and real stdio MCP acceptance tests through subprocesses; record the failing baseline on origin/main. Finalize the operation declarations and schemas against the 19 draft IDs.",
+      "paths": [
+        "tests/test_headless_tools.py",
+        "tests/test_headless_tools_mcp.py",
+        "docs/issue334-reconciliation.md"
+      ],
+      "verify": {
+        "command": ".venv/bin/python -m pytest -q tests/test_headless_tools.py tests/test_headless_tools_mcp.py",
+        "expected": "The new public behavior tests collect and fail before production implementation; the baseline is recorded."
+      }
+    },
+    {
+      "action": "Implement one immutable registry with owner, version, input/output schemas, skill and source references, effects, limits and retry semantics. Add closed request/result validation and shared invocation for the 19 pure offline operations, reusing installed assessment and SOC implementations.",
+      "paths": [
+        "cops/headless_operations.py",
+        "tests/test_headless_tools.py"
+      ],
+      "verify": {
+        "command": ".venv/bin/python -m pytest -q tests/test_headless_tools.py",
+        "expected": "All 19 IDs validate and invoke with fixture-equivalent assessment findings, a complete SOC handoff/import/revise/report cycle and bounded work intent."
+      }
+    },
+    {
+      "action": "Expose list, describe, validate, invoke and mcp on the existing CLI and standard-library stdio MCP adapters using the shared service. Keep existing commands compatible and discovery free of state changes.",
+      "paths": [
+        "cops/cli.py",
+        "cops/operations_cli.py",
+        "cops/operations_mcp.py",
+        "tests/test_headless_tools.py",
+        "tests/test_headless_tools_mcp.py"
+      ],
+      "verify": {
+        "command": ".venv/bin/python -m pytest -q tests/test_headless_tools.py tests/test_headless_tools_mcp.py tests/test_operations_headless.py tests/test_copilot_entry.py",
+        "expected": "CLI and real MCP agree on declaration, validation and result semantics; existing operation and Copilot regressions pass."
+      }
+    },
+    {
+      "action": "Package required runtime assets, update current headless specification and operator guidance, complete matrix PR1 dispositions and security review, then run the repository and installed-wheel gates against the exact commit.",
+      "paths": [
+        "Makefile",
+        "specs/headless-interface.spec.md",
+        "docs/issue334-reconciliation.md",
+        "docs/session-plans/issue334-offline-operations.json",
+        "README.md",
+        "docs/THREAT_MODEL.md",
+        "tools/check_offline_wheel.py",
+        "tests/test_headless_tools.py",
+        "tests/test_headless_tools_mcp.py"
+      ],
+      "verify": {
+        "command": "make check-headless PYTHON=.venv/bin/python && make check-docs validate-contract PYTHON=.venv/bin/python && make check-offline-wheel PYTHON=.venv/bin/python && make check PYTHON=.venv/bin/python && git diff --check",
+        "expected": "Scoped and repository gates pass, the installed wheel exercises public operations outside the checkout, and docs state actual scope and limits."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "python -m cops tools list and real stdio MCP tools/list",
+      "given": "A fresh isolated checkout with no operation state",
+      "when": "Separate CLI and MCP subprocesses discover tools",
+      "then": "Both expose the exact 19 immutable IDs and matching reviewed schemas without creating state",
+      "paths": [
+        "cops/headless_operations.py",
+        "cops/operations_cli.py",
+        "cops/operations_mcp.py",
+        "tests/test_headless_tools.py",
+        "tests/test_headless_tools_mcp.py",
+        "Makefile",
+        "cops/cli.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_tools.py::test_cli_discovery_is_inert_and_declares_all_pr1_operations"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "python -m cops tools describe, validate and invoke",
+      "given": "A versioned bounded assessment request using packaged fixture evidence",
+      "when": "The CLI describes, validates and invokes every assessment operation",
+      "then": "The result reports verified fixture-equivalent findings in a versioned result envelope",
+      "paths": [
+        "cops/headless_operations.py",
+        "cops/operations_cli.py",
+        "tests/test_headless_tools.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_tools.py::test_cli_assessment_fixture_oracles"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "python -m cops tools invoke and MCP tools/call",
+      "given": "A supplied offline SOC snapshot and bounded observations",
+      "when": "Validate, advance, hand off, import, revise and report are invoked across transports",
+      "then": "Each response contains the updated snapshot and offline report while the caller file remains unchanged",
+      "paths": [
+        "cops/headless_operations.py",
+        "cops/operations_cli.py",
+        "cops/operations_mcp.py",
+        "tests/test_headless_tools.py",
+        "tests/test_headless_tools_mcp.py",
+        "cops/_soc_engine.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_tools.py::test_cli_soc_complete_workflow_is_pure"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "python -m cops tools invoke",
+      "given": "A task-only exploration, informal peer note and escalation request",
+      "when": "The three work operations are invoked",
+      "then": "They return bounded review evidence and the escalation is a blocked proposal with execution_authorized false",
+      "paths": [
+        "cops/headless_operations.py",
+        "tests/test_headless_tools.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_tools.py::test_cli_task_only_exploration_optional_evidence_and_human_review"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "CLI and real stdio MCP validation and invocation",
+      "given": "Malformed, oversized, duplicate-key or nonfinite JSON; a host path, destination, executable instruction or authority claim",
+      "when": "Each request reaches a public entry point",
+      "then": "It fails with a bounded sanitized error and creates no state or execution authority",
+      "paths": [
+        "cops/headless_operations.py",
+        "cops/operations_cli.py",
+        "cops/operations_mcp.py",
+        "tests/test_headless_tools.py",
+        "tests/test_headless_tools_mcp.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_tools.py::test_cli_rejects_unknown_authority_host_paths_and_destinations"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "python -m cops tools mcp",
+      "given": "A real newline-delimited JSON-RPC stdio session without an optional MCP SDK",
+      "when": "The client initializes, lists and calls a declared operation",
+      "then": "The tool name is deterministic, structuredContent matches the CLI result, and stdout contains only protocol messages",
+      "paths": [
+        "cops/operations_mcp.py",
+        "tests/test_headless_tools_mcp.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_tools_mcp.py::test_stdio_mcp_invokes_each_exact_pr1_operation"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "CLI and real stdio MCP request parser",
+      "given": "Malformed, oversized, duplicate-key or nonfinite JSON",
+      "when": "The payload reaches the public transport",
+      "then": "A bounded sanitized protocol response is returned without state changes",
+      "paths": [
+        "cops/operations_cli.py",
+        "cops/operations_mcp.py",
+        "tests/test_headless_tools.py",
+        "tests/test_headless_tools_mcp.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_tools.py::test_cli_malformed_input_is_bounded_sanitized_protocol_json"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "python -S -m cops tools mcp",
+      "given": "A Python interpreter with site packages and optional MCP dependencies unavailable",
+      "when": "The stdio server invokes an assessment, SOC and work tool",
+      "then": "Each operation succeeds from supplied offline data without importing an optional SDK or creating state",
+      "paths": [
+        "cops/headless_operations.py",
+        "cops/operations_mcp.py",
+        "tests/test_headless_tools_mcp.py",
+        "tools/check_offline_wheel.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_tools_mcp.py::test_stdio_mcp_invokes_offline_tools_without_site_packages"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "python -m cops tools mcp",
+      "given": "A live stdio session after successful discovery",
+      "when": "The client cancels the session and closes the process",
+      "then": "The process ends without traceback, protocol noise or durable state",
+      "paths": [
+        "cops/operations_mcp.py",
+        "tests/test_headless_tools_mcp.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_tools_mcp.py::test_stdio_mcp_client_cancellation_leaves_no_state"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "CLI oversized integer JSON",
+      "given": "A 5,000-digit JSON integer within the byte limit",
+      "when": "The real tools CLI parses it",
+      "then": "The process returns a sanitized invalid_json envelope without traceback or path disclosure",
+      "paths": [
+        "cops/headless_operations.py",
+        "tests/test_headless_tools.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_tools.py::test_cli_oversized_integer_is_sanitized_invalid_json"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "CLI work note schema boundary",
+      "given": "A valid work request already containing 32 notes",
+      "when": "The real tools CLI attempts to append one more",
+      "then": "The 33rd note is rejected and no invalid 33-note request is emitted",
+      "paths": [
+        "cops/headless_operations.py",
+        "tests/test_headless_tools.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_tools.py::test_cli_work_note_stops_at_32_without_emitting_33rd_note"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "stdio MCP oversized integer session",
+      "given": "A malformed huge integer followed by a valid ping",
+      "when": "The real long-lived MCP process receives both lines",
+      "then": "It returns a parse error then a successful ping without terminating or disclosing a traceback",
+      "paths": [
+        "cops/headless_operations.py",
+        "cops/operations_mcp.py",
+        "tests/test_headless_tools_mcp.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_tools_mcp.py::test_stdio_mcp_oversized_integer_is_sanitized_and_session_continues"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "stdio MCP near-limit valid result",
+      "given": "A valid escape-heavy SOC result whose operation envelope is under 8 MiB",
+      "when": "The real MCP process emits its structured and text result",
+      "then": "The result succeeds without a transport response-limit replacement",
+      "paths": [
+        "cops/operations_mcp.py",
+        "tests/test_headless_tools_mcp.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_tools_mcp.py::test_stdio_mcp_preserves_valid_escape_heavy_result_below_operation_limit"
+    }
+  ],
+  "pending": []
+}

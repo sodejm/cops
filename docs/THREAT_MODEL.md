@@ -32,6 +32,44 @@ bundled-case inventory assertion was added at
 
 COPS distributes security operations plugins and skills, local validation/marketplace tooling and execution/approval support. Capabilities vary by component: the Sentinel hunt workbench is offline and credential-free; other integrations can reach live APIs. No global offline or harmless-execution assumption applies.
 
+## Stateless supplied-data operations boundary
+
+The `tools` JSON CLI and local stdio MCP accept untrusted, caller-supplied data
+for exactly 19 registered operations: ten artifact assessments, six SOC case
+transformations, and three work-request helpers. One immutable registry supplies
+both adapters with operation IDs, schemas, effects, limits, and dispatch. Listing,
+describing, or validating that registry is inert. Every declaration denies
+network access, durable writes, and sample execution and limits authorization to
+supplied-data processing. A successful result is not execution approval or proof
+that a live service was contacted.
+
+Closed request and per-operation schemas, an 8 MiB input bound, independent
+output bounds, duplicate-key and non-finite-number rejection, maximum depth and
+node counts, and sanitized errors constrain malformed input and denial of
+service. These controls do not authenticate artifact custody, observations,
+case history, tasks, or other source claims. Successful results can still carry
+sensitive or adversarial values derived from supplied content; callers must
+protect console and MCP output and must not interpret evidence text as
+instructions.
+
+The MCP server is newline-delimited JSON-RPC on the launching process's stdin
+and stdout and opens no listener. It is a protocol boundary, not an OS sandbox:
+the installed COPS code, launching host, operating-system identity, and same-user
+processes remain trusted. Termination abandons in-process work because PR1 has no
+durable state or recovery. Catalog `skill_references` identify repository or
+package sources that informed an operation. They are provenance labels, not
+runtime locators; discovery and invocation do not open them, and referenced
+paths may be absent from an installed wheel.
+
+The input contracts provide no control field for a command, output destination,
+credential, or delegated authority. A SOC handoff prepares bounded query scope
+without executing it. Work-request results explicitly deny execution authority,
+and escalation returns a blocked human-review proposal instead of performing an
+action. Local deterministic coverage is not installed-wheel or live-provider
+qualification and does not constitute independent human security review.
+Durable run/delegation controls (PR2) and feature inventory (PR3) remain outside
+this boundary.
+
 ## Local headless Triad review boundary
 
 The `triad` JSON CLI and local stdio MCP accept untrusted requests from a
@@ -147,6 +185,7 @@ private payloads and real identifiers must never be copied into this document.
 
 | Flow | Boundary and effective authority |
 | --- | --- |
+| Caller-supplied JSON → stateless operation registry → CLI or stdio MCP result | Closed schemas and resource budgets constrain parsing, and one fixed registry prevents adapter drift. Assessment, SOC, and work helpers transform only supplied data; they do not collect, persist, execute, contact a service, or grant authority. Skill references describe source provenance and are not runtime file dependencies. The local host, installed code, same-user processes, source authenticity, sensitive output handling, and live qualification remain outside the guarantee. |
 | Plugin source → validators/generator → marketplace → installed agent | Content and metadata become agent instructions and advertised capabilities. |
 | Operator decision → approval store → tool execution | Approval must be bound to action, effective resource and current revision, atomically consumed. |
 | Cloud integration → remote API / telemetry → agent | Credentials go only to intended recipients; telemetry remains untrusted even from authenticated services. |
@@ -413,6 +452,15 @@ and high-impact review.
 
 ## Implementation evidence inventory
 
+- `cops/headless_operations.py`, `cops/_soc_engine.py`, the CLI and stdio MCP
+  adapters, `tests/test_headless_tools.py`, `tests/test_headless_tools_mcp.py`,
+  and `specs/headless-interface.spec.md`: one fixed 19-operation registry,
+  closed schemas, bounded JSON parsing and results, shared CLI/MCP dispatch,
+  inert discovery, pure supplied-data transformations, and negative authority,
+  path-control, destination, and malformed-input cases. This evidence is local
+  and revision-specific. It does not establish runtime readability of catalog
+  skill-reference paths, source authenticity, installed-wheel or live-provider
+  qualification, same-user isolation, or independent human security review.
 - `cops/orchestration_store.py`, the orchestration-run and MCP-response schemas, `specs/orchestration-run-store.spec.md`, and focused unit/BDD tests: private POSIX checkout binding, atomic transition history, exact-byte evidence integrity, closed public payloads and synthetic recovery/concurrency cases. This establishes local consistency only; independent human review and separate execution authorization remain pending.
 - `cops/triad_workflow.py`, `specs/triad-workflow.spec.md`, and focused unit/BDD and installed-wheel checks: closed run/plan/predecessor/role/revision bindings, ordered critical review, bounded revision replay, append-only objection history, and fail-closed authorization-expansion escalation. Role labels are assigned by a trusted caller but are not authenticated principals; persisted completion is not execution approval, and independent human security review remains pending.
 
@@ -889,6 +937,37 @@ statement. Any `Condition` field leaves that statement unresolved; syntactically
 public principals and wildcard actions alone cannot override this gap. Separate
 unconditional statements remain assessable. Full condition and policy precedence
 evaluation requires a separately validated adapter and request context.
+
+### T39: Stateless tool authority, provenance, or supplied-evidence overclaim
+
+- Attack path / prerequisite: A caller supplies misleading evidence or task
+  text and treats the transformed result as an authenticated observation,
+  executed action, live assessment, or authority grant. A consumer treats a
+  catalog skill-reference label as a runtime path and reads an unintended file,
+  or malformed and deeply nested JSON exhausts local resources.
+- Inherent impact: High; likelihood: Medium; priority: P1 before release or
+  real-data use.
+- Existing evidence / limitation: A fixed registry exposes only 19 operations
+  through shared CLI/MCP dispatch. Closed schemas, byte, depth, node, item, and
+  output limits, duplicate-key and non-finite-number rejection, and sanitized
+  errors constrain inputs. Declarations deny network, durable writes, sample
+  execution, and execution authority. SOC handoff does not run its query; work
+  escalation returns a blocked proposal. Skill references are returned only as
+  provenance labels and are not resolved or opened. These controls do not
+  authenticate evidence, isolate the same user, or prevent a caller from
+  misusing a valid result outside COPS.
+- Proposed mitigation and validation: Retain exact CLI/MCP catalog and result
+  parity tests, negative schema and resource-bound cases, input-immutability
+  checks, process-termination/no-state checks, and installed-wheel exercises.
+  Review the exact integrated revision independently before release. Qualify
+  live providers and transports separately, and keep documentation explicit
+  when source-provenance paths are not present in an installed artifact.
+- Residual risk / status: The host, installed code, local operating-system
+  identity, and output handling remain trusted. Supplied data can be sensitive,
+  adversarial, stale, or false. PR1 has no durable recovery or remote isolation,
+  and it establishes neither live service behavior nor independent authorship.
+  PR2 run/delegation and PR3 feature discovery remain absent. Independent human
+  security review is pending.
 
 ## STRIDE and privacy coverage
 

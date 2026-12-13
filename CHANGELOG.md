@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Add one immutable catalog of 19 stateless supplied-data operations behind the
+  `cops tools` CLI and local stdio MCP: ten artifact assessments, six SOC case
+  transformations, and three work-request helpers. Closed schemas and bounded
+  result envelopes keep discovery inert and declare no network access, durable
+  writes, sample execution, or execution authority. Catalog skill references
+  record source provenance rather than installed runtime paths. Durable
+  run/delegation controls and feature inventory remain pending issue #334 work.
 - Retire the lab engine, worker entry points and live provider dispatch. The
   offline Phase 1 pack continues to process local evidence. The
   [retirement record](docs/decisions/0002-lab-engine-retirement.md) identifies

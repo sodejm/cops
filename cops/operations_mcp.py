@@ -18,7 +18,7 @@ def _error(identifier: Any, code: int, message: str) -> dict[str, Any]:
     return {"jsonrpc": "2.0", "id": identifier, "error": {"code": code, "message": message}}
 
 
-def _reply(message: Any) -> dict[str, Any] | None:
+def _reply(message: Any, *, headless: bool = False) -> dict[str, Any] | None:
     identifier = message.get("id") if isinstance(message, dict) else None
     if (
         not isinstance(message, dict)
@@ -47,32 +47,44 @@ def _reply(message: Any) -> dict[str, Any] | None:
     elif method == "ping":
         result = {}
     elif method == "tools/list":
-        result = {"tools": tool_declarations()}
+        if headless:
+            from cops.headless_operations import tool_declarations as headless_tool_declarations
+
+            result = {"tools": headless_tool_declarations()}
+        else:
+            result = {"tools": tool_declarations()}
     elif method == "tools/call":
         name = params.get("name")
         arguments = params.get("arguments")
-        if (
-            set(params) != {"name", "arguments"}
-            or not isinstance(name, str)
-            or name not in _TOOL_NAMES
-            or not isinstance(arguments, dict)
-        ):
+        if headless:
+            from cops.headless_operations import declarations, invoke_operation, tool_name
+
+            identifiers = {tool_name(item["operation_id"]): item["operation_id"] for item in declarations()}
+            known_tool = isinstance(name, str) and name in identifiers
+        else:
+            known_tool = isinstance(name, str) and name in _TOOL_NAMES
+        if set(params) != {"name", "arguments"} or not known_tool or not isinstance(arguments, dict):
             return _error(identifier, -32602, "Unknown tool or invalid arguments")
-        envelope = execute(name, arguments)
+        if headless:
+            envelope = invoke_operation(identifiers[name], arguments)
+            is_error = envelope["status"] in {"needs_input", "blocked", "failed"}
+        else:
+            envelope = execute(name, arguments)
+            is_error = not envelope["ok"]
         text = json.dumps(envelope, ensure_ascii=True, allow_nan=False, separators=(",", ":"))
         result = {
             "structuredContent": envelope,
             "content": [{"type": "text", "text": text}],
-            "isError": not envelope["ok"],
+            "isError": is_error,
         }
     else:
         return _error(identifier, -32601, "Method not found")
     return {"jsonrpc": "2.0", "id": identifier, "result": result}
 
 
-def _write(message: dict[str, Any]) -> None:
+def _write(message: dict[str, Any], *, max_bytes: int = _MAX_REPLY_BYTES) -> None:
     raw = json.dumps(message, ensure_ascii=True, allow_nan=False, separators=(",", ":")).encode("ascii")
-    if len(raw) > _MAX_REPLY_BYTES:
+    if len(raw) > max_bytes:
         raw = json.dumps(_error(message.get("id"), -32603, "Response limit exceeded"), separators=(",", ":")).encode(
             "ascii"
         )
@@ -80,28 +92,42 @@ def _write(message: dict[str, Any]) -> None:
     sys.stdout.buffer.flush()
 
 
-def main() -> int:
+def main(*, headless: bool = False) -> int:
+    if headless:
+        from cops.headless_operations import MAX_BYTES as message_limit
+        from cops.headless_operations import OperationError as ParseError
+        from cops.headless_operations import decode_json_object as parse_message
+
+        # The operation envelope appears once as structured JSON and once as
+        # escaped JSON text. Escaping can double its size; allow the bounded
+        # wrapper and a maximal request identifier on top of 3 * MAX_BYTES.
+        reply_limit = 3 * message_limit + 4096
+    else:
+        message_limit = _MAX_MESSAGE_BYTES
+        ParseError = OperationError
+        parse_message = parse_json_object
+        reply_limit = _MAX_REPLY_BYTES
     source = sys.stdin.buffer
     while True:
-        raw = source.readline(_MAX_MESSAGE_BYTES + 2)
+        raw = source.readline(message_limit + 2)
         if not raw:
             return 0
-        if len(raw) > _MAX_MESSAGE_BYTES + 1 or (not raw.endswith(b"\n") and len(raw) > _MAX_MESSAGE_BYTES):
+        if len(raw) > message_limit + 1 or (not raw.endswith(b"\n") and len(raw) > message_limit):
             while raw and not raw.endswith(b"\n"):
-                raw = source.readline(_MAX_MESSAGE_BYTES + 2)
-            _write(_error(None, -32700, "Parse error"))
+                raw = source.readline(message_limit + 2)
+            _write(_error(None, -32700, "Parse error"), max_bytes=reply_limit)
             continue
         try:
-            message = parse_json_object(raw)
-        except OperationError:
-            _write(_error(None, -32700, "Parse error"))
+            message = parse_message(raw)
+        except ParseError:
+            _write(_error(None, -32700, "Parse error"), max_bytes=reply_limit)
             continue
         try:
-            response = _reply(message)
+            response = _reply(message, headless=headless)
         except Exception:
             response = _error(message.get("id"), -32603, "Internal error")
         if response is not None:
-            _write(response)
+            _write(response, max_bytes=reply_limit)
 
 
 __all__ = ["main"]
