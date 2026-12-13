@@ -194,8 +194,24 @@ The approved `ActionPlan` supplies the bounds checked by this handoff review. Th
 
 ## Using Specialist Profiles in AI Assistants
 
-Profiles and skills are packaged for these hosts. Installation and actual host execution require separate validation:
+`python -m cops generate` projects the canonical operator profile into these
+host-native entries. Run `python -m cops generate --check` to check for drift.
+Installation, native discovery, MCP connectivity and actual host execution
+require separate validation:
 
-- **GitHub Copilot**: Configured in `.github/copilot-instructions.md` and repository skills.
-- **Claude Code**: Packaged under `.claude/` and callable via subagents.
-- **Codex / ChatGPT**: Packaged under `.agents/` and registered with the Agent Skills specification.
+| Host | Operator entry | Specialist handoff |
+| --- | --- | --- |
+| GitHub Copilot | `.github/agents/cops.agent.md` | The 27 registered profiles appear as delegation-only agents with `user-invocable: false` and `tools: []`. The operator retains its fixed five-tool allowlist. |
+| Claude Code | `.claude/agents/cops-orchestrator.md` | The operator reads validated registry contracts; no additional host-visible COPS agents are generated. |
+| Codex | `.codex/agents/cops-orchestrator.toml` | The operator inherits the session's model and permissions; no additional host-visible COPS agents are generated. |
+| Cursor | `.cursor/agents/cops-orchestrator.md` | The operator reads validated registry contracts; no additional host-visible COPS agents are generated. |
+
+For example, a synthetic Sentinel and Splunk detection review begins with the
+operator identifying the request and selecting a registered specialist. When
+the configured `cops/request` tool accepts a durable run, the operator retains
+the returned ID and continues or resumes with that same ID. The saved fixture
+evaluates 15 of 18 cases and reports three gaps; it does not establish live
+tenant coverage. An ambiguous request calls for clarification. If the host
+lacks a COPS tool, the operator reports that limitation without inventing a run
+or claim of execution. Native specialist dispatch remains host-dependent; the
+registry handoff alone does not start a worker or authorize tool use.

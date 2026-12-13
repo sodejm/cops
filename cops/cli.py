@@ -25,6 +25,7 @@ from .coverage import (
     render_gap_report_markdown,
     review_coverage_freshness,
 )
+from .orchestration_adapters import plan_orchestration_adapters
 from .reporting.assessment import ReportError
 from .validation import ValidationError, generate_marketplaces, validate_repository
 
@@ -166,13 +167,22 @@ def command_check(plugin_ids: list[str], root: Path = ROOT) -> int:
 
 def command_generate(*, check: bool, root: Path = ROOT) -> int:
     validate_repository(root, check_indexes=False)
+    adapters = plan_orchestration_adapters(root)
+    if not check:
+        adapters.preflight_writes()
     changed = generate_marketplaces(root, check=check)
+    changed_adapters = adapters.apply(check=check)
     if check:
-        print("Generated host indexes are current.")
+        print("Generated host indexes and orchestration adapters are current.")
     elif changed:
         print("Updated host indexes: " + ", ".join(path.as_posix() for path in changed))
     else:
         print("Generated host indexes already current.")
+    if not check:
+        if changed_adapters:
+            print("Updated orchestration adapters: " + ", ".join(path.as_posix() for path in changed_adapters))
+        else:
+            print("Generated orchestration adapters already current.")
     return 0
 
 

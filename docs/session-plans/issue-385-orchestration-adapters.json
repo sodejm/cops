@@ -1,0 +1,227 @@
+{
+  "stage": "implementation",
+  "request": "Deliver issue #385 as one recognizable cops-orchestrator project agent across GitHub Copilot, Claude Code, Codex and Cursor, with the 27 specialist contracts retained, deterministic generation, verified acceptance, a reviewed PR and owner-authorized merge.",
+  "scope": "Generate four host-native operator adapters and 27 Copilot delegation-only specialist projections from a canonical source. Integrate with the public generate CLI and current offline test gate. Preserve registry, Squad, MCP registration, marketplace library, and runtime authorization.",
+  "setup": "Use the isolated issue-385 worktree on codex/issue-385-orchestrator-adapters based on verified origin/main 097c903. Read AGENTS.md, docs/AGENT_CONTRACT.md, the constitution, engineering review and Squad guidance. Use the pinned Python 3.14 development environment and issue #385. Keep other checkouts and unmerged work untouched.",
+  "constraints": "Preflight all sources and destinations before writes. Reject duplicate or malformed IDs, contract mismatch, unsafe relative paths and symlink escapes. Generated outputs have a marker and stable LF bytes. Check mode never mutates. Preserve exactly five Copilot MCP tools and no new execution capability; hidden Copilot specialists have no tools. Other hosts expose only one orchestrator. Codex inherits model and permissions. Retain current request, discovery, resume, clarification and evidence boundaries. No new transport, Triad change, model policy, skill-pack change or release.",
+  "steps": [
+    {
+      "action": "Write the canonical adapter contract and executable success and boundary tests before product code. Capture baseline failing selectors.",
+      "paths": [
+        "specs/orchestration-adapters.spec.md",
+        "tests/test_orchestration_adapters.py",
+        "specs/features/orchestration_adapters.feature",
+        "tests/step_defs/test_orchestration_adapters_steps.py",
+        "docs/session-plans/issue-385-orchestration-adapters.json"
+      ],
+      "verify": {
+        "command": ".venv/bin/python -m pytest -q tests/test_orchestration_adapters.py tests/step_defs/test_orchestration_adapters_steps.py",
+        "expected": "New selectors collect and fail against the baseline because orchestration adapter generation is absent."
+      }
+    },
+    {
+      "action": "Implement canonical profile validation, deterministic projections, managed-output drift and safe preflight; connect them to the existing public generate command.",
+      "paths": [
+        "agents/profiles/cops-orchestrator.agent.md",
+        "cops/orchestration_adapters.py",
+        "cops/cli.py",
+        "Makefile",
+        "tests/test_makefile_fast_checks.py",
+        ".github/agents/cops.agent.md",
+        ".github/agents/cops-pentest-specialist.agent.md",
+        ".github/agents/cops-host-specialist.agent.md",
+        ".github/agents/cops-redteam-operator.agent.md",
+        ".github/agents/cops-attack-surface-planner.agent.md",
+        ".github/agents/cops-kubernetes-specialist.agent.md",
+        ".github/agents/cops-ai-adversary-specialist.agent.md",
+        ".github/agents/cops-sentinel-kql-engineer.agent.md",
+        ".github/agents/cops-threat-hunter.agent.md",
+        ".github/agents/cops-soc-analyst.agent.md",
+        ".github/agents/cops-detection-engineer.agent.md",
+        ".github/agents/cops-incident-responder.agent.md",
+        ".github/agents/cops-forensic-collector.agent.md",
+        ".github/agents/cops-malware-analyst.agent.md",
+        ".github/agents/cops-ad-specialist.agent.md",
+        ".github/agents/cops-identity-specialist.agent.md",
+        ".github/agents/cops-exposure-analyst.agent.md",
+        ".github/agents/cops-appsec-engineer.agent.md",
+        ".github/agents/cops-threat-intel-analyst.agent.md",
+        ".github/agents/cops-purple-team-coordinator.agent.md",
+        ".github/agents/cops-logging-architect.agent.md",
+        ".github/agents/cops-compliance-auditor.agent.md",
+        ".github/agents/cops-cloud-posture-specialist.agent.md",
+        ".github/agents/cops-supply-chain-specialist.agent.md",
+        ".github/agents/cops-secrets-remediation-specialist.agent.md",
+        ".github/agents/cops-network-segmentation-specialist.agent.md",
+        ".github/agents/cops-tls-crypto-specialist.agent.md",
+        ".github/agents/cops-api-security-specialist.agent.md",
+        ".claude/agents/cops-orchestrator.md",
+        ".codex/agents/cops-orchestrator.toml",
+        ".cursor/agents/cops-orchestrator.md",
+        "tests/test_orchestration_adapters.py"
+      ],
+      "verify": {
+        "command": ".venv/bin/python -m pytest -q tests/test_orchestration_adapters.py && .venv/bin/python -m cops generate --check",
+        "expected": "All four adapters and 27 hidden Copilot specialists are current and all generation and invalid-input selectors pass."
+      }
+    },
+    {
+      "action": "Exercise the operator journey, portability and preserved runtime behavior using BDD and focused regression tests.",
+      "paths": [
+        "specs/features/orchestration_adapters.feature",
+        "tests/step_defs/test_orchestration_adapters_steps.py",
+        "tests/test_orchestration_adapters.py"
+      ],
+      "verify": {
+        "command": ".venv/bin/python -m pytest -q tests/test_orchestration_adapters.py tests/test_specialist_profiles.py tests/test_specialist_handoff.py tests/test_copilot_entry.py tests/test_agent_adapters.py tests/test_skill_install.py tests/step_defs/test_portable_operator_workflow.py tests/step_defs/test_orchestration_adapters_steps.py",
+        "expected": "Named operator, specialist, resume, permission and portability cases pass without skips."
+      }
+    },
+    {
+      "action": "Update operator guidance, architecture and security inventory, review the combined change, and run the exact commit push gate and installed-wheel check before PR delivery.",
+      "paths": [
+        "specs/orchestration-adapters.spec.md",
+        "README.md",
+        "ARCHITECTURE.md",
+        "docs/specialist-agents.md",
+        "docs/THREAT_MODEL.md",
+        "docs/security/REVIEW_COVERAGE.md"
+      ],
+      "verify": {
+        "command": "make check PYTHON=.venv/bin/python && make check-full PYTHON=.venv/bin/python && .venv/bin/python scripts/agent/export_portable.py --check && git diff --check",
+        "expected": "Full validation, branch coverage, generated files, portable export and installed-wheel behavior pass on the exact commit; native-host evidence limitations are recorded."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "python -m cops generate",
+      "given": "A valid canonical profile and 27 unchanged registered specialists",
+      "when": "The public command generates agents twice",
+      "then": "Four named project agents and 27 hidden Copilot specialists have stable byte-identical output and the five-tool Copilot allowlist",
+      "paths": [
+        "agents/profiles/cops-orchestrator.agent.md",
+        ".github/agents/cops.agent.md",
+        ".github/agents/cops-pentest-specialist.agent.md",
+        ".github/agents/cops-host-specialist.agent.md",
+        ".github/agents/cops-redteam-operator.agent.md",
+        ".github/agents/cops-attack-surface-planner.agent.md",
+        ".github/agents/cops-kubernetes-specialist.agent.md",
+        ".github/agents/cops-ai-adversary-specialist.agent.md",
+        ".github/agents/cops-sentinel-kql-engineer.agent.md",
+        ".github/agents/cops-threat-hunter.agent.md",
+        ".github/agents/cops-soc-analyst.agent.md",
+        ".github/agents/cops-detection-engineer.agent.md",
+        ".github/agents/cops-incident-responder.agent.md",
+        ".github/agents/cops-forensic-collector.agent.md",
+        ".github/agents/cops-malware-analyst.agent.md",
+        ".github/agents/cops-ad-specialist.agent.md",
+        ".github/agents/cops-identity-specialist.agent.md",
+        ".github/agents/cops-exposure-analyst.agent.md",
+        ".github/agents/cops-appsec-engineer.agent.md",
+        ".github/agents/cops-threat-intel-analyst.agent.md",
+        ".github/agents/cops-purple-team-coordinator.agent.md",
+        ".github/agents/cops-logging-architect.agent.md",
+        ".github/agents/cops-compliance-auditor.agent.md",
+        ".github/agents/cops-cloud-posture-specialist.agent.md",
+        ".github/agents/cops-supply-chain-specialist.agent.md",
+        ".github/agents/cops-secrets-remediation-specialist.agent.md",
+        ".github/agents/cops-network-segmentation-specialist.agent.md",
+        ".github/agents/cops-tls-crypto-specialist.agent.md",
+        ".github/agents/cops-api-security-specialist.agent.md",
+        ".claude/agents/cops-orchestrator.md",
+        ".codex/agents/cops-orchestrator.toml",
+        ".cursor/agents/cops-orchestrator.md",
+        "cops/orchestration_adapters.py",
+        "cops/cli.py",
+        "tests/test_orchestration_adapters.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_adapters.py::test_generates_one_named_entry_per_host_and_preserves_specialists"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "python -m cops generate --check",
+      "given": "A generated checkout containing separately managed Squad and marketplace content",
+      "when": "The public check runs without edits",
+      "then": "All managed adapters are current while marketplace library and Squad content remain intact",
+      "paths": [
+        "Makefile",
+        "tests/test_orchestration_adapters.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_adapters.py::test_public_check_keeps_marketplaces_and_squad_unchanged"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "COPS operator agent",
+      "given": "A synthetic Sentinel and Splunk review request with an accepted run ID",
+      "when": "The operator continues, interprets and resumes its review",
+      "then": "The report states 15 of 18 cases, the three gaps and the exact persisted ID without fabricating a new run",
+      "paths": [
+        "specs/features/orchestration_adapters.feature",
+        "tests/step_defs/test_orchestration_adapters_steps.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/step_defs/test_orchestration_adapters_steps.py::test_synthetic_operator_request_and_resume"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "python -m cops generate --check",
+      "given": "A missing, edited or obsolete COPS-managed output",
+      "when": "Check mode runs",
+      "then": "It fails with drift details without changing any file",
+      "paths": [
+        "cops/orchestration_adapters.py",
+        "tests/test_orchestration_adapters.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_adapters.py::test_check_detects_missing_modified_and_obsolete_without_mutation"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "python -m cops generate",
+      "given": "Duplicate IDs, malformed profiles, unsafe paths or symlink escapes",
+      "when": "Generation preflights input and output",
+      "then": "It rejects the invalid state before any managed file changes",
+      "paths": [
+        "cops/orchestration_adapters.py",
+        "tests/test_orchestration_adapters.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_adapters.py::test_invalid_sources_and_destinations_fail_before_mutation"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "Generated host agent instructions",
+      "given": "No connected MCP transport or ambiguous or stateless result",
+      "when": "The operator handles a request or resume",
+      "then": "It clarifies ambiguity, reports unavailable tools and never invents an ID or execution authority",
+      "paths": [
+        "agents/profiles/cops-orchestrator.agent.md",
+        "specs/features/orchestration_adapters.feature",
+        "tests/step_defs/test_orchestration_adapters_steps.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/step_defs/test_orchestration_adapters_steps.py::test_unavailable_tools_and_ambiguous_resume_do_not_fabricate"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "Generated host configurations",
+      "given": "The authorized host model and permissions plus the fixed COPS MCP tool set",
+      "when": "Agents are parsed",
+      "then": "No generated agent grants wildcard tools, native execution, sandbox elevation or model override",
+      "paths": [
+        ".codex/agents/cops-orchestrator.toml",
+        ".github/agents/cops.agent.md",
+        "tests/test_orchestration_adapters.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_adapters.py::test_host_permissions_and_model_inheritance"
+    }
+  ],
+  "pending": [
+    "Copilot CLI loaded cops-orchestrator in a no-tool prompt. Claude Code and Cursor clients are unavailable on this host; Codex native model execution and live MCP execution remain unverified. Complete the exact-commit gate and PR delivery."
+  ]
+}

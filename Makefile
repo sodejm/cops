@@ -62,6 +62,7 @@ TEST_FAST_CASES := \
 	tests/test_capability_truth.py \
 	tests/test_instruction_budget.py \
 	tests/test_agent_adapters.py \
+	tests/test_orchestration_adapters.py \
 	tests/test_squad_configuration.py \
 	tests/test_validate_docs.py \
 	tests/test_pack_artifacts.py \
