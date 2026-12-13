@@ -2,28 +2,265 @@
   "stage": "implementation",
   "request": "Deliver the scoped issue #334 offline headless interface: a host can discover, start, advance, and resume a persistent Triad review through JSON CLI or local stdio MCP, including after process restart, without execution authority. Deliver through a verified merge; preserve draft PR #370 and keep #334 open.",
   "scope": "Add a shared allowlisted standard-library operation service over the merged RunStore and TriadWorkflow, exposed by python -m cops triad and the installed cops executable, plus local stdio MCP tools/list, cops_start, cops_advance, and cops_status. Include versioned strict requests, cops.triad-response/v1 envelopes, discovery, durable idempotent initialization, atomic advance, verified replay, installed-package evidence, documentation, and security review. No network listener, agent launch, execution, release, tag, publication, deployment, or version change.",
-  "setup": "Use the attached isolated /Users/justinsoderberg/.codex/worktrees/issue-334-triad/cops checkout on codex/issue-334-triad-interface based on fetched origin/main 9e24f118e2322ff9b41ffa64ecd3aefe3b26c158. Preserve the unit-test coverage checkout, draft #370, and all unrelated work. Read docs/AGENT_CONTRACT.md, .squad/team.md, .squad/routing.md, .squad/decisions.md, docs/SQUAD.md, docs/ENGINEERING_REVIEW.md, docs/SESSION_HANDOFF.md, specs/triad-workflow.spec.md, cops/orchestration_store.py, cops/triad_workflow.py, and existing host adapters. Use Python 3.14 and pinned .venv. Run focused tests, make check-headless, make check, make check-full, staged and exact-commit gates, and installed-wheel subprocess workflows.",
+  "setup": "Use the attached isolated issue #334 checkout on codex/issue-334-triad-interface based on fetched origin/main 9e24f118e2322ff9b41ffa64ecd3aefe3b26c158. Preserve the unit-test coverage checkout, draft #370, and all unrelated work. Read docs/AGENT_CONTRACT.md, .squad/team.md, .squad/routing.md, .squad/decisions.md, docs/SQUAD.md, docs/ENGINEERING_REVIEW.md, docs/SESSION_HANDOFF.md, specs/triad-workflow.spec.md, cops/orchestration_store.py, cops/triad_workflow.py, and existing host adapters. Use Python 3.14 and pinned .venv. Run focused tests, make check-headless, make check, make check-full, staged and exact-commit gates, and installed-wheel subprocess workflows.",
   "constraints": "Reuse merged persistence and state machine; do not fork the lifecycle from draft #370. Discovery must not initialize state. Preserve five Copilot MCP tools, request behavior, host registrations, Python API compatibility, private checkout-bound storage, exact original UTF-8 evidence JSON bytes within 65,536 bytes, and execution_authorized=false. Reject duplicate keys, nonfinite numbers, unrecognized fields, paths, commands, destinations, credentials, signing material, authorization claims, unsupported platforms, unsafe storage, integrity failures, and runtime snapshot drift. Freeze normalized policy and checkout-bound request ID reservation as one recoverable logical start. Exactly one concurrent advance may commit. Keep stdout protocol-only, outputs bounded and errors sanitized. The host owns conversation, model choice, and specialist launch. Reconcile #370 as reuse/replace/defer/exclude while preserving it as draft. Owner authorized this scoped merge only; enforce current required checks and protections, keep #334 open, and stop after merged-tree verification.",
   "steps": [
-    {"action": "Specify shared operation names, versioned request and response schemas, discovery metadata, idempotency and conflict behavior, runtime binding, and MCP framing. Review #370 against current main and document component dispositions. Write named subprocess and Gherkin acceptance before changing behavior and record the failing baseline.", "paths": ["specs/headless-interface.spec.md", "specs/features/triad_headless.feature", "tests/test_triad_headless.py", "tests/step_defs/test_triad_headless_steps.py", "docs/session-plans/issue-334-triad-interface.json"], "verify": {"command": ".venv/bin/python -m pytest -ra tests/test_triad_headless.py tests/step_defs/test_triad_headless_steps.py", "expected": "Named new public-entry-point cases collect and fail on the unimplemented interface; baseline results are recorded before implementation."}},
-    {"action": "Make run creation, frozen policy, and checkout-bound request reservation crash recoverable; preserve the verified historical store and TriadWorkflow Python API. Provide atomic versioned advance and rich verified status replay.", "paths": ["cops/orchestration_store.py", "cops/triad_workflow.py", "tests/test_triad_headless.py", "tests/test_orchestration_store.py", "tests/test_triad_workflow.py"], "verify": {"command": ".venv/bin/python -m pytest -ra tests/test_orchestration_store.py tests/test_triad_workflow.py tests/test_triad_headless.py", "expected": "Creation recovery, duplicate request conflicts, replay, stale version and single-winner concurrency pass with old store and workflow regressions."}},
-    {"action": "Implement the shared allowlisted service, JSON CLI, and bounded stdio MCP adapters from one declaration set; preserve existing Copilot routes and offline host behavior.", "paths": ["cops/triad_operations.py", "cops/triad_cli.py", "cops/triad_mcp.py", "cops/__main__.py", "pyproject.toml", "tests/test_triad_headless.py", "tests/step_defs/test_triad_headless_steps.py"], "verify": {"command": ".venv/bin/python -m pytest -ra tests/test_triad_headless.py tests/step_defs/test_triad_headless_steps.py", "expected": "Every CLI, MCP, restart, boundary, and compatibility acceptance case passes without skip or expected failure."}},
-    {"action": "Add scoped check-headless and installed-wheel subprocess workflows, update specification, architecture, examples, contributor guidance, threat model and review inventory, and record independent security findings and evidence limits.", "paths": ["Makefile", "tools/check_offline_wheel.py", "specs/headless-interface.spec.md", "docs/REPOSITORY_LAYOUT.md", "docs/THREAT_MODEL.md", "docs/security/REVIEW_COVERAGE.md", "docs/session-plans/issue-334-triad-interface.json", "tests/test_triad_headless.py"], "verify": {"command": "make check-headless PYTHON=.venv/bin/python && make check PYTHON=.venv/bin/python && make check-full PYTHON=.venv/bin/python && git diff --check", "expected": "All scoped and full local gates pass; the clean installed wheel completes CLI and MCP workflows outside the checkout, with platform and human-review gaps accurately labeled."}},
-    {"action": "Run staged and exact-commit push gates; commit coherent checkpoints, update #334, open the requested draft PR with #370 reconciliation, resolve actionable review, verify hosted checks and protections, merge the scoped PR, then repeat installed-package and restart smoke on merged main and stop.", "paths": ["docs/session-plans/issue-334-triad-interface.json", "docs/security/REVIEW_COVERAGE.md", "docs/THREAT_MODEL.md", "tests/test_triad_headless.py"], "verify": {"command": "python3 tools/push_gate/session_delivery.py quick && make check-headless PYTHON=.venv/bin/python", "expected": "Exact committed acceptance and required hosted checks are green on the delivered head; the merge SHA is present on main and merged-tree smoke passes."}}
+    {
+      "action": "Specify shared operation names, versioned request and response schemas, discovery metadata, idempotency and conflict behavior, runtime binding, and MCP framing. Review #370 against current main and document component dispositions. Write named subprocess and Gherkin acceptance before changing behavior and record the failing baseline.",
+      "paths": [
+        "specs/headless-interface.spec.md",
+        "specs/features/triad_headless.feature",
+        "tests/test_triad_headless.py",
+        "tests/step_defs/test_triad_headless_steps.py",
+        "docs/session-plans/issue-334-triad-interface.json"
+      ],
+      "verify": {
+        "command": ".venv/bin/python -m pytest -ra tests/test_triad_headless.py tests/step_defs/test_triad_headless_steps.py",
+        "expected": "Named new public-entry-point cases collect and fail on the unimplemented interface; baseline results are recorded before implementation."
+      }
+    },
+    {
+      "action": "Make run creation, frozen policy, and checkout-bound request reservation crash recoverable; preserve the verified historical store and TriadWorkflow Python API. Provide atomic versioned advance and rich verified status replay.",
+      "paths": [
+        "cops/orchestration_store.py",
+        "cops/triad_workflow.py",
+        "tests/test_triad_headless.py",
+        "tests/test_orchestration_store.py",
+        "tests/test_triad_workflow.py"
+      ],
+      "verify": {
+        "command": ".venv/bin/python -m pytest -ra tests/test_orchestration_store.py tests/test_triad_workflow.py tests/test_triad_headless.py",
+        "expected": "Creation recovery, duplicate request conflicts, replay, stale version and single-winner concurrency pass with old store and workflow regressions."
+      }
+    },
+    {
+      "action": "Implement the shared allowlisted service, JSON CLI, and bounded stdio MCP adapters from one declaration set; preserve existing Copilot routes and offline host behavior.",
+      "paths": [
+        "cops/triad_operations.py",
+        "cops/triad_cli.py",
+        "cops/triad_mcp.py",
+        "cops/cli.py",
+        "tests/test_triad_operations.py",
+        "tests/test_triad_headless.py",
+        "tests/step_defs/test_triad_headless_steps.py"
+      ],
+      "verify": {
+        "command": ".venv/bin/python -m pytest -ra tests/test_triad_headless.py tests/step_defs/test_triad_headless_steps.py",
+        "expected": "Every CLI, MCP, restart, boundary, and compatibility acceptance case passes without skip or expected failure."
+      }
+    },
+    {
+      "action": "Add scoped check-headless and installed-wheel subprocess workflows, update specification, architecture, examples, contributor guidance, threat model and review inventory, and record independent security findings and evidence limits.",
+      "paths": [
+        "Makefile",
+        "tools/check_offline_wheel.py",
+        "specs/headless-interface.spec.md",
+        "docs/REPOSITORY_LAYOUT.md",
+        "docs/THREAT_MODEL.md",
+        "docs/security/REVIEW_COVERAGE.md",
+        "docs/session-plans/issue-334-triad-interface.json",
+        "tests/test_triad_headless.py"
+      ],
+      "verify": {
+        "command": "make check-headless PYTHON=.venv/bin/python && make check PYTHON=.venv/bin/python && make check-full PYTHON=.venv/bin/python && git diff --check",
+        "expected": "All scoped and full local gates pass; the clean installed wheel completes CLI and MCP workflows outside the checkout, with platform and human-review gaps accurately labeled."
+      }
+    },
+    {
+      "action": "Run staged and exact-commit push gates; commit coherent checkpoints, update #334, open the requested draft PR with #370 reconciliation, resolve actionable review, verify hosted checks and protections, merge the scoped PR, then repeat installed-package and restart smoke on merged main and stop.",
+      "paths": [
+        "docs/session-plans/issue-334-triad-interface.json",
+        "docs/security/REVIEW_COVERAGE.md",
+        "docs/THREAT_MODEL.md",
+        "tests/test_triad_headless.py"
+      ],
+      "verify": {
+        "command": "python3 tools/push_gate/session_delivery.py quick && make check-headless PYTHON=.venv/bin/python",
+        "expected": "Exact committed acceptance and required hosted checks are green on the delivered head; the merge SHA is present on main and merged-tree smoke passes."
+      }
+    }
   ],
   "acceptance": [
-    {"kind":"success","entrypoint":"python -m cops triad list and MCP tools/list","given":"A clean checkout with no Triad runtime state","when":"Separate CLI and MCP discovery subprocesses run","then":"Both expose equivalent schemas, ownership, effects, limits, retry rules and feature references without creating state","paths":["cops/triad_operations.py","cops/triad_cli.py","cops/triad_mcp.py","tests/test_triad_headless.py"],"runner":"pytest","test":"tests/test_triad_headless.py::test_discovery_is_equivalent_and_inert"},
-    {"kind":"success","entrypoint":"CLI start, advance, status","given":"A normal review with a fixed plan digest and valid primary evidence","when":"The CLI starts and advances it across subprocesses","then":"The primary result completes the durable review with execution_authorized false","paths":["cops/triad_operations.py","cops/triad_cli.py","cops/triad_workflow.py","tests/test_triad_headless.py"],"runner":"pytest","test":"tests/test_triad_headless.py::test_normal_cli_review_completes"},
-    {"kind":"success","entrypoint":"MCP cops_start, cops_advance, cops_status","given":"A critical review with a material first-round objection","when":"Separate CLI and MCP processes advance primary, skeptic, auditor and a cleared revised round","then":"Role order, bounded revision and retained objection history replay correctly","paths":["cops/triad_operations.py","cops/triad_mcp.py","cops/triad_workflow.py","tests/step_defs/test_triad_headless_steps.py","specs/features/triad_headless.feature"],"runner":"pytest","test":"tests/step_defs/test_triad_headless_steps.py::test_critical_cross_transport_revision"},
-    {"kind":"boundary","entrypoint":"CLI and MCP advance","given":"A critical review at its revision cap or evidence requesting expanded authority","when":"The final result is submitted and status is read after restart","then":"The review escalates with reason and objection history, never granting execution authority","paths":["cops/triad_operations.py","cops/triad_workflow.py","tests/test_triad_headless.py"],"runner":"pytest","test":"tests/test_triad_headless.py::test_escalation_retains_reason_and_authority_boundary"},
-    {"kind":"success","entrypoint":"CLI and MCP start/status","given":"A review started in one transport and the process terminated","when":"The other transport reopens it, and the direction is reversed for a second review","then":"Both directions reconstruct the same verified version, role and handoff receipts","paths":["cops/triad_operations.py","cops/triad_cli.py","cops/triad_mcp.py","tests/test_triad_headless.py"],"runner":"pytest","test":"tests/test_triad_headless.py::test_bidirectional_restart_recovery"},
-    {"kind":"boundary","entrypoint":"CLI and MCP start","given":"A bounded request ID, normalized policy and an interruption between allocation and response","when":"The identical request retries or the same ID is reused with changed inputs","then":"Identical retries recover exactly one complete run; changed inputs conflict without creating another run","paths":["cops/orchestration_store.py","cops/triad_workflow.py","cops/triad_operations.py","tests/test_triad_headless.py"],"runner":"pytest","test":"tests/test_triad_headless.py::test_start_idempotency_and_interrupted_initialization"},
-    {"kind":"boundary","entrypoint":"CLI and MCP advance","given":"Two writers at one expected version","when":"They submit competing evidence concurrently","then":"Exactly one transition commits; the loser receives a deterministic conflict and status identifies the winner","paths":["cops/orchestration_store.py","cops/triad_workflow.py","cops/triad_operations.py","tests/test_triad_headless.py"],"runner":"pytest","test":"tests/test_triad_headless.py::test_concurrent_advance_has_one_winner"},
-    {"kind":"success","entrypoint":"CLI and MCP status","given":"A successful advance whose response was lost","when":"The caller retries with a stale version and then reads status","then":"Status identifies the committed role, version, predecessor and handoff receipt without duplicate evidence","paths":["cops/triad_operations.py","cops/triad_cli.py","cops/triad_mcp.py","tests/test_triad_headless.py"],"runner":"pytest","test":"tests/test_triad_headless.py::test_lost_response_reconciles_by_status"},
-    {"kind":"boundary","entrypoint":"CLI and MCP request parser","given":"Incorrect run, plan, predecessor, revision or role bindings; malformed, duplicate-key, nonfinite or oversized evidence; or forbidden caller fields","when":"Each input is sent through the public transports","then":"Each returns a bounded sanitized error and leaves durable version unchanged","paths":["cops/triad_operations.py","cops/triad_cli.py","cops/triad_mcp.py","tests/test_triad_headless.py"],"runner":"pytest","test":"tests/test_triad_headless.py::test_invalid_and_forbidden_evidence_fails_closed"},
-    {"kind":"boundary","entrypoint":"CLI and MCP status","given":"Tampered, foreign, incomplete or runtime-drifted history, or unsafe private storage","when":"The affected review is reopened","then":"Verified replay fails closed with no state disclosure or execution authority","paths":["cops/orchestration_store.py","cops/triad_workflow.py","cops/triad_operations.py","tests/test_triad_headless.py"],"runner":"pytest","test":"tests/test_triad_headless.py::test_integrity_and_storage_fail_closed"},
-    {"kind":"success","entrypoint":"Existing Copilot MCP and four host adapters","given":"The merged orchestration and five existing Copilot tools","when":"Their request and offline demonstration checks run with the new interface installed","then":"Tool behavior, host registrations and permissions remain compatible","paths":["cops/__main__.py","cops/triad_cli.py","cops/triad_mcp.py","tests/test_triad_headless.py"],"runner":"pytest","test":"tests/test_triad_headless.py::test_existing_host_and_copilot_compatibility"},
-    {"kind":"success","entrypoint":"Installed cops executable","given":"A clean wheel installed in an isolated location outside the checkout","when":"CLI and MCP subprocesses start and advance a review across restarts","then":"Both installed transport workflows complete from the wheel without source-tree imports","paths":["pyproject.toml","tools/check_offline_wheel.py","tests/test_triad_headless.py"],"runner":"pytest","test":"tests/test_triad_headless.py::test_installed_wheel_cross_transport_workflow"}
+    {
+      "kind": "success",
+      "entrypoint": "python -m cops triad list and MCP tools/list",
+      "given": "A clean checkout with no Triad runtime state",
+      "when": "Separate CLI and MCP discovery subprocesses run",
+      "then": "Both expose equivalent schemas, ownership, effects, limits, retry rules and feature references without creating state",
+      "paths": [
+        "cops/triad_operations.py",
+        "cops/triad_cli.py",
+        "cops/triad_mcp.py",
+        "tests/test_triad_headless.py",
+        "cops/cli.py",
+        "tests/test_triad_operations.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_triad_headless.py::test_discovery_is_equivalent_and_inert"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "CLI start, advance, status",
+      "given": "A normal review with a fixed plan digest and valid primary evidence",
+      "when": "The CLI starts and advances it across subprocesses",
+      "then": "The primary result completes the durable review with execution_authorized false",
+      "paths": [
+        "cops/triad_operations.py",
+        "cops/triad_cli.py",
+        "cops/triad_workflow.py",
+        "tests/test_triad_headless.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_triad_headless.py::test_normal_cli_review_completes"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "MCP cops_start, cops_advance, cops_status",
+      "given": "A critical review with a material first-round objection",
+      "when": "Separate CLI and MCP processes advance primary, skeptic, auditor and a cleared revised round",
+      "then": "Role order, bounded revision and retained objection history replay correctly",
+      "paths": [
+        "cops/triad_operations.py",
+        "cops/triad_mcp.py",
+        "cops/triad_workflow.py",
+        "tests/step_defs/test_triad_headless_steps.py",
+        "specs/features/triad_headless.feature"
+      ],
+      "runner": "pytest",
+      "test": "tests/step_defs/test_triad_headless_steps.py::test_critical_cross_transport_revision"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "CLI and MCP advance",
+      "given": "A critical review at its revision cap or evidence requesting expanded authority",
+      "when": "The final result is submitted and status is read after restart",
+      "then": "The review escalates with reason and objection history, never granting execution authority",
+      "paths": [
+        "cops/triad_operations.py",
+        "cops/triad_workflow.py",
+        "tests/test_triad_headless.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_triad_headless.py::test_escalation_retains_reason_and_authority_boundary"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "CLI and MCP start/status",
+      "given": "A review started in one transport and the process terminated",
+      "when": "The other transport reopens it, and the direction is reversed for a second review",
+      "then": "Both directions reconstruct the same verified version, role and handoff receipts",
+      "paths": [
+        "cops/triad_operations.py",
+        "cops/triad_cli.py",
+        "cops/triad_mcp.py",
+        "tests/test_triad_headless.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_triad_headless.py::test_bidirectional_restart_recovery"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "CLI and MCP start",
+      "given": "A bounded request ID, normalized policy and an interruption between allocation and response",
+      "when": "The identical request retries or the same ID is reused with changed inputs",
+      "then": "Identical retries recover exactly one complete run; changed inputs conflict without creating another run",
+      "paths": [
+        "cops/orchestration_store.py",
+        "cops/triad_workflow.py",
+        "cops/triad_operations.py",
+        "tests/test_triad_headless.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_triad_headless.py::test_start_idempotency_and_interrupted_initialization"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "CLI and MCP advance",
+      "given": "Two writers at one expected version",
+      "when": "They submit competing evidence concurrently",
+      "then": "Exactly one transition commits; the loser receives a deterministic conflict and status identifies the winner",
+      "paths": [
+        "cops/orchestration_store.py",
+        "cops/triad_workflow.py",
+        "cops/triad_operations.py",
+        "tests/test_triad_headless.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_triad_headless.py::test_concurrent_advance_has_one_winner"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "CLI and MCP status",
+      "given": "A successful advance whose response was lost",
+      "when": "The caller retries with a stale version and then reads status",
+      "then": "Status identifies the committed role, version, predecessor and handoff receipt without duplicate evidence",
+      "paths": [
+        "cops/triad_operations.py",
+        "cops/triad_cli.py",
+        "cops/triad_mcp.py",
+        "tests/test_triad_headless.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_triad_headless.py::test_lost_response_reconciles_by_status"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "CLI and MCP request parser",
+      "given": "Incorrect run, plan, predecessor, revision or role bindings; malformed, duplicate-key, nonfinite or oversized evidence; or forbidden caller fields",
+      "when": "Each input is sent through the public transports",
+      "then": "Each returns a bounded sanitized error and leaves durable version unchanged",
+      "paths": [
+        "cops/triad_operations.py",
+        "cops/triad_cli.py",
+        "cops/triad_mcp.py",
+        "tests/test_triad_headless.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_triad_headless.py::test_invalid_and_forbidden_evidence_fails_closed"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "CLI and MCP status",
+      "given": "Tampered, foreign, incomplete or runtime-drifted history, or unsafe private storage",
+      "when": "The affected review is reopened",
+      "then": "Verified replay fails closed with no state disclosure or execution authority",
+      "paths": [
+        "cops/orchestration_store.py",
+        "cops/triad_workflow.py",
+        "cops/triad_operations.py",
+        "tests/test_triad_headless.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_triad_headless.py::test_integrity_and_storage_fail_closed"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "Existing Copilot MCP and four host adapters",
+      "given": "The merged orchestration and five existing Copilot tools",
+      "when": "Their request and offline demonstration checks run with the new interface installed",
+      "then": "Tool behavior, host registrations and permissions remain compatible",
+      "paths": [
+        "cops/cli.py",
+        "cops/triad_cli.py",
+        "cops/triad_mcp.py",
+        "tests/test_triad_headless.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_triad_headless.py::test_existing_host_and_copilot_compatibility"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "Installed cops executable",
+      "given": "A clean wheel installed in an isolated location outside the checkout",
+      "when": "CLI and MCP subprocesses start and advance a review across restarts",
+      "then": "Both installed transport workflows complete from the wheel without source-tree imports",
+      "paths": [
+        "tools/check_offline_wheel.py",
+        "tests/test_triad_headless.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_triad_headless.py::test_installed_wheel_cross_transport_workflow"
+    }
   ],
   "pending": [],
   "baseline_evidence": "Before changing runtime behavior, .venv/bin/python -m pytest -q -p no:cacheprovider tests/test_triad_headless.py tests/step_defs/test_triad_headless_steps.py collected 12 cases: 11 failed at the absent triad CLI route and 1 existing-host compatibility case passed. The installed-wheel case was also rerun with writable uv cache access: wheel build and installation succeeded, then the new triad route failed. This is the recorded red baseline for the named public-entry-point acceptance cases.",
