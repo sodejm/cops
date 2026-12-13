@@ -30,6 +30,7 @@ _CONTRACT_ERRORS = (OSError, ValueError, KeyError, TypeError, IndexError)
 _RUNTIME_FILES = (
     "_schema_validation.py",
     "catalog.py",
+    "cli.py",
     "evidence/canonical.py",
     "evidence/filesystem.py",
     "operations.py",
