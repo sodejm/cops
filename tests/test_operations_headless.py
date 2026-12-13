@@ -551,6 +551,12 @@ def test_cross_transport_recovery():
     pass
 
 
+def test_cross_transport_recovery_direct(operator):
+    cross_transport(operator, cli, mcp, "direct-cli-to-mcp")
+    cross_transport(operator, mcp, cli, "direct-mcp-to-cli")
+    assert len(run_files(operator)) == 2
+
+
 @given("an empty private checkout", target_fixture="private_checkout")
 def empty_checkout(operator):
     assert not list(operator["state"].iterdir())
