@@ -155,6 +155,19 @@
     },
     {
       "kind": "success",
+      "entrypoint": "make test-fast",
+      "given": "The contributor fast test target includes the orchestration adapter tests",
+      "when": "The target is inspected without executing its commands",
+      "then": "It selects exactly one offline pytest invocation with the new adapter tests in its allowlist",
+      "paths": [
+        "Makefile",
+        "tests/test_makefile_fast_checks.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_makefile_fast_checks.py::test_fast_is_one_allowlisted_offline_pytest_invocation"
+    },
+    {
+      "kind": "success",
       "entrypoint": "COPS operator agent",
       "given": "A synthetic Sentinel and Splunk review request with an accepted run ID",
       "when": "The operator continues, interprets and resumes its review",
