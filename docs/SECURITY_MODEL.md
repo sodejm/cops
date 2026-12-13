@@ -227,6 +227,17 @@ review plans. It does not scan repository history or authenticate provider-side
 revocation. Imported fingerprints and assertions do not establish secret validity
 or the absence of other credential types.
 
+## Headless Detection Quality operations
+
+The local operations interface runs only packaged synthetic detection fixtures
+and persists bound results for recovery. It accepts no caller-supplied input
+path, command, destination, credential or execution authorization. State and
+receipts are checked on replay, but the local user and code remain trusted: a
+same-user adversary is not isolated by these integrity checks. Completion does
+not validate a live SIEM or authorize deployment. The detailed
+[threat model](THREAT_MODEL.md#local-headless-detection-quality-operations-boundary)
+records recovery, cancellation and pending review boundaries.
+
 ## Detailed model and review obligations
 
 Use the [project threat model](THREAT_MODEL.md) for component-specific boundaries,

@@ -93,6 +93,36 @@ checkpoint is created.
 
 In Copilot chat, ask “Check whether our Sentinel and Splunk detections catch the bundled cases.” COPS selects the workbench and skill, evaluates both fixture sets and reports the gaps. If interrupted, say “Resume my review” in the same chat. [Detection Quality pilot](docs/detection-quality-pilot.md)
 
+For a persistent local headless review of the same bundled suites, discover and
+start the fixed operation with one JSON request on stdin:
+
+```bash
+python3 -m cops operations list
+printf '%s\n' '{"schema_version":"cops.operations-start-request/v1","operation":"detection-quality-review","request_id":"example-dq-1","request_text":"Run both Detection Quality fixture sets and report the gaps."}' | python3 -m cops operations start
+```
+
+Use the returned run ID and version with `operations advance` to evaluate one
+suite, or `operations resume` to evaluate outstanding suites. `operations
+status` reconciles a lost response without evaluation; `operations recover`
+reclaims an abandoned claim before retrying. `operations cancel` is terminal.
+For example, substitute the returned run ID and current integer version below:
+
+```bash
+printf '%s\n' '{"schema_version":"cops.operations-status-request/v1","run_id":"REPLACE_WITH_RUN_ID"}' | python3 -m cops operations status
+printf '%s\n' '{"schema_version":"cops.operations-resume-request/v1","run_id":"REPLACE_WITH_RUN_ID","expected_version":0}' | python3 -m cops operations resume
+```
+
+Use the version from the latest response in place of `0`. After a conflict or
+lost response, read status before attempting another change. For an abandoned
+claim, send the same run ID and current version using the
+`cops.operations-recover-request/v1` schema to `operations recover`, then
+resume with the returned version. An active evaluator retains its claim.
+
+The `operations mcp` command exposes the same lifecycle over local stdio. These
+synthetic results do not qualify a live detection and never authorize execution.
+See the [headless interface contract](specs/headless-interface.spec.md) for the
+request schemas and recovery boundaries.
+
 ### What these commands do for you
 - `cops doctor`: Checks the Python version, catalog and package manifests, and generated marketplace indexes. It does not run plugins or audit their network behavior.
 - `cops list`: Displays the 23 available security plugins, their maturity stage, and their validation status.

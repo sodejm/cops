@@ -196,3 +196,17 @@ version and scan the full delivery history. Verify that a newly generated dispos
 private key in the same file, a key embedded in the overrun region, a different
 credential in each affected file, and the same fixture in another file still fail
 the gate. Never commit or print generated private key canaries.
+
+## Headless operations contributions
+
+The [headless interface specification](specs/headless-interface.spec.md) defines
+the shared CLI and local stdio MCP contract and the fixed Detection Quality
+operation. Keep declarations, closed request schemas, state transitions and
+transport behavior aligned. Changes to selection, persisted bindings, replay,
+claim fencing or cancellation need success, malformed-input, stale-version,
+interruption and cross-transport coverage through the public entry points.
+Run `make check-headless` and `make check-offline-wheel` with the prepared Python
+interpreter, in addition to `make check`; report environment-specific and
+installed-wheel evidence separately. Fixture results do not validate a live SIEM
+or confer execution authority. Update the threat model and review inventory
+when their boundaries change.
