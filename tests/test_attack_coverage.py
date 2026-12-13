@@ -145,7 +145,8 @@ class AttackCoverageTests(unittest.TestCase):
 
         # Check required_fields_missing
         missing_fields = [
-            g for g in gaps["telemetry_gaps"]
+            g
+            for g in gaps["telemetry_gaps"]
             if g["category"] == "required_fields_missing" and g["technique_id"] == "T1110.003"
         ]
         self.assertGreater(len(missing_fields), 0)

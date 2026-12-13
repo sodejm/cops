@@ -132,8 +132,20 @@ def test_invalid_window_preserves_existing_engagement(tmp_path, capsys):
     path.write_text("original", encoding="utf-8")
     start = "2026-01-01T00:00:00Z"
     args = [
-        "engagement", "create", "--name", "Example", "--owner", "demo", "--targets", "app.example.test",
-        "--start", start, "--until", start, "--output", str(path),
+        "engagement",
+        "create",
+        "--name",
+        "Example",
+        "--owner",
+        "demo",
+        "--targets",
+        "app.example.test",
+        "--start",
+        start,
+        "--until",
+        start,
+        "--output",
+        str(path),
     ]
     assert cli.main(args) == 2
     assert "strictly after start time" in capsys.readouterr().err
@@ -142,9 +154,20 @@ def test_invalid_window_preserves_existing_engagement(tmp_path, capsys):
 
 def test_engagement_stdout_round_trip(tmp_path, capsys):
     args = [
-        "engagement", "create", "--name", "Review", "--owner", "demo",
-        "--targets", "one.example.test, two.example.test", "--exclusions", "old.example.test",
-        "--start", "2026-01-01T00:00:00Z", "--until", "2026-01-02T00:00:00Z",
+        "engagement",
+        "create",
+        "--name",
+        "Review",
+        "--owner",
+        "demo",
+        "--targets",
+        "one.example.test, two.example.test",
+        "--exclusions",
+        "old.example.test",
+        "--start",
+        "2026-01-01T00:00:00Z",
+        "--until",
+        "2026-01-02T00:00:00Z",
     ]
     assert cli.main(args) == 0
     document = capsys.readouterr().out

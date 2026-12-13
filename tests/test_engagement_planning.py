@@ -279,10 +279,28 @@ class TestEngagementIntakeAndPlanning(unittest.TestCase):
         with TemporaryDirectory() as directory:
             tmp_file = Path(directory) / "engagement.json"
             args = [
-                "engagement", "create", "--name", "CLI Test Engagement", "--owner", "secops-cli",
-                "--targets", "10.50.0.2", "--start", "2026-10-05T00:00:00Z", "--until", "2026-10-05T23:59:59Z",
-                "--allowed-effects", "discovery", "--budget-duration", "1800", "--budget-output-bytes", "4000000",
-                "--id", "eng-cli-test-01", "--output", str(tmp_file),
+                "engagement",
+                "create",
+                "--name",
+                "CLI Test Engagement",
+                "--owner",
+                "secops-cli",
+                "--targets",
+                "10.50.0.2",
+                "--start",
+                "2026-10-05T00:00:00Z",
+                "--until",
+                "2026-10-05T23:59:59Z",
+                "--allowed-effects",
+                "discovery",
+                "--budget-duration",
+                "1800",
+                "--budget-output-bytes",
+                "4000000",
+                "--id",
+                "eng-cli-test-01",
+                "--output",
+                str(tmp_file),
             ]
             self.assertEqual(main(args), 0)
             created = json.loads(tmp_file.read_text(encoding="utf-8"))
@@ -291,9 +309,14 @@ class TestEngagementIntakeAndPlanning(unittest.TestCase):
 
             with redirect_stdout(io.StringIO()) as validation:
                 self.assertEqual(main(["engagement", "validate", str(tmp_file), "--json"]), 0)
-            self.assertEqual(json.loads(validation.getvalue()), {
-                "status": "valid", "engagement_id": "eng-cli-test-01", "mode": "planning",
-            })
+            self.assertEqual(
+                json.loads(validation.getvalue()),
+                {
+                    "status": "valid",
+                    "engagement_id": "eng-cli-test-01",
+                    "mode": "planning",
+                },
+            )
             with redirect_stdout(io.StringIO()) as info:
                 self.assertEqual(main(["engagement", "info", str(tmp_file), "--json"]), 0)
             summary = json.loads(info.getvalue())
