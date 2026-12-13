@@ -234,7 +234,10 @@
       "test": "tests/test_orchestration_adapters.py::test_host_permissions_and_model_inheritance"
     }
   ],
-  "pending": [
-    "Copilot CLI loaded cops-orchestrator in a no-tool prompt. Claude Code and Cursor clients are unavailable on this host; Codex native model execution and live MCP execution remain unverified. Complete the exact-commit gate and PR delivery."
-  ]
+  "validation_limits": {
+    "acceptance_basis": "Issue #385 requires generated host entries, retained specialist contracts, documented host limitations, generation and portability tests, and make check. It does not require native execution in every host or a connected MCP service.",
+    "observed": "Copilot CLI loaded cops-orchestrator in a no-tool prompt; generation, portability, installed-wheel, and make check validations passed on the committed implementation.",
+    "unverified": "Claude Code and Cursor clients are unavailable on this host. Codex native model execution and live MCP execution remain unverified. The PR must repeat these limits; docs/specialist-agents.md states that generated files alone do not prove installation, native discovery, MCP connectivity or execution."
+  },
+  "pending": []
 }
