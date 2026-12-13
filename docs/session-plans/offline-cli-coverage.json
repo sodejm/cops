@@ -29,7 +29,7 @@
       "given": "The default coverage catalog",
       "when": "Render the gap report as Markdown and JSON",
       "then": "Telemetry and analytics counts match the returned lists and both categories have representative techniques in the Markdown.",
-      "paths": ["cops/cli.py", "tests/test_attack_coverage.py"],
+      "paths": ["tests/test_attack_coverage.py"],
       "runner": "pytest",
       "test": "tests/test_attack_coverage.py::AttackCoverageTests::test_cli_coverage_gaps"
     },
@@ -39,7 +39,7 @@
       "given": "An offline planning request with one target and a specified budget",
       "when": "Create, validate and summarize the saved contract in a temporary directory",
       "then": "The contract retains safe mode, the operator, target count and budget, and the plan includes a digest.",
-      "paths": ["cops/engagement/cli.py", "tests/test_engagement_planning.py"],
+      "paths": ["tests/test_engagement_planning.py"],
       "runner": "pytest",
       "test": "tests/test_engagement_planning.py::TestEngagementIntakeAndPlanning::test_cli_create_validate_plan_cycle"
     },
@@ -49,7 +49,7 @@
       "given": "A local profile containing a partially onboarded source",
       "when": "Request structured coverage gaps with the relative profile path",
       "then": "The report identifies the missing required fields for the affected technique.",
-      "paths": ["cops/cli.py", "tests/test_offline_cli.py"],
+      "paths": ["tests/test_offline_cli.py"],
       "runner": "pytest",
       "test": "tests/test_offline_cli.py::test_gap_report_uses_requested_profile"
     },
@@ -59,7 +59,7 @@
       "given": "A matrix generated and subsequently edited in a temporary directory",
       "when": "Check synchronization",
       "then": "The check reports stale content and preserves the edited file.",
-      "paths": ["cops/cli.py", "tests/test_offline_cli.py"],
+      "paths": ["tests/test_offline_cli.py"],
       "runner": "pytest",
       "test": "tests/test_offline_cli.py::test_matrix_check_detects_drift_without_overwriting"
     },
@@ -69,7 +69,7 @@
       "given": "An existing output file and a zero-length planning window",
       "when": "Create an engagement",
       "then": "The command rejects the window without replacing the file.",
-      "paths": ["cops/engagement/cli.py", "tests/test_offline_cli.py"],
+      "paths": ["tests/test_offline_cli.py"],
       "runner": "pytest",
       "test": "tests/test_offline_cli.py::test_invalid_window_preserves_existing_engagement"
     },
@@ -79,7 +79,7 @@
       "given": "A nested Terraform plan with one supported observation",
       "when": "Assess the plan before and after adding a malformed sibling module",
       "then": "Both results include the observation and only the second flags insufficient evidence.",
-      "paths": ["cops/assessments/cloud_inputs.py", "tests/test_cloud_corrections.py"],
+      "paths": ["tests/test_cloud_corrections.py"],
       "runner": "pytest",
       "test": "tests/test_cloud_corrections.py::test_terraform_nested_modules_keep_known_findings_and_partial_evidence"
     }

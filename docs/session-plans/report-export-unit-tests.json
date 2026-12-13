@@ -29,7 +29,7 @@
       "given": "A committed README line and a credential-bearing suggestion",
       "when": "Export a finding anchored to that revision",
       "then": "The Markdown includes the committed line digest and a redacted suggestion.",
-      "paths": ["cops/reports/exporters.py", "tests/test_report_exports.py"],
+      "paths": ["tests/test_report_exports.py"],
       "runner": "pytest",
       "test": "tests/test_report_exports.py::test_pr_markdown_binds_anchor_to_exact_revision_and_lines"
     },
@@ -39,7 +39,7 @@
       "given": "Verified, unverified and contradicted findings with and without anchors",
       "when": "Validate each export against the offline schema and GitHub subset",
       "then": "Each preserves the expected level, conclusion and precision. Only anchored results include locations and a revision.",
-      "paths": ["cops/reports/exporters.py", "tests/test_report_exports.py"],
+      "paths": ["tests/test_report_exports.py"],
       "runner": "pytest",
       "test": "tests/test_report_exports.py::test_sarif_matches_official_schema_and_github_subset"
     },
@@ -49,7 +49,7 @@
       "given": "Two anchors for the same line with implicit and explicit end lines",
       "when": "Export both for the same finding",
       "then": "The exporter rejects the duplicate anchor.",
-      "paths": ["cops/reports/exporters.py", "tests/test_report_exports.py"],
+      "paths": ["tests/test_report_exports.py"],
       "runner": "pytest",
       "test": "tests/test_report_exports.py::test_duplicate_anchor_rejected_even_with_implicit_end_line"
     },
@@ -59,7 +59,7 @@
       "given": "A committed blob containing invalid UTF-8",
       "when": "Anchor a finding to the blob",
       "then": "The validation error identifies the encoding and omits the source content.",
-      "paths": ["cops/reports/exporters.py", "tests/test_report_anchor_bounds.py"],
+      "paths": ["tests/test_report_anchor_bounds.py"],
       "runner": "pytest",
       "test": "tests/test_report_anchor_bounds.py::test_source_anchor_rejects_invalid_utf8_without_content"
     }
