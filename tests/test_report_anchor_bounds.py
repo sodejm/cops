@@ -257,7 +257,23 @@ def test_source_anchor_hashes_valid_unicode_line_bytes(tmp_path: Path) -> None:
         _report(),
         repository_root=repository,
         revision=revision,
-        source_anchors=[_anchor("unicode.txt", start_line=2)],
+        source_anchors=[_anchor("unicode.txt", start_line=2, end_line=3)],
     )
 
-    assert hashlib.sha256("second 雪☃\n".encode()).hexdigest() in markdown
+    assert hashlib.sha256("second 雪☃\nthird\n".encode()).hexdigest() in markdown
+    assert "Source anchor: `unicode.txt:2-3`" in markdown
+    assert "```suggestion" not in markdown
+
+
+def test_source_anchor_rejects_invalid_utf8_without_content(tmp_path: Path) -> None:
+    repository, revision = _repository(tmp_path, {"invalid.txt": b"private-content\xff"})
+
+    with pytest.raises(ExportError, match="UTF-8") as raised:
+        export_pr_markdown(
+            _report(),
+            repository_root=repository,
+            revision=revision,
+            source_anchors=[_anchor("invalid.txt")],
+        )
+
+    assert "private-content" not in str(raised.value)

@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import copy
+import io
 import json
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 
 from cops.cli import main
@@ -24,11 +26,13 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class AttackCoverageTests(unittest.TestCase):
-    def setUp(self) -> None:
-        self.reference = load_attack_reference(root=ROOT)
-        self.catalog_path = ROOT / "catalog" / "attack_coverage.json"
-        self.raw_catalog = json.loads(self.catalog_path.read_text(encoding="utf-8"))
-        self.mappings = load_attack_coverage(root=ROOT)
+    @classmethod
+    def setUpClass(cls) -> None:
+        # Invalid catalog cases make their own deep copies before editing.
+        cls.reference = load_attack_reference(root=ROOT)
+        path = ROOT / "catalog" / "attack_coverage.json"
+        cls.raw_catalog = json.loads(path.read_text(encoding="utf-8"))
+        cls.mappings = load_attack_coverage(root=ROOT, reference=cls.reference)
 
     def test_reference_catalog_validity(self) -> None:
         self.assertEqual("cops.attack-reference/v1", self.reference.schema_version)
@@ -141,7 +145,8 @@ class AttackCoverageTests(unittest.TestCase):
 
         # Check required_fields_missing
         missing_fields = [
-            g for g in gaps["telemetry_gaps"]
+            g
+            for g in gaps["telemetry_gaps"]
             if g["category"] == "required_fields_missing" and g["technique_id"] == "T1110.003"
         ]
         self.assertGreater(len(missing_fields), 0)
@@ -221,8 +226,16 @@ class AttackCoverageTests(unittest.TestCase):
             self.assertIn("# COPS MITRE ATT&CK Coverage Matrix", content)
 
     def test_cli_coverage_gaps(self) -> None:
-        code = main(["coverage", "--gaps"], root=ROOT)
-        self.assertEqual(0, code)
+        with redirect_stdout(io.StringIO()) as report:
+            self.assertEqual(main(["coverage", "--gaps"], root=ROOT), 0)
+        with redirect_stdout(io.StringIO()) as structured:
+            self.assertEqual(main(["coverage", "--gaps", "--json"], root=ROOT), 0)
+        data = json.loads(structured.getvalue())
+        for group in ("telemetry", "analytics"):
+            gaps = data[f"{group}_gaps"]
+            self.assertTrue(gaps)
+            self.assertEqual(len(gaps), data["summary"][f"{group}_gap_count"])
+            self.assertIn(gaps[0]["technique_id"], report.getvalue())
 
     def test_cli_coverage_export_flow(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:

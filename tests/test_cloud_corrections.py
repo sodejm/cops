@@ -243,3 +243,37 @@ def test_gcp_conditional_bindings_require_evaluation_context(role, members, find
     combined = codes("gcp_export", {"bindings": [conditional, binding]})
     assert finding in combined
     assert "cloud_configuration_insufficient_evidence" in combined
+
+
+def test_terraform_nested_modules_keep_known_findings_and_partial_evidence():
+    bucket = {"type": "aws_s3_bucket", "values": {"acl": "public-read"}}
+    child = {"resources": [bucket]}
+    root = {"child_modules": [child]}
+    document = {"format_version": "1.2", "planned_values": {"root_module": root}}
+    assert codes("terraform_plan", document) == {"public_storage"}
+    root["child_modules"].append({"resources": None})
+    assert codes("terraform_plan", document) == {"public_storage", "cloud_configuration_insufficient_evidence"}
+
+
+@pytest.mark.parametrize("unknown", [False, True])
+def test_terraform_nested_unknown_flags_preserve_known_observations(unknown):
+    document = plan("aws_s3_bucket", {"acl": "public-read"}, after_unknown={"tags": [{"owner": unknown}]})
+    expected = {"public_storage"}
+    if unknown:
+        expected.add("cloud_configuration_insufficient_evidence")
+    assert codes("terraform_plan", document) == expected
+
+
+@pytest.mark.parametrize(
+    "flag,expected",
+    [(True, {"public_storage"}), (False, set()), ("false", {"cloud_configuration_insufficient_evidence"})],
+)
+def test_azure_storage_requires_explicit_boolean(flag, expected):
+    account = {"type": "Microsoft.Storage/storageAccounts", "properties": {"allowBlobPublicAccess": flag}}
+    assert codes("azure_export", {"value": [account]}) == expected
+
+
+@pytest.mark.parametrize("overrides", [{"disabled": True}, {"direction": "EGRESS"}, {"allowed": []}])
+def test_gcp_inactive_or_outbound_rules_do_not_imply_inbound_access(overrides):
+    rule = {"kind": "compute#firewall", "sourceRanges": ["::/0"], "allowed": [{"IPProtocol": "tcp"}]}
+    assert codes("gcp_export", {**rule, **overrides}) == set()

@@ -1,0 +1,88 @@
+{
+  "stage": "implementation",
+  "request": "Continue the repository-wide unit test review and validate behavior changes.",
+  "scope": "Exercise offline CLI and cloud assessment paths identified by branch coverage. Remove shared checkout writes from the engagement cycle and avoid repeated catalog parsing.",
+  "setup": "Use Python 3.14 with repository test requirements and coverage.py. Run from the repository root. Use a disposable clone for regression simulations.",
+  "constraints": "Use synthetic exports and temporary directories. These test-only changes leave public behavior, user documentation and threat boundaries unchanged.",
+  "steps": [
+    {
+      "action": "Exercise the real parser, compare human and structured output, verify invalid input handling, and retain the existing planning assertion. Share only read-only catalog inputs and copy malformed cases.",
+      "paths": ["tests/test_attack_coverage.py", "tests/test_engagement_planning.py", "tests/test_offline_cli.py"],
+      "verify": {
+        "command": "python -m pytest tests/test_attack_coverage.py tests/test_engagement_planning.py tests/test_offline_cli.py",
+        "expected": "All 42 cases pass. Requiring make, suppressing matrix drift or reporting zero targets in a disposable clone causes the corresponding tests to fail."
+      }
+    },
+    {
+      "action": "Test mixed Terraform evidence, Azure storage flags and inactive GCP rules through the assessment API. In a disposable clone treating a nonempty string as a true Azure flag caused the storage test to fail.",
+      "paths": ["tests/test_cloud_corrections.py"],
+      "verify": {
+        "command": "python -m pytest tests/test_cloud_corrections.py",
+        "expected": "All 59 cases pass with original runtime code. Malformed inputs report insufficient evidence and independent supported observations survive."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "python -m cops coverage --gaps",
+      "given": "The default coverage catalog",
+      "when": "Render the gap report as Markdown and JSON",
+      "then": "Telemetry and analytics counts match the returned lists and both categories have representative techniques in the Markdown.",
+      "paths": ["tests/test_attack_coverage.py"],
+      "runner": "pytest",
+      "test": "tests/test_attack_coverage.py::AttackCoverageTests::test_cli_coverage_gaps"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "python -m cops engagement create",
+      "given": "An offline planning request with one target and a specified budget",
+      "when": "Create, validate and summarize the saved contract in a temporary directory",
+      "then": "The contract retains safe mode, the operator, target count and budget, and the plan includes a digest.",
+      "paths": ["tests/test_engagement_planning.py"],
+      "runner": "pytest",
+      "test": "tests/test_engagement_planning.py::TestEngagementIntakeAndPlanning::test_cli_create_validate_plan_cycle"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "python -m cops coverage --gaps",
+      "given": "A local profile containing a partially onboarded source",
+      "when": "Request structured coverage gaps with the relative profile path",
+      "then": "The report identifies the missing required fields for the affected technique.",
+      "paths": ["tests/test_offline_cli.py"],
+      "runner": "pytest",
+      "test": "tests/test_offline_cli.py::test_gap_report_uses_requested_profile"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "python -m cops coverage --check",
+      "given": "A matrix generated and subsequently edited in a temporary directory",
+      "when": "Check synchronization",
+      "then": "The check reports stale content and preserves the edited file.",
+      "paths": ["tests/test_offline_cli.py"],
+      "runner": "pytest",
+      "test": "tests/test_offline_cli.py::test_matrix_check_detects_drift_without_overwriting"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "python -m cops engagement create",
+      "given": "An existing output file and a zero-length planning window",
+      "when": "Create an engagement",
+      "then": "The command rejects the window without replacing the file.",
+      "paths": ["tests/test_offline_cli.py"],
+      "runner": "pytest",
+      "test": "tests/test_offline_cli.py::test_invalid_window_preserves_existing_engagement"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "assess",
+      "given": "A nested Terraform plan with one supported observation",
+      "when": "Assess the plan before and after adding a malformed sibling module",
+      "then": "Both results include the observation and only the second flags insufficient evidence.",
+      "paths": ["tests/test_cloud_corrections.py"],
+      "runner": "pytest",
+      "test": "tests/test_cloud_corrections.py::test_terraform_nested_modules_keep_known_findings_and_partial_evidence"
+    }
+  ],
+  "pending": []
+}

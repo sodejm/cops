@@ -1,0 +1,68 @@
+{
+  "stage": "implementation",
+  "request": "Review unit tests for obsolete duplication, reduce repeated work and improve measured behavior coverage.",
+  "scope": "Review duplicate candidates across pytest and consolidate report export assertions. Retain distinct scenarios and fixtures, including anchored and unanchored SARIF.",
+  "setup": "From the repository root use Git, Python 3.14, the repository test requirements and coverage.py. Use a disposable clone for dirty README and mutation checks.",
+  "constraints": "Use offline fixtures and the committed source bytes. Isolate malformed SARIF documents with deep copies. Test-only changes leave runtime behavior, documentation of public interfaces and threat boundaries unchanged.",
+  "steps": [
+    {
+      "action": "Consolidate SARIF conclusion checks, reuse a validated export, test invalid structures and derive the expected Markdown digest from the specified revision. In a disposable clone edit the first README line before running the tests.",
+      "paths": ["tests/test_report_exports.py"],
+      "verify": {
+        "command": "python -m pytest tests/test_report_exports.py",
+        "expected": "The old digest assertion failed with a dirty README. All 45 updated cases passed under the same condition. Git trace recorded 41 starts compared with 55 before."
+      }
+    },
+    {
+      "action": "Check exact Unicode ranges, invalid encoding and duplicate anchor normalization. In the disposable clone disabling duplicate detection and range rendering caused the two targeted tests to fail. Restore both behaviors before measuring coverage.",
+      "paths": ["tests/test_report_anchor_bounds.py", "tests/test_report_exports.py"],
+      "verify": {
+        "command": "python -m coverage run --branch --source=cops.reports -m pytest tests/test_report_exports.py tests/test_report_anchor_bounds.py && python -m coverage report",
+        "expected": "All 56 cases pass. Covered statements increased from 271 to 292 of 309 and branches from 93 to 110 of 120 without losing prior coverage."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "export_pr_markdown",
+      "given": "A committed README line and a credential-bearing suggestion",
+      "when": "Export a finding anchored to that revision",
+      "then": "The Markdown includes the committed line digest and a redacted suggestion.",
+      "paths": ["tests/test_report_exports.py"],
+      "runner": "pytest",
+      "test": "tests/test_report_exports.py::test_pr_markdown_binds_anchor_to_exact_revision_and_lines"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "export_sarif",
+      "given": "Verified, unverified and contradicted findings with and without anchors",
+      "when": "Validate each export against the offline schema and GitHub subset",
+      "then": "Each preserves the expected level, conclusion and precision. Only anchored results include locations and a revision.",
+      "paths": ["tests/test_report_exports.py"],
+      "runner": "pytest",
+      "test": "tests/test_report_exports.py::test_sarif_matches_official_schema_and_github_subset"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "export_sarif",
+      "given": "Two anchors for the same line with implicit and explicit end lines",
+      "when": "Export both for the same finding",
+      "then": "The exporter rejects the duplicate anchor.",
+      "paths": ["tests/test_report_exports.py"],
+      "runner": "pytest",
+      "test": "tests/test_report_exports.py::test_duplicate_anchor_rejected_even_with_implicit_end_line"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "export_pr_markdown",
+      "given": "A committed blob containing invalid UTF-8",
+      "when": "Anchor a finding to the blob",
+      "then": "The validation error identifies the encoding and omits the source content.",
+      "paths": ["tests/test_report_anchor_bounds.py"],
+      "runner": "pytest",
+      "test": "tests/test_report_anchor_bounds.py::test_source_anchor_rejects_invalid_utf8_without_content"
+    }
+  ],
+  "pending": []
+}
