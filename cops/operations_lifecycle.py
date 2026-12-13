@@ -387,10 +387,16 @@ class OperationsLifecycle:
             raise RunConflict("operation history limit reached")
         check_lock()
         assignment = quality.assignment_for(
-            state["run_id"], digest(_policy(state["request_sha256"], state["input_sha256"], state["snapshot_sha256"])),
-            state["version"] + 1, state["next_suite"], state["input_sha256"], state["snapshot_sha256"],
+            state["run_id"],
+            digest(_policy(state["request_sha256"], state["input_sha256"], state["snapshot_sha256"])),
+            state["version"] + 1,
+            state["next_suite"],
+            state["input_sha256"],
+            state["snapshot_sha256"],
         )
-        claimed = self._record(store, state, {"event": "claimed", "rule_id": state["next_suite"], "assignment": assignment})
+        claimed = self._record(
+            store, state, {"event": "claimed", "rule_id": state["next_suite"], "assignment": assignment}
+        )
         claim_version = state["version"] + 1
         if claimed["status"] != "evaluating" or claimed["version"] != claim_version:
             raise RunConflict("evaluation claim was superseded")

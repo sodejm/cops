@@ -577,7 +577,9 @@ def verified_handoffs(completed_checkouts):
     assert len(run_files(completed_checkouts)) == 2
 
 
-@scenario("../specs/features/detection_quality_headless.feature", "Restarted transports preserve bound specialist returns")
+@scenario(
+    "../specs/features/detection_quality_headless.feature", "Restarted transports preserve bound specialist returns"
+)
 def test_bound_returns_after_transport_restart():
     pass
 

@@ -182,8 +182,12 @@ def execute_assignment(assignment: dict[str, Any]) -> dict[str, Any]:
     """Run only the fixed offline evaluator for a verified assignment."""
     try:
         expected = assignment_for(
-            assignment["run_id"], assignment["policy_sha256"], assignment["claim_version"],
-            assignment["stage"], assignment["input_sha256"], assignment["snapshot_sha256"],
+            assignment["run_id"],
+            assignment["policy_sha256"],
+            assignment["claim_version"],
+            assignment["stage"],
+            assignment["input_sha256"],
+            assignment["snapshot_sha256"],
         )
         if canonical(assignment) != canonical(expected) or input_fingerprint() != assignment["input_sha256"]:
             raise RunIntegrityError("assignment binding changed")
@@ -246,7 +250,12 @@ def verified_receipt(assignment: dict[str, Any], producer_return: dict[str, Any]
         ):
             raise RunIntegrityError("report does not match the fixed synthetic oracle")
         receipt_digest = digest(
-            ["cops.detection-quality-receipt/v2", assignment["assignment_id"], producer_return["report_sha256"], report],
+            [
+                "cops.detection-quality-receipt/v2",
+                assignment["assignment_id"],
+                producer_return["report_sha256"],
+                report,
+            ],
             max_bytes=65536,
         )
         return {

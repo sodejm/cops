@@ -117,8 +117,7 @@ def test_stage_assignments_and_receipts(lifecycle):
     assert second["stage"] == SPLUNK
     assert second["assignment_id"] != first["assignment_id"]
     assert second["expected_case_ids"] == [
-        item["case_id"]
-        for item in json.loads((quality._PACKAGE / "fixtures" / f"{SPLUNK}.json").read_text())["cases"]
+        item["case_id"] for item in json.loads((quality._PACKAGE / "fixtures" / f"{SPLUNK}.json").read_text())["cases"]
     ]
     _, second_receipt, finished = accepted(lifecycle, second)
     assert finished["receipts"] == [first_receipt, second_receipt]
@@ -181,7 +180,9 @@ def test_caller_mutation_after_verification_cannot_poison_history(lifecycle, mon
         restarted.accept_return(state["run_id"], result)
 
 
-@pytest.mark.parametrize("field", ["specialist_id", "plugin_id", "skill_id", "category", "implementation", "implementation_digest"])
+@pytest.mark.parametrize(
+    "field", ["specialist_id", "plugin_id", "skill_id", "category", "implementation", "implementation_digest"]
+)
 def test_substituted_return_target_rejected(lifecycle, field):
     state = admitted(lifecycle)
     assignment = assigned(lifecycle, state)
@@ -204,7 +205,9 @@ def test_changed_installed_inputs_fail_closed(lifecycle, monkeypatch, tmp_path, 
     package.parent.mkdir(parents=True)
     shutil.copytree(quality._PACKAGE, package)
     for name in (
-        "agents/registry.json", "catalog/plugins.json", "catalog/capabilities.json",
+        "agents/registry.json",
+        "catalog/plugins.json",
+        "catalog/capabilities.json",
         "catalog/schemas/specialist-handoff.schema.json",
     ):
         source = quality.ROOT / name
@@ -227,7 +230,9 @@ def test_changed_installed_inputs_fail_closed(lifecycle, monkeypatch, tmp_path, 
         lifecycle.status(state["run_id"])
 
 
-@pytest.mark.parametrize("damage", ["missing", "duplicate", "substituted", "label", "outcome", "gap", "totals", "details"])
+@pytest.mark.parametrize(
+    "damage", ["missing", "duplicate", "substituted", "label", "outcome", "gap", "totals", "details"]
+)
 def test_semantic_report_substitution_rejected(lifecycle, damage):
     state = admitted(lifecycle)
     assignment = assigned(lifecycle, state)
@@ -397,20 +402,28 @@ def test_installed_wheel_assignments(headless_operator, tmp_path):
     source = Path(__file__).resolve().parents[1]
     wheelhouse = tmp_path / "wheelhouse"
     wheelhouse.mkdir()
-    built = run(headless_operator, [uv, "build", "--wheel", "--offline", "--out-dir", str(wheelhouse), str(source)], timeout=120)
+    built = run(
+        headless_operator, [uv, "build", "--wheel", "--offline", "--out-dir", str(wheelhouse), str(source)], timeout=120
+    )
     assert built.returncode == 0, built.stderr
     venv = tmp_path / "installed"
     created = run(headless_operator, [headless_operator["python"], "-m", "venv", str(venv)], timeout=60)
     assert created.returncode == 0, created.stderr
     python = venv / "bin/python"
     (wheel,) = wheelhouse.glob("cops-*.whl")
-    installed = run(headless_operator, [uv, "pip", "install", "--python", str(python), "--no-deps", "--offline", str(wheel)], timeout=60)
+    installed = run(
+        headless_operator,
+        [uv, "pip", "install", "--python", str(python), "--no-deps", "--offline", str(wheel)],
+        timeout=60,
+    )
     assert installed.returncode == 0, installed.stderr
     wheel_operator = {
         **headless_operator,
         "entry": [str(venv / "bin/cops")],
         "python": str(python),
-        "env": {key: value for key, value in headless_operator["env"].items() if key not in {"PYTHONPATH", "PYTHONHOME"}},
+        "env": {
+            key: value for key, value in headless_operator["env"].items() if key not in {"PYTHONPATH", "PYTHONHOME"}
+        },
     }
     package_path = run(wheel_operator, [str(python), "-c", "import cops; print(cops.__file__)"])
     assert package_path.returncode == 0, package_path.stderr
