@@ -177,7 +177,7 @@
         "tests/step_defs/test_orchestration_adapters_steps.py"
       ],
       "runner": "pytest",
-      "test": "tests/step_defs/test_orchestration_adapters_steps.py::test_synthetic_operator_request_and_resume"
+      "test": "tests/step_defs/test_orchestration_adapters_steps.py::test_accepted_synthetic_operator_review_continues_and_resumes_truthfully"
     },
     {
       "kind": "boundary",
@@ -217,7 +217,7 @@
         "tests/step_defs/test_orchestration_adapters_steps.py"
       ],
       "runner": "pytest",
-      "test": "tests/step_defs/test_orchestration_adapters_steps.py::test_unavailable_tools_and_ambiguous_resume_do_not_fabricate"
+      "test": "tests/step_defs/test_orchestration_adapters_steps.py::test_unavailable_tools_and_ambiguous_resume_remain_bounded"
     },
     {
       "kind": "boundary",
