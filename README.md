@@ -128,6 +128,29 @@ verify packaged inputs, not the identity of a separate agent.
 See the [headless interface contract](specs/headless-interface.spec.md) for the
 request schemas and recovery boundaries.
 
+For stateless processing of caller-supplied data, COPS also exposes a fixed
+catalog of 19 offline operations: ten artifact assessments, six SOC case
+transformations, and three work-request helpers. Discovery and invocation use
+the same registry from the CLI and local stdio MCP transport:
+
+```bash
+python3 -m cops tools list
+python3 -m cops tools describe cops.work.request
+printf '%s\n' '{"schema_version":"cops.operation-request/v1","operation_id":"cops.work.request","request_id":"example-work-1","arguments":{"task":"Review the supplied evidence summary."}}' | python3 -m cops tools invoke --request -
+python3 -m cops tools mcp
+```
+
+Each request is validated against a closed, bounded schema. The operations do
+not use the network, make durable writes, execute samples, or grant execution
+authority. A work escalation returns a blocked human-review proposal rather
+than performing the proposed action. Catalog `skill_references` identify the
+repository or package source that informed an operation; they are provenance
+labels, not runtime file locators, and the referenced paths need not exist in
+an installed wheel. See the [headless interface contract](specs/headless-interface.spec.md)
+for the complete operation IDs, schemas, result statuses, MCP mapping, and
+limits. Durable run/delegation controls and feature inventory are later issue
+#334 slices and are not part of this stateless interface.
+
 ### What these commands do for you
 - `cops doctor`: Checks the Python version, catalog and package manifests, and generated marketplace indexes. It does not run plugins or audit their network behavior.
 - `cops list`: Displays the 23 available security plugins, their maturity stage, and their validation status.
@@ -135,6 +158,7 @@ request schemas and recovery boundaries.
 - `cops demo`: Runs a self-contained, offline walkthrough using synthetic test data.
 - `cops check`: Executes deterministic verification suites (syntax checks, schema tests, mutation tests) right on your machine.
 - `cops engagement goal`: Resolves a narrow request to one in-scope target and reports that execution is unavailable and coverage is `not_assessed`.
+- `cops tools`: Discovers and invokes the 19 stateless, supplied-data operations or serves them over local stdio MCP without granting execution authority.
 
 ---
 

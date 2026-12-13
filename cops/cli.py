@@ -485,6 +485,15 @@ def build_parser() -> argparse.ArgumentParser:
     operations_sub = operations.add_subparsers(dest="operations_command", required=True)
     for action in ("list", "start", "advance", "status", "cancel", "recover", "resume", "mcp"):
         operations_sub.add_parser(action)
+    tools = subparsers.add_parser("tools", help="discover and invoke stateless offline operations")
+    tools_sub = tools.add_subparsers(dest="tools_command", required=True)
+    tools_sub.add_parser("list", help="list the immutable operation catalog as JSON")
+    tools_describe = tools_sub.add_parser("describe", help="describe one exact operation ID as JSON")
+    tools_describe.add_argument("operation_id")
+    tools_sub.add_parser("validate", help="validate the immutable operation catalog")
+    tools_invoke = tools_sub.add_parser("invoke", help="invoke one versioned request from standard input")
+    tools_invoke.add_argument("--request", choices=("-",), required=True)
+    tools_sub.add_parser("mcp", help="serve stateless operations over standard input and output")
     listing = subparsers.add_parser("list", help="list plugins, or runnable offline skills with --skills")
     listing.add_argument("--skills", action="store_true", help="list runnable offline skills and flows")
     listing.add_argument("--json", action="store_true", help="JSON output (requires --skills)")
@@ -841,6 +850,14 @@ def main(argv: list[str] | None = None, *, root: Path = ROOT) -> int:
         from .operations_cli import main as operations_main
 
         return operations_main(args.operations_command)
+    if args.command == "tools":
+        from .operations_cli import tools_main
+
+        return tools_main(
+            args.tools_command,
+            operation_id=getattr(args, "operation_id", None),
+            request=getattr(args, "request", None),
+        )
     if args.command == "list" and args.json and not args.skills:
         parser.error("list --json requires --skills")
     if args.command in {"run", "resume"} or (args.command == "list" and args.skills):
