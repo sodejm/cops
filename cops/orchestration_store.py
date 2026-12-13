@@ -30,6 +30,7 @@ _MAX_TRANSITIONS = 1024
 _MAX_EVIDENCE_BYTES = 65536
 _MAX_PAYLOAD_BYTES = 8 * 1024 * 1024
 _MAX_PAYLOADS = 16
+_MAX_OFFLINE_RESERVATIONS = 64
 _MAX_JSON_DEPTH = 16
 _MAX_JSON_ITEMS = 4096
 _OPEN_FLAGS = os.O_RDONLY | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0)
@@ -52,6 +53,10 @@ class RunConflict(RunStoreError):
     """The expected version or handoff identity is no longer available."""
 
     code = "conflict"
+
+
+class RunCapacityExceeded(RunConflict):
+    """The shared offline run and delegation reservation bound is full."""
 
 
 class RunNotFound(RunStoreError):
@@ -684,6 +689,17 @@ class RunStore:
                         (request,),
                     ).fetchone()
                     if row is None:
+                        if request.startswith(("offline:", "delegation:")):
+                            # The reservation itself consumes capacity, including
+                            # an interrupted initialization. Keep this count and
+                            # insertion inside the same write transaction.
+                            occupied = db.execute(
+                                """SELECT COUNT(*) FROM requests
+                                   WHERE request_id GLOB 'offline:*'
+                                      OR request_id GLOB 'delegation:*'"""
+                            ).fetchone()[0]
+                            if occupied >= _MAX_OFFLINE_RESERVATIONS:
+                                raise RunCapacityExceeded("offline reservation capacity exhausted")
                         run_id = secrets.token_hex(16)
                         db.execute(
                             "INSERT INTO requests VALUES (?, ?, ?, ?, ?)",

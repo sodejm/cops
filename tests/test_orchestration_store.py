@@ -6,6 +6,7 @@ import os
 import sqlite3
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -14,6 +15,7 @@ from referencing import Registry, Resource
 
 from cops.catalog import ROOT
 from cops.orchestration_store import (
+    RunCapacityExceeded,
     RunConflict,
     RunIntegrityError,
     RunStore,
@@ -103,6 +105,40 @@ def test_run_payload_tampering_fails_closed(store):
         store.read_run(run["run_id"])
     with pytest.raises(RunIntegrityError):
         store.read_payload(run["run_id"], "request")
+
+
+def test_offline_run_and_delegation_share_atomic_reservation_capacity(store):
+    handoff = {"handoff_id": "admit", "from_actor": "caller", "to_actor": "runtime"}
+
+    def create(request_id):
+        return store.create_run_idempotent(
+            request_id,
+            PLAN,
+            b'{"policy":1}',
+            handoff,
+            lambda _run_id: b'{"state":"queued"}',
+        )
+
+    first = create("offline:0")
+    for index in range(1, 63):
+        create(f"offline:{index}")
+    def race(request_id):
+        try:
+            return create(request_id)
+        except RunCapacityExceeded:
+            return None
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(race, ("offline:63", "delegation:0")))
+    winners = [(request_id, result) for request_id, result in zip(("offline:63", "delegation:0"), results) if result]
+    assert len(winners) == 1
+    assert create("offline:0")["run_id"] == first["run_id"]
+    assert create(winners[0][0])["run_id"] == winners[0][1]["run_id"]
+    with pytest.raises(RunCapacityExceeded):
+        create("offline:64")
+    with pytest.raises(RunCapacityExceeded):
+        create("delegation:1")
+    assert create("existing-non-offline-caller")["run_id"]
 
 
 def test_invalid_initial_payload_does_not_create_a_reservation(store):
