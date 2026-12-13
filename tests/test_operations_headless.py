@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -17,6 +18,8 @@ from pathlib import Path
 
 import pytest
 from pytest_bdd import given, scenario, then, when
+
+from cops.evidence.canonical import canonical, digest
 
 SOURCE = Path(__file__).resolve().parents[1]
 QUERY = "Check the bundled Sentinel and Splunk rules against their labeled fixtures and explain the coverage gaps."
@@ -152,13 +155,19 @@ def assert_oracle(state):
     assert state["totals"] == ORACLE
     receipts = state["receipts"]
     assert [receipt["rule_id"] for receipt in receipts] == [SENTINEL, SPLUNK]
-    for receipt, count, missing in zip(receipts, (2, 1), ("IPAddress", "ScriptBlockText"), strict=True):
+    expected = (
+        ("sentinel_kql", (11, 9, 2, 0, 0), "IPAddress", {"CASE-BND-MISSING-FIELD", "CASE-BND-NULL-IP"}),
+        ("splunk_spl", (7, 6, 1, 0, 0), "ScriptBlockText", {"CASE-SPL-BND-MISSING"}),
+    )
+    for receipt, (platform, counts, missing, case_ids) in zip(receipts, expected, strict=True):
         assert re.fullmatch(r"[a-f0-9]{64}", receipt["receipt_digest"])
+        assert receipt["platform"] == platform
         assert receipt["missing_fields"] == [missing]
-        assert receipt["metrics"]["schema_error_cases"] == count
+        assert {key: receipt["metrics"][key] for key in ORACLE} == dict(zip(ORACLE, counts, strict=True))
         assert receipt["metrics"]["precision_on_labeled_fixtures"] is None
         assert receipt["metrics"]["recall_on_labeled_fixtures"] is None
-        assert len(receipt["gaps"]) == count
+        assert len(receipt["gaps"]) == len(case_ids)
+        assert {gap["case_id"] for gap in receipt["gaps"]} == case_ids
         assert all(
             gap["outcome_classification"] == "missing_field_error" and missing in gap["details"]
             for gap in receipt["gaps"]
@@ -228,7 +237,7 @@ def parked_evaluator(operator, state, marker, release):
                     pytest.fail(f"evaluator exited before reaching its pause: {proc.communicate()}")
                 assert time.monotonic() < deadline, "evaluator did not reach its pause"
                 time.sleep(0.01)
-            assert marker.read_text(encoding="utf-8").splitlines() == [SENTINEL]
+            assert marker.read_text(encoding="utf-8").splitlines() == [state["next_suite"]]
             yield proc
         finally:
             if proc.poll() is None:
@@ -372,12 +381,14 @@ def test_restart_after_sentinel(operator, tmp_path):
 
 def test_cancel_blocks_late_completion(operator, tmp_path):
     initial = start(operator)
+    accepted = change(operator, "advance", initial)
     release = tmp_path / "release"
-    with parked_evaluator(operator, initial, tmp_path / "entered", release) as evaluator:
-        active = change(operator, "status", initial, via=mcp)
+    with parked_evaluator(operator, accepted, tmp_path / "entered", release) as evaluator:
+        active = change(operator, "status", accepted, via=mcp)
         cancelled = change(operator, "cancel", active, via=mcp)
         assert evaluator.poll() is None and cancelled["status"] == "cancelled"
-        assert cancelled["version"] > active["version"] and cancelled["receipts"] == []
+        assert cancelled["version"] > active["version"] and cancelled["next_suite"] is None
+        assert cancelled["receipts"] == accepted["receipts"]
         release.touch()
         stdout, stderr = evaluator.communicate(timeout=20)
         rejected(cli_reply(evaluator.returncode, stdout, stderr), code="conflict")
@@ -401,7 +412,51 @@ def test_verified_terminal_replay(operator, tmp_path):
     assert change(operator, "status", completed) == completed
 
 
-@pytest.mark.parametrize("damage", ["evidence", "snapshot", "permissions"])
+def replace_event(db, old_digest, event):
+    raw = canonical(event)
+    new_digest = hashlib.sha256(raw).hexdigest()
+    db.execute("INSERT INTO evidence (sha256, json_bytes) VALUES (?, ?)", (new_digest, raw))
+    changed = db.execute("UPDATE history SET evidence_sha256 = ? WHERE evidence_sha256 = ?", (new_digest, old_digest))
+    assert changed.rowcount == 1
+    db.execute("DELETE FROM evidence WHERE sha256 = ?", (old_digest,))
+
+
+def alter_verified_evidence(db, damage):
+    # Maintain the database's evidence hashes and references so the lifecycle
+    # must verify the meaning of the stored events.
+    events = {}
+    for row_digest, raw in db.execute("SELECT sha256, json_bytes FROM evidence"):
+        event = json.loads(raw)
+        events[event["event"]] = (row_digest, event)
+
+    run_id, policy_digest = db.execute("SELECT run_id, plan_sha256 FROM binding").fetchone()
+    if damage == "fingerprint":
+        admission_digest, admission = events["admitted"]
+        admission["policy"]["input_sha256"] = "b" * 64
+        policy_digest = digest(admission["policy"])
+        db.execute("UPDATE binding SET plan_sha256 = ?", (policy_digest,))
+        replace_event(db, admission_digest, admission)
+
+    old_digest, accepted = events["accepted"]
+    if damage == "report":
+        accepted["report"]["static_checks"]["missing_fields"] = ["InventedField"]
+    if damage == "receipt":
+        accepted["receipt_digest"] = "b" * 64
+    else:
+        accepted["receipt_digest"] = digest(
+            [
+                "cops.detection-quality-receipt/v1",
+                run_id,
+                policy_digest,
+                accepted["claim_version"],
+                accepted["rule_id"],
+                accepted["report"],
+            ]
+        )
+    replace_event(db, old_digest, accepted)
+
+
+@pytest.mark.parametrize("damage", ["evidence", "report", "receipt", "fingerprint", "snapshot", "permissions"])
 def test_integrity_and_stale_versions_fail_closed(operator, tmp_path, damage):
     initial = start(operator)
     accepted = change(operator, "advance", initial)
@@ -414,20 +469,21 @@ def test_integrity_and_stale_versions_fail_closed(operator, tmp_path, damage):
     rejected(cli(operator, "status", state_request("status", accepted), cwd=foreign))
 
     (path,) = run_files(operator)
-    with closing(sqlite3.connect(path)) as db:
-        saved_history = db.execute("SELECT * FROM history ORDER BY version").fetchall()
     code = "integrity_error"
     if damage == "permissions":
         path.chmod(0o644)
         code = "storage_unavailable"
-    else:
-        with closing(sqlite3.connect(path)) as db, db:
-            if damage == "evidence":
-                digest = next(row[2] for row in reversed(saved_history) if row[2] is not None)
-                edited = db.execute("UPDATE evidence SET json_bytes = ? WHERE sha256 = ?", (b"{}", digest))
-            else:
-                edited = db.execute("UPDATE binding SET snapshot_sha256 = ?", ("b" * 64,))
+    with closing(sqlite3.connect(path)) as db, db:
+        if damage == "evidence":
+            (row_digest,) = db.execute("SELECT evidence_sha256 FROM history ORDER BY version DESC LIMIT 1").fetchone()
+            edited = db.execute("UPDATE evidence SET json_bytes = ? WHERE sha256 = ?", (b"{}", row_digest))
             assert edited.rowcount == 1
+        elif damage == "snapshot":
+            edited = db.execute("UPDATE binding SET snapshot_sha256 = ?", ("b" * 64,))
+            assert edited.rowcount == 1
+        elif damage != "permissions":
+            alter_verified_evidence(db, damage)
+        saved_history = db.execute("SELECT * FROM history ORDER BY version").fetchall()
 
     rejected(cli(operator, "status", state_request("status", accepted)), code=code)
     rejected(mcp(operator, "resume", state_request("resume", accepted)), code=code)
