@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
 import subprocess
@@ -25,6 +26,7 @@ HOST_OUTPUTS = {
     ".codex/agents/cops-orchestrator.toml",
     ".cursor/agents/cops-orchestrator.md",
 }
+LEGACY_COPILOT = Path(__file__).parent / "fixtures/cops-agent-legacy.md"
 
 
 @pytest.fixture
@@ -148,6 +150,34 @@ def test_incidental_marker_does_not_transfer_ownership(checkout: Path) -> None:
     target.unlink()
     generate(checkout, check=False)
     assert unrelated.read_text(encoding="utf-8") == "Notes mention COPS-owned orchestration adapter in prose.\n"
+
+
+def test_exact_legacy_copilot_adapter_migrates(checkout: Path) -> None:
+    """The original unmarked Copilot adapter is the only migration exception."""
+    legacy = LEGACY_COPILOT.read_bytes()
+    assert hashlib.sha256(legacy).hexdigest() == ("f7386fd6fca997d2b1d219bc55fc34bca490d3e71322d07fbfb757e26a3e536d")
+    target = checkout / ".github/agents/cops.agent.md"
+    target.write_bytes(legacy)
+
+    _generator()(checkout, check=False)
+
+    assert target.read_bytes() != legacy
+    assert "COPS-owned orchestration adapter" in target.read_text(encoding="utf-8")
+
+
+def test_modified_legacy_copilot_adapter_is_preserved(checkout: Path) -> None:
+    """A local instruction added to the former adapter must block all writes."""
+    target = checkout / ".github/agents/cops.agent.md"
+    customized = LEGACY_COPILOT.read_bytes() + b"\nLocal policy: ask before running a flow.\n"
+    target.write_bytes(customized)
+    missing = checkout / ".cursor/agents/cops-orchestrator.md"
+    missing.unlink()
+
+    with pytest.raises(Exception, match="unmarked destination conflicts"):
+        _generator()(checkout, check=False)
+
+    assert target.read_bytes() == customized
+    assert not missing.exists()
 
 
 @pytest.mark.parametrize(

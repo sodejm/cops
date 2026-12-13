@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -27,6 +28,9 @@ TOOL_ALLOWLIST = (
     "cops/cops.run_flow",
     "cops/cops.resume",
 )
+# SHA-256 of the unmodified .github/agents/cops.agent.md at base 097c903.
+# Only that exact unmarked file may be migrated without an ownership marker.
+LEGACY_COPILOT_SHA256 = "f7386fd6fca997d2b1d219bc55fc34bca490d3e71322d07fbfb757e26a3e536d"
 SPECIALIST_ID = re.compile(r"cops-[a-z0-9]+(?:-[a-z0-9]+)*\Z")
 
 
@@ -174,11 +178,7 @@ def _specialist_markdown(identifier: str, description: str) -> bytes:
 def _legacy_copilot(actual: bytes) -> bool:
     """Recognize the one fixed unmarked file that this feature migrates."""
 
-    try:
-        text = actual.decode("utf-8")
-    except UnicodeError:
-        return False
-    return text.startswith("---\nname: COPS\n") and all(tool in text for tool in TOOL_ALLOWLIST)
+    return hashlib.sha256(actual).hexdigest() == LEGACY_COPILOT_SHA256
 
 
 def _owned(actual: bytes) -> bool:
