@@ -53,7 +53,8 @@
         "docs/THREAT_MODEL.md",
         "tools/check_offline_wheel.py",
         "tests/test_headless_tools.py",
-        "tests/test_headless_tools_mcp.py"
+        "tests/test_headless_tools_mcp.py",
+        "tests/test_makefile_fast_checks.py"
       ],
       "verify": {
         "command": "make check-headless PYTHON=.venv/bin/python && make check-docs validate-contract PYTHON=.venv/bin/python && make check-offline-wheel PYTHON=.venv/bin/python && make check PYTHON=.venv/bin/python && git diff --check",
@@ -248,6 +249,19 @@
       ],
       "runner": "pytest",
       "test": "tests/test_headless_tools_mcp.py::test_stdio_mcp_preserves_valid_escape_heavy_result_below_operation_limit"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "make -n check-headless",
+      "given": "The PR1 headless tests are in the repository Makefile target",
+      "when": "The Makefile command is expanded without executing it",
+      "then": "The selected command includes both new CLI and MCP acceptance files and does not rebuild the wheel",
+      "paths": [
+        "Makefile",
+        "tests/test_makefile_fast_checks.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_makefile_fast_checks.py::test_headless_check_selects_subprocess_acceptance_without_rebuilding_wheel"
     }
   ],
   "pending": []
