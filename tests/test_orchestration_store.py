@@ -1,5 +1,6 @@
 """Contract and adversarial tests for the local orchestration store."""
 
+import hashlib
 import json
 import os
 import sqlite3
@@ -35,6 +36,89 @@ def store(tmp_path):
 
 def _db_path(store, run_id):
     return store.state_root / store.checkout_key / run_id / "run.sqlite3"
+
+
+def test_idempotent_run_payloads_are_atomic_and_survive_reopen(store):
+    request = json.dumps({"task": "inspect", "evidence": "x" * 70000}).encode()
+    result = json.dumps({"status": "succeeded", "summary": "y" * 70000}).encode()
+    handoff = {"handoff_id": "admit", "from_actor": "caller", "to_actor": "runtime"}
+
+    def create(raw):
+        return store.create_run_idempotent(
+            "payload-request",
+            PLAN,
+            b'{"operation_id":"cops.work.request"}',
+            handoff,
+            lambda _run_id: b'{"state":"queued"}',
+            initial_payloads={"request": raw},
+        )
+
+    admitted = create(request)
+    assert admitted["version"] == 1
+    assert admitted["payloads"] == [
+        {"label": "request", "sha256": hashlib.sha256(request).hexdigest(), "size": len(request), "version": 1}
+    ]
+    assert store.read_payload(admitted["run_id"], "request") == request
+    with sqlite3.connect(_db_path(store, admitted["run_id"])) as db:
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 2
+        assert db.execute("SELECT transition_version FROM payloads WHERE label='request'").fetchone() == (1,)
+
+    completed = store.append_transition(
+        admitted["run_id"],
+        1,
+        {"handoff_id": "finish", "from_actor": "runtime", "to_actor": "caller"},
+        b'{"state":"succeeded"}',
+        payloads={"result": result},
+    )
+    reopened = RunStore(store.state_root, store.checkout_dir, SNAPSHOT)
+    assert reopened.read_run(admitted["run_id"]) == completed
+    assert reopened.read_payload(admitted["run_id"], "result") == result
+    assert create(request) == completed
+    with pytest.raises(RunConflict):
+        create(json.dumps({"task": "changed"}).encode())
+    with pytest.raises(RunConflict):
+        store.append_transition(
+            admitted["run_id"],
+            1,
+            {"handoff_id": "raced", "from_actor": "runtime", "to_actor": "caller"},
+            b'{"state":"wrong"}',
+            payloads={"raced": b'{"value":1}'},
+        )
+    assert reopened.read_run(admitted["run_id"]) == completed
+
+
+def test_run_payload_tampering_fails_closed(store):
+    payload = b'{"task":"verify"}'
+    run = store.create_run_idempotent(
+        "tamper-request",
+        PLAN,
+        b'{"policy":1}',
+        {"handoff_id": "admit", "from_actor": "caller", "to_actor": "runtime"},
+        lambda _run_id: b'{"state":"queued"}',
+        initial_payloads={"request": payload},
+    )
+    with sqlite3.connect(_db_path(store, run["run_id"])) as db:
+        db.execute("UPDATE payloads SET json_bytes = ? WHERE label = 'request'", (b'{"task":"substituted"}',))
+    with pytest.raises(RunIntegrityError):
+        store.read_run(run["run_id"])
+    with pytest.raises(RunIntegrityError):
+        store.read_payload(run["run_id"], "request")
+
+
+def test_invalid_initial_payload_does_not_create_a_reservation(store):
+    handoff = {"handoff_id": "admit", "from_actor": "caller", "to_actor": "runtime"}
+    for invalid in (b'{"x":1,"x":2}', b'{"x":1e999}', b"\xff"):
+        with pytest.raises(ValueError):
+            store.create_run_idempotent(
+                "payload-request",
+                PLAN,
+                b'{"policy":1}',
+                handoff,
+                lambda _run_id: b'{"state":"queued"}',
+                initial_payloads={"request": invalid},
+            )
+    assert not list(store.state_root.rglob("run.sqlite3"))
+    assert not list(store.state_root.rglob("reservations.sqlite3"))
 
 
 def test_versioned_payloads_match_bundled_schemas(store):

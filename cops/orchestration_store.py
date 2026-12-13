@@ -28,6 +28,8 @@ _DB_NAME = "run.sqlite3"
 _RESERVATIONS_NAME = "reservations.sqlite3"
 _MAX_TRANSITIONS = 1024
 _MAX_EVIDENCE_BYTES = 65536
+_MAX_PAYLOAD_BYTES = 8 * 1024 * 1024
+_MAX_PAYLOADS = 16
 _MAX_JSON_DEPTH = 16
 _MAX_JSON_ITEMS = 4096
 _OPEN_FLAGS = os.O_RDONLY | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0)
@@ -153,6 +155,13 @@ def _bad_constant(_value: str) -> None:
     raise ValueError("non-finite JSON number")
 
 
+def _finite_float(value: str) -> float:
+    parsed = float(value)
+    if not math.isfinite(parsed):
+        raise ValueError("non-finite JSON number")
+    return parsed
+
+
 def _evidence(value: bytes) -> tuple[str, str]:
     if not isinstance(value, bytes) or len(value) > _MAX_EVIDENCE_BYTES:
         raise ValueError("evidence must be bounded UTF-8 JSON bytes")
@@ -187,6 +196,31 @@ def _handoff(value: dict[str, str]) -> dict[str, str]:
     if not isinstance(value, dict) or set(value) != {"handoff_id", "from_actor", "to_actor"}:
         raise ValueError("handoff must have exactly three identifiers")
     return {name: _label(value[name], name) for name in ("handoff_id", "from_actor", "to_actor")}
+
+
+def _payloads(value: dict[str, bytes] | None) -> dict[str, tuple[str, bytes]]:
+    """Validate immutable large documents separately from transition evidence."""
+
+    if value is None:
+        return {}
+    if not isinstance(value, dict) or len(value) > _MAX_PAYLOADS:
+        raise ValueError("payloads must be a bounded mapping")
+    result: dict[str, tuple[str, bytes]] = {}
+    for label, raw in value.items():
+        clean_label = _label(label, "payload label")
+        if not isinstance(raw, bytes) or not 1 <= len(raw) <= _MAX_PAYLOAD_BYTES:
+            raise ValueError("payload must be bounded bytes")
+        try:
+            json.loads(
+                raw.decode("utf-8"),
+                object_pairs_hook=_pairs_no_duplicates,
+                parse_constant=_bad_constant,
+                parse_float=_finite_float,
+            )
+        except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as error:
+            raise ValueError("payload must be valid UTF-8 JSON") from error
+        result[clean_label] = (hashlib.sha256(raw).hexdigest(), raw)
+    return result
 
 
 class RunStore:
@@ -384,6 +418,7 @@ class RunStore:
         snapshot: str,
         plan: str,
         initial: tuple[dict[str, str], str, bytes] | None = None,
+        initial_payloads: dict[str, tuple[str, bytes]] | None = None,
     ) -> None:
         db.execute("BEGIN IMMEDIATE")
         try:
@@ -410,6 +445,12 @@ class RunStore:
                 )""",
             ):
                 db.execute(statement)
+            if initial_payloads:
+                db.execute("""CREATE TABLE payloads (
+                    label TEXT PRIMARY KEY, sha256 TEXT NOT NULL,
+                    json_bytes BLOB NOT NULL, transition_version INTEGER NOT NULL
+                    REFERENCES history(version)
+                )""")
             db.execute(
                 "INSERT INTO binding VALUES (1, ?, ?, ?, ?, ?, ?, 0)",
                 (run_id, checkout_key, str(checkout_identity[0]), str(checkout_identity[1]), snapshot, plan),
@@ -426,7 +467,15 @@ class RunStore:
                     (handoff["handoff_id"], digest),
                 )
                 db.execute("UPDATE binding SET version = 1 WHERE singleton = 1")
-            db.execute("PRAGMA user_version = 1")
+            if initial_payloads:
+                if initial is None:
+                    raise ValueError("initial payloads require an initial transition")
+                for label, (payload_digest, raw) in initial_payloads.items():
+                    db.execute(
+                        "INSERT INTO payloads(label, sha256, json_bytes, transition_version) VALUES (?, ?, ?, 1)",
+                        (label, payload_digest, raw),
+                    )
+            db.execute(f"PRAGMA user_version = {2 if initial_payloads else 1}")
             db.commit()
         except BaseException:
             db.rollback()
@@ -600,6 +649,8 @@ class RunStore:
         policy_bytes: bytes,
         handoff: dict[str, str],
         evidence_for_run: Callable[[str], bytes],
+        *,
+        initial_payloads: dict[str, bytes] | None = None,
     ) -> dict[str, Any]:
         """Reserve one run and atomically initialize its first transition.
 
@@ -611,7 +662,15 @@ class RunStore:
         plan = _digest(plan_sha256, "plan_sha256")
         if not isinstance(policy_bytes, bytes) or not 1 <= len(policy_bytes) <= _MAX_EVIDENCE_BYTES:
             raise ValueError("policy_bytes must be bounded bytes")
-        policy_digest = hashlib.sha256(policy_bytes).hexdigest()
+        clean_payloads = _payloads(initial_payloads)
+        policy_binding = policy_bytes
+        if clean_payloads:
+            payload_binding = json.dumps(
+                [(label, digest) for label, (digest, _raw) in sorted(clean_payloads.items())],
+                separators=(",", ":"),
+            ).encode("utf-8")
+            policy_binding += b"\x00" + payload_binding
+        policy_digest = hashlib.sha256(policy_binding).hexdigest()
         clean_handoff = _handoff(handoff)
         if not callable(evidence_for_run):
             raise TypeError("evidence_for_run must be callable")
@@ -682,8 +741,9 @@ class RunStore:
                                 self.snapshot_sha256,
                                 plan,
                                 (clean_handoff, evidence_digest, evidence),
+                                clean_payloads,
                             )
-                        elif saved_version != 1:
+                        elif saved_version not in (1, 2):
                             raise RunIntegrityError("incompatible database version")
                     run = self.read_run(run_id)
                     if (
@@ -699,6 +759,15 @@ class RunStore:
                     )
                     if saved_evidence != evidence:
                         raise RunIntegrityError("reserved run policy bytes changed")
+                    saved_payloads = {
+                        item["label"]: item["sha256"] for item in run.get("payloads", []) if item["version"] == 1
+                    }
+                    expected_payloads = {label: digest for label, (digest, _raw) in clean_payloads.items()}
+                    if saved_payloads != expected_payloads:
+                        raise RunIntegrityError("reserved run payload mismatch")
+                    for label, (_digest_value, raw) in clean_payloads.items():
+                        if self.read_payload(run_id, label) != raw:
+                            raise RunIntegrityError("reserved run payload bytes changed")
                     db.commit()
                     return run
                 except BaseException:
@@ -710,7 +779,8 @@ class RunStore:
             raise RunIntegrityError("reservation operation failed") from error
 
     def _load(self, db: sqlite3.Connection, run_id: str) -> dict[str, Any]:
-        if db.execute("PRAGMA user_version").fetchone()[0] != 1:
+        schema_version = db.execute("PRAGMA user_version").fetchone()[0]
+        if schema_version not in (1, 2):
             raise RunIntegrityError("incompatible database version")
         if db.execute("PRAGMA quick_check(1)").fetchone()[0] != "ok":
             raise RunIntegrityError("database integrity check failed")
@@ -782,7 +852,7 @@ class RunStore:
                 seen.add(digest)
         if len(seen) != len(evidence_by_hash):
             raise RunIntegrityError("orphan evidence record")
-        return {
+        result = {
             "schema_version": "cops.orchestration-run/v1",
             "run_id": run_id,
             "version": version,
@@ -792,6 +862,27 @@ class RunStore:
             "history": history,
             "evidence": evidence,
         }
+        if schema_version == 2:
+            rows = db.execute(
+                "SELECT label, sha256, json_bytes, transition_version FROM payloads ORDER BY label LIMIT 17"
+            ).fetchall()
+            if not rows or len(rows) > _MAX_PAYLOADS:
+                raise RunIntegrityError("invalid payload count")
+            metadata = []
+            for label, digest, raw, transition_version in rows:
+                try:
+                    verified = _payloads({label: raw})
+                except ValueError as error:
+                    raise RunIntegrityError("invalid saved payload") from error
+                if (
+                    digest != verified[label][0]
+                    or type(transition_version) is not int
+                    or not 1 <= transition_version <= version
+                ):
+                    raise RunIntegrityError("payload binding changed")
+                metadata.append({"label": label, "sha256": digest, "size": len(raw), "version": transition_version})
+            result["payloads"] = metadata
+        return result
 
     def read_run(self, run_id: str) -> dict[str, Any]:
         _run_id(run_id)
@@ -805,19 +896,51 @@ class RunStore:
         except sqlite3.Error as error:
             raise RunIntegrityError("saved run could not be read") from error
 
+    def read_payload(self, run_id: str, label: str) -> bytes:
+        """Read a verified immutable document bound to one run transition."""
+
+        _run_id(run_id)
+        clean_label = _label(label, "payload label")
+        try:
+            with self._connection(run_id, write=False) as db:
+                db.execute("BEGIN")
+                try:
+                    run = self._load(db, run_id)
+                    if not any(item["label"] == clean_label for item in run.get("payloads", [])):
+                        raise RunNotFound("payload not found")
+                    row = db.execute("SELECT json_bytes FROM payloads WHERE label = ?", (clean_label,)).fetchone()
+                    if row is None or not isinstance(row[0], bytes):
+                        raise RunIntegrityError("payload disappeared")
+                    return row[0]
+                finally:
+                    db.rollback()
+        except sqlite3.Error as error:
+            raise RunIntegrityError("saved payload could not be read") from error
+
     def append_transition(
-        self, run_id: str, expected_version: int, handoff: dict[str, str], evidence: bytes
+        self,
+        run_id: str,
+        expected_version: int,
+        handoff: dict[str, str],
+        evidence: bytes,
+        *,
+        payloads: dict[str, bytes] | None = None,
     ) -> dict[str, Any]:
         _run_id(run_id)
         if type(expected_version) is not int or not 0 <= expected_version < _MAX_TRANSITIONS:
             raise ValueError("expected_version is outside the supported range")
         clean_handoff = _handoff(handoff)
         digest, _source = _evidence(evidence)
+        clean_payloads = _payloads(payloads)
         try:
             with self._connection(run_id, write=True) as db:
                 db.execute("BEGIN IMMEDIATE")
                 try:
                     current = self._load(db, run_id)
+                    if clean_payloads and "payloads" not in current:
+                        raise RunConflict("run does not support payloads")
+                    if len(current.get("payloads", [])) + len(clean_payloads) > _MAX_PAYLOADS:
+                        raise RunConflict("run payload limit reached")
                     if current["version"] != expected_version or any(
                         saved["handoff_id"] == clean_handoff["handoff_id"] for saved in current["handoffs"]
                     ):
@@ -846,6 +969,11 @@ class RunStore:
                     )
                     if changed.rowcount != 1:
                         raise RunConflict("version conflict")
+                    for label, (payload_digest, raw) in clean_payloads.items():
+                        db.execute(
+                            "INSERT INTO payloads(label, sha256, json_bytes, transition_version) VALUES (?, ?, ?, ?)",
+                            (label, payload_digest, raw, next_version),
+                        )
                     db.commit()
                 except BaseException:
                     db.rollback()
