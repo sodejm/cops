@@ -6,10 +6,13 @@ import argparse
 import copy
 import io
 import json
-import sys
 import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from cops.catalog import ROOT
+from cops.cli import main
 from cops.contracts.models import Engagement
 from cops.contracts.validation import validate_contract
 from cops.engagement import (
@@ -23,12 +26,7 @@ from cops.engagement import (
     create_engagement_contract,
     validate_engagement_intake,
 )
-from cops.engagement.cli import (
-    command_engagement_create,
-    command_engagement_info,
-    command_engagement_plan,
-    command_engagement_validate,
-)
+from cops.engagement.cli import command_engagement_plan
 
 
 class TestEngagementIntakeAndPlanning(unittest.TestCase):
@@ -278,48 +276,31 @@ class TestEngagementIntakeAndPlanning(unittest.TestCase):
         self.assertEqual(explicit.plan_id, "plan-cops-explicit")
 
     def test_cli_create_validate_plan_cycle(self) -> None:
-        """Verify end-to-end cycle using CLI handlers."""
-        # 1. Test create handler
-        create_args = argparse.Namespace(
-            name="CLI Test Engagement",
-            owner="secops-cli",
-            targets="10.50.0.2",
-            exclusions="",
-            start="2026-10-05T00:00:00Z",
-            until="2026-10-05T23:59:59Z",
-            allowed_effects="discovery",
-            max_intensity="low",
-            emergency_contact="soc@corp.net",
-            no_safe_mode=False,
-            mode="planning",
-            budget_duration=1800,
-            budget_output_bytes=4000000,
-            credentials="",
-            id="eng-cli-test-01",
-            output=None,
-        )
-        old_stdout = sys.stdout
-        sys.stdout = io.StringIO()
-        try:
-            rc = command_engagement_create(create_args)
-            self.assertEqual(rc, 0)
-            created_json = json.loads(sys.stdout.getvalue())
-            self.assertEqual(created_json["engagement_id"], "eng-cli-test-01")
-        finally:
-            sys.stdout = old_stdout
+        with TemporaryDirectory() as directory:
+            tmp_file = Path(directory) / "engagement.json"
+            args = [
+                "engagement", "create", "--name", "CLI Test Engagement", "--owner", "secops-cli",
+                "--targets", "10.50.0.2", "--start", "2026-10-05T00:00:00Z", "--until", "2026-10-05T23:59:59Z",
+                "--allowed-effects", "discovery", "--budget-duration", "1800", "--budget-output-bytes", "4000000",
+                "--id", "eng-cli-test-01", "--output", str(tmp_file),
+            ]
+            self.assertEqual(main(args), 0)
+            created = json.loads(tmp_file.read_text(encoding="utf-8"))
+            self.assertEqual(created["engagement_id"], "eng-cli-test-01")
+            self.assertTrue(created["rules_of_engagement"]["safe_mode"])
 
-        # 2. Test info and validate handlers
-        tmp_file = ROOT / "catalog" / "fixtures" / "test_temp_engagement.json"
-        tmp_file.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            tmp_file.write_text(json.dumps(created_json, indent=2), encoding="utf-8")
-            val_args = argparse.Namespace(file=str(tmp_file), json=True)
-            self.assertEqual(command_engagement_validate(val_args), 0)
+            with redirect_stdout(io.StringIO()) as validation:
+                self.assertEqual(main(["engagement", "validate", str(tmp_file), "--json"]), 0)
+            self.assertEqual(json.loads(validation.getvalue()), {
+                "status": "valid", "engagement_id": "eng-cli-test-01", "mode": "planning",
+            })
+            with redirect_stdout(io.StringIO()) as info:
+                self.assertEqual(main(["engagement", "info", str(tmp_file), "--json"]), 0)
+            summary = json.loads(info.getvalue())
+            self.assertEqual(summary["operator"], "secops-cli")
+            self.assertEqual(summary["targets_count"], 1)
+            self.assertEqual(summary["budget"], {"max_duration_seconds": 1800, "max_output_bytes": 4000000})
 
-            info_args = argparse.Namespace(file=str(tmp_file), json=True)
-            self.assertEqual(command_engagement_info(info_args), 0)
-
-            # 3. Test plan handler
             plan_args = argparse.Namespace(
                 engagement=str(tmp_file),
                 scenario="COPS-E03.01-S01",
@@ -330,19 +311,11 @@ class TestEngagementIntakeAndPlanning(unittest.TestCase):
                 output=None,
                 json=True,
             )
-            old_stdout = sys.stdout
-            sys.stdout = io.StringIO()
-            try:
-                rc_plan = command_engagement_plan(plan_args)
-                self.assertEqual(rc_plan, 0)
-                plan_json = json.loads(sys.stdout.getvalue())
-                self.assertEqual(plan_json["target"], "10.50.0.2")
-                self.assertIn("plan_digest", plan_json)
-            finally:
-                sys.stdout = old_stdout
-        finally:
-            if tmp_file.exists():
-                tmp_file.unlink()
+            with redirect_stdout(io.StringIO()) as output:
+                self.assertEqual(command_engagement_plan(plan_args), 0)
+            plan_json = json.loads(output.getvalue())
+            self.assertEqual(plan_json["target"], "10.50.0.2")
+            self.assertIn("plan_digest", plan_json)
 
 
 if __name__ == "__main__":
