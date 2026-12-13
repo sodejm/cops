@@ -7,6 +7,7 @@ import json
 import subprocess
 import xml.etree.ElementTree as ET
 from copy import deepcopy
+from functools import cache
 from pathlib import Path
 
 import jsonschema
@@ -72,6 +73,7 @@ def _report(verification: str = "verified") -> dict:
     return build_assessment_report(_bundle(verification))
 
 
+@cache
 def _revision() -> str:
     return subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True).strip()
 
@@ -84,26 +86,12 @@ def _anchors(*, replacement: str | None = None) -> list[dict]:
 
 
 @pytest.mark.parametrize(
-    ("verification", "expected_level", "expected_conclusion"),
-    [
-        ("verified", "warning", "verified"),
-        ("unverified", "note", "inconclusive"),
-        ("contradicted", "note", "contradicted"),
-    ],
+    ("verification", "heading"),
+    [("verified", "Verified"), ("unverified", "Inconclusive"), ("contradicted", "Contradicted")],
 )
-def test_sarif_preserves_finding_conclusions(
-    verification: str,
-    expected_level: str,
-    expected_conclusion: str,
-) -> None:
-    sarif = export_sarif(_report(verification))
-    result = sarif["runs"][0]["results"][0]
-    rule = sarif["runs"][0]["tool"]["driver"]["rules"][0]
-
-    assert sarif["version"] == "2.1.0"
-    assert result["level"] == expected_level
-    assert result["properties"]["copsConclusion"] == expected_conclusion
-    assert rule["properties"]["precision"] == ("high" if verification == "verified" else "low")
+def test_pr_markdown_preserves_finding_conclusions(verification: str, heading: str) -> None:
+    markdown = export_pr_markdown(_report(verification), repository_root=ROOT, revision=_revision())
+    assert f"## {heading} finding:" in markdown
 
 
 @pytest.mark.parametrize(
@@ -169,7 +157,10 @@ def test_pr_markdown_binds_anchor_to_exact_revision_and_lines() -> None:
         revision=revision,
         source_anchors=_anchors(replacement=f"Use TLS. Token={TOKEN}"),
     )
-    first_line = (ROOT / "README.md").read_bytes().splitlines(keepends=True)[0]
+    committed = subprocess.check_output(
+        ["git", "--no-replace-objects", "-C", str(ROOT), "show", f"{revision}:README.md"]
+    )
+    first_line = committed.splitlines(keepends=True)[0]
 
     assert f"Immutable revision: `{revision}`" in markdown
     assert "Source anchor: `README.md:1`" in markdown
@@ -180,21 +171,39 @@ def test_pr_markdown_binds_anchor_to_exact_revision_and_lines() -> None:
 
 
 @pytest.mark.parametrize(
-    ("anchor", "message"),
+    ("changes", "message"),
     [
-        ({"finding_id": "find-unknown", "path": "README.md", "start_line": 1}, "unknown finding"),
-        ({"finding_id": "find-open-port-http-80", "path": "../README.md", "start_line": 1}, "escapes"),
-        ({"finding_id": "find-open-port-http-80", "path": "./README.md", "start_line": 1}, "escapes"),
-        ({"finding_id": "find-open-port-http-80", "path": "README.md", "start_line": 999999}, "outside"),
+        ({"finding_id": "find-unknown"}, "unknown finding"),
+        ({"path": "../README.md"}, "escapes"),
+        ({"path": "./README.md"}, "escapes"),
+        ({"start_line": 999999, "end_line": None}, "outside"),
+        ({"start_line": True}, "positive integer"),
+        ({"start_line": 2, "end_line": 1}, "must not precede"),
+        ({"replacement": False}, "replacement must be text"),
+        ({"path": "folder\\file"}, "POSIX"),
+        ({"path": TOKEN}, "credential material"),
+        ({"extra": None}, "unknown fields"),
+        ({"path": "missing-source-file.txt"}, "unable to verify"),
     ],
 )
-def test_pr_markdown_rejects_invalid_source_anchors(anchor: dict, message: str) -> None:
+def test_pr_markdown_rejects_invalid_source_anchors(changes: dict, message: str) -> None:
     with pytest.raises(ExportError, match=message):
         export_pr_markdown(
             _report(),
             repository_root=ROOT,
             revision=_revision(),
-            source_anchors=[anchor],
+            source_anchors=[_anchors()[0] | changes],
+        )
+
+
+def test_duplicate_anchor_rejected_even_with_implicit_end_line() -> None:
+    anchor = _anchors()[0]
+    with pytest.raises(ExportError, match="duplicate source anchor"):
+        export_sarif(
+            _report(),
+            repository_root=ROOT,
+            revision=_revision(),
+            source_anchors=[anchor, anchor | {"end_line": None}],
         )
 
 
@@ -261,10 +270,15 @@ def test_dispatcher_serializes_formats_and_rejects_irrelevant_anchor_options() -
     )
     with pytest.raises(ExportError, match="does not accept"):
         export_report(report, format="junit", repository_root=ROOT)
+    with pytest.raises(ExportError, match="requires a repository root"):
+        export_report(report, format="pr-markdown", revision=_revision())
+    with pytest.raises(ExportError, match="requires a repository root"):
+        export_report(report, format="sarif", source_anchors=_anchors())
     with pytest.raises(ExportError, match="unsupported"):
         export_report(report, format="csv")  # type: ignore[arg-type]
 
 
+@pytest.mark.parametrize("anchored", [False, True], ids=["unanchored", "anchored"])
 @pytest.mark.parametrize(
     ("verification", "expected_level", "expected_conclusion"),
     [
@@ -275,29 +289,37 @@ def test_dispatcher_serializes_formats_and_rejects_irrelevant_anchor_options() -
 )
 def test_sarif_matches_official_schema_and_github_subset(
     sarif_validator: jsonschema.Draft7Validator,
+    anchored: bool,
     verification: str,
     expected_level: str,
     expected_conclusion: str,
 ) -> None:
-    sarif = export_sarif(
-        _report(verification),
-        repository_root=ROOT,
-        revision=_revision(),
-        source_anchors=_anchors(),
-    )
+    report = _report(verification)
+    if anchored:
+        sarif = export_sarif(report, repository_root=ROOT, revision=_revision(), source_anchors=_anchors())
+    else:
+        sarif = export_sarif(report)
     sarif_validator.validate(sarif)
     validate_github_sarif_subset(sarif)
 
     run = sarif["runs"][0]
     result = run["results"][0]
     rule = run["tool"]["driver"]["rules"][result["ruleIndex"]]
-    location = result["locations"][0]["physicalLocation"]
 
+    assert sarif["version"] == "2.1.0"
+    assert rule["properties"]["precision"] == ("high" if verification == "verified" else "low")
     assert result["ruleId"] == rule["id"]
     assert result["level"] == expected_level
     assert result["properties"]["copsConclusion"] == expected_conclusion
     assert result["message"]["text"]
     assert result["partialFingerprints"]
+    if not anchored:
+        assert "locations" not in result
+        assert "copsRevision" not in run["properties"]
+        return
+
+    assert run["properties"]["copsRevision"] == _revision()
+    location = result["locations"][0]["physicalLocation"]
     assert location["artifactLocation"]["uri"] == "README.md"
     assert location["region"] == {"startLine": 1, "endLine": 1}
 
@@ -313,11 +335,18 @@ def test_sarif_corrected_report_has_no_results(sarif_validator: jsonschema.Draft
     assert sarif["runs"][0]["tool"]["driver"]["rules"] == []
 
 
+@pytest.fixture(scope="module")
+def anchored_sarif(sarif_validator: jsonschema.Draft7Validator) -> dict:
+    document = export_sarif(_report(), repository_root=ROOT, revision=_revision(), source_anchors=_anchors())
+    sarif_validator.validate(document)
+    return document
+
+
 @pytest.mark.parametrize("malformation", ["version", "message", "level", "line", "extra-field"])
 def test_official_schema_rejects_malformed_exports(
-    sarif_validator: jsonschema.Draft7Validator, malformation: str
+    sarif_validator: jsonschema.Draft7Validator, anchored_sarif: dict, malformation: str
 ) -> None:
-    sarif = export_sarif(_report(), repository_root=ROOT, revision=_revision(), source_anchors=_anchors())
+    sarif = deepcopy(anchored_sarif)
     result = sarif["runs"][0]["results"][0]
     if malformation == "version":
         sarif["version"] = "2.0.0"
@@ -336,10 +365,38 @@ def test_official_schema_rejects_malformed_exports(
 def test_github_subset_rejects_schema_valid_mismatched_rule(
     sarif_validator: jsonschema.Draft7Validator,
 ) -> None:
-    sarif = deepcopy(export_sarif(_report()))
+    sarif = export_sarif(_report())
     sarif["runs"][0]["results"][0]["ruleId"] = "unregistered-rule"
     sarif_validator.validate(sarif)
     with pytest.raises(ExportError, match="does not match its rule"):
+        validate_github_sarif_subset(sarif)
+
+
+@pytest.mark.parametrize(
+    ("mutation", "message"),
+    [
+        ("schema", "official"),
+        ("runs", "exactly one run"),
+        ("driver", "missing its driver"),
+        ("duplicate-rule", "unique"),
+        ("reversed-range", "location is invalid"),
+    ],
+)
+def test_github_subset_rejects_invalid_structure(anchored_sarif: dict, mutation: str, message: str) -> None:
+    sarif = deepcopy(anchored_sarif)
+    run = sarif["runs"][0]
+    driver = run["tool"]["driver"]
+    if mutation == "schema":
+        del sarif["$schema"]
+    elif mutation == "runs":
+        sarif["runs"] = []
+    elif mutation == "driver":
+        del driver["name"]
+    elif mutation == "duplicate-rule":
+        driver["rules"].append(driver["rules"][0])
+    else:
+        run["results"][0]["locations"][0]["physicalLocation"]["region"]["startLine"] = 2
+    with pytest.raises(ExportError, match=message):
         validate_github_sarif_subset(sarif)
 
 
