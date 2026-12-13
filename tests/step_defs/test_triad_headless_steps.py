@@ -10,20 +10,21 @@ from tests.test_triad_headless import (
     cli,
     good,
     mcp,
-    operator,
+    operator,  # noqa: F401 - register the imported pytest fixture
     start_request,
     status_request,
 )
 
 
 @pytest.fixture
-def context(operator):
-    return {"operator": operator}
+def context(request):
+    return {"operator": request.getfixturevalue("operator")}
 
 
 @scenario("../../specs/features/triad_headless.feature", "Critical review crosses transports and retains a cleared objection")
-def test_critical_cross_transport_revision():
-    pass
+def test_critical_cross_transport_revision(context):
+    assert context["state"]["status"] == "complete"
+    assert context["state"]["execution_authorized"] is False
 
 
 @given("a clean private Triad store and a critical review")
