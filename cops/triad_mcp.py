@@ -51,7 +51,12 @@ def _reply(message: Any) -> dict[str, Any] | None:
     elif method == "tools/call":
         name = params.get("name")
         arguments = params.get("arguments")
-        if set(params) != {"name", "arguments"} or not isinstance(name, str) or name not in _TOOL_NAMES or not isinstance(arguments, dict):
+        if (
+            set(params) != {"name", "arguments"}
+            or not isinstance(name, str)
+            or name not in _TOOL_NAMES
+            or not isinstance(arguments, dict)
+        ):
             return _error(identifier, -32602, "Unknown tool or invalid arguments")
         envelope = execute(name, arguments)
         text = json.dumps(envelope, ensure_ascii=True, allow_nan=False, separators=(",", ":"))
@@ -68,7 +73,9 @@ def _reply(message: Any) -> dict[str, Any] | None:
 def _write(message: dict[str, Any]) -> None:
     raw = json.dumps(message, ensure_ascii=True, allow_nan=False, separators=(",", ":")).encode("ascii")
     if len(raw) > _MAX_REPLY_BYTES:
-        raw = json.dumps(_error(message.get("id"), -32603, "Response limit exceeded"), separators=(",", ":")).encode("ascii")
+        raw = json.dumps(_error(message.get("id"), -32603, "Response limit exceeded"), separators=(",", ":")).encode(
+            "ascii"
+        )
     sys.stdout.buffer.write(raw + b"\n")
     sys.stdout.buffer.flush()
 

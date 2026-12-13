@@ -1,7 +1,6 @@
 """Named acceptance for the durable, bounded Triad workflow."""
 
 import json
-import os
 import sqlite3
 import subprocess
 import sys
@@ -76,7 +75,9 @@ def test_revision_limit_defaults_to_two_and_accepts_three(workflow):
 def test_unresolved_objection_at_revision_cap_escalates(workflow):
     state = workflow.start(PLAN, critical=True, revision_limit=0)
     state = submit(workflow, state, "primary-0")
-    state = submit(workflow, state, "skeptic-0", material=True, objections=[{"code": "scope", "summary": "Scope is unresolved."}])
+    state = submit(
+        workflow, state, "skeptic-0", material=True, objections=[{"code": "scope", "summary": "Scope is unresolved."}]
+    )
     state = submit(workflow, state, "auditor-0")
     assert state["status"] == "escalated"
     assert state["escalation_reason"] == "revision_limit"
@@ -92,7 +93,10 @@ def test_authorization_expansion_and_tampering_fail_closed(workflow):
 
     db_path = workflow.store.state_root / workflow.store.checkout_key / state["run_id"] / "run.sqlite3"
     with sqlite3.connect(db_path) as db:
-        db.execute("UPDATE evidence SET json_bytes = ? WHERE sha256 != (SELECT evidence_sha256 FROM history WHERE version = 1)", (b'{"tampered":true}',))
+        db.execute(
+            "UPDATE evidence SET json_bytes = ? WHERE sha256 != (SELECT evidence_sha256 FROM history WHERE version = 1)",
+            (b'{"tampered":true}',),
+        )
     with pytest.raises(RunIntegrityError):
         workflow.resume(state["run_id"])
 
@@ -188,16 +192,23 @@ store._create_run_files = lambda *_args, **_kwargs: os._exit(73)
 TriadWorkflow(store).start_idempotent("process-crash", sys.argv[4], False)
 """
     process = subprocess.run(
-        [sys.executable, "-c", script, str(workflow.store.state_root),
-         str(workflow.store.checkout_dir), SNAPSHOT, PLAN],
-        capture_output=True, text=True, timeout=30,
+        [
+            sys.executable,
+            "-c",
+            script,
+            str(workflow.store.state_root),
+            str(workflow.store.checkout_dir),
+            SNAPSHOT,
+            PLAN,
+        ],
+        capture_output=True,
+        text=True,
+        timeout=30,
     )
     assert process.returncode == 73, process.stdout + process.stderr
     registry = workflow.store.state_root / workflow.store.checkout_key / "reservations.sqlite3"
     with sqlite3.connect(registry) as db:
-        reserved_id = db.execute(
-            "SELECT run_id FROM requests WHERE request_id = 'process-crash'"
-        ).fetchone()[0]
+        reserved_id = db.execute("SELECT run_id FROM requests WHERE request_id = 'process-crash'").fetchone()[0]
     assert not list(workflow.store.state_root.rglob("run.sqlite3"))
     recovered = workflow.start_idempotent("process-crash", PLAN, False)
     assert recovered["run_id"] == reserved_id
@@ -233,9 +244,7 @@ def test_idempotent_replay_rejects_tampered_policy_and_stale_bindings(workflow):
     with pytest.raises(RunIntegrityError):
         workflow.start_idempotent("replay-integrity", PLAN, False)
 
-    different_snapshot = TriadWorkflow(
-        RunStore(workflow.store.state_root, workflow.store.checkout_dir, "c" * 64)
-    )
+    different_snapshot = TriadWorkflow(RunStore(workflow.store.state_root, workflow.store.checkout_dir, "c" * 64))
     with pytest.raises(RunIntegrityError):
         different_snapshot.start_idempotent("replay-integrity", PLAN, False)
 

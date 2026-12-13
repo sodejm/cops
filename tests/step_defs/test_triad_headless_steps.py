@@ -21,7 +21,9 @@ def context(request):
     return {"operator": request.getfixturevalue("operator")}
 
 
-@scenario("../../specs/features/triad_headless.feature", "Critical review crosses transports and retains a cleared objection")
+@scenario(
+    "../../specs/features/triad_headless.feature", "Critical review crosses transports and retains a cleared objection"
+)
 def test_critical_cross_transport_revision(context):
     assert context["state"]["status"] == "complete"
     assert context["state"]["execution_authorized"] is False
@@ -29,7 +31,9 @@ def test_critical_cross_transport_revision(context):
 
 @given("a clean private Triad store and a critical review")
 def critical_review(context):
-    context["state"] = good(cli(context["operator"], "start", start_request("critical-cross-transport", critical=True, revision_limit=2)))
+    context["state"] = good(
+        cli(context["operator"], "start", start_request("critical-cross-transport", critical=True, revision_limit=2))
+    )
 
 
 @when("separate CLI and MCP processes complete an objected round and a cleared revision")
