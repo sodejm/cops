@@ -29,6 +29,27 @@ The coordinator verifies the report against its schema, rule identity, ordered l
 
 The packaged Sentinel suite contains two cases with absent or null `IPAddress`. One Splunk case lacks `ScriptBlockText`. The report keeps all three cases visible and withholds fixture precision and recall when a suite has missing telemetry. A verified review establishes how the offline reference evaluator handled the synthetic fixtures. A native query engine and a production telemetry pipeline require their own evidence.
 
+## Persistent headless operations
+
+The general operations interface provides a separate persistent lifecycle for this
+same bounded fixture review. Discover it with `python3 -m cops operations list`
+and use the [README example](../README.md) to
+start it. The CLI accepts versioned JSON on stdin; `python3 -m cops operations
+mcp` exposes the same operations over local stdio. The
+[headless interface contract](../specs/headless-interface.spec.md) defines the
+closed requests and response envelope.
+
+An identical start retry with the same request ID returns the same run; changed
+inputs conflict. `status` verifies saved state without evaluation and reconciles
+a lost response. Use its current version after a conflict. `advance` evaluates
+one outstanding suite, while `resume` evaluates the remaining suites in order.
+`recover` reclaims an abandoned claim without evaluation; an active evaluator
+retains its claim. `cancel` is terminal, including during evaluation, and a late
+result cannot override it. Completed runs are terminal too. Receipts bind the
+results to the packaged inputs; the private checkout-bound store and this
+operation are independent of the directory-based pilot checkpoints above.
+Results describe synthetic fixtures and do not authorize execution.
+
 ## Routing decisions
 
 The general router on the pilot's starting revision scored the Sentinel/Splunk request as a three-way tie below its 0.65 confidence floor. The fixture operation now recognizes a complete positive request, resolves its registered owner and selects the exact skill. Its fixed rule and fixture inputs come from the package. The CLI preview uses the same selection. General specialist thresholds and model configuration are unchanged.
@@ -39,11 +60,11 @@ The recognizer accepts the pilot name, both platform names in either order and r
 
 COPS already uses Squad for contributor coordination. Squad gives each assignment a named owner, scoped context and expected return. Its coordinator combines the returns, while the Scribe preserves decisions for later sessions. For this operator workflow the reusable pattern is one accountable coordinator and a small, verifiable specialist return. The current specialist can produce that return with the local evaluator, without the cost or availability requirements of another model session. [Squad architecture](https://github.github.com/squad/docs/concepts/architecture/) · [Spawn templates](https://github.com/github/squad/blob/dev/templates/spawn-reference.md) · [Skills](https://github.github.com/squad/docs/features/skills/) · [COPS contributor workflow](SQUAD.md)
 
-| Proposed work item | Owner and dependency | Acceptance evidence |
+| Work item | Owner and dependency | Status and acceptance evidence |
 | --- | --- | --- |
-| Register Detection Quality in the headless operation lifecycle | Coordinator owner, build on [#334](https://github.com/sodejm/cops/issues/334). Use its operation ID, idempotency key and registry-owned handler. | A repeated create for the same request returns the same operation. Status, cancel, recover and resume honor the original binding. The final result identifies both suite receipts. The public API exposes an operation ID rather than a host path. |
-| Specify a typed specialist handoff and return for offline fixture reviews | Workbench and evidence owners, after the #334 handler binding. Reuse the existing SpecialistHandoff evidence fields where they match. | An assignment identifies the request, stage, owner, skill, input digest, expected cases and completion condition. The return identifies that assignment and its report digest. The coordinator rejects a different owner, stale inputs, incomplete output or a return for another request. A duplicate return has one effect. |
+| Register Detection Quality in the headless operation lifecycle | Coordinator owner, scoped delivery in [#361](https://github.com/sodejm/cops/issues/361), building on [#334](https://github.com/sodejm/cops/issues/334). | Delivered in the bounded general operations interface: idempotent start, status, advance, cancel, recover and resume, with verified suite receipts and a public run ID. Broader #334 scope remains open. |
+| Specify a typed specialist handoff and return for offline fixture reviews | Workbench and evidence owners, follow-up [#362](https://github.com/sodejm/cops/issues/362). Reuse the existing SpecialistHandoff evidence fields where they match. | An assignment identifies the request, stage, owner, skill, input digest, expected cases and completion condition. The return identifies that assignment and its report digest. The coordinator rejects a different owner, stale inputs, incomplete output or a return for another request. A duplicate return has one effect. |
 | Calibrate selection and clarification | Routing owner, extend the held-out corpus in [#336](https://github.com/sodejm/cops/issues/336) and the clarification work in [#337](https://github.com/sodejm/cops/issues/337). | Blind evaluation reports correct owner **and** skill, missed eligible requests, unwanted starts and unnecessary questions separately. Include negation, exclusions, quotation, novel paraphrases and two independent asks. Every unwanted start in the boundary suite fails the gate. One clarified answer can complete the original request. |
 | Qualify long-running recovery for a second defensive artifact review | Coordinator and validation owners, after the lifecycle and handoff items. | Exercise termination before and after acceptance, two simultaneous resumes, cancellation during evaluation, a stale return, and exhausted time or step budgets. Accepted stages stay accepted. One terminal result contains evidence for every required stage, and no new assignment starts after cancellation. |
 
-The pilot has one locally owned run and two durable suite receipts. These proposed issues extend that ownership across hosts and specialist boundaries. The pilot does not require a second scheduler, agent message bus, or global routing threshold change.
+The operation has one locally owned run and two durable suite receipts. The remaining work includes the typed specialist handoff in #362 and broader #334 scope; this delivery does not establish cross-host or specialist execution. The pilot does not require a second scheduler, agent message bus, or global routing threshold change.
