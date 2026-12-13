@@ -202,6 +202,15 @@ Different AI assistants expect different file structures, manifests, and skill f
    - **Codex / ChatGPT**: `.agents/plugins/marketplace.json`
 4. **Consistency Checks**: Validation reports differences between the catalog and generated host indexes when the checks run.
 
+The same `generate` command projects the canonical
+`agents/profiles/cops-orchestrator.agent.md` into one named COPS operator agent
+for GitHub Copilot, Claude Code, Codex and Cursor. Copilot also receives 27
+delegation-only specialist projections from `agents/registry.json`; the other
+hosts retain those contracts inside COPS. Run `python3 -m cops generate --check`
+to detect missing, edited or obsolete generated agents without changing files.
+Generated agents do not establish an MCP connection or grant execution authority;
+the configured host and COPS runtime still control available tools and approvals.
+
 Learn more in the **[Portability Architecture](docs/PORTABILITY.md)** and **[Repository Layout](docs/REPOSITORY_LAYOUT.md)** guides.
 
 ---

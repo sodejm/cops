@@ -32,6 +32,24 @@ bundled-case inventory assertion was added at
 
 COPS distributes security operations plugins and skills, local validation/marketplace tooling and execution/approval support. Capabilities vary by component: the Sentinel hunt workbench is offline and credential-free; other integrations can reach live APIs. No global offline or harmless-execution assumption applies.
 
+## Generated orchestration agents
+
+`agents/profiles/cops-orchestrator.agent.md` and the 27 registered specialist
+contracts are instruction sources, not authority sources. Their content can
+carry malicious or mistaken directions if a contributor changes them.
+Generation validates identities, contract paths and output paths, rejects
+symlinks and conflicting unmarked files, and limits the Copilot operator to its
+existing five tools. Copilot specialist projections are hidden from direct user
+selection and grant no tools; the other hosts expose only the operator. Codex
+agent output does not choose a model or change session permissions.
+
+The generated marker identifies files owned by this renderer; it is not a
+signature or provenance proof. Local `generate --check` detects drift but does
+not prove native discovery, MCP connectivity, live execution, or safe behavior
+of a host model. Same-user modifications to a checkout remain inside the local
+trust boundary. Runtime tool checks, authorization and evidence validation
+remain necessary for each operation.
+
 ## Drafting and routing boundary
 
 Plain-language triggers select a specialist; they do not confer execution
