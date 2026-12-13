@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import argparse
 import copy
 import io
 import json
@@ -26,7 +25,6 @@ from cops.engagement import (
     create_engagement_contract,
     validate_engagement_intake,
 )
-from cops.engagement.cli import command_engagement_plan
 
 
 class TestEngagementIntakeAndPlanning(unittest.TestCase):
@@ -324,21 +322,33 @@ class TestEngagementIntakeAndPlanning(unittest.TestCase):
             self.assertEqual(summary["targets_count"], 1)
             self.assertEqual(summary["budget"], {"max_duration_seconds": 1800, "max_output_bytes": 4000000})
 
-            plan_args = argparse.Namespace(
-                engagement=str(tmp_file),
-                scenario="COPS-E03.01-S01",
-                target="10.50.0.2",
-                specialist="cops-pentest-specialist",
-                tool_versions=["python3=3.11.9"],
-                mode="planning",
-                output=None,
-                json=True,
-            )
             with redirect_stdout(io.StringIO()) as output:
-                self.assertEqual(command_engagement_plan(plan_args), 0)
+                self.assertEqual(
+                    main(
+                        [
+                            "engagement",
+                            "plan",
+                            "--engagement",
+                            str(tmp_file),
+                            "--scenario",
+                            "COPS-E03.01-S01",
+                            "--target",
+                            "10.50.0.2",
+                            "--specialist",
+                            "cops-pentest-specialist",
+                            "--tool-version",
+                            "python3=3.11.9",
+                            "--mode",
+                            "planning",
+                            "--json",
+                        ]
+                    ),
+                    0,
+                )
             plan_json = json.loads(output.getvalue())
             self.assertEqual(plan_json["target"], "10.50.0.2")
             self.assertIn("plan_digest", plan_json)
+            self.assertEqual(plan_json["operations"][0]["tool_version"], "3.11.9")
 
 
 if __name__ == "__main__":
