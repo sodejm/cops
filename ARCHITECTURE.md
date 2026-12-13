@@ -56,6 +56,16 @@ Different AI assistants expect different directory structures and configuration 
 
 Rather than hand-editing three different files every time a plugin changes, `python3 -m cops generate` reads the master catalog and **automatically builds all three marketplace indexes**. Our CI test suites verify that generated files never drift out of sync with the master catalog.
 
+The same command reads `agents/profiles/cops-orchestrator.agent.md` and
+`agents/registry.json` to generate host-native operator agents at
+`.github/agents/cops.agent.md`, `.claude/agents/cops-orchestrator.md`,
+`.codex/agents/cops-orchestrator.toml`, and
+`.cursor/agents/cops-orchestrator.md`. It also projects the registered
+specialists as hidden, tool-free Copilot agents. The public `generate --check`
+command verifies both marketplaces and agents without writing. The agent
+projections express handoff guidance; actual tool availability and authorization
+remain with each host and the COPS runtime.
+
 ### 3. Self-Contained Packages (`plugins/<category>/<plugin-id>`)
 Every security tool in COPS is completely modular and lives in its own dedicated directory:
 - **Zero Third-Party Runtime Dependencies**: Core plugin scripts run using only the standard Python library (`json`, `re`, `pathlib`, `urllib`).
@@ -116,7 +126,7 @@ See the **[Shared Evidence SDK Guide](docs/EVIDENCE_SDK.md)** for detailed imple
 
 ## Specialist Agent Profiles & Dynamic Routing (`cops.routing`, `agents/`)
 
-COPS centralizes **21 specialist cybersecurity agent profiles** in `agents/` and provides a deterministic, zero-token routing engine:
+COPS centralizes **27 specialist cybersecurity agent profiles** in `agents/` and provides a deterministic, zero-token routing engine:
 - **Centralized Profiles Inventory**: `agents/registry.json` and `agents/profiles/*.agent.md` govern callable personas across offensive security, defensive detection, incident response, digital forensics, cloud identity, and compliance.
 - **Dynamic Selection Engine (`cops.routing`)**: Fast local Python classifier that maps natural language requests and artifact types to the most qualified specialist profile and recommended skills without model hallucinations.
 - **Model Advisor (`cops.routing.model_advisor`)**: Opt-in offline task classification and model/effort ranking against a bounded, fresh operator-supplied catalog. Exact availability, access, capabilities, tier, and supported efforts determine eligibility. Output is advisory and cannot change host settings or authorize execution. The workbench plugin ships the skill and guide; commands require the separate COPS checkout runtime. See [model routing](docs/model-effort-routing.md).
