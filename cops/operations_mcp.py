@@ -113,10 +113,9 @@ def main(*, headless: bool = False) -> int:
         if not raw:
             return 0
         if len(raw) > message_limit + 1 or (not raw.endswith(b"\n") and len(raw) > message_limit):
-            while raw and not raw.endswith(b"\n"):
-                raw = source.readline(message_limit + 2)
+            # No bounded resynchronization point exists inside an attacker-controlled frame.
             _write(_error(None, -32700, "Parse error"), max_bytes=reply_limit)
-            continue
+            return 0
         try:
             message = parse_message(raw)
         except ParseError:

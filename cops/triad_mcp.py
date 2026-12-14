@@ -87,10 +87,9 @@ def main() -> int:
         if not raw:
             return 0
         if len(raw) > _MAX_MESSAGE_BYTES + 1 or (not raw.endswith(b"\n") and len(raw) > _MAX_MESSAGE_BYTES):
-            while raw and not raw.endswith(b"\n"):
-                raw = source.readline(_MAX_MESSAGE_BYTES + 2)
+            # No bounded resynchronization point exists inside an attacker-controlled frame.
             _write(_error(None, -32700, "Parse error"))
-            continue
+            return 0
         try:
             message = parse_json_object(raw)
         except OperationError:
