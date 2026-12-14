@@ -2,14 +2,16 @@
 
 import hashlib
 import json
+import sqlite3
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from pytest_bdd import given, scenarios, then, when
 
-from cops.orchestration_store import RunIntegrityError, RunStore
+from cops.orchestration_store import RunCapacityExceeded, RunIntegrityError, RunStore
 
 scenarios("../../specs/features/orchestration_run_store.feature")
 
@@ -41,8 +43,10 @@ def new_run(state):
 def one_handoff(state):
     bound_store(state)
     state["run"] = state["store"].append_transition(
-        state["run"]["run_id"], 0,
-        {"handoff_id": "first", "from_actor": "planner", "to_actor": "reviewer"}, EVIDENCE,
+        state["run"]["run_id"],
+        0,
+        {"handoff_id": "first", "from_actor": "planner", "to_actor": "reviewer"},
+        EVIDENCE,
     )
 
 
@@ -52,8 +56,10 @@ def restart(state):
     run_id = state["run"]["run_id"]
     for version, handoff_id in enumerate(("first", "second")):
         store.append_transition(
-            run_id, version,
-            {"handoff_id": handoff_id, "from_actor": "planner", "to_actor": "reviewer"}, EVIDENCE,
+            run_id,
+            version,
+            {"handoff_id": handoff_id, "from_actor": "planner", "to_actor": "reviewer"},
+            EVIDENCE,
         )
     script = """
 import json, sys
@@ -62,7 +68,9 @@ print(json.dumps(RunStore(sys.argv[1], sys.argv[2], sys.argv[3]).read_run(sys.ar
 """
     result = subprocess.run(
         [sys.executable, "-c", script, str(state["root"]), str(state["checkout"]), SNAPSHOT, run_id],
-        check=True, capture_output=True, text=True,
+        check=True,
+        capture_output=True,
+        text=True,
     )
     state["reopened"] = json.loads(result.stdout)
 
@@ -105,9 +113,20 @@ else:
 """
     processes = [
         subprocess.Popen(
-            [sys.executable, "-c", script, str(state["root"]), str(state["checkout"]), SNAPSHOT,
-             run_id, str(marker), writer],
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            [
+                sys.executable,
+                "-c",
+                script,
+                str(state["root"]),
+                str(state["checkout"]),
+                SNAPSHOT,
+                run_id,
+                str(marker),
+                writer,
+            ],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
         )
         for writer in ("one", "two")
     ]
@@ -157,7 +176,10 @@ os._exit(0)
     subprocess.run([sys.executable, "-c", script, str(db_path)], check=True)
     state["after_crash"] = state["store"].read_run(run_id)
     state["retried"] = state["store"].append_transition(
-        run_id, 1, {"handoff_id": "retry", "from_actor": "a", "to_actor": "b"}, EVIDENCE,
+        run_id,
+        1,
+        {"handoff_id": "retry", "from_actor": "a", "to_actor": "b"},
+        EVIDENCE,
     )
 
 
@@ -186,3 +208,58 @@ def drift(state):
 def drift_rejected(state):
     with pytest.raises(RunIntegrityError):
         state["replacement"].read_run(state["run"]["run_id"])
+
+
+@given("a private store with sixty-three reservations across all idempotent callers")
+def nearly_full_reservation_index(state):
+    checkout = state["tmp"] / "checkout"
+    checkout.mkdir(mode=0o700)
+    store = RunStore(state["tmp"] / "private", checkout, SNAPSHOT)
+    handoff = {"handoff_id": "admit", "from_actor": "caller", "to_actor": "runtime"}
+
+    def create(request_id):
+        return store.create_run_idempotent(
+            request_id,
+            PLAN,
+            b'{"policy":1}',
+            handoff,
+            lambda _run_id: b'{"state":"queued"}',
+        )
+
+    namespaces = ("offline", "delegation", "detection-quality", "triad")
+    existing = {}
+    for index in range(63):
+        request_id = f"{namespaces[index % len(namespaces)]}:{index}"
+        existing[request_id] = create(request_id)
+    state.update(store=store, create=create, existing=existing)
+
+
+@when("Detection Quality and Triad race to claim the final reservation")
+def final_reservation_race(state):
+    def race(request_id):
+        try:
+            return state["create"](request_id)
+        except RunCapacityExceeded:
+            return None
+
+    contenders = ("detection-quality:final", "triad:final")
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(race, contenders))
+    state.update(contenders=contenders, results=results)
+
+
+@then("exactly one new request wins and same-key retries still replay at capacity")
+def bounded_reservations_replay(state):
+    winners = [
+        (request_id, result) for request_id, result in zip(state["contenders"], state["results"]) if result is not None
+    ]
+    assert len(winners) == 1
+    registry = state["store"].state_root / state["store"].checkout_key / "reservations.sqlite3"
+    with sqlite3.connect(registry) as db:
+        assert db.execute("SELECT COUNT(*) FROM requests").fetchone() == (64,)
+    for request_id in ("offline:0", "delegation:1", "detection-quality:2", "triad:3"):
+        assert state["create"](request_id)["run_id"] == state["existing"][request_id]["run_id"]
+    assert state["create"](winners[0][0])["run_id"] == winners[0][1]["run_id"]
+    for namespace in ("offline", "delegation", "detection-quality", "triad"):
+        with pytest.raises(RunCapacityExceeded):
+            state["create"](f"{namespace}:overflow")

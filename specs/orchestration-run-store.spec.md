@@ -34,10 +34,18 @@ decide whether to retry from its observed version.
 `cops.mcp-response/v1` application payload. The `ok` and `error` branches are
 exclusive. This contract does not implement an MCP transport.
 
+`create_run_idempotent(...)` reserves a request key before initializing its run.
+The checkout-wide reservation index is shared by the offline, delegation,
+Detection Quality, and Triad entry points. It retains at most 64 request-key
+reservations, regardless of caller namespace. At capacity, an exact request-key
+retry with the same plan, policy, snapshot, and initial payload binding returns
+the previously reserved run; a new request key raises `RunCapacityExceeded`.
+
 ## Storage and limits
 
-Storage is `<state-root>/<checkout-key>/<run-id>/run.sqlite3`; the checkout key
-is a SHA-256 of the physical checkout path. Raw paths and device/inode values
+Storage is `<state-root>/<checkout-key>/<run-id>/run.sqlite3`, with idempotency
+reservations in `<state-root>/<checkout-key>/reservations.sqlite3`; the checkout
+key is a SHA-256 of the physical checkout path. Raw paths and device/inode values
 are private binding metadata, omitted from public documents and errors. Private
 directories are 0700 and the database and rollback journal are 0600, regular,
 single-link files owned by the effective user. POSIX descriptor-relative,
@@ -52,6 +60,9 @@ IMMEDIATE`; reads use a transaction for a coherent multipart snapshot. A read
 may open the database read-write to permit SQLite to recover a valid crash
 journal before switching to query-only mode. Incompatible schema versions,
 inconsistent rows, invalid evidence hashes, or unsafe storage fail closed.
+The reservation capacity count and insertion execute within the same `BEGIN
+IMMEDIATE` transaction, so concurrent requests racing for the final slot cannot
+both commit.
 
 At most 1,024 transitions and distinct evidence values are retained per run.
 Each evidence value is at most 65,536 bytes, with at most 16 nested levels and
@@ -62,7 +73,8 @@ before persistence and on read.
 ## Acceptance
 
 The executable feature covers restart persistence, two-writer compare-and-swap,
-interrupted transaction rollback, and checkout/snapshot drift. Unit cases cover
+interrupted transaction rollback, checkout/snapshot drift, and a concurrent
+final-slot reservation race with same-key replay at capacity. Unit cases cover
 source schemas; invalid IDs and payloads; unsafe paths,
 permissions and links; corruption and incompatible versions; and effective
 SQLite controls. A separate isolated wheel check verifies installed API and

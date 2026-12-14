@@ -107,7 +107,7 @@ def test_run_payload_tampering_fails_closed(store):
         store.read_payload(run["run_id"], "request")
 
 
-def test_offline_run_and_delegation_share_atomic_reservation_capacity(store):
+def test_all_idempotent_callers_share_atomic_reservation_capacity(store):
     handoff = {"handoff_id": "admit", "from_actor": "caller", "to_actor": "runtime"}
 
     def create(request_id):
@@ -119,9 +119,11 @@ def test_offline_run_and_delegation_share_atomic_reservation_capacity(store):
             lambda _run_id: b'{"state":"queued"}',
         )
 
-    first = create("offline:0")
-    for index in range(1, 63):
-        create(f"offline:{index}")
+    namespaces = ("offline", "delegation", "detection-quality", "triad")
+    existing = {}
+    for index in range(63):
+        request_id = f"{namespaces[index % len(namespaces)]}:{index}"
+        existing[request_id] = create(request_id)
 
     def race(request_id):
         try:
@@ -130,16 +132,18 @@ def test_offline_run_and_delegation_share_atomic_reservation_capacity(store):
             return None
 
     with ThreadPoolExecutor(max_workers=2) as pool:
-        results = list(pool.map(race, ("offline:63", "delegation:0")))
-    winners = [(request_id, result) for request_id, result in zip(("offline:63", "delegation:0"), results) if result]
+        contenders = ("detection-quality:final", "triad:final")
+        results = list(pool.map(race, contenders))
+    winners = [(request_id, result) for request_id, result in zip(contenders, results) if result]
     assert len(winners) == 1
-    assert create("offline:0")["run_id"] == first["run_id"]
+    with sqlite3.connect(store.state_root / store.checkout_key / "reservations.sqlite3") as db:
+        assert db.execute("SELECT COUNT(*) FROM requests").fetchone() == (64,)
+    for request_id in ("offline:0", "delegation:1", "detection-quality:2", "triad:3"):
+        assert create(request_id)["run_id"] == existing[request_id]["run_id"]
     assert create(winners[0][0])["run_id"] == winners[0][1]["run_id"]
-    with pytest.raises(RunCapacityExceeded):
-        create("offline:64")
-    with pytest.raises(RunCapacityExceeded):
-        create("delegation:1")
-    assert create("existing-non-offline-caller")["run_id"]
+    for request_id in ("offline:overflow", "delegation:overflow", "detection-quality:overflow", "triad:overflow"):
+        with pytest.raises(RunCapacityExceeded):
+            create(request_id)
 
 
 def test_invalid_initial_payload_does_not_create_a_reservation(store):
