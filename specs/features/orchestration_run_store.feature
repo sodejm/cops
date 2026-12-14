@@ -19,3 +19,8 @@ Feature: Persist local orchestration handoffs without granting execution
     Given a private store bound to a checkout snapshot
     When the snapshot or physical checkout directory changes
     Then the saved run cannot be resumed through the changed binding
+
+  Scenario: Idempotent callers share one atomic reservation limit
+    Given a private store with sixty-three reservations across all idempotent callers
+    When Detection Quality and Triad race to claim the final reservation
+    Then exactly one new request wins and same-key retries still replay at capacity
