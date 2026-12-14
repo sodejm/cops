@@ -89,9 +89,10 @@ The local operator may preview eligible reservations with `cops state retire
 requires `--apply <plan-digest>` matching the exact current preview, including
 the authenticated run version. Apply rechecks the saved reservation and run
 version while holding write locks. Terminal offline, delegation, Detection
-Quality, and Triad runs may be retired. Only queued offline runs and prepared
-delegations support explicit `--abandon-run`; active Detection Quality and Triad
-runs cannot be abandoned by retention.
+Quality, Triad, and Security Logging runs may be retired; Security Logging's
+fenced `budget_exhausted` state is terminal. Only queued offline runs and
+prepared delegations support explicit `--abandon-run`; active Detection Quality,
+Triad, and Security Logging runs cannot be abandoned by retention.
 
 Retirement first marks the reservation as deleting, removes its private run
 database, then atomically replaces the reservation with a durable tombstone.

@@ -11,6 +11,7 @@ from typing import Any, Callable
 from cops.operations_lifecycle import (
     INSTALLATION_ROOT,
     OperationsLifecycleError,
+    _ADAPTER_BY_OPERATION,
     _delegation_replay,
     _offline_config,
     _offline_snapshot,
@@ -58,9 +59,14 @@ def _classify(store: RunStore, reservation: dict[str, Any]) -> tuple[str, bool, 
     except (IndexError, KeyError, TypeError, json.JSONDecodeError) as error:
         raise OperationsLifecycleError("unsupported_retention_surface") from error
     if isinstance(first, dict) and first.get("event") == "admitted":
-        state = _verified_state(scoped, run)
+        policy = first.get("policy")
+        operation = policy.get("operation") if isinstance(policy, dict) else None
+        adapter = _ADAPTER_BY_OPERATION.get(operation) if isinstance(operation, str) else None
+        if adapter is None:
+            raise OperationsLifecycleError("unsupported_retention_surface")
+        state = _verified_state(adapter, scoped, run, scoped.checkout_dir)
         name = state["status"]
-        return name, name in {"completed", "cancelled"}, False, run["version"]
+        return name, name in {"completed", "cancelled", "budget_exhausted"}, False, run["version"]
     if isinstance(first, dict) and first.get("schema_version") == "cops.triad-policy/v1":
         state = TriadWorkflow(scoped).resume(run_id)
         name = state["status"]

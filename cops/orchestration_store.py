@@ -26,6 +26,7 @@ _DIGEST = re.compile(r"[0-9a-f]{64}\Z")
 _RUN_ID = re.compile(r"[0-9a-f]{32}\Z")
 _LABEL = re.compile(r"[A-Za-z][A-Za-z0-9._-]{0,63}\Z")
 _DB_NAME = "run.sqlite3"
+_EVALUATION_LOCK_NAME = "evaluation.lock"
 _RESERVATIONS_NAME = "reservations.sqlite3"
 _MAX_TRANSITIONS = 1024
 _MAX_EVIDENCE_BYTES = 65536
@@ -929,7 +930,7 @@ class RunStore:
 
     def _quarantine_run(self, run_id: str) -> None:
         self._check_checkout()
-        root_fd = namespace_fd = run_fd = -1
+        root_fd = namespace_fd = run_fd = evaluation_lock_fd = -1
         quarantine = ".retired-" + _run_id(run_id)
         try:
             root_fd = open_directory_no_symlinks(self.state_root)
@@ -945,6 +946,31 @@ class RunStore:
             if run_fd >= 0:
                 _private_dir(run_fd)
                 self._check_run_path(run_id, run_fd)
+                try:
+                    evaluation_lock_fd = os.open(
+                        _EVALUATION_LOCK_NAME,
+                        os.O_RDWR
+                        | os.O_NONBLOCK
+                        | getattr(os, "O_CLOEXEC", 0)
+                        | getattr(os, "O_NOFOLLOW", 0),
+                        dir_fd=run_fd,
+                    )
+                except FileNotFoundError:
+                    evaluation_lock_fd = -1
+                if evaluation_lock_fd >= 0:
+                    _file_metadata(os.fstat(evaluation_lock_fd))
+                    try:
+                        import fcntl
+
+                        fcntl.flock(evaluation_lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    except BlockingIOError as error:
+                        raise RunConflict("evaluation claim is still active") from error
+                    lock_metadata = os.stat(
+                        _EVALUATION_LOCK_NAME, dir_fd=run_fd, follow_symlinks=False
+                    )
+                    _file_metadata(lock_metadata)
+                    if _identity(lock_metadata) != _identity(os.fstat(evaluation_lock_fd)):
+                        raise RunIntegrityError("evaluation lock changed")
                 try:
                     existing = os.open(quarantine, _DIR_FLAGS, dir_fd=namespace_fd)
                 except FileNotFoundError:
@@ -970,10 +996,17 @@ class RunStore:
                     os.close(reopened)
                 self._check_checkout()
                 names = os.listdir(retired_fd)
-                if any(name not in (_DB_NAME, _DB_NAME + "-journal") for name in names):
+                allowed = (_DB_NAME, _DB_NAME + "-journal", _EVALUATION_LOCK_NAME)
+                if any(name not in allowed for name in names):
                     raise RunIntegrityError("retired run contains unexpected files")
                 for name in names:
-                    _file_metadata(os.stat(name, dir_fd=retired_fd, follow_symlinks=False))
+                    metadata = os.stat(name, dir_fd=retired_fd, follow_symlinks=False)
+                    _file_metadata(metadata)
+                    if name == _EVALUATION_LOCK_NAME and (
+                        evaluation_lock_fd < 0
+                        or _identity(metadata) != _identity(os.fstat(evaluation_lock_fd))
+                    ):
+                        raise RunIntegrityError("evaluation lock changed")
                 for name in names:
                     os.unlink(name, dir_fd=retired_fd)
             finally:
@@ -982,7 +1015,7 @@ class RunStore:
         except (OSError, SecureDirectoryError) as error:
             raise RunStoreError("retired run cleanup failed") from error
         finally:
-            for fd in (run_fd, namespace_fd, root_fd):
+            for fd in (evaluation_lock_fd, run_fd, namespace_fd, root_fd):
                 if fd >= 0:
                     os.close(fd)
 

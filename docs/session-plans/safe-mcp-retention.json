@@ -1,7 +1,7 @@
 {
   "stage": "implementation",
   "request": "Implement issue #399 bounded operator-only retirement for durable orchestration reservations and idempotency keys.",
-  "scope": "Add digest-bound preview/apply retention across offline, delegation, Detection Quality, and Triad reservations without adding MCP operations.",
+  "scope": "Add digest-bound preview/apply retention across offline, delegation, Detection Quality, Triad, and Security Logging reservations without adding MCP operations.",
   "setup": "Run from the COPS repository root with Python 3.14 and the dependencies in requirements.txt.",
   "constraints": "Preview is non-mutating. Apply must revalidate exact authenticated run versions under write locks. Preserve same-key replay protection with non-evicting bounded tombstones and recover every durable deletion boundary. Keep the MCP catalog at 28 operations.",
   "steps": [
@@ -25,8 +25,8 @@
         "tests/test_orchestration_retention.py"
       ],
       "verify": {
-        "command": "python -m pytest -q tests/test_orchestration_retention.py::test_dry_run_then_exact_apply_releases_reservation_and_expires_key tests/test_orchestration_retention.py::test_active_guard_only_allows_explicitly_named_abandonable_run tests/test_orchestration_retention.py::test_cross_surface_classifiers_only_accept_verified_terminal_states tests/test_orchestration_retention.py::test_cli_is_dry_run_by_default_and_does_not_change_mcp_catalog",
-        "expected": "Preview, apply, abandonment, verified cross-surface classification, and CLI catalog-boundary cases pass."
+        "command": "python -m pytest -q tests/test_orchestration_retention.py::test_dry_run_then_exact_apply_releases_reservation_and_expires_key tests/test_orchestration_retention.py::test_active_guard_only_allows_explicitly_named_abandonable_run tests/test_orchestration_retention.py::test_cross_surface_classifiers_only_accept_verified_terminal_states tests/test_orchestration_retention.py::test_security_logging_public_path_retires_budget_exhaustion_and_releases_reservation tests/test_orchestration_retention.py::test_retirement_fails_closed_while_evaluation_lock_is_held tests/test_orchestration_retention.py::test_cli_is_dry_run_by_default_and_does_not_change_mcp_catalog",
+        "expected": "Preview, apply, abandonment, verified cross-surface classification, Security Logging budget release, evaluation fencing, and CLI catalog-boundary cases pass."
       }
     },
     {
@@ -58,6 +58,20 @@
       ],
       "runner": "pytest",
       "test": "tests/test_orchestration_retention.py::test_dry_run_then_exact_apply_releases_reservation_and_expires_key"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "Security Logging start, claim, recover, resume, then operator retention",
+      "given": "A Security Logging reservation has exhausted its bounded claim budget and reached the verified fenced budget_exhausted state.",
+      "when": "The operator applies the exact retirement digest.",
+      "then": "The reservation and verified inactive evaluation lock are removed, and a replacement request can reserve capacity.",
+      "paths": [
+        "cops/orchestration_retention.py",
+        "cops/orchestration_store.py",
+        "tests/test_orchestration_retention.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_retention.py::test_security_logging_public_path_retires_budget_exhaustion_and_releases_reservation"
     },
     {
       "kind": "boundary",

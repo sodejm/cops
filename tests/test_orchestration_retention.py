@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
+import os
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
 import pytest
 
-from cops import cli
+from cops import cli, operations_security_logging as logging_review
 from cops import orchestration_retention as retention
-from cops.operations_lifecycle import _store_error
+from cops.operations_lifecycle import OperationsLifecycle, _store_error
 from cops.orchestration_store import (
     RunCapacityExceeded,
     RunConflict,
@@ -323,12 +324,78 @@ def test_transition_and_retirement_serialize_to_one_coherent_winner(store):
             _create(store)
 
 
+def test_security_logging_public_path_retires_budget_exhaustion_and_releases_reservation(tmp_path):
+    checkout = tmp_path / "checkout"
+    checkout.mkdir(mode=0o700)
+    state_root = tmp_path / "private"
+    state_root.mkdir(mode=0o700)
+    lifecycle = OperationsLifecycle(checkout, state_root)
+    request = "Review both bundled logging examples and recommend what to log in production."
+    state = lifecycle.start(logging_review.OPERATION, "logging-retention", request)
+    store = RunStore(state_root, checkout, logging_review.snapshot_sha256())
+
+    active_plan = retention.build_plan(store, BEFORE, [])
+    assert active_plan["eligible"] == []
+    assert active_plan["blocked"] == [
+        {
+            "request_id": "logging-retention",
+            "run_id": state["run_id"],
+            "created_at_ns": active_plan["blocked"][0]["created_at_ns"],
+            "state": "ready",
+            "version": state["version"],
+            "reason": "active_run",
+        }
+    ]
+
+    for _attempt in range(logging_review.CLAIM_LIMIT):
+        lifecycle.claim(state["run_id"], state["version"])
+        state = lifecycle.status(state["run_id"])
+        state = lifecycle.recover(state["run_id"], state["version"])
+    state = lifecycle.resume(state["run_id"], state["version"])
+    assert state["status"] == "budget_exhausted"
+
+    terminal_plan = retention.build_plan(store, BEFORE, [])
+    assert [(item["request_id"], item["state"], item["reason"]) for item in terminal_plan["eligible"]] == [
+        ("logging-retention", "budget_exhausted", "terminal")
+    ]
+    assert store.retire_reservations(terminal_plan["plan_digest"], terminal_plan["eligible"])["retired"] == 1
+    assert store.reservation_records() == []
+
+    replacement = lifecycle.start(logging_review.OPERATION, "logging-replacement", request)
+    assert replacement["status"] == "ready"
+    assert [item["request_id"] for item in store.reservation_records()] == ["logging-replacement"]
+
+
+def test_retirement_fails_closed_while_evaluation_lock_is_held(store):
+    import fcntl
+
+    run = _create(store)
+    plan = _plan(store)
+    lock_path = store.state_root / store.checkout_key / run["run_id"] / "evaluation.lock"
+    lock_fd = os.open(lock_path, os.O_RDWR | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        with pytest.raises(RunConflict, match="evaluation claim is still active"):
+            store.retire_reservations(plan["plan_digest"], plan["eligible"])
+        assert store.reservation_records()[0]["retention_state"] == "deleting"
+        assert lock_path.is_file()
+    finally:
+        os.close(lock_fd)
+
+    assert store.retire_reservations(plan["plan_digest"], plan["eligible"])["retired"] == 1
+    assert store.reservation_records() == []
+
+
 @pytest.mark.parametrize(
     ("surface", "status", "terminal"),
     [("dq", "completed", True), ("dq", "evaluating", False), ("triad", "escalated", True), ("triad", "waiting", False)],
 )
 def test_cross_surface_classifiers_only_accept_verified_terminal_states(store, monkeypatch, surface, status, terminal):
-    first = b'{"event":"admitted"}' if surface == "dq" else b'{"schema_version":"cops.triad-policy/v1"}'
+    first = (
+        b'{"event":"admitted","policy":{"operation":"detection-quality-review"}}'
+        if surface == "dq"
+        else b'{"schema_version":"cops.triad-policy/v1"}'
+    )
     run = store.create_run_idempotent(
         f"surface-{surface}-{status}",
         PLAN,
@@ -338,7 +405,13 @@ def test_cross_surface_classifiers_only_accept_verified_terminal_states(store, m
     )
     reservation = store.reservation_records()[0]
     if surface == "dq":
-        monkeypatch.setattr(retention, "_verified_state", lambda *_args: {"status": status})
+        def verified_state(adapter, scoped, saved_run, checkout_root):
+            assert adapter.OPERATION == "detection-quality-review"
+            assert scoped.checkout_dir == checkout_root
+            assert saved_run["run_id"] == run["run_id"]
+            return {"status": status}
+
+        monkeypatch.setattr(retention, "_verified_state", verified_state)
     else:
         class Workflow:
             def __init__(self, _store):
