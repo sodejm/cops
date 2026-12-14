@@ -1,0 +1,446 @@
+{
+  "attack-path-workbench": {
+    "interface": {
+      "shortDescription": "Offline, evidence-linked attack paths",
+      "longDescription": "Analyze user-supplied local exports and crown-jewel context with deterministic evidence, graph, path, and report gates. Wiz query syntax, business ratings, and MITRE mappings remain pending approved local reference material.",
+      "capabilities": [
+        "Read",
+        "Write"
+      ],
+      "defaultPrompt": [
+        "Analyze a local export and user-defined crown jewel with explicit evidence gaps and conditional paths."
+      ]
+    }
+  },
+  "detection-quality-workbench": {
+    "interface": {
+      "shortDescription": "Detection quality, schema drift, and regression testing.",
+      "longDescription": "Map rule dependencies to telemetry schemas, run repeatable positive, negative, and edge-case fixtures, explain missed and noisy cases, and produce evidence-backed readiness reports for Microsoft Sentinel KQL and Splunk SPL.",
+      "capabilities": [
+        "Rule contract validation",
+        "Static telemetry field and dependency analysis",
+        "Precision and recall evaluation on labeled fixtures",
+        "Explain false positives, false negatives, and schema drift"
+      ],
+      "defaultPrompt": [
+        "Evaluate this detection rule against its test fixtures to measure precision, recall, and schema drift."
+      ]
+    }
+  },
+  "sentinel-hunt-workbench": {
+    "interface": {
+      "shortDescription": "Author and stress-test Sentinel hunts offline.",
+      "longDescription": "Plan, author, adapt, review, render, and deterministically stress-test defensive Microsoft hunting workflows without connecting to a live tenant.",
+      "capabilities": [
+        "Sentinel hunt planning",
+        "Bounded KQL authoring",
+        "Deterministic offline qualification"
+      ],
+      "defaultPrompt": [
+        "Plan a defensive Sentinel hunt with explicit evidence, stopping rules, and supported surfaces."
+      ]
+    },
+    "developerName": "Sentinel Hunt Workbench contributors",
+    "claude": {
+      "author": {
+        "name": "Sentinel Hunt Workbench contributors"
+      },
+      "description": "Offline, defensive Microsoft Sentinel hunt authoring and adversarial qualification.",
+      "keywords": [
+        "sentinel",
+        "kql",
+        "threat-hunting",
+        "defensive-security"
+      ],
+      "repository": "https://github.com/sodejm/cops"
+    },
+    "codex": {
+      "author": {
+        "name": "Sentinel Hunt Workbench contributors",
+        "url": "https://github.com/sodejm/cops"
+      },
+      "description": "Offline-qualified, surface-specific Microsoft Sentinel threat-hunt authoring and adversarial validation.",
+      "keywords": [
+        "defensive-security",
+        "kql",
+        "microsoft-sentinel",
+        "threat-hunting"
+      ]
+    }
+  },
+  "soc-investigation-workbench": {
+    "interface": {
+      "shortDescription": "Plan and review bounded SOC investigations.",
+      "longDescription": "Validate investigation evidence, hypotheses, dependencies, budgets, and next steps while keeping query execution and response actions outside the package.",
+      "capabilities": [
+        "Investigation planning",
+        "Evidence association review",
+        "Bounded next-step analysis"
+      ],
+      "defaultPrompt": [
+        "Plan a bounded SOC investigation from the evidence I provide, with assumptions and stopping rules."
+      ]
+    },
+    "codex": {
+      "description": "Plan and review bounded, evidence-backed SOC investigations without executing queries or response actions.",
+      "keywords": [
+        "cybersecurity",
+        "investigation",
+        "soc",
+        "threat-hunting"
+      ]
+    }
+  },
+  "threat-intelligence-enrichment": {
+    "interface": {
+      "shortDescription": "Source-specific read-only intelligence lookups.",
+      "longDescription": "Approve each provider lookup, preserve each source claim, and mark conflicts, partial responses, and stale cache entries.",
+      "capabilities": [
+        "Privacy-gated lookups",
+        "MISP, TAXII, and Microsoft host reads",
+        "Claim provenance and cache expiry"
+      ],
+      "defaultPrompt": [
+        "Enrich these indicators against approved sources and preserve source-specific claims."
+      ]
+    }
+  },
+  "governance-evidence-workbench": {
+    "interface": {
+      "shortDescription": "Map versioned SOC 2, CIS and NIST controls to dated evidence; identify unsupported and unknown control claims.",
+      "longDescription": "Map versioned SOC 2, CIS and NIST controls to dated evidence; identify unsupported and unknown control claims.",
+      "capabilities": [
+        "Bounded offline artifact inspection",
+        "Evidence sufficiency and correction fixtures"
+      ],
+      "defaultPrompt": [
+        "Assess supplied compliance posture evidence, show limitations, and propose a bounded correction."
+      ]
+    },
+    "claude": {
+      "author": {
+        "name": "Justin Soderberg",
+        "url": "https://github.com/sodejm"
+      }
+    }
+  },
+  "ad-assessment-workbench": {
+    "interface": {
+      "shortDescription": "Scoped offline AD inventory and path review.",
+      "longDescription": "Review explicit directory and host exports for evidence-linked AD relationships, candidate privilege paths, trust boundaries, and incomplete collection without live directory access.",
+      "capabilities": [
+        "Offline AD relationship inventory",
+        "Evidence-linked candidate path analysis",
+        "Collection coverage and trust-boundary review"
+      ],
+      "defaultPrompt": [
+        "Analyze this approved local AD export for candidate privilege paths, trust boundaries, and missing collection evidence."
+      ]
+    },
+    "codex": {
+      "homepage": null
+    }
+  },
+  "entra-identity-workbench": {
+    "interface": {
+      "shortDescription": "Entra ID and AI Agent identity exposure review.",
+      "longDescription": "Build evidence-linked identity graphs across users, groups, service principals, managed identities, agent blueprints, and Entra Agent IDs to uncover privilege escalation and consent exposure.",
+      "capabilities": [
+        "Entra identity graph analysis",
+        "Agent ID and blueprint privilege inspection",
+        "Consent and PIM escalation review"
+      ],
+      "defaultPrompt": [
+        "Analyze this Entra identity export manifest to identify high-privilege agent paths, broad consent, or ownerless principals."
+      ]
+    }
+  },
+  "secrets-remediation-workbench": {
+    "interface": {
+      "shortDescription": "Assess redacted Git history and identity evidence to plan credential exposure remediation and verify lab revoc",
+      "longDescription": "Assess redacted Git history and identity evidence to plan credential exposure remediation and verify lab revocation.",
+      "capabilities": [
+        "Bounded offline artifact inspection",
+        "Evidence sufficiency and correction fixtures"
+      ],
+      "defaultPrompt": [
+        "Assess supplied leaked credential evidence, show limitations, and propose a bounded correction."
+      ]
+    },
+    "claude": {
+      "author": {
+        "name": "Justin Soderberg",
+        "url": "https://github.com/sodejm"
+      }
+    }
+  },
+  "incident-response-sandbox": {
+    "interface": {
+      "shortDescription": "Plan and rehearse fixture-only incident actions",
+      "longDescription": "Create typed expiring incident action plans, explicitly dry run them, and execute only against a synthetic local fixture. No production tenant mutation or approval attestation.",
+      "capabilities": [
+        "Read",
+        "Write"
+      ],
+      "defaultPrompt": [
+        "Plan and rehearse an incident action against my synthetic local sandbox fixture."
+      ]
+    }
+  },
+  "security-logging-advisor": {
+    "interface": {
+      "shortDescription": "Review repository logging and telemetry signals.",
+      "longDescription": "Collect local repository context, assess security logging posture, and develop cost-aware recommendations without requiring network access.",
+      "capabilities": [
+        "Repository context collection",
+        "Security logging recommendations",
+        "CVE reachability evidence review"
+      ],
+      "defaultPrompt": [
+        "Review this repository's security logging posture and recommend prioritized improvements."
+      ]
+    },
+    "codex": {
+      "description": "Review local repository signals and produce cost-aware, privacy-aware security logging recommendations.",
+      "keywords": [
+        "audit",
+        "cybersecurity",
+        "logging",
+        "telemetry"
+      ]
+    }
+  },
+  "telemetry-proof-pack": {
+    "interface": {
+      "shortDescription": "End-to-end telemetry and detection pipeline verification.",
+      "longDescription": "Trace synthetic markers through source emission, Cribl stream routing, SIEM indexing, and detection query evaluation, isolating dropped events, latency bottlenecks, and cross-tenant collisions across Splunk and Microsoft Sentinel.",
+      "capabilities": [
+        "Synthetic marker end-to-end correlation",
+        "Multi-stage pipeline health classification",
+        "Cribl routing metrics and drop diagnosis",
+        "Cross-tenant collision detection"
+      ],
+      "defaultPrompt": [
+        "Trace this synthetic marker through the logging pipeline to verify whether it reached the SIEM and triggered an alert."
+      ]
+    }
+  },
+  "attack-surface-planner": {
+    "interface": {
+      "shortDescription": "Passive inventory",
+      "longDescription": "Reconcile supplied passive inventory exports and declared scope without target collection.",
+      "capabilities": [
+        "Read"
+      ],
+      "defaultPrompt": [
+        "Review supplied local inventory exports for provenance, exclusions and unresolved ownership."
+      ]
+    }
+  },
+  "foundry-agent-harness": {
+    "interface": {
+      "shortDescription": "Agent fixtures",
+      "longDescription": "Evaluate deterministic in-memory agent traces and local provider fixtures.",
+      "capabilities": [
+        "Read"
+      ],
+      "defaultPrompt": [
+        "Review deterministic fixture traces and provider simulations with no engine or provider calls."
+      ]
+    }
+  },
+  "host-assessment-workbench": {
+    "interface": {
+      "shortDescription": "Review Linux and Windows privilege-boundary exports offline",
+      "longDescription": "Validate bounded local exports and separate reported canary crossings from configuration candidates and unknown coverage.",
+      "capabilities": [
+        "Read"
+      ],
+      "defaultPrompt": [
+        "Review a local Linux or Windows privilege-boundary assessment export and identify its evidence limits."
+      ]
+    },
+    "claude": {
+      "description": "Offline import and evidence classification for Linux and Windows privilege-boundary assessments."
+    },
+    "codex": {
+      "description": "Offline import and evidence classification for Linux and Windows privilege-boundary assessments.",
+      "keywords": [
+        "cybersecurity",
+        "offensive-security",
+        "linux",
+        "windows",
+        "host-assessment",
+        "privilege-boundaries",
+        "offline-import"
+      ]
+    }
+  },
+  "kubernetes-assessment-workbench": {
+    "interface": {
+      "shortDescription": "Offline Kubernetes context reconciliation",
+      "longDescription": "Check a selected context, approved namespaces, identity anchor, and access limits in a sanitized local JSON export. Reports uncertainty without contacting a cluster or granting live execution.",
+      "capabilities": [
+        "Read"
+      ],
+      "defaultPrompt": [
+        "Reconcile my approved Kubernetes context with a sanitized local observation and report scope and identity uncertainty."
+      ]
+    }
+  },
+  "offensive-engagement-workbench": {
+    "interface": {
+      "shortDescription": "Historical evidence",
+      "longDescription": "Historical engagement JSON inspection; execution and planning are retired.",
+      "capabilities": [
+        "Read"
+      ],
+      "defaultPrompt": [
+        "Inspect the supplied historical JSON fixture and record its digest and declared scope counts."
+      ]
+    }
+  },
+  "web-api-assessment-workbench": {
+    "interface": {
+      "shortDescription": "Api inventory",
+      "longDescription": "Import supplied local API documents into redacted inventory without request replay.",
+      "capabilities": [
+        "Read"
+      ],
+      "defaultPrompt": [
+        "Inspect supplied API documents and preserve redaction and provenance limits."
+      ]
+    },
+    "codex": {
+      "author": {
+        "name": "Justin Soderberg"
+      },
+      "homepage": null,
+      "keywords": null,
+      "repository": null
+    }
+  },
+  "artifact-security-workbench": {
+    "interface": {
+      "shortDescription": "Assess supplied cloud configuration, software supply-chain and CI/CD records, and transport identity evidence offline.",
+      "longDescription": "Assess supplied cloud configuration, software supply-chain and CI/CD records, and transport identity evidence offline.",
+      "capabilities": [
+        "Cloud configuration review",
+        "Supply chain and CI/CD review",
+        "Transport identity review"
+      ],
+      "defaultPrompt": [
+        "Review supplied cloud configuration, supply chain, or TLS artifacts and explain evidence gaps."
+      ]
+    },
+    "claude": {
+      "author": {
+        "name": "Justin Soderberg",
+        "url": "https://github.com/sodejm"
+      }
+    },
+    "codex": {
+      "keywords": [
+        "aws",
+        "azure",
+        "claude",
+        "codex",
+        "gcp",
+        "github-copilot",
+        "kubernetes",
+        "offline-analysis",
+        "terraform",
+        "vulnerability-management"
+      ]
+    }
+  },
+  "exploit-validation-workbench": {
+    "interface": {
+      "shortDescription": "Check versioned vulnerability lab plans before execution.",
+      "longDescription": "Validate local advisory and artifact digests, exact affected and fixed versions, and three controlled case declarations. Return the independent controls still required for any execution.",
+      "capabilities": [
+        "Offline versioned reproduction-plan preflight"
+      ],
+      "defaultPrompt": [
+        "Check this versioned vulnerability reproduction plan and list the controls required before execution."
+      ]
+    },
+    "claude": {
+      "description": "Offline versioned vulnerability reproduction preflight."
+    },
+    "codex": {
+      "description": "Offline versioned vulnerability reproduction preflight.",
+      "keywords": [
+        "cve",
+        "cybersecurity",
+        "laboratory",
+        "reproduction",
+        "vulnerability-management"
+      ]
+    }
+  },
+  "exposure-triage-workbench": {
+    "interface": {
+      "shortDescription": "Evidence-backed vulnerability and exposure triage.",
+      "longDescription": "Reconcile vulnerability advisories, SBOM package components, cloud asset criticality, and network reachability into transparent, evidence-linked review queues.",
+      "capabilities": [
+        "Multi-source vulnerability triage",
+        "SBOM package version matching",
+        "Network reachability and compensating control evaluation"
+      ],
+      "defaultPrompt": [
+        "Triage this vulnerability bundle using SBOM versions, asset criticality, and network reachability."
+      ]
+    },
+    "codex": {
+      "keywords": [
+        "cve",
+        "cybersecurity",
+        "exposure-triage",
+        "reachability",
+        "risk-prioritization",
+        "sbom",
+        "vulnerability-management"
+      ]
+    }
+  },
+  "network-segmentation-workbench": {
+    "interface": {
+      "shortDescription": "Compare firewall and workload policy intent with supplied local flow, DNS and reachability evidence.",
+      "longDescription": "Compare firewall and workload policy intent with supplied local flow, DNS and reachability evidence.",
+      "capabilities": [
+        "Bounded offline artifact inspection",
+        "Evidence sufficiency and correction fixtures"
+      ],
+      "defaultPrompt": [
+        "Assess supplied network segmentation evidence, show limitations, and propose a bounded correction."
+      ]
+    },
+    "claude": {
+      "author": {
+        "name": "Justin Soderberg",
+        "url": "https://github.com/sodejm"
+      }
+    }
+  },
+  "patch-security-review": {
+    "interface": {
+      "shortDescription": "Bounded offline patch security review.",
+      "longDescription": "Review pinned Git commits, changed entrypoints, and candidate source-to-sink paths with analyst validation.",
+      "capabilities": [
+        "Pinned commit review",
+        "Candidate source-to-sink analysis"
+      ],
+      "defaultPrompt": [
+        "Review this pinned Git patch for plausible security regressions and record unknowns."
+      ]
+    },
+    "codex": {
+      "keywords": [
+        "appsec",
+        "patch-review",
+        "vulnerability-management"
+      ]
+    }
+  }
+}

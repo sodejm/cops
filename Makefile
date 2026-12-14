@@ -1,6 +1,6 @@
 PYTHON ?= python3
 .PHONY: doctor list-plugins validate-packages check-packages generate-marketplaces \
-	check-marketplaces validate-contract check-docs sync-agent-adapters check-agent-adapters \
+	check-marketplaces check-harnesses validate-contract check-docs sync-agent-adapters check-agent-adapters \
 	check-prerequisites check-issue-coverage setup-hooks generate-playbooks check-playbooks \
 	build-wheel check-offline-wheel test-fast check-headless check check-full
 
@@ -36,6 +36,9 @@ validate-contract:
 
 sync-agent-adapters:
 	"$(PYTHON)" scripts/agent/sync_adapters.py
+
+check-harnesses: check-agent-adapters check-marketplaces
+	"$(PYTHON)" -m scripts.agent.check_harnesses
 
 check-agent-adapters:
 	"$(PYTHON)" scripts/agent/sync_adapters.py --check
