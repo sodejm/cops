@@ -39,9 +39,13 @@
     "Focused logging and fresh-process recovery acceptance: 15 passed, excluding the separately exercised installed-wheel case.",
     "Installed-wheel logging lifecycle: 1 passed.",
     "Shared Detection Quality lifecycle and assignment compatibility: 18 passed.",
+    "Final combined focused suite: 31 passed across logging acceptance, fresh-process recovery, shared headless lifecycle and assignment compatibility.",
+    "make check-headless passed with 28 operations, 23 plugins and 273 declared features validated.",
+    "make check-offline-wheel passed: installed CLI/MCP replay, deterministic standalone export, clean-environment replay and tamper rejection completed without network or host-service access.",
+    "make check passed on the committed implementation revision, including contract, documentation, generated-artifact, portable-package, broad test, installed-runtime, wheel and git-diff checks.",
     "Frozen logging report digests are ca5564714b381bf65a42acb9d0226a38eccb57a8c4b0e22f6c8f7a766bb481ac and b764358a560e0517fc1fd4803be03296ed2c1479799841f51844e7f4b76e96e8; the receipt-set digest is b4e39f16910cba6a3064516ca2a9b2032ab3425b226f1ba6c920ab457625abe8."
   ],
-  "pending": ["Run the repository headless, offline-wheel and full validation gates on the final committed revision; record any host-specific limitation."],
+  "pending": [],
   "delivery_pending": ["Open a draft PR, complete independent review and protected checks, verify merge, repeat decisive checks on merged main, then close #363 with evidence."],
   "qualification_limitations": ["Synthetic, packaged local inputs do not establish live telemetry or production outcomes.", "No remote system access or recommendation application is in scope.", "Stable maturity for the three milestone workbenches requires separate installed-host and independent-review evidence."]
 }
