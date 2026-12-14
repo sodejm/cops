@@ -143,6 +143,7 @@ def test_legacy_reservations_are_dated_at_migration_not_the_epoch(store):
         db.commit()
 
     cutoff = datetime.now(UTC).isoformat()
+    _create(store, "offline:migration-trigger")
     plan = retention.build_plan(
         store,
         cutoff,
@@ -150,9 +151,10 @@ def test_legacy_reservations_are_dated_at_migration_not_the_epoch(store):
         classifier=lambda _store, _reservation: ("succeeded", True, False, 1),
     )
 
+    legacy = next(item for item in plan["blocked"] if item["request_id"] == "offline:retention")
     assert plan["eligible"] == []
-    assert plan["blocked"][0]["created_at_ns"] > 0
-    assert plan["blocked"][0]["reason"] == "newer_than_cutoff"
+    assert legacy["created_at_ns"] > 0
+    assert legacy["reason"] == "newer_than_cutoff"
 
 
 def test_quarantine_rejects_state_root_replacement_before_mutation(store, monkeypatch):
