@@ -36,6 +36,9 @@ ASSESSMENT_IDS = tuple(
 SOC_IDS = tuple("cops.soc." + action for action in ("validate", "next", "handoff", "import", "revise", "report"))
 WORK_IDS = tuple("cops.work." + action for action in ("request", "note", "escalate"))
 PR1_IDS = (*ASSESSMENT_IDS, *SOC_IDS, *WORK_IDS)
+RUN_IDS = tuple("cops.run." + action for action in ("create", "status", "resume", "cancel", "recover"))
+DELEGATION_IDS = ("cops.delegate.prepare", "cops.delegate.accept")
+PR2_IDS = (*RUN_IDS, *DELEGATION_IDS)
 RESULT_FIELDS = {
     "schema_version",
     "operation_id",
@@ -157,6 +160,65 @@ def test_cli_discovery_is_inert_and_declares_all_pr1_operations(operator: dict) 
 
 @pytest.mark.parametrize("operation_id", PR1_IDS, ids=PR1_IDS)
 def test_cli_describe_round_trips_each_exact_pr1_id(operator: dict, operation_id: str) -> None:
+    process = subprocess.run(
+        [operator["python"], "-B", "-m", "cops", "tools", "describe", operation_id],
+        text=True,
+        capture_output=True,
+        cwd=operator["checkout"],
+        env=operator["env"],
+        timeout=20,
+        check=False,
+    )
+    assert process.returncode == 0, process.stderr
+    declaration = _json_line(process)
+    assert declaration["operation_id"] == operation_id
+    assert declaration["input_schema"]["additionalProperties"] is False
+
+
+def test_cli_discovery_is_inert_and_declares_all_pr2_operations(operator: dict) -> None:
+    before = _caller_snapshot(operator)
+    process = _run(operator, "list")
+    assert process.returncode == 0, process.stderr
+    catalog = _json_line(process)
+    declarations = {item["operation_id"]: item for item in catalog["operations"]}
+    assert set(PR2_IDS) <= declarations.keys()
+    for operation_id in PR2_IDS:
+        declaration = declarations[operation_id]
+        assert declaration["schema_version"] == "cops.operation/v1"
+        assert declaration["input_schema"]["type"] == "object"
+        assert declaration["input_schema"]["additionalProperties"] is False
+        assert declaration["effects"] == {"network": False, "durable_writes": True, "executes_samples": False}
+        assert declaration["authorization"] and declaration["limits"] and declaration["retry"]
+    assert _caller_snapshot(operator) == before
+
+
+def test_real_stdio_mcp_discovery_matches_the_exact_pr2_cli_catalog(operator: dict) -> None:
+    before = _caller_snapshot(operator)
+    cli = _json_line(_run(operator, "list"))
+    request = {"jsonrpc": "2.0", "id": 901, "method": "tools/list", "params": {}}
+    process = subprocess.run(
+        [operator["python"], "-B", "-m", "cops", "tools", "mcp"],
+        input=json.dumps(request, separators=(",", ":")) + "\n",
+        text=True,
+        capture_output=True,
+        cwd=operator["checkout"],
+        env=operator["env"],
+        timeout=20,
+        check=False,
+    )
+    assert process.returncode == 0, process.stderr
+    response = _json_line(process)
+    assert response["jsonrpc"] == "2.0" and response["id"] == 901
+    mcp = {tool["name"]: tool for tool in response["result"]["tools"]}
+    declarations = {item["operation_id"]: item for item in cli["operations"]}
+    assert {operation_id.replace(".", "_") for operation_id in PR2_IDS} <= mcp.keys()
+    for operation_id in PR2_IDS:
+        assert mcp[operation_id.replace(".", "_")]["inputSchema"] == declarations[operation_id]["input_schema"]
+    assert _caller_snapshot(operator) == before
+
+
+@pytest.mark.parametrize("operation_id", PR2_IDS, ids=PR2_IDS)
+def test_cli_describe_round_trips_each_exact_pr2_id(operator: dict, operation_id: str) -> None:
     process = subprocess.run(
         [operator["python"], "-B", "-m", "cops", "tools", "describe", operation_id],
         text=True,

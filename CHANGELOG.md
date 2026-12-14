@@ -7,8 +7,21 @@
   transformations, and three work-request helpers. Closed schemas and bounded
   result envelopes keep discovery inert and declare no network access, durable
   writes, sample execution, or execution authority. Catalog skill references
-  record source provenance rather than installed runtime paths. Durable
-  run/delegation controls and feature inventory remain pending issue #334 work.
+  record source provenance rather than installed runtime paths. The direct
+  operations remain stateless when used through the lifecycle controls below.
+- Add five durable run operations and two bounded delegation-evidence
+  operations to the same `cops tools` CLI and local stdio MCP catalog. Queue and
+  resume any of the 19 direct requests across process restart; verify status,
+  terminal cancellation and bounded recovery through one private RunStore event
+  model. Bind each run to a bounded snapshot of installed COPS Python sources
+  and packaged or declared runtime assets, reject drift before handler
+  execution, and reserve recovery plus terminal capacity at the event-history
+  ceiling. Reject unsafe or legacy configuration, symlinked or tampered
+  storage, conflicting idempotency, concurrent claims, delegation substitution,
+  changed replay and fake authority. The lifecycle adds no peer transport,
+  agent launch, network access or execution authority. Feature inventory,
+  deterministic standalone export and final issue #334 scenario parity remain
+  PR3 work.
 - Retire the lab engine, worker entry points and live provider dispatch. The
   offline Phase 1 pack continues to process local evidence. The
   [retirement record](docs/decisions/0002-lab-engine-retirement.md) identifies

@@ -1,9 +1,9 @@
 {
-  "stage": "plan",
+  "stage": "implementation",
   "request": "Under issue #334, deliver PR2 as five durable run operations and two bounded delegation-evidence operations over the 19 stateless PR1 operations. Keep the merged tools CLI and standard-library stdio MCP as the only public transports, preserve Detection Quality behavior, and do not claim PR2 complete until the executable acceptance below passes.",
   "scope": "Add cops.run.create, cops.run.status, cops.run.resume, cops.run.cancel, cops.run.recover, cops.delegate.prepare, and cops.delegate.accept to the shared immutable tools registry. A run wraps one closed cops.operation-request/v1 for any of the 19 PR1 IDs and persists verified results across process restart. Delegation prepares a task-only binding and accepts one matching peer response as untrusted evidence. PR3 remains responsible for feature list/info, deterministic standalone export, and final parity across all twelve reconciled scenarios.",
-  "setup": "Use Python 3.14 and the repository .venv in the attached codex/issue-334-offline-lifecycle worktree based on PR #395 merge 0be5b8a67561690be31a85c8f0edb32d8f5f8e96. Read docs/AGENT_CONTRACT.md, docs/SESSION_HANDOFF.md, specs/headless-interface.spec.md, docs/issue334-reconciliation.md, cops/headless_operations.py, cops/orchestration_store.py, cops/operations_cli.py, and cops/operations_mcp.py. Preserve unrelated changes. Red baseline recorded on 2026-12-13: twelve failures at the seven absent PR2 IDs across exact discovery/describe and lifecycle/delegation tests.",
-  "constraints": "The public request schemas are closed. run.create requires request and permits only optional idempotency_key; the nested request remains cops.operation-request/v1 for one of the exact 19 PR1 IDs. status, resume, cancel and recover require only run_id. delegate.prepare requires task and permits scope_ref, specialist_id, skill_id and operation_id; specialist_id and skill_id are paired, and operation_id requires a recipient. delegate.accept requires delegation_id and peer_response. The peer response binds binding_digest and scope_ref, may include operation_result and notes, and cannot assert execution_authorized. Installation configuration owns the absolute state directory and rejects legacy dispatch settings before state creation. No request selects a path, executable, command, destination, network target, credential, peer transport, model, scheduler or authority. Specialist, skill, operation, scope and actor values are untrusted labels. Preserve existing Detection Quality, Triad, Copilot and PR1 stateless contracts.",
+  "setup": "Use Python 3.14 and the repository .venv in the attached codex/issue-334-offline-lifecycle worktree based on PR #395 merge 0be5b8a67561690be31a85c8f0edb32d8f5f8e96. Read docs/AGENT_CONTRACT.md, docs/SESSION_HANDOFF.md, specs/headless-interface.spec.md, docs/issue334-reconciliation.md, cops/headless_operations.py, cops/operations_lifecycle.py, cops/orchestration_store.py, cops/operations_cli.py, and cops/operations_mcp.py. Preserve unrelated changes. Red baseline recorded on 2026-12-13: thirty-seven failures covering the seven absent PR2 IDs, exact CLI/MCP discovery and describe, all nineteen nested PR1 operations, restart, storage, interruption recovery, concurrency, capacity, delegation and installed-wheel behavior.",
+  "constraints": "The public request schemas are closed. run.create requires request and permits only optional idempotency_key; the nested request remains cops.operation-request/v1 for one of the exact 19 PR1 IDs. status, resume, cancel and recover require only run_id. delegate.prepare requires task and permits scope_ref, specialist_id, skill_id and operation_id; specialist_id and skill_id are paired, and operation_id requires a recipient. delegate.accept requires delegation_id and peer_response. The peer response binds binding_digest and scope_ref, may include one strictly validated cops.operation-result/v1 and notes, and cannot assert execution_authorized. Installation configuration owns the absolute state directory and rejects legacy dispatch settings before state creation. One RunStore persists request/result bindings plus claim, cancellation, recovery and delegation events; no separate guard database exists. Offline and delegation records share a maximum capacity of 64. No request selects a path, executable, command, destination, network target, credential, peer transport, model, scheduler or authority. Specialist, skill, operation, scope and actor values are untrusted labels. Preserve existing Detection Quality, Triad, Copilot and PR1 stateless contracts.",
   "steps": [
     {
       "action": "Keep the red public-contract tests for the exact seven IDs, strict schemas, installation-owned configuration, incompatible legacy state and delegation substitution. Record the red baseline before production changes.",
@@ -29,24 +29,26 @@
       }
     },
     {
-      "action": "Extend the shared registry and durable store so create executes any one of the 19 PR1 supplied-data operations, persists its verified request/result binding, and returns restart-safe status. Add bounded resume, cancel and abandoned-claim recovery with idempotent admission and terminal-state fencing.",
+      "action": "Extend the shared registry and lifecycle service so create durably queues any one of the 19 PR1 supplied-data operations and resume executes it. Persist the verified request/result binding and claim, cancellation and recovery events in one RunStore, then return restart-safe status with idempotent admission and terminal-state fencing.",
       "paths": [
         "cops/headless_operations.py",
+        "cops/operations_lifecycle.py",
         "cops/orchestration_store.py",
-        "cops/operations_cli.py",
-        "cops/operations_mcp.py",
         "tests/test_headless_lifecycle.py"
       ],
       "verify": {
         "command": ".venv/bin/python -m pytest -q tests/test_headless_lifecycle.py tests/test_headless_tools.py tests/test_headless_tools_mcp.py",
-        "expected": "All 19 PR1 operations execute through durable create; retries, restart, resume, cancellation and bounded recovery preserve one verified terminal result without changing the stateless operation semantics."
+        "expected": "All 19 PR1 operations queue through create and execute through resume; retries, restart, cancellation and bounded recovery preserve one strictly validated terminal result without changing the stateless operation semantics."
       }
     },
     {
       "action": "Implement task-only delegation preparation and one-use response acceptance in the same installation-owned state. Bind declared recipient, skill, scope and optional operation without treating labels or peer content as authenticated authority.",
       "paths": [
         "cops/headless_operations.py",
+        "cops/operations_lifecycle.py",
         "cops/orchestration_store.py",
+        "cops/routing/handoff.py",
+        "tests/test_specialist_handoff.py",
         "tests/test_headless_lifecycle.py"
       ],
       "verify": {
@@ -58,6 +60,7 @@
       "action": "Document the implemented request/result/state and storage boundaries, update PR1/PR2 reconciliation evidence, and run focused, documentation, contract, compatibility and installed-wheel gates against the exact checkpoint.",
       "paths": [
         "specs/headless-interface.spec.md",
+        "specs/features/headless_run_delegation.feature",
         "docs/HEADLESS_AGENT_WORKFLOWS.md",
         "docs/SECURITY_MODEL.md",
         "docs/THREAT_MODEL.md",
@@ -121,12 +124,24 @@
       "then": "Both expose exactly 26 deterministic operations with identical strict schemas and discovery creates no state",
       "paths": [
         "cops/headless_operations.py",
-        "cops/operations_cli.py",
-        "cops/operations_mcp.py",
+        "Makefile",
         "tests/test_headless_tools.py"
       ],
       "runner": "pytest",
       "test": "tests/test_headless_tools.py::test_cli_discovery_is_inert_and_declares_all_pr2_operations"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "real stdio MCP tools/list",
+      "given": "The same immutable registry used by the CLI",
+      "when": "A real stdio MCP client discovers the operation catalog",
+      "then": "MCP exposes the exact same 26 declarations and creates no durable state",
+      "paths": [
+        "cops/headless_operations.py",
+        "tests/test_headless_tools.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_tools.py::test_real_stdio_mcp_discovery_matches_the_exact_pr2_cli_catalog"
     },
     {
       "kind": "boundary",
@@ -149,13 +164,13 @@
       "then": "Each run has one installation-owned durable record and a verified operation result equivalent to direct PR1 invocation",
       "paths": [
         "cops/headless_operations.py",
+        "cops/operations_lifecycle.py",
         "cops/orchestration_store.py",
-        "cops/operations_cli.py",
-        "cops/operations_mcp.py",
+        "specs/features/headless_run_delegation.feature",
         "tests/test_headless_lifecycle.py"
       ],
       "runner": "pytest",
-      "test": "tests/test_headless_lifecycle.py::test_run_create_executes_all_19_operations_durably"
+      "test": "tests/test_headless_lifecycle.py::test_each_offline_operation_runs_durably_across_cli_and_mcp"
     },
     {
       "kind": "boundary",
@@ -164,6 +179,7 @@
       "when": "The run is created and later read",
       "then": "The owner-only installation configuration supplies the absolute state directory, caller control is rejected, and invalid legacy dispatch keys create no state",
       "paths": [
+        "cops/operations_lifecycle.py",
         "cops/orchestration_store.py",
         "tests/test_headless_lifecycle.py"
       ],
@@ -172,11 +188,25 @@
     },
     {
       "kind": "boundary",
+      "entrypoint": "runtime configuration validation",
+      "given": "A configuration containing retired dispatch settings",
+      "when": "The lifecycle service initializes",
+      "then": "Configuration is rejected before any state directory or durable record is created",
+      "paths": [
+        "cops/operations_lifecycle.py",
+        "tests/test_headless_lifecycle.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_lifecycle.py::test_configuration_rejects_legacy_dispatch_settings_before_creating_state"
+    },
+    {
+      "kind": "boundary",
       "entrypoint": "cops.run.status, resume and recover",
       "given": "Legacy worker state or a record with an incompatible binding",
       "when": "The PR2 lifecycle attempts verified replay or mutation",
       "then": "It fails closed without reading, advancing or rewriting the incompatible state",
       "paths": [
+        "cops/operations_lifecycle.py",
         "cops/orchestration_store.py",
         "tests/test_headless_lifecycle.py"
       ],
@@ -190,11 +220,54 @@
       "when": "Cancellation, completion and bounded recovery race",
       "then": "One durable transition wins, cancellation remains terminal, late results are fenced, and only an abandoned claim is recovered",
       "paths": [
+        "cops/operations_lifecycle.py",
         "cops/orchestration_store.py",
         "tests/test_headless_lifecycle.py"
       ],
       "runner": "pytest",
-      "test": "tests/test_headless_lifecycle.py::test_concurrent_resume_cancel_and_recover_have_one_durable_winner"
+      "test": "tests/test_headless_lifecycle.py::test_competing_resume_cancel_and_recover_are_fenced_across_processes"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops.run.resume and recover",
+      "given": "A resume process durably claims a queued run and exits before recording completion",
+      "when": "A later process attempts recovery and resume",
+      "then": "The abandoned claim is recovered through the same RunStore event model and a stale completion cannot overwrite the recovered terminal result",
+      "paths": [
+        "cops/operations_lifecycle.py",
+        "cops/orchestration_store.py",
+        "tests/test_headless_lifecycle.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_lifecycle.py::test_interrupted_resume_is_recovered_after_claim_without_stale_completion"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "shared offline and delegation admission",
+      "given": "The installation already contains 64 offline or delegation records",
+      "when": "Another run or delegation is prepared",
+      "then": "The one shared RunStore capacity limit rejects the request without partially reserving state",
+      "paths": [
+        "cops/operations_lifecycle.py",
+        "cops/orchestration_store.py",
+        "tests/test_headless_lifecycle.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_lifecycle.py::test_state_capacity_is_shared_by_runs_and_delegations"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "runtime configuration and durable storage",
+      "given": "A world-readable runtime configuration or symlinked or otherwise unsafe state path",
+      "when": "A lifecycle operation initializes local state",
+      "then": "The service fails closed without reading or writing attacker-controlled storage",
+      "paths": [
+        "cops/operations_lifecycle.py",
+        "cops/orchestration_store.py",
+        "tests/test_headless_lifecycle.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_lifecycle.py::test_runtime_configuration_and_state_storage_fail_closed"
     },
     {
       "kind": "boundary",
@@ -204,6 +277,7 @@
       "then": "Only the matching binding is accepted, identical redelivery returns the same accepted result, and changed duplicates, substitution and fake authority are rejected",
       "paths": [
         "cops/headless_operations.py",
+        "cops/operations_lifecycle.py",
         "cops/orchestration_store.py",
         "tests/test_headless_lifecycle.py"
       ],
@@ -212,22 +286,82 @@
     },
     {
       "kind": "boundary",
+      "entrypoint": "cops.delegate.accept with a forged nested operation result",
+      "given": "A peer response containing an otherwise shaped operation result with an execution-authority field",
+      "when": "The response arrives through stdio MCP",
+      "then": "The forged result is rejected before acceptance and a later valid response can use the same prepared delegation",
+      "paths": [
+        "cops/operations_lifecycle.py",
+        "tests/test_headless_lifecycle.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_lifecycle.py::test_delegation_rejects_nested_fake_authority_without_committing"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops.delegate.accept near the public output limit",
+      "given": "A valid peer response whose accepted public receipt approaches the output limit",
+      "when": "The response is accepted or rejected through the real CLI",
+      "then": "A committed acceptance is externally receiptable on replay, or rejection leaves the delegation prepared for a smaller response",
+      "paths": [
+        "cops/operations_lifecycle.py",
+        "tests/test_headless_lifecycle.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_lifecycle.py::test_near_limit_delegation_accept_is_atomic_and_replayable"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops.run.resume and cops.run.recover at the durable transition boundary",
+      "given": "A queued run at version 1021 that is claimed at 1022 before the worker is interrupted",
+      "when": "Recovery queues the abandoned claim at version 1023 and a further resume would consume the terminal transition slot",
+      "then": "Resume rejects without mutation and cancellation closes the recovered run at terminal version 1024",
+      "paths": [
+        "cops/operations_lifecycle.py",
+        "tests/test_headless_lifecycle.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_lifecycle.py::test_crashed_boundary_claim_can_recover_and_preserve_terminal_capacity"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops.run.resume against an installed runtime snapshot",
+      "given": "A queued run bound to the installed cops Python sources and packaged runtime assets",
+      "when": "An installed Python source or declared runtime asset drifts before resume",
+      "then": "Resume rejects the changed snapshot before executing the preserved direct handler",
+      "paths": [
+        "cops/operations_lifecycle.py",
+        "tests/test_headless_lifecycle.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_lifecycle.py::test_installed_copy_dependency_drift_rejects_resume_before_execution"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "registered SOC specialist workflow resolution",
+      "given": "The registered SOC specialist and a stale caller-supplied skill digest",
+      "when": "A delegation target is resolved against the packaged skill and registry",
+      "then": "The skill digest is recomputed from registered content and mismatched or retired bindings are rejected",
+      "paths": [
+        "cops/routing/handoff.py",
+        "tests/test_specialist_handoff.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_specialist_handoff.py::test_soc_investigation_registered_target_recomputes_binding_integrity"
+    },
+    {
+      "kind": "boundary",
       "entrypoint": "installed cops executable and standard-library stdio MCP from a foreign working directory",
       "given": "A freshly built wheel with optional MCP dependencies unavailable",
       "when": "A run survives separate CLI/MCP processes and delegation evidence is replayed",
       "then": "The installed package uses installation-owned durable state and does not treat provenance labels as readable runtime paths",
       "paths": [
-        "tools/check_offline_wheel.py",
         "tests/test_headless_lifecycle.py",
         "specs/headless-interface.spec.md"
       ],
       "runner": "pytest",
-      "test": "tests/test_headless_lifecycle.py::test_installed_wheel_lifecycle_from_foreign_working_directory"
+      "test": "tests/test_headless_lifecycle.py::test_installed_wheel_preserves_cli_mcp_lifecycle_restart"
     }
   ],
-  "pending": [
-    "Do not change stage from plan or record PR2 as delivered until the seven-operation implementation and focused acceptance pass on the exact checkpoint.",
-    "PR3 must add cops.features.list, cops.features.info, deterministic standalone export and final executable parity for all twelve reconciled scenarios; no supported offline behavior may remain deferred afterward.",
-    "Local automated review and synthetic/offline acceptance do not establish live provider qualification, authenticated peer identity or independent human security review."
-  ]
+  "pending": []
 }

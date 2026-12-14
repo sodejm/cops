@@ -128,8 +128,57 @@ absent from an installed wheel. Installed behavior depends on the packaged
 operation implementation and schemas, not on reading those labels as files.
 
 This stateless layer has no run identity, durable recovery, delegation
-acceptance, feature inventory, or remote transport. Durable run/delegation work
-and feature discovery remain separate, pending issue #334 slices.
+acceptance, feature inventory, or remote transport. The durable lifecycle layer
+below composes these direct operations without changing their schemas or pure
+supplied-data behavior.
+
+## Durable supplied-data lifecycle
+
+Seven additional declarations in the immutable `cops tools` registry provide
+local durability: `cops.run.create`, `cops.run.status`, `cops.run.resume`,
+`cops.run.cancel`, `cops.run.recover`, `cops.delegate.prepare`, and
+`cops.delegate.accept`. The CLI and newline-delimited stdio MCP remain thin
+adapters over the same service. There is no network listener or alternate
+registry.
+
+`run.create` binds and queues one closed PR1 request; `run.resume` claims and
+executes that preserved request through its existing stateless handler. Status,
+cancellation and bounded recovery read or transition the same verified record
+across processes. A single RunStore event model provides atomic content-bound
+payloads, process-safe claims, terminal cancellation fencing, restart recovery,
+and a shared capacity of 64 run and delegation records. Callers provide only a
+run ID to status, resume, cancel or recover; they cannot select a state path.
+
+Creation also binds a bounded runtime snapshot of installed `cops` Python
+sources and the implementation-selected packaged or declared runtime asset
+roots. Every later lifecycle action recomputes the snapshot, and drift fails
+closed before the preserved handler runs. This digest is an integrity input,
+not complete environment attestation: the interpreter, standard library,
+operating system, and undeclared resources remain outside the snapshot.
+
+The event-history ceiling reserves recovery and terminal capacity instead of
+allowing a claim to strand a run. At the boundary, a queued version 1021 run can
+be claimed at 1022, recovered after a worker crash at 1023, and cancelled at
+the terminal version 1024. The recovered version 1023 run is intentionally not
+resumable because another claim could consume the final terminal slot.
+
+The host supplies an owner-only `cops.operation-runtime/v1` configuration with
+an absolute private state directory. Unsafe permissions, symlinked storage,
+legacy dispatch settings, incompatible records and payload tampering fail
+closed. These controls are local same-user integrity boundaries, not a remote
+or multi-user service.
+
+Delegation stores task and optional recipient, operation and scope labels, then
+accepts one exactly bound peer response as untrusted evidence. Exact redelivery
+is idempotent; changed replay, substitution and fake authority are rejected.
+The labels are not authenticated identities, the implementation provides no
+peer transport, and every delegation state keeps `execution_authorized=false`.
+
+The combined tools catalog therefore has 26 operations: 19 direct stateless
+operations and seven durable lifecycle operations. PR3 remains responsible for
+feature list/info, deterministic standalone export, and final parity across all
+12 reconciled issue #334 scenarios. No live-provider, native-host, remote-peer
+or independent human review claim follows from local lifecycle acceptance.
 
 The host-assessment Windows collector queries local service DACLs with
 `READ_CONTROL`, a 64 KiB descriptor limit and a 256-ACE analysis limit. It reports

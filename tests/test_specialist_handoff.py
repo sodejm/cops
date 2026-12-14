@@ -52,6 +52,40 @@ def test_detection_quality_registered_target() -> None:
             )
 
 
+def test_soc_investigation_registered_target_recomputes_binding_integrity() -> None:
+    stale_target = {
+        "skill_id": "soc-investigation-planning",
+        "capability_id": "cops-soc-analyst",
+        "implementation": "plugins/obsolete/SKILL.md",
+        "implementation_digest": "sha256:" + "0" * 64,
+    }
+    target = _resolve_workflow_target(stale_target, "cops-soc-analyst")
+    assert target == {
+        "skill_id": "soc-investigation-planning",
+        "capability_id": "cops-soc-analyst",
+        "implementation": (
+            "plugins/detection-hunting/soc-investigation-workbench/"
+            "skills/soc-investigation-planning/SKILL.md"
+        ),
+        "implementation_digest": target["implementation_digest"],
+    }
+    assert target["implementation_digest"].startswith("sha256:")
+    assert target["implementation_digest"] != stale_target["implementation_digest"]
+
+    for invalid_target, recipient in (
+        (
+            {"skill_id": "soc-investigation-planning", "capability_id": "cops-threat-hunter"},
+            "cops-soc-analyst",
+        ),
+        (
+            {"skill_id": "retired-soc-workflow", "capability_id": "cops-soc-analyst"},
+            "cops-soc-analyst",
+        ),
+    ):
+        with pytest.raises(MissingCapabilityError):
+            _resolve_workflow_target(invalid_target, recipient)
+
+
 class TestSpecialistWorkflowHandoff(unittest.TestCase):
     """Test suite for structured Triad handoffs between planner, specialist, skeptic, and auditor."""
 

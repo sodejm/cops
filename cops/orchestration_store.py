@@ -55,6 +55,10 @@ class RunConflict(RunStoreError):
     code = "conflict"
 
 
+class RunStoreBusy(RunConflict):
+    """A concurrent SQLite transaction temporarily prevents a store operation."""
+
+
 class RunCapacityExceeded(RunConflict):
     """The shared offline run and delegation reservation bound is full."""
 
@@ -63,6 +67,15 @@ class RunNotFound(RunStoreError):
     """No run exists under this checkout binding."""
 
     code = "not_found"
+
+
+def _sqlite_failure(error: sqlite3.Error, message: str) -> RunStoreError:
+    """Keep transient lock contention distinct from malformed saved state."""
+
+    code = getattr(error, "sqlite_errorcode", None)
+    if isinstance(code, int) and (code & 0xFF) in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+        return RunStoreBusy("SQLite database is busy")
+    return RunIntegrityError(message)
 
 
 _PUBLIC_MESSAGES = {
@@ -792,7 +805,7 @@ class RunStore:
         except sqlite3.IntegrityError as error:
             raise RunIntegrityError("reservation constraint failed") from error
         except sqlite3.Error as error:
-            raise RunIntegrityError("reservation operation failed") from error
+            raise _sqlite_failure(error, "reservation operation failed") from error
 
     def _load(self, db: sqlite3.Connection, run_id: str) -> dict[str, Any]:
         schema_version = db.execute("PRAGMA user_version").fetchone()[0]
@@ -910,7 +923,7 @@ class RunStore:
                 finally:
                     db.rollback()
         except sqlite3.Error as error:
-            raise RunIntegrityError("saved run could not be read") from error
+            raise _sqlite_failure(error, "saved run could not be read") from error
 
     def read_payload(self, run_id: str, label: str) -> bytes:
         """Read a verified immutable document bound to one run transition."""
@@ -931,7 +944,7 @@ class RunStore:
                 finally:
                     db.rollback()
         except sqlite3.Error as error:
-            raise RunIntegrityError("saved payload could not be read") from error
+            raise _sqlite_failure(error, "saved payload could not be read") from error
 
     def append_transition(
         self,
@@ -998,4 +1011,4 @@ class RunStore:
         except sqlite3.IntegrityError as error:
             raise RunConflict("handoff conflict") from error
         except sqlite3.Error as error:
-            raise RunIntegrityError("run transition failed") from error
+            raise _sqlite_failure(error, "run transition failed") from error

@@ -248,7 +248,8 @@ security service.
 
 MCP is newline-delimited JSON-RPC over the launching process's stdin and stdout;
 it opens no listener or remote peer boundary. Cancellation is process-level and
-there is no durable recovery in this stateless slice. Catalog
+there is no durable recovery for a direct invocation in this stateless slice.
+Catalog
 `skill_references` are repository or package source-provenance labels, not
 runtime file locators. Discovery and invocation do not open them, and their
 paths may be absent from an installed wheel.
@@ -257,8 +258,60 @@ The detailed
 [threat model](THREAT_MODEL.md#stateless-supplied-data-operations-boundary)
 records residual risks and pending evidence. Local deterministic tests do not
 constitute independent human security review or installed/live qualification.
-Durable run/delegation controls and feature inventory remain pending issue #334
-work.
+The lifecycle below composes these direct operations without expanding their
+authority.
+
+## Durable supplied-data run and delegation tools
+
+The shared `cops tools` registry adds five run operations and two delegation-
+evidence operations. They use only the existing CLI and standard-library local
+stdio MCP. Discovery remains inert; all seven declarations deny network and
+sample execution while accurately declaring private durable writes.
+
+`cops.run.create` accepts one closed request for any of the 19 direct supplied-
+data operations and an optional idempotency key. It queues a content-bound
+record; it does not execute the request. `cops.run.resume` claims and executes
+the preserved direct request. Status verifies the saved record, cancellation
+remains terminal even if a late result arrives, and recovery can reclaim only
+an abandoned claim. A single RunStore event model supplies atomic payload
+binding, cross-process locking and a shared limit of 64 run and delegation
+records. This is lifecycle durability, not an execution scheduler or an
+authorization service.
+
+Creation binds a bounded runtime snapshot of installed `cops` Python sources
+and packaged or declared runtime asset roots. Every later lifecycle action
+recomputes it, and drift is rejected before direct-handler execution. The
+snapshot does not attest the interpreter, standard library, operating system,
+or undeclared runtime resources. The version-1024 event ceiling preserves both
+recovery and a terminal transition: queued 1021 can be claimed at 1022,
+recovered at 1023 after interruption, and cancelled at 1024. A recovered 1023
+run is not resumable because another claim would consume the terminal slot.
+
+The host selects storage through an owner-only `cops.operation-runtime/v1`
+configuration named by `COPS_RUNTIME_CONFIG`. The state directory must be
+absolute and private. Request schemas accept no storage path. World-readable
+configuration, symlinked state, legacy dispatch settings, incompatible worker
+records and digest failures are rejected before the implementation trusts or
+rewrites the affected state. These controls protect against accidental and
+cross-process substitution within the supported local model; the same user,
+operating system and installed code remain trusted.
+
+Delegation preparation persists a task and optional scope, specialist, skill
+and operation labels. Those values are untrusted binding labels, not
+authenticated identities or resolver output. Acceptance verifies the exact
+binding digest and scope, preserves the peer response as
+`untrusted_peer_claims_only`, and rejects operation substitution, changed
+replay and a peer-supplied authority claim. Exact redelivery is idempotent.
+There is no peer transport, remote authentication, agent launch, model
+selection, target contact, approval consumption or execution authority.
+
+The detailed
+[lifecycle threat model](THREAT_MODEL.md#durable-supplied-data-lifecycle-boundary)
+tracks configuration substitution, storage tampering, concurrency, replay and
+capacity risks. Local source and installed-wheel acceptance do not establish a
+native-host security qualification, a live provider assessment, authenticated
+peer identity or independent human review. Feature inventory and deterministic
+standalone export remain PR3 work.
 
 ## Headless Detection Quality operations
 
