@@ -68,12 +68,14 @@ content. Input objects are not mutated.
 functions through newline-delimited JSON-RPC 2.0 on stdin and stdout. It opens
 no network listener and requires only the Python standard library. MCP tool
 names replace operation-ID dots with underscores, for example
-`cops_assess_application_security`; `tools/list` exposes exactly the 19
-registered tools. `tools/call` returns the operation envelope in both
+`cops_assess_application_security`. After PR2, `tools/list` exposes the 19
+direct operations in this section plus the seven lifecycle operations below.
+`tools/call` returns the operation envelope in both
 `structuredContent` and JSON text. `needs_input`, `blocked`, and `failed` also
 set MCP `isError`; the envelope remains the authoritative operation result.
-Transport termination discards in-process work because this interface creates
-no durable state.
+Transport termination can discard an in-process direct invocation because the
+19 operations in this section create no durable state. Durable lifecycle
+records use the separate PR2 boundary below.
 
 ### Authority, provenance, and deferred slices
 
@@ -91,10 +93,123 @@ not establish that an installed process can access a source file or that a
 separate skill or agent ran.
 
 This PR1 interface has local deterministic test coverage, but that is not live
-provider qualification or independent human security review. Durable run
-create/status/resume/cancel/recover and delegation prepare/accept are deferred
-to PR2. Feature list/info discovery is deferred to PR3. Neither deferred slice
-is implied by the stateless catalog.
+provider qualification or independent human security review. Its direct
+operations remain stateless after the lifecycle operations below are added.
+Feature list/info discovery and standalone export are deferred to PR3; neither
+is implied by the operation catalog.
+
+## Durable supplied-data lifecycle (#334 PR2)
+
+The shared registry adds five run operations and two bounded delegation-
+evidence operations. They use the same CLI and local stdio MCP transports as
+the 19 direct operations. Discovery remains inert. The seven declarations set
+`network=false`, `durable_writes=true`, and `executes_samples=false`; durable
+writes mean private local lifecycle records, not host execution authority.
+
+| Operation | Required arguments | Optional arguments |
+| --- | --- | --- |
+| `cops.run.create` | `request`, one closed `cops.operation-request/v1` for any of the 19 direct IDs | `idempotency_key` |
+| `cops.run.status` | `run_id` | none |
+| `cops.run.resume` | `run_id` | none |
+| `cops.run.cancel` | `run_id` | none |
+| `cops.run.recover` | `run_id` | none |
+| `cops.delegate.prepare` | `task` | `scope_ref`; paired `specialist_id` and `skill_id`; `operation_id` only with that recipient pair |
+| `cops.delegate.accept` | `delegation_id`, `peer_response` | none |
+
+All seven argument schemas are closed. A caller cannot choose a generated run
+or delegation ID, or provide a state path, command, executable, destination,
+network target, credential, model, scheduler or authority claim. Later
+operations can reference only a previously returned `run_id` or
+`delegation_id`. `run.create` preserves the nested request and queues it; it
+does not execute the request. An identical idempotent retry returns the
+original run, while reuse of the key with changed content conflicts.
+
+The successful outer `cops.operation-result/v1` contains a
+`cops.operation-run/v1` result. Creation returns the generated `run_id`,
+`state: "queued"`, `attempt: 0`, `cancellation_requested: false`, the bound
+operation ID and request, and `operation_result: null`. `resume` claims the
+queued work and invokes the existing direct operation against the preserved
+request. It stores the resulting `cops.operation-result/v1`, increments the
+attempt and normally reaches `succeeded`. A direct blocked result, including a
+work-escalation proposal, produces a `failed` durable run while preserving the
+blocked nested envelope. Public run states are `queued`, `running`,
+`succeeded`, `cancelled`, `failed`, and `partial`.
+
+`status` verifies and returns the saved record without invoking the direct
+operation. `cancel` can mark cancellation while an operation is running; a
+late result cannot replace the terminal cancelled state. `recover` returns an
+already-terminal result and can reclaim only an abandoned nonterminal claim.
+Competing resume and recover requests fail while another process owns the
+claim. These controls provide process-safe local lifecycle semantics; they do
+not interrupt arbitrary external work because no external work is launched.
+
+If an active local evaluation is cancelled and its worker then crashes,
+recovery MUST preserve the cancellation instead of rerunning the handler. The
+recovered record remains `state: "cancelled"`, retains its prior attempt count,
+and has `operation_result: null`. Repeated recovery through either transport
+MUST return the same terminal record without appending another event.
+
+Delegation preparation stores one task-only `cops.delegation/v1` binding and
+returns a generated `delegation_id`, `binding_digest`, `state: "prepared"`, and
+`execution_authorized: false`. Specialist, skill, operation and scope fields
+are untrusted labels. Acceptance requires a peer response with the exact
+`binding_digest` and `scope_ref`; it may include an `operation_result` and
+bounded `notes`. It cannot include `execution_authorized`. A matching response
+returns `state: "accepted"`, the preserved peer response,
+`verification: "untrusted_peer_claims_only"`, and
+`execution_authorized: false`. This is a strict one-use transition. After the
+first acceptance commits, every later `cops.delegate.accept` call for that
+delegation, including a byte-identical redelivery or a competing writer, MUST
+fail with `delegation_replayed` without changing the saved receipt or event
+history. Label substitution, changed content, and fake authority also fail
+closed.
+
+This generic rule does not change the separate Detection Quality specialist-
+return contract added by PR #394. That operation-specific assignment receipt
+is idempotent for an exact return redelivery; it is not the behavior of
+`cops.delegate.accept`.
+
+### Runtime configuration and storage
+
+The host points `COPS_RUNTIME_CONFIG` to an owner-only JSON document:
+
+```json
+{
+  "schema_version": "cops.operation-runtime/v1",
+  "state_directory": "/absolute/private/cops-operation-state"
+}
+```
+
+The configuration file must be mode `0600`, its state directory must be
+absolute, and the request cannot override either location. Unsafe or legacy
+dispatch settings are rejected before a state directory is created. Symlinked
+state paths, incompatible legacy worker records, tampered payloads and unsafe
+storage fail closed without rewriting the suspect material. The shared store
+admits at most 64 combined run and delegation records. Atomic content-bound
+records and process locks preserve one durable winner across separate CLI and
+MCP processes and restart.
+
+Creation MUST bind a bounded deterministic runtime snapshot covering installed
+`cops` Python sources plus the packaged or declared runtime asset roots selected
+by the implementation. Status, resume, cancel, and recover MUST recompute the
+snapshot. A mismatch MUST fail before the preserved direct handler executes.
+This snapshot MUST NOT be described as complete installed-environment
+attestation: the interpreter, standard library, operating system, and
+undeclared resources are outside its boundary.
+
+Run event history is capped at version 1024. Admission and recovery MUST
+preserve capacity for a terminal transition. At the ceiling boundary, a queued
+version 1021 record MAY be claimed at 1022; if the worker is interrupted, it MAY
+be recovered to queued version 1023 and MUST remain cancellable at terminal
+version 1024. The recovered version 1023 record MUST NOT be resumed because a
+new claim would consume the final terminal slot.
+
+These are installation-local records under the same-user and operating-system
+trust boundary; they do not provide multi-user isolation or authenticated peer
+identity. There is no peer transport, network listener, agent launch, model
+selection, scheduler, target contact, approval consumption or execution
+authority. Local and installed-wheel acceptance does not establish live
+provider qualification or independent human security review.
 
 ## Offline Detection Quality operations (#361, #362)
 

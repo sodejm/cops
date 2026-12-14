@@ -1,0 +1,91 @@
+{
+  "stage": "implementation",
+  "request": "Checkpoint the issue #334 PR2 orchestration-store slice that atomically persists immutable run request and result payloads before the public lifecycle operations are integrated.",
+  "scope": "Extend only cops/orchestration_store.py and tests/test_orchestration_store.py. Admit a validated initial payload atomically with its idempotency reservation, retain content-addressed payloads across store reopen, and fail closed when persisted payload content no longer matches its recorded digest.",
+  "setup": "Use Python 3.14 and the repository .venv in the attached codex/issue-334-offline-lifecycle worktree based on PR #395 merge 0be5b8a67561690be31a85c8f0edb32d8f5f8e96. Preserve all unrelated shared-worktree changes. This focused checkpoint does not add the seven public PR2 operation declarations or claim the broader lifecycle slice complete.",
+  "constraints": "Keep this checkpoint limited to the existing private orchestration-store boundary. Payload validation must complete before any run or idempotency reservation becomes visible. Writes must remain atomic and content-addressed, stored digests must be verified on every read after reopen, and tampering or substitution must fail closed. Do not add network access, peer transport, execution authority, caller-selected state paths, public request fields or migration of incompatible state.",
+  "steps": [
+    {
+      "action": "Persist the validated initial run payload atomically with run creation and idempotency admission, and return the same payload binding for an identical retry after reopening the store.",
+      "paths": [
+        "cops/orchestration_store.py",
+        "tests/test_orchestration_store.py"
+      ],
+      "verify": {
+        "command": ".venv/bin/python -m pytest -q tests/test_orchestration_store.py::test_idempotent_run_payloads_are_atomic_and_survive_reopen",
+        "expected": "The identical idempotent admission returns one durable run and the same immutable payload after store reopen."
+      }
+    },
+    {
+      "action": "Verify content-addressed payload bytes against their recorded digest whenever a persisted run payload is read.",
+      "paths": [
+        "cops/orchestration_store.py",
+        "tests/test_orchestration_store.py"
+      ],
+      "verify": {
+        "command": ".venv/bin/python -m pytest -q tests/test_orchestration_store.py::test_run_payload_tampering_fails_closed",
+        "expected": "A changed persisted payload is rejected as an integrity failure and is never returned as trusted state."
+      }
+    },
+    {
+      "action": "Validate an initial payload before reserving its idempotency key or creating a run so rejected input leaves no durable partial state.",
+      "paths": [
+        "cops/orchestration_store.py",
+        "tests/test_orchestration_store.py"
+      ],
+      "verify": {
+        "command": ".venv/bin/python -m pytest -q tests/test_orchestration_store.py::test_invalid_initial_payload_does_not_create_a_reservation",
+        "expected": "Invalid initial input creates neither a run nor an idempotency reservation, and the key remains available for a later valid admission."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "orchestration store run creation and reopen",
+      "given": "A valid immutable initial payload and one idempotency key",
+      "when": "The same payload is admitted again and the store is reopened",
+      "then": "One run identity and its content-addressed payload binding remain atomic and stable",
+      "paths": [
+        "cops/orchestration_store.py",
+        "tests/test_orchestration_store.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_store.py::test_idempotent_run_payloads_are_atomic_and_survive_reopen"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "orchestration store payload read",
+      "given": "A persisted run payload whose bytes no longer match its recorded digest",
+      "when": "The payload is read after reopen",
+      "then": "Integrity verification fails closed instead of returning substituted content",
+      "paths": [
+        "cops/orchestration_store.py",
+        "tests/test_orchestration_store.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_store.py::test_run_payload_tampering_fails_closed"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "orchestration store initial payload admission",
+      "given": "An invalid initial payload and an unused idempotency key",
+      "when": "Run creation rejects the payload",
+      "then": "No run or idempotency reservation is created",
+      "paths": [
+        "cops/orchestration_store.py",
+        "tests/test_orchestration_store.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_store.py::test_invalid_initial_payload_does_not_create_a_reservation"
+    }
+  ],
+  "baseline_evidence": "The focused Store acceptance selectors pass in the PR2 worktree before this checkpoint is committed.",
+  "pending": [],
+  "delivery_pending": [
+    "Integrate the Store checkpoint with the separately tracked seven-operation PR2 lifecycle slice and run the broader lifecycle, documentation, wheel and repository gates."
+  ],
+  "qualification_limitations": [
+    "This checkpoint proves local immutable payload persistence and integrity handling only; it does not establish public PR2 operation delivery, installed-wheel behavior, live qualification, authenticated peer identity or independent human review."
+  ]
+}

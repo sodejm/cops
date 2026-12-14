@@ -1,8 +1,9 @@
-"""Immutable, bounded registry and dispatch for stateless offline operations.
+"""Immutable, bounded registry and dispatch for offline operations.
 
 This module is deliberately transport-neutral. Both the single-request CLI and
 the stdio MCP adapter use the same declarations, validation, and dispatch path.
-Every operation is a pure transformation of caller-supplied JSON.
+The direct operations are pure transformations of caller-supplied JSON; the
+run and delegation operations use the shared private RunStore.
 """
 
 from __future__ import annotations
@@ -88,10 +89,17 @@ SOC_SKILLS = MappingProxyType(
 )
 WORK_ACTIONS = ("request", "note", "escalate")
 WORK_SKILL = "plugins/logging-telemetry/security-logging-advisor/skills/repository-context/SKILL.md"
-OPERATION_IDS = (
+RUN_ACTIONS = ("create", "status", "resume", "cancel", "recover")
+DELEGATION_ACTIONS = ("prepare", "accept")
+STATELESS_OPERATION_IDS = (
     *(f"cops.assess.{capability}" for capability, _ in ASSESSMENTS),
     *(f"cops.soc.{action}" for action in SOC_ACTIONS),
     *(f"cops.work.{action}" for action in WORK_ACTIONS),
+)
+OPERATION_IDS = (
+    *STATELESS_OPERATION_IDS,
+    *(f"cops.run.{action}" for action in RUN_ACTIONS),
+    *(f"cops.delegate.{action}" for action in DELEGATION_ACTIONS),
 )
 
 _REQUEST_ID = re.compile(r"[A-Za-z0-9_.:-]{1,96}\Z")
@@ -164,6 +172,8 @@ def _declaration(
     implementation: str,
     feature: str,
     skill_reference: str,
+    *,
+    durable: bool = False,
 ) -> dict[str, Any]:
     return {
         "schema_version": DECLARATION_SCHEMA,
@@ -176,11 +186,19 @@ def _declaration(
         "output_schema": _result_schema(),
         "feature_id": feature,
         "skill_references": [skill_reference],
-        "effects": {"network": False, "durable_writes": False, "executes_samples": False},
+        "effects": {"network": False, "durable_writes": durable, "executes_samples": False},
         "authorization": "supplied_data_only; no execution authority",
         "limits": {"input_bytes": MAX_BYTES, "output_bytes": MAX_BYTES},
-        "retry": "pure transformation; resubmit caller-owned input; no durable server session",
-        "cancellation": "cooperative; no external rollback is required",
+        "retry": (
+            "verified durable replay; bounded idempotency and single-use acceptance"
+            if durable
+            else "pure transformation; resubmit caller-owned input; no durable server session"
+        ),
+        "cancellation": (
+            "run cancellation is terminal; late results are suppressed"
+            if durable
+            else "cooperative; no external rollback is required"
+        ),
         "coverage": "offline supplied-data operation; not live-provider acceptance",
     }
 
@@ -261,6 +279,71 @@ def _build_declarations() -> list[dict[str, Any]]:
                 WORK_SKILL,
             )
         )
+    nested_request = _object_schema(
+        {
+            "schema_version": {"const": REQUEST_SCHEMA},
+            "operation_id": {"type": "string", "minLength": 1, "maxLength": 128},
+            "request_id": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,96}$"},
+            "arguments": _OBJECT,
+        },
+        ["schema_version", "operation_id", "arguments"],
+    )
+    for action in RUN_ACTIONS:
+        schema = (
+            _object_schema(
+                {
+                    "request": nested_request,
+                    "idempotency_key": {"type": "string", "minLength": 1, "maxLength": 96},
+                },
+                ["request"],
+            )
+            if action == "create"
+            else _object_schema({"run_id": {"type": "string", "minLength": 1, "maxLength": 96}}, ["run_id"])
+        )
+        declarations.append(
+            _declaration(
+                f"cops.run.{action}",
+                "cops-core",
+                f"Verified private offline run {action}; no external execution",
+                schema,
+                f"offline_run_{action}",
+                f"offline-run-{action}",
+                WORK_SKILL,
+                durable=True,
+            )
+        )
+    delegation_schemas = {
+        "prepare": _object_schema(
+            {
+                "task": _TEXT,
+                "scope_ref": {"type": "string", "minLength": 1, "maxLength": 256},
+                "specialist_id": {"type": "string", "minLength": 1, "maxLength": 128},
+                "skill_id": {"type": "string", "minLength": 1, "maxLength": 128},
+                "operation_id": {"type": "string", "minLength": 1, "maxLength": 128},
+            },
+            ["task"],
+        ),
+        "accept": _object_schema(
+            {
+                "delegation_id": {"type": "string", "minLength": 1, "maxLength": 96},
+                "peer_response": _OBJECT,
+            },
+            ["delegation_id", "peer_response"],
+        ),
+    }
+    for action in DELEGATION_ACTIONS:
+        declarations.append(
+            _declaration(
+                f"cops.delegate.{action}",
+                "cops-core",
+                f"Verified private delegation {action}; peer output is untrusted evidence",
+                delegation_schemas[action],
+                f"offline_delegate_{action}",
+                f"offline-delegate-{action}",
+                WORK_SKILL,
+                durable=True,
+            )
+        )
     return declarations
 
 
@@ -318,7 +401,7 @@ def tool_declarations() -> list[dict[str, Any]]:
 
 def validate_catalog() -> dict[str, Any]:
     """Recheck the full immutable registry and its transport projections."""
-    if len(_REGISTRY) != 19 or tuple(_BY_ID) != OPERATION_IDS:
+    if len(_REGISTRY) != 26 or tuple(_BY_ID) != OPERATION_IDS:
         raise OperationError("invalid_catalog")
     names: set[str] = set()
     for item in _REGISTRY:
@@ -327,7 +410,12 @@ def validate_catalog() -> dict[str, Any]:
         if (
             document.get("schema_version") != DECLARATION_SCHEMA
             or document.get("operation_id") not in OPERATION_IDS
-            or document.get("effects") != {"network": False, "durable_writes": False, "executes_samples": False}
+            or document.get("effects")
+            != {
+                "network": False,
+                "durable_writes": document["operation_id"] not in STATELESS_OPERATION_IDS,
+                "executes_samples": False,
+            }
             or not document.get("owner")
             or not isinstance(references, list)
             or not references
@@ -446,6 +534,11 @@ def error_response(
         status=status,
         error=code,
         next_action="Review the operation schema and submit bounded caller-owned JSON.",
+        limitations=(
+            ["Private local state only; no network, peer launch, or execution authority."]
+            if operation_id in OPERATION_IDS and operation_id not in STATELESS_OPERATION_IDS
+            else None
+        ),
     )
 
 
@@ -548,6 +641,19 @@ def _work(action: str, arguments: dict[str, Any]) -> tuple[dict[str, Any], str]:
     )
 
 
+def _lifecycle(family: str, action: str, arguments: dict[str, Any]) -> dict[str, Any]:
+    # The lifecycle module uses this registry to validate the nested direct
+    # operation, so import only after discovery and schema validation.
+    from cops.operations_lifecycle import OfflineDelegations, OfflineOperationsLifecycle, OperationsLifecycleError
+
+    try:
+        if family == "run":
+            return OfflineOperationsLifecycle().invoke(action, arguments)
+        return OfflineDelegations().invoke(action, arguments)
+    except OperationsLifecycleError as error:
+        raise OperationError(error.code) from None
+
+
 def _missing_input(arguments: dict[str, Any], schema: Mapping[str, Any]) -> bool:
     return any(key not in arguments for key in schema.get("required", ()))
 
@@ -577,6 +683,10 @@ def invoke_operation(operation_id: str, arguments: Any, *, request_id: str | Non
         elif operation_id.startswith("cops.soc."):
             result = _soc(operation_id.rsplit(".", 1)[1], deepcopy(arguments))
             status = "succeeded"
+        elif operation_id.startswith("cops.run.") or operation_id.startswith("cops.delegate."):
+            family, action = operation_id.split(".")[1:]
+            result = _lifecycle(family, action, deepcopy(arguments))
+            status = "succeeded"
         else:
             result, status = _work(operation_id.rsplit(".", 1)[1], deepcopy(arguments))
         next_action = (
@@ -590,6 +700,11 @@ def invoke_operation(operation_id: str, arguments: Any, *, request_id: str | Non
             status=status,
             result=result,
             next_action=next_action,
+            limitations=(
+                ["Private local state only; no network, peer launch, or execution authority."]
+                if operation_id not in STATELESS_OPERATION_IDS
+                else None
+            ),
         )
     except OperationError as error:
         return error_response(error.code, operation_id=operation_id, request_id=request_id)
@@ -620,7 +735,9 @@ def invoke_request(request: Any) -> dict[str, Any]:
 __all__ = [
     "CATALOG_SCHEMA",
     "MAX_BYTES",
+    "OPERATION_IDS",
     "OperationError",
+    "STATELESS_OPERATION_IDS",
     "catalog",
     "decode_json_object",
     "declarations",

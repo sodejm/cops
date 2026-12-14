@@ -55,8 +55,8 @@ instructions.
 The MCP server is newline-delimited JSON-RPC on the launching process's stdin
 and stdout and opens no listener. It is a protocol boundary, not an OS sandbox:
 the installed COPS code, launching host, operating-system identity, and same-user
-processes remain trusted. Termination abandons in-process work because PR1 has no
-durable state or recovery. Catalog `skill_references` identify repository or
+processes remain trusted. Termination abandons in-process work because PR1 direct
+calls have no durable state or recovery. Catalog `skill_references` identify repository or
 package sources that informed an operation. They are provenance labels, not
 runtime locators; discovery and invocation do not open them, and referenced
 paths may be absent from an installed wheel.
@@ -66,9 +66,59 @@ credential, or delegated authority. A SOC handoff prepares bounded query scope
 without executing it. Work-request results explicitly deny execution authority,
 and escalation returns a blocked human-review proposal instead of performing an
 action. Local deterministic coverage is not installed-wheel or live-provider
-qualification and does not constitute independent human security review.
-Durable run/delegation controls (PR2) and feature inventory (PR3) remain outside
-this boundary.
+qualification and does not constitute independent human security review. The
+PR2 lifecycle below can persist and resume an explicitly wrapped PR1 request; it
+does not make a direct PR1 call durable. Feature inventory and deterministic
+standalone export remain PR3 work outside this boundary.
+
+## Durable supplied-data lifecycle boundary
+
+The seven PR2 lifecycle operations wrap the same 19 supplied-data operations in
+one installation-owned `RunStore`. `cops.run.create` validates and queues a
+closed request; `cops.run.resume` claims it through a durable store event,
+executes the existing offline handler, and commits one verified result. Status,
+cancellation, and abandoned-claim recovery read or mutate the same event model.
+There is no second guard database or caller-selected state path. Cancellation
+can fence a late result, while competing resume and recovery claims fail closed
+rather than establishing two winners.
+
+Creation binds a bounded runtime snapshot of installed `cops` Python sources
+and packaged or declared runtime asset roots. Each later lifecycle operation
+recomputes that snapshot and rejects drift before direct-handler execution. The
+event-history ceiling also preserves recovery and terminal capacity: queued
+version 1021 can become a claim at 1022, an interrupted claim can recover to
+queued 1023, and cancellation can close it at 1024. The recovered version 1023
+record is intentionally not resumable.
+
+The runtime configuration is owner-only JSON with schema
+`cops.operation-runtime/v1` and an absolute `state_directory`. The launching
+host selects the configuration file through `COPS_RUNTIME_CONFIG`; a lifecycle
+request cannot select that file or put a state path, executable, target,
+credential, network endpoint, model, scheduler, or authority into its
+arguments. World-readable configuration, symlinked state, incompatible legacy
+dispatch keys, invalid stored payloads, and digest tampering fail closed. The
+local operating-system identity, installation, and same-user processes remain
+trusted; file permissions and integrity digests are not multi-user isolation
+or author authentication.
+
+Run and delegation records share a maximum of 64 `offline:` and `delegation:`
+records. Capacity is a denial-of-service bound, not a fairness guarantee.
+Delegation preparation stores task-only binding evidence. Acceptance checks the
+binding digest and scope and records peer-supplied content as
+`untrusted_peer_claims_only`; specialist, skill, operation, scope, and actor
+labels do not authenticate a peer or grant execution authority. Generic
+acceptance is strictly one-use: after one valid response commits, an identical
+or changed redelivery, competing writer, substitution, or attempted
+`execution_authorized` claim is rejected as `delegation_replayed` without
+altering the accepted receipt or history. The separate PR #394 Detection
+Quality specialist-return receipt remains idempotent for an exact typed return.
+
+Local source and installed-wheel restart tests can demonstrate the closed
+schemas, private storage, one-RunStore fencing, offline dispatch, and CLI/MCP
+parity in their tested environments. They do not qualify native host
+integration, live providers, peer transport, independent identity, same-user
+isolation, or independent human security review. PR3 feature inventory,
+deterministic standalone export, and final parity remain pending.
 
 ## Local headless Triad review boundary
 
@@ -964,10 +1014,55 @@ evaluation requires a separately validated adapter and request context.
   when source-provenance paths are not present in an installed artifact.
 - Residual risk / status: The host, installed code, local operating-system
   identity, and output handling remain trusted. Supplied data can be sensitive,
-  adversarial, stale, or false. PR1 has no durable recovery or remote isolation,
-  and it establishes neither live service behavior nor independent authorship.
-  PR2 run/delegation and PR3 feature discovery remain absent. Independent human
-  security review is pending.
+  adversarial, stale, or false. Direct PR1 calls have no durable recovery or
+  remote isolation, and they establish neither live service behavior nor
+  independent authorship. PR2 adds an explicit durable wrapper without changing
+  those direct-call semantics. PR3 feature discovery and deterministic
+  standalone export remain pending. Independent human security review is
+  pending.
+
+### T40: Durable run storage, claim race, or delegation-evidence overclaim
+
+- Attack path / prerequisite: A caller substitutes runtime configuration or
+  stored payload bytes, exploits competing resume/cancel/recover processes,
+  exhausts shared record capacity, replays a delegation response, or presents
+  an untrusted label or peer claim as authenticated execution evidence.
+- Inherent impact: High; likelihood: Medium; priority: P1 before release or
+  real-data use.
+- Existing evidence / limitation: PR2 uses one private `RunStore` event model
+  for request/result binding, claim, cancellation, and abandoned-claim recovery.
+  Owner-only absolute configuration, no-symlink state, content digests, atomic
+  store events, terminal-state fencing, and a shared 64-record bound constrain
+  tampering, races, and local exhaustion. A bounded snapshot of installed COPS
+  Python sources and packaged or declared runtime assets rejects drift before
+  handler execution. Recovery and terminal-slot reservation prevent an
+  interrupted boundary claim from stranding a nonterminal run. A cancellation
+  recorded during active evaluation also survives a worker crash: recovery
+  produces a terminal cancelled record without rerunning the handler, and
+  repeated recovery appends no event. Delegation acceptance binds the recorded
+  digest and scope, treats peer content as `untrusted_peer_claims_only`, denies
+  execution authority, permits exactly one successful acceptance, and rejects
+  every identical, changed, or concurrent retry as `delegation_replayed`
+  without changing the receipt. These controls do not authenticate peers,
+  isolate a malicious same-user process, qualify a live provider, or authorize
+  any external action.
+- Proposed mitigation and validation: Retain all-19 durable wrapper coverage,
+  cross-process resume/cancel/recover races, legacy-state rejection, unsafe
+  configuration and symlink tests, capacity checks shared by run and delegation
+  records, strict one-use delegation substitution and replay cases, combined
+  active-cancellation/worker-crash recovery, interrupted boundary-claim
+  recovery, installed-runtime drift rejection before execution, and installed-
+  wheel CLI/MCP restart acceptance. Independently review the exact integrated
+  revision before release and qualify native/live behavior separately.
+- Residual risk / status: A same-user process or compromised installation can
+  still observe or interfere with local state within the host trust boundary.
+  The 64-record bound can reject new work under load and does not provide
+  scheduling fairness. The runtime snapshot excludes the interpreter, standard
+  library, operating system, and undeclared resources, so it is not complete
+  installed-environment attestation. Offline and installed-wheel evidence
+  establishes no authenticated peer identity, live service behavior, native
+  integration, or independent human review. PR3 inventory, deterministic
+  standalone export, and final scenario parity remain pending.
 
 ## STRIDE and privacy coverage
 
