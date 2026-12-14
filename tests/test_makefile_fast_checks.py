@@ -70,7 +70,8 @@ def test_headless_check_selects_subprocess_acceptance_without_rebuilding_wheel()
             "tests/test_operations_headless.py",
             "tests/test_headless_tools.py",
             "tests/test_headless_tools_mcp.py",
+            "tests/test_headless_lifecycle.py",
             "-k",
-            "not installed_wheel_cross_transport_workflow and not installed_wheel_lifecycle",
+            "not installed_wheel_cross_transport_workflow and not installed_wheel_lifecycle and not installed_wheel_preserves_cli_mcp_lifecycle_restart",
         ]
     ]

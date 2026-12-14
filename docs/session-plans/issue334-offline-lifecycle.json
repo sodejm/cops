@@ -362,6 +362,19 @@
       ],
       "runner": "pytest",
       "test": "tests/test_headless_lifecycle.py::test_installed_wheel_preserves_cli_mcp_lifecycle_restart"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "make check-headless dry run",
+      "given": "The PR2 lifecycle acceptance suite and the installed-wheel exclusion",
+      "when": "The contributor check-headless target is expanded",
+      "then": "The target selects lifecycle acceptance once and reserves the installed-wheel case for its dedicated gate",
+      "paths": [
+        "Makefile",
+        "tests/test_makefile_fast_checks.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_makefile_fast_checks.py::test_headless_check_selects_subprocess_acceptance_without_rebuilding_wheel"
     }
   ],
   "pending": []
