@@ -13,6 +13,7 @@ COMMON = ("name", "version", "license", "description")
 
 def parse_json(source: str):
     """Reject repeated fields at any depth before comparing host configuration."""
+
     def unique_object(pairs):
         result = dict(pairs)
         if len(result) != len(pairs):
@@ -26,12 +27,17 @@ def render(source: dict, metadata: dict) -> dict:
     common = {key: source[key] for key in COMMON}
     claude = {**common, "author": {"name": source["author"]["name"]}}
     codex = {
-        **common, "author": source["author"], "skills": "./skills/",
+        **common,
+        "author": source["author"],
+        "skills": "./skills/",
         "interface": {
-            **metadata["interface"], "developerName": metadata.get("developerName", source["author"]["name"]),
+            **metadata["interface"],
+            "developerName": metadata.get("developerName", source["author"]["name"]),
             **{key: source["extensions"]["com.openai"][key] for key in ("displayName", "category")},
         },
-        "repository": source["repository"], "homepage": source["repository"], "keywords": source["keywords"],
+        "repository": source["repository"],
+        "homepage": source["repository"],
+        "keywords": source["keywords"],
     }
     for name, output in (("claude", claude), ("codex", codex)):
         for key, value in metadata.get(name, {}).items():
@@ -84,8 +90,9 @@ def main() -> None:
         relative = path.relative_to(ROOT).as_posix()
         print(relative)
         if args.write:
-            subprocess.run(["git", "ls-files", "--error-unmatch", "--", relative], cwd=ROOT, check=True,
-                           stdout=subprocess.DEVNULL)
+            subprocess.run(
+                ["git", "ls-files", "--error-unmatch", "--", relative], cwd=ROOT, check=True, stdout=subprocess.DEVNULL
+            )
             subprocess.run(["git", "diff", "--exit-code", "--quiet", "HEAD", "--", relative], cwd=ROOT, check=True)
     if pending and not args.write:
         raise SystemExit(1)

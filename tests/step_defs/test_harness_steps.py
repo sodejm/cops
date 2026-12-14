@@ -32,7 +32,9 @@ def reused(result):
 def check_layouts(project):
     return subprocess.run(
         [sys.executable, "-m", "cops", "harness", "check", "--all", "--root", project, "--json"],
-        capture_output=True, text=True, check=False,
+        capture_output=True,
+        text=True,
+        check=False,
     )
 
 

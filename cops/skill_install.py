@@ -351,14 +351,16 @@ def install_layouts(
                 unchanged.append(name)
             else:
                 installed.append(name)
-        reports.append({
-            "clients": members,
-            "root": str(destination_root),
-            "skills_root": str(skills_root),
-            "installed": installed,
-            "unchanged": unchanged,
-            "skills": list(payloads),
-        })
+        reports.append(
+            {
+                "clients": members,
+                "root": str(destination_root),
+                "skills_root": str(skills_root),
+                "installed": installed,
+                "unchanged": unchanged,
+                "skills": list(payloads),
+            }
+        )
     if dry_run:
         return reports
     published = []
@@ -379,7 +381,8 @@ def install_layouts(
                 for name in installed:
                     target = skills_root / name
                     identities = {
-                        path.relative_to(staging / name).as_posix(): _identity(path) for path in (staging / name).rglob("*")
+                        path.relative_to(staging / name).as_posix(): _identity(path)
+                        for path in (staging / name).rglob("*")
                     }
                     target.mkdir()
                     identities["."] = _identity(target)
@@ -397,7 +400,7 @@ def install_layouts(
 
 def install_skills(client: str, destination_root: Path, *, root: Path = ROOT) -> dict:
     """Prepare a single project layout using the same safety checks as batch sync."""
-    report, = install_layouts([client], destination_root, root=root)
+    (report,) = install_layouts([client], destination_root, root=root)
     report.pop("clients")
     return {"client": client, **report}
 

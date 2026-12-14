@@ -38,10 +38,12 @@ def main():
     args = parser.parse_args()
     result = subprocess.run(
         [sys.executable, str(BOARD), "--json", "status", "--run-id", args.run_id],
-        cwd=ROOT, capture_output=True, text=True, check=True,
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
     )
-    print(json.dumps(select(json.loads(result.stdout)["tasks"], args.run_id,
-                            args.event, args.authorized_session)))
+    print(json.dumps(select(json.loads(result.stdout)["tasks"], args.run_id, args.event, args.authorized_session)))
 
 
 if __name__ == "__main__":

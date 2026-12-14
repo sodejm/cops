@@ -14,23 +14,43 @@ def check_mcp(root: Path) -> None:
     """Reject permission, environment, host or launch drift across managed projections."""
     launch = {"command": "npx", "args": ["--ignore-scripts", "-y", "@bradygaster/squad-cli@2.0.0", "state-mcp"]}
     operator = {
-        "type": "local", "command": "python3", "args": ["-m", "cops.copilot"], "cwd": ".",
+        "type": "local",
+        "command": "python3",
+        "args": ["-m", "cops.copilot"],
+        "cwd": ".",
         "tools": [item.removeprefix("cops/") for item in TOOL_ALLOWLIST],
     }
     expected = {
-        ".mcp.json": {"mcpServers": {"cops": operator, "squad_state": {
-            **launch, "env": {}, "tools": ["*"],
-            "x-squad": {"managed": True, "version": "2.0.0", "machineSpecific": False, "source": "pinned"},
-        }}},
+        ".mcp.json": {
+            "mcpServers": {
+                "cops": operator,
+                "squad_state": {
+                    **launch,
+                    "env": {},
+                    "tools": ["*"],
+                    "x-squad": {"managed": True, "version": "2.0.0", "machineSpecific": False, "source": "pinned"},
+                },
+            }
+        },
         ".cursor/mcp.json": {"mcpServers": {"squad_state": {**launch, "env": {}}}},
         ".copilot/mcp-config.json": {"mcpServers": {"squad_state": launch}},
-        ".kiro/settings/mcp.json": {"mcpServers": {"squad_state": {
-            **launch, "env": {}, "disabled": False, "autoApprove": [],
-        }}},
+        ".kiro/settings/mcp.json": {
+            "mcpServers": {
+                "squad_state": {
+                    **launch,
+                    "env": {},
+                    "disabled": False,
+                    "autoApprove": [],
+                }
+            }
+        },
         ".codex/config.toml": {"mcp_servers": {"squad_state": {**launch, "startup_timeout_sec": 60}}},
-        "opencode.json": {"$schema": "https://opencode.ai/config.json", "mcp": {
-            "squad_state": {"enabled": True, "type": "local", "command": [launch["command"], *launch["args"]]},
-        }},
+        "opencode.json": {
+            "$schema": "https://opencode.ai/config.json",
+            "mcp": {
+                "squad_state": {"enabled": True, "type": "local", "command": [launch["command"], *launch["args"]]},
+            },
+        },
     }
     for relative, projection in expected.items():
         source = (root / relative).read_text(encoding="utf-8")
