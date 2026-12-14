@@ -1,0 +1,24 @@
+{
+  "repository_path": "synthetic://complete-context",
+  "languages": {
+    "HashiCorp Configuration Language (HCL)": 1,
+    "Python": 2
+  },
+  "frameworks_and_libraries": [
+    "Python Framework: Flask"
+  ],
+  "databases": [],
+  "identity_and_auth": [],
+  "iac_and_cloud": [
+    "AWS",
+    "Terraform"
+  ],
+  "cicd": [],
+  "secrets_findings": [],
+  "scanned_files_count": 4,
+  "scanned_directories_count": 2,
+  "coverage": "complete",
+  "incomplete_coverage": false,
+  "partial_scan_notice": null,
+  "skipped_files": []
+}

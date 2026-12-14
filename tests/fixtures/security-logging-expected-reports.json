@@ -1,0 +1,35 @@
+{
+  "schema_version": "cops.security-logging-expected-reports/v1",
+  "request_text": "Review both bundled logging examples and recommend what to log in production.",
+  "receipt_set_sha256": "b4e39f16910cba6a3064516ca2a9b2032ab3425b226f1ba6c920ab457625abe8",
+  "stages": {
+    "complete-context": {
+      "context_sha256": "84a489814fd1266bbb1ce56a3f18c7b55759928f4e03b97abadf9334d3c202a5",
+      "coverage": "complete",
+      "coverage_gaps": [],
+      "recommendation_ids": [
+        "LOG-BASELINE",
+        "LOG-DIAGNOSTICS",
+        "LOG-WEB",
+        "LOG-CLOUD"
+      ],
+      "report_sha256": "ca5564714b381bf65a42acb9d0226a38eccb57a8c4b0e22f6c8f7a766bb481ac",
+      "receipt_digest": "423d4a5b892d9a16ee41eadbf4256676abb614754005e19a00a4cc0f2d68fe8f"
+    },
+    "partial-context": {
+      "context_sha256": "9eeacc4377c74e1768289a6b4736f9f50cb556bad843365661c488c57f787994",
+      "coverage": "partial",
+      "coverage_gaps": [
+        "One oversized synthetic source file was excluded by the bounded collector fixture."
+      ],
+      "recommendation_ids": [
+        "LOG-BASELINE",
+        "LOG-DIAGNOSTICS",
+        "LOG-WEB",
+        "LOG-CLOUD"
+      ],
+      "report_sha256": "b764358a560e0517fc1fd4803be03296ed2c1479799841f51844e7f4b76e96e8",
+      "receipt_digest": "a3ee684698d92ea74e61c34eb20dc5dc833f09c5a914e2c7144c6d1cd0394a99"
+    }
+  }
+}

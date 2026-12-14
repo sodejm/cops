@@ -280,10 +280,10 @@ twelve reconciled scenarios and repository-owner approval of the pending
 retired-execution scope amendment, or implementation of the original execution
 scope. No amendment is approved by this specification.
 
-## Offline Detection Quality operations (#361, #362)
+## Offline review operations (#361, #362, #363)
 
-The general `cops operations` interface registers exactly one operation,
-`detection-quality-review`. It runs the two packaged synthetic Detection Quality
+The general `cops operations` interface registers `detection-quality-review`
+and `logging-recommendations`. Detection Quality runs two packaged synthetic
 fixture suites through the existing offline evaluator. It does not select a
 caller-supplied plugin, fixture, report, path, command, URL, credential, or
 authorization. The registered specialist, workbench, and skill are fixed as
@@ -302,9 +302,9 @@ one JSON line on stdout. MCP uses newline-delimited JSON-RPC 2.0. Both return
 
 Requests are closed JSON objects. Each carries `schema_version` equal to
 `cops.operations-<action>-request/v1`. `start` requires `operation`,
-`request_id`, and `request_text`. The operation must equal the fixed name;
-the request text must positively and unambiguously request both packaged
-fixture sets. `advance`, `cancel`, `recover`, and `resume` require `run_id` and
+`request_id`, and `request_text`. The operation must be one of the two registered
+names; the request text must positively and unambiguously request the selected
+packaged review. `advance`, `cancel`, `recover`, and `resume` require `run_id` and
 `expected_version`; `status` requires `run_id`. No additional fields are
 accepted. Duplicate keys, nonfinite values, oversized documents, and unknown
 operations fail at the boundary. `request_id` is an opaque bounded ASCII token;
@@ -358,6 +358,24 @@ fails closed. Concurrent deliveries have one durable winner. The local host
 still owns specialist invocation; the target label and checksum are integrity
 and routing evidence, not an authenticated remote producer identity. The
 interface adds no peer transport, scheduler, executable plan or authority.
+
+### Security Logging Advisor review (#363)
+
+`logging-recommendations` uses the same CLI, local stdio MCP, and private run
+store. It reviews two packaged synthetic repository contexts in order:
+`complete-context`, then `partial-context`. Each stage produces four draft
+recommendations; the partial context retains one coverage gap. The fixed
+specialist is `cops-logging-architect` in `security-logging-advisor`. Accepted
+receipts bind the assignment and deterministic report. A run allows at most
+three durable evaluator claims, including retries after recovery. It cannot
+make a fourth claim after the budget is exhausted.
+
+Logging state lists each unfinished stage and its reason in
+`outstanding_stages`. Cancellation during evaluation marks the active stage
+`cancelled_during_evaluation` and subsequent stages
+`not_started_due_to_cancellation`. A late evaluator result cannot add a receipt
+or start another stage. These packaged examples do not establish live logging
+coverage or authorize a configuration change.
 
 ## Scope and authority
 

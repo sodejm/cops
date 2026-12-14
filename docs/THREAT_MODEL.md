@@ -181,12 +181,13 @@ human review. Unsafe storage, unsupported platforms, integrity failure and
 runtime snapshot drift must fail closed. Review coverage is tracked under
 [R-HEADLESS](security/REVIEW_COVERAGE.md).
 
-## Local headless Detection Quality operations boundary
+## Local headless workbench operations boundary
 
-The host supplies bounded JSON to the operations CLI or local stdio MCP. The
-registered operation selects only the packaged synthetic Sentinel and Splunk
-suites; caller-selected paths, commands, reports, destinations, credentials
-and authority are outside its request contract. Discovery is inert. The
+The host supplies bounded JSON to the operations CLI or local stdio MCP.
+Detection Quality selects packaged synthetic Sentinel and Splunk suites.
+Logging Advisor selects two packaged synthetic repository contexts.
+Neither operation accepts caller-selected paths, commands, reports,
+destinations, credentials or authority. Discovery is inert. Each
 operation binds the request, selected workbench, packaged inputs and runtime
 snapshot to private persistent state. Receipts and input fingerprints are
 verified again on replay. The host and its operating-system identity remain
@@ -199,9 +200,11 @@ evaluation; cancellation can commit while evaluation runs and a late result
 must not replace it. Lost responses require status reconciliation. Unsafe
 storage, incompatible snapshots and altered evidence fail closed. These controls
 address duplicate or stale state transitions, not denial of service by a
-same-user process or hostile storage. Results describe synthetic fixture coverage,
-not production detection efficacy, and `execution_authorized` remains false.
-There is no remote listener or live SIEM connection in this operation.
+same-user process or hostile storage. Results describe synthetic fixture
+coverage, not production detection efficacy or logging coverage, and
+`execution_authorized` remains false.
+There is no remote listener, live SIEM connection or live repository inspection
+in either operation.
 
 Issue #362 persists a typed assignment at each claim and binds its registered
 specialist, installed skill implementation, policy, input, runtime snapshot,
@@ -216,9 +219,18 @@ and the fixed oracle can still forge a coherent local history. The recorded
 specialist name is a resolved target label, not proof of an independently
 authenticated agent or of live detector efficacy.
 
+Issue #363 adds a Logging Advisor adapter to the same coordinator. Its two
+ordered stages bind a fixed specialist assignment to each packaged context
+and accept only reports that match the independent synthetic oracle. Three
+durable evaluator claims cover the two stages and one retry; exhaustion stops
+a fourth claim. Cancellation records reasons for unfinished stages and rejects
+late returns. The partial context produces one stated coverage gap. A reader
+could mistake draft recommendations for production coverage, so the operation
+requires analyst review and cannot apply a configuration.
+
 The exact integrated revision needs independent human security review, including
-admission, storage permissions, claim recovery, cancellation races, replay and
-installed-wheel evidence. The maintainer assignment remains pending before the
+both workbench adapters, admission, storage permissions, claim budget, recovery,
+cancellation races, replay and installed-wheel evidence. The maintainer assignment remains pending before the
 affected release; see [R-DQ-HEADLESS](security/REVIEW_COVERAGE.md). Automated
 tests and this source-based model do not constitute that review.
 

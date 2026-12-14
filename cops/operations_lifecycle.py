@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from cops import operations_detection_quality as quality
+from cops import operations_security_logging as logging_review
 from cops.catalog import ROOT as INSTALLATION_ROOT
 from cops.evidence.canonical import canonical, digest
 from cops.evidence.filesystem import open_directory_no_symlinks
@@ -36,7 +37,7 @@ _REQUEST_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\Z")
 _RUN_ID = re.compile(r"[0-9a-f]{32}\Z")
 _DIGEST = re.compile(r"[0-9a-f]{64}\Z")
 _LOCK_NAME = "evaluation.lock"
-_TERMINAL = {"completed", "cancelled"}
+_TERMINAL = {"completed", "cancelled", "budget_exhausted"}
 
 
 class OperationsLifecycleError(Exception):
@@ -113,8 +114,56 @@ def _ensure_default_state_dir() -> Path:
     return current
 
 
-def _handoff(version: int) -> dict[str, str]:
-    return {"handoff_id": f"operation-{version}", "from_actor": "lifecycle", "to_actor": "detection-quality"}
+_ADAPTERS = (quality, logging_review)
+_ADAPTER_BY_OPERATION = {adapter.OPERATION: adapter for adapter in _ADAPTERS}
+
+
+def _actor(adapter: Any) -> str:
+    return getattr(adapter, "ACTOR", "detection-quality")
+
+
+def _evidence_scope(adapter: Any) -> str:
+    return getattr(adapter, "EVIDENCE_SCOPE", "bundled synthetic fixtures, offline reference evaluator")
+
+
+def _input_fingerprint(adapter: Any, checkout_root: Path) -> str:
+    return adapter.input_fingerprint(checkout_root) if adapter is logging_review else adapter.input_fingerprint()
+
+
+def _assignment_for(
+    adapter: Any,
+    run_id: str,
+    policy_sha256: str,
+    claim_version: int,
+    stage: str,
+    input_sha256: str,
+    snapshot_sha256: str,
+    checkout_root: Path,
+) -> dict[str, Any]:
+    arguments = (run_id, policy_sha256, claim_version, stage, input_sha256, snapshot_sha256)
+    return (
+        adapter.assignment_for(*arguments, checkout_root)
+        if adapter is logging_review
+        else adapter.assignment_for(*arguments)
+    )
+
+
+def _execute_assignment(adapter: Any, assignment: dict[str, Any], checkout_root: Path) -> dict[str, Any]:
+    return (
+        adapter.execute_assignment(assignment, checkout_root)
+        if adapter is logging_review
+        else adapter.execute_assignment(assignment)
+    )
+
+
+def _totals(adapter: Any, receipts: list[dict[str, Any]]) -> dict[str, Any]:
+    if adapter is logging_review:
+        return adapter.totals(receipts)
+    return {key: sum(receipt["metrics"][key] for receipt in receipts) for key in quality.COUNTS}
+
+
+def _handoff(adapter: Any, version: int) -> dict[str, str]:
+    return {"handoff_id": f"operation-{version}", "from_actor": "lifecycle", "to_actor": _actor(adapter)}
 
 
 def _encode(evidence: dict[str, Any]) -> bytes:
@@ -133,8 +182,11 @@ def _evaluation_lock(store: RunStore, run_id: str) -> Iterator[Callable[[], None
         raise RunStoreError("process locking is unavailable") from error
 
     with store._directory(run_id) as run_fd:
-        flags = os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK | getattr(os, "O_CLOEXEC", 0)
-        fd = os.open(_LOCK_NAME, flags, 0o600, dir_fd=run_fd)
+        flags = os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK | getattr(os, "O_CLOEXEC", 0)
+        try:
+            fd = os.open(_LOCK_NAME, flags | os.O_CREAT | os.O_EXCL, 0o600, dir_fd=run_fd)
+        except FileExistsError:
+            fd = os.open(_LOCK_NAME, flags, dir_fd=run_fd)
         try:
             original = os.fstat(fd)
             _file_metadata(original)
@@ -160,17 +212,17 @@ def _evaluation_lock(store: RunStore, run_id: str) -> Iterator[Callable[[], None
             os.close(fd)
 
 
-def _policy(request_sha256: str, input_sha256: str, snapshot_sha256: str) -> dict[str, Any]:
+def _policy(adapter: Any, request_sha256: str, input_sha256: str, snapshot_sha256: str) -> dict[str, Any]:
     return {
-        "operation": quality.OPERATION,
-        "selection": dict(quality.SELECTION),
+        "operation": adapter.OPERATION,
+        "selection": dict(adapter.SELECTION),
         "request_sha256": request_sha256,
         "input_sha256": input_sha256,
         "snapshot_sha256": snapshot_sha256,
     }
 
 
-def _replay(run: dict[str, Any], input_sha256: str) -> dict[str, Any]:
+def _replay(adapter: Any, run: dict[str, Any], input_sha256: str, checkout_root: Path) -> dict[str, Any]:
     """Validate immutable admission and replay only legal events and verified receipts."""
     if not run["history"]:
         raise RunIntegrityError("operation admission is missing")
@@ -180,7 +232,7 @@ def _replay(run: dict[str, Any], input_sha256: str) -> dict[str, Any]:
     request_sha256 = bound.get("request_sha256") if isinstance(bound, dict) else None
     if not isinstance(request_sha256, str) or _DIGEST.fullmatch(request_sha256) is None:
         raise RunIntegrityError("invalid request digest in admission")
-    policy = _policy(request_sha256, input_sha256, run["snapshot_sha256"])
+    policy = _policy(adapter, request_sha256, input_sha256, run["snapshot_sha256"])
     run_id = run["run_id"]
     if admission != {"event": "admitted", "run_id": run_id, "policy": policy} or digest(policy) != run["plan_sha256"]:
         raise RunIntegrityError("operation admission binding changed")
@@ -189,25 +241,39 @@ def _replay(run: dict[str, Any], input_sha256: str) -> dict[str, Any]:
     claim_version = None
     active_assignment = None
     cancelled = False
+    claims_used = 0
+    stage_claim_counts = {stage: 0 for stage in adapter.STAGES}
+    budget_exhausted = False
     for transition, handoff in zip(run["history"], run["handoffs"], strict=True):
         version = transition["version"]
-        if handoff != _handoff(version):
+        if handoff != _handoff(adapter, version):
             raise RunIntegrityError("operation handoff changed")
         if version == 1:
             continue
-        if cancelled or len(receipts) == len(quality.STAGES):
+        if cancelled or budget_exhausted or len(receipts) == len(adapter.STAGES):
             raise RunIntegrityError("operation has a transition after its terminal state")
-        stage = quality.STAGES[len(receipts)]
+        stage = adapter.STAGES[len(receipts)]
         event = events[transition["evidence_sha256"]]
         match event.get("event"):
             case "claimed" if claim_version is None:
-                assignment = quality.assignment_for(
-                    run_id, run["plan_sha256"], version, stage, input_sha256, run["snapshot_sha256"]
+                if adapter is logging_review and claims_used >= logging_review.CLAIM_LIMIT:
+                    raise RunIntegrityError("logging claim budget exceeded")
+                assignment = _assignment_for(
+                    adapter,
+                    run_id,
+                    run["plan_sha256"],
+                    version,
+                    stage,
+                    input_sha256,
+                    run["snapshot_sha256"],
+                    checkout_root,
                 )
                 if canonical(event) != canonical({"event": "claimed", "rule_id": stage, "assignment": assignment}):
                     raise RunIntegrityError("saved assignment changed")
                 claim_version = version
                 active_assignment = assignment
+                claims_used += 1
+                stage_claim_counts[stage] += 1
             case "recovered" if (
                 claim_version is not None
                 and type(event.get("claim_version")) is int
@@ -217,13 +283,26 @@ def _replay(run: dict[str, Any], input_sha256: str) -> dict[str, Any]:
                 active_assignment = None
             case "cancelled" if event == {"event": "cancelled"}:
                 cancelled = True
+            case "budget_exhausted" if (
+                adapter is logging_review
+                and claim_version is None
+                and claims_used == logging_review.CLAIM_LIMIT
+                and event
+                == {
+                    "event": "budget_exhausted",
+                    "claim_limit": logging_review.CLAIM_LIMIT,
+                    "claims_used": claims_used,
+                    "next_suite": stage,
+                }
+            ):
+                budget_exhausted = True
             case "accepted" if claim_version is not None:
                 if (
                     set(event) != {"event", "assignment_id", "producer_return", "receipt_digest"}
                     or event["assignment_id"] != active_assignment["assignment_id"]
                 ):
                     raise RunIntegrityError("receipt does not match its active claim")
-                receipt = quality.verified_receipt(active_assignment, event["producer_return"])
+                receipt = adapter.verified_receipt(active_assignment, event["producer_return"])
                 if event["receipt_digest"] != receipt["receipt_digest"]:
                     raise RunIntegrityError("saved receipt digest changed")
                 receipts.append(receipt)
@@ -235,49 +314,89 @@ def _replay(run: dict[str, Any], input_sha256: str) -> dict[str, Any]:
     status = "ready"
     if cancelled:
         status = "cancelled"
-    elif len(receipts) == len(quality.STAGES):
+    elif budget_exhausted:
+        status = "budget_exhausted"
+    elif len(receipts) == len(adapter.STAGES):
         status = "completed"
     elif claim_version is not None:
         status = "evaluating"
-    return {
+    state = {
         "schema_version": "cops.operation-state/v1",
         "run_id": run_id,
         "version": run["version"],
         "status": status,
         **policy,
         "execution_authorized": False,
-        "evidence_scope": "bundled synthetic fixtures, offline reference evaluator",
-        "next_suite": None if status in _TERMINAL else quality.STAGES[len(receipts)],
+        "evidence_scope": _evidence_scope(adapter),
+        "next_suite": None if status in _TERMINAL else adapter.STAGES[len(receipts)],
         "assignment": active_assignment if status == "evaluating" else None,
         "receipts": receipts,
-        "totals": {key: sum(receipt["metrics"][key] for receipt in receipts) for key in quality.COUNTS},
+        "totals": _totals(adapter, receipts),
     }
+    if adapter is logging_review:
+        remaining_stages = adapter.STAGES[len(receipts) :]
+        if status == "cancelled":
+            stage_reasons = ["not_started_due_to_cancellation"] * len(remaining_stages)
+            if claim_version is not None and stage_reasons:
+                stage_reasons[0] = "cancelled_during_evaluation"
+        elif status == "budget_exhausted":
+            stage_reasons = ["claim_budget_exhausted"] * len(remaining_stages)
+        elif status == "evaluating":
+            stage_reasons = ["specialist_return_pending"] + ["waiting_for_prior_stage"] * (len(remaining_stages) - 1)
+        else:
+            stage_reasons = (
+                ["stage_pending"] + ["waiting_for_prior_stage"] * (len(remaining_stages) - 1)
+                if remaining_stages
+                else []
+            )
+        outstanding_stages = [
+            {"stage": stage, "reason": reason} for stage, reason in zip(remaining_stages, stage_reasons, strict=True)
+        ]
+        if status in {"completed", "cancelled"}:
+            outstanding_reason = None
+        elif status == "budget_exhausted":
+            outstanding_reason = "claim_budget_exhausted"
+        elif status == "evaluating":
+            outstanding_reason = "specialist_return_pending"
+        else:
+            outstanding_reason = "stage_pending"
+        state.update(
+            {
+                **adapter.state_summary(receipts),
+                "claim_limit": logging_review.CLAIM_LIMIT,
+                "claims_used": claims_used,
+                "stage_claim_counts": stage_claim_counts,
+                "outstanding_reason": outstanding_reason,
+                "outstanding_stages": outstanding_stages,
+            }
+        )
+    return state
 
 
-def _verified_state(store: RunStore, run: dict[str, Any]) -> dict[str, Any]:
-    state = _replay(run, quality.input_fingerprint())
-    if quality.snapshot_sha256() != store.snapshot_sha256:
+def _verified_state(adapter: Any, store: RunStore, run: dict[str, Any], checkout_root: Path) -> dict[str, Any]:
+    state = _replay(adapter, run, _input_fingerprint(adapter, checkout_root), checkout_root)
+    if adapter.snapshot_sha256() != store.snapshot_sha256:
         raise RunIntegrityError("runtime snapshot changed during replay")
     return state
 
 
 class OperationsLifecycle:
-    """Manage one offline operation over the shared checkout-bound run store."""
+    """Manage fixed offline specialist reviews over the shared checkout-bound run store."""
 
     def __init__(self, checkout_root: Path, state_dir: Path | None = None) -> None:
         self._checkout_root = checkout_root
         self._state_dir = state_dir
 
-    def _store(self, snapshot_sha256: str | None = None) -> RunStore:
+    def _store(self, adapter: Any, snapshot_sha256: str | None = None) -> RunStore:
         return RunStore(
             self._state_dir if self._state_dir is not None else _default_state_dir(),
             self._checkout_root,
-            snapshot_sha256 if snapshot_sha256 is not None else quality.snapshot_sha256(),
+            snapshot_sha256 if snapshot_sha256 is not None else adapter.snapshot_sha256(),
         )
 
     def start(self, operation: str, request_id: str, request_text: str) -> dict[str, Any]:
         if (
-            operation != quality.OPERATION
+            operation not in _ADAPTER_BY_OPERATION
             or not isinstance(request_id, str)
             or _REQUEST_ID.fullmatch(request_id) is None
             or not isinstance(request_text, str)
@@ -288,25 +407,29 @@ class OperationsLifecycle:
             original = request_text.encode("utf-8", "strict")
         except UnicodeError as error:
             raise OperationsLifecycleError("invalid_request") from error
-        if not matches_bundled_review(request_text):
+        adapter = _ADAPTER_BY_OPERATION[operation]
+        supported = (
+            matches_bundled_review(request_text) if adapter is quality else adapter.supports_request(request_text)
+        )
+        if not supported:
             raise OperationsLifecycleError("unsupported_request")
 
-        snapshot = quality.snapshot_sha256()
-        quality.admit_package(request_text)
-        input_sha256 = quality.input_fingerprint()
-        if quality.snapshot_sha256() != snapshot:
+        snapshot = adapter.snapshot_sha256()
+        adapter.admit_package(request_text)
+        input_sha256 = _input_fingerprint(adapter, self._checkout_root)
+        if adapter.snapshot_sha256() != snapshot:
             raise RunIntegrityError("runtime snapshot changed during admission")
 
-        policy = _policy(hashlib.sha256(original).hexdigest(), input_sha256, snapshot)
-        store = self._store(snapshot)
+        policy = _policy(adapter, hashlib.sha256(original).hexdigest(), input_sha256, snapshot)
+        store = self._store(adapter, snapshot)
         run = store.create_run_idempotent(
             request_id,
             digest(policy),
             _encode(policy),
-            _handoff(1),
+            _handoff(adapter, 1),
             lambda run_id: _encode({"event": "admitted", "run_id": run_id, "policy": policy}),
         )
-        return _verified_state(store, run)
+        return _verified_state(adapter, store, run, self._checkout_root)
 
     @staticmethod
     def _validate_run(run_id: str) -> None:
@@ -319,8 +442,13 @@ class OperationsLifecycle:
         if type(expected_version) is not int or expected_version < 0:
             raise OperationsLifecycleError("invalid_request")
 
-    @staticmethod
-    def _read(store: RunStore, run_id: str, expected_version: int | None = None) -> dict[str, Any]:
+    def _read(
+        self,
+        adapter: Any,
+        store: RunStore,
+        run_id: str,
+        expected_version: int | None = None,
+    ) -> dict[str, Any]:
         try:
             run = store.read_run(run_id)
         except RunStoreError as error:
@@ -332,14 +460,28 @@ class OperationsLifecycle:
             ):
                 raise RunNotFound("run not found") from error
             raise
-        state = _verified_state(store, run)
+        state = _verified_state(adapter, store, run, self._checkout_root)
         if expected_version is not None and state["version"] != expected_version:
             raise RunConflict("stale operation version")
         return state
 
+    def _resolve(self, run_id: str, expected_version: int | None = None) -> tuple[Any, RunStore, dict[str, Any]]:
+        failures: list[RunIntegrityError] = []
+        for adapter in _ADAPTERS:
+            store = self._store(adapter)
+            try:
+                return adapter, store, self._read(adapter, store, run_id, expected_version)
+            except RunNotFound:
+                continue
+            except RunIntegrityError as error:
+                failures.append(error)
+        if failures:
+            raise RunIntegrityError("run does not match a supported operation snapshot") from failures[0]
+        raise RunNotFound("run not found")
+
     def status(self, run_id: str) -> dict[str, Any]:
         self._validate_run(run_id)
-        return self._read(self._store(), run_id)
+        return self._resolve(run_id)[2]
 
     def assignment(self, run_id: str) -> dict[str, Any] | None:
         """Read the verified active assignment without changing durable state."""
@@ -348,14 +490,16 @@ class OperationsLifecycle:
     def claim(self, run_id: str, expected_version: int) -> dict[str, Any]:
         """Persist the exact specialist assignment before evaluation begins."""
         self._validate_mutation(run_id, expected_version)
-        store = self._store()
-        state = self._read(store, run_id, expected_version)
+        adapter, store, state = self._resolve(run_id, expected_version)
         if state["status"] != "ready":
             raise RunConflict("operation is not ready for a claim")
         with _evaluation_lock(store, run_id) as check_lock:
-            state = self._read(store, run_id, expected_version)
-            claimed = self._claim_locked(store, state, check_lock)
-        return claimed["assignment"]
+            state = self._read(adapter, store, run_id, expected_version)
+            claimed = self._claim_locked(adapter, store, state, check_lock)
+        assignment = claimed["assignment"]
+        if assignment is None:
+            raise OperationsLifecycleError("budget_exhausted")
+        return assignment
 
     @staticmethod
     def _accepted_event(run: dict[str, Any], assignment_id: str) -> dict[str, Any] | None:
@@ -377,10 +521,10 @@ class OperationsLifecycle:
                 raise ValueError("invalid assignment ID")
         except (ValueError, KeyError, TypeError) as error:
             raise RunIntegrityError("invalid specialist return") from error
-        store = self._store()
+        adapter, store, _ = self._resolve(run_id)
         for _ in range(5):
             run = store.read_run(run_id)
-            state = _verified_state(store, run)
+            state = _verified_state(adapter, store, run, self._checkout_root)
             accepted = self._accepted_event(run, assignment_id)
             if accepted is not None:
                 if canonical(accepted["producer_return"], max_bytes=65536, max_depth=16) != return_bytes:
@@ -389,9 +533,10 @@ class OperationsLifecycle:
             assignment = state["assignment"]
             if assignment is None or assignment["assignment_id"] != assignment_id:
                 raise RunConflict("specialist assignment is not active")
-            receipt = quality.verified_receipt(assignment, verified_return)
+            receipt = adapter.verified_receipt(assignment, verified_return)
             try:
                 self._record(
+                    adapter,
                     store,
                     state,
                     {
@@ -406,87 +551,118 @@ class OperationsLifecycle:
             return receipt
         raise RunConflict("specialist return was superseded")
 
-    @staticmethod
-    def _record(store: RunStore, state: dict[str, Any], event: dict[str, Any]) -> dict[str, Any]:
+    def _record(self, adapter: Any, store: RunStore, state: dict[str, Any], event: dict[str, Any]) -> dict[str, Any]:
         version = state["version"]
         if version >= _MAX_TRANSITIONS:
             raise RunConflict("operation history limit reached")
-        if quality.snapshot_sha256() != store.snapshot_sha256 or quality.input_fingerprint() != state["input_sha256"]:
+        if (
+            adapter.snapshot_sha256() != store.snapshot_sha256
+            or _input_fingerprint(adapter, self._checkout_root) != state["input_sha256"]
+        ):
             raise RunIntegrityError("operation inputs changed before transition")
         try:
-            run = store.append_transition(state["run_id"], version, _handoff(version + 1), _encode(event))
+            run = store.append_transition(state["run_id"], version, _handoff(adapter, version + 1), _encode(event))
         except ValueError as error:
             raise RunIntegrityError("operation evidence exceeds its contract") from error
-        return _verified_state(store, run)
+        return _verified_state(adapter, store, run, self._checkout_root)
 
     def cancel(self, run_id: str, expected_version: int) -> dict[str, Any]:
         self._validate_mutation(run_id, expected_version)
-        store = self._store()
-        state = self._read(store, run_id, expected_version)
-        if state["status"] == "completed":
-            raise RunConflict("completed operation is terminal")
+        adapter, store, state = self._resolve(run_id, expected_version)
+        if state["status"] in {"completed", "budget_exhausted"}:
+            raise RunConflict(f"{state['status']} operation is terminal")
         if state["status"] == "cancelled":
             return state
-        return self._record(store, state, {"event": "cancelled"})
+        return self._record(adapter, store, state, {"event": "cancelled"})
 
     def recover(self, run_id: str, expected_version: int) -> dict[str, Any]:
         self._validate_mutation(run_id, expected_version)
-        store = self._store()
-        state = self._read(store, run_id, expected_version)
+        adapter, store, state = self._resolve(run_id, expected_version)
         if state["status"] != "evaluating":
             return state
         with _evaluation_lock(store, run_id) as check_lock:
-            state = self._read(store, run_id, expected_version)
+            state = self._read(adapter, store, run_id, expected_version)
             check_lock()
-            return self._record(store, state, {"event": "recovered", "claim_version": expected_version})
+            return self._record(adapter, store, state, {"event": "recovered", "claim_version": expected_version})
 
-    def _claim_locked(self, store: RunStore, state: dict[str, Any], check_lock: Callable[[], None]) -> dict[str, Any]:
+    def _claim_locked(
+        self,
+        adapter: Any,
+        store: RunStore,
+        state: dict[str, Any],
+        check_lock: Callable[[], None],
+    ) -> dict[str, Any]:
         # Reserve room for the claim, its receipt or recovery, and cancellation.
         if state["version"] > _MAX_TRANSITIONS - 3:
             raise RunConflict("operation history limit reached")
+        if adapter is logging_review and state["claims_used"] >= logging_review.CLAIM_LIMIT:
+            check_lock()
+            return self._record(
+                adapter,
+                store,
+                state,
+                {
+                    "event": "budget_exhausted",
+                    "claim_limit": logging_review.CLAIM_LIMIT,
+                    "claims_used": state["claims_used"],
+                    "next_suite": state["next_suite"],
+                },
+            )
         check_lock()
-        assignment = quality.assignment_for(
+        assignment = _assignment_for(
+            adapter,
             state["run_id"],
-            digest(_policy(state["request_sha256"], state["input_sha256"], state["snapshot_sha256"])),
+            digest(_policy(adapter, state["request_sha256"], state["input_sha256"], state["snapshot_sha256"])),
             state["version"] + 1,
             state["next_suite"],
             state["input_sha256"],
             state["snapshot_sha256"],
+            self._checkout_root,
         )
         claimed = self._record(
-            store, state, {"event": "claimed", "rule_id": state["next_suite"], "assignment": assignment}
+            adapter,
+            store,
+            state,
+            {"event": "claimed", "rule_id": state["next_suite"], "assignment": assignment},
         )
         claim_version = state["version"] + 1
         if claimed["status"] != "evaluating" or claimed["version"] != claim_version:
             raise RunConflict("evaluation claim was superseded")
         return claimed
 
-    def _advance_locked(self, store: RunStore, state: dict[str, Any], check_lock: Callable[[], None]) -> dict[str, Any]:
-        claimed = self._claim_locked(store, state, check_lock)
+    def _advance_locked(
+        self,
+        adapter: Any,
+        store: RunStore,
+        state: dict[str, Any],
+        check_lock: Callable[[], None],
+    ) -> dict[str, Any]:
+        claimed = self._claim_locked(adapter, store, state, check_lock)
+        if claimed["status"] == "budget_exhausted":
+            return claimed
         try:
-            producer_return = quality.execute_assignment(claimed["assignment"])
-        except quality.EvaluationFailed as error:
+            producer_return = _execute_assignment(adapter, claimed["assignment"], self._checkout_root)
+        except adapter.EvaluationFailed as error:
             raise OperationsLifecycleError(error.code) from error
         check_lock()
         self.accept_return(state["run_id"], producer_return)
-        return self._read(store, state["run_id"])
+        return self._read(adapter, store, state["run_id"])
 
     def _run_pending(self, run_id: str, expected_version: int, *, resume: bool) -> dict[str, Any]:
         self._validate_mutation(run_id, expected_version)
-        store = self._store()
-        state = self._read(store, run_id, expected_version)
+        adapter, store, state = self._resolve(run_id, expected_version)
         if state["status"] in _TERMINAL and resume:
             return state
         if state["status"] != "ready" and (not resume or state["status"] != "evaluating"):
             raise RunConflict("operation is not ready for evaluation")
 
         with _evaluation_lock(store, run_id) as check_lock:
-            state = self._read(store, run_id, expected_version)
+            state = self._read(adapter, store, run_id, expected_version)
             if state["status"] == "evaluating":
                 check_lock()
-                state = self._record(store, state, {"event": "recovered", "claim_version": expected_version})
+                state = self._record(adapter, store, state, {"event": "recovered", "claim_version": expected_version})
             while state["status"] == "ready":
-                state = self._advance_locked(store, state, check_lock)
+                state = self._advance_locked(adapter, store, state, check_lock)
                 if not resume:
                     break
         return state

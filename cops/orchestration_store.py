@@ -737,10 +737,10 @@ class RunStore:
                             or _DIGEST.fullmatch(saved_snapshot) is None
                         ):
                             raise RunIntegrityError("invalid saved reservation")
-                        if saved_snapshot != self.snapshot_sha256:
-                            raise RunIntegrityError("reservation runtime snapshot changed")
                         if saved_plan != plan or saved_policy != policy_digest:
                             raise RunConflict("request_id already binds another policy")
+                        if saved_snapshot != self.snapshot_sha256:
+                            raise RunIntegrityError("reservation runtime snapshot changed")
                     db.commit()  # The reservation must outlive any interrupted run creation.
                 except BaseException:
                     db.rollback()

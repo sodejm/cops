@@ -20,16 +20,17 @@ _MAX_JSON_DEPTH = 16
 _MAX_JSON_ITEMS = 4096
 _REQUEST_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\Z")
 _RUN_ID = re.compile(r"[0-9a-f]{32}\Z")
-_OPERATION = "detection-quality-review"
+_OPERATIONS = ("detection-quality-review", "logging-recommendations")
 
 _PUBLIC_MESSAGES = {
     "invalid_request": "The request does not match the closed operations schema.",
-    "unsupported_request": "The request does not select the bundled offline review.",
+    "unsupported_request": "The request does not select a supported bundled offline review.",
     "conflict": "The run changed or the request ID is already bound.",
     "not_found": "The run was not found.",
     "integrity_error": "The saved run failed integrity checks.",
     "storage_unavailable": "Private run storage is unavailable.",
     "evaluation_failed": "The bundled offline evaluation could not be completed.",
+    "budget_exhausted": "The durable specialist claim budget is exhausted.",
     "result_too_large": "The verified result exceeds the response limit.",
     "internal_error": "The operation could not be completed.",
 }
@@ -51,6 +52,7 @@ _REFERENCES = [
     "specs/headless-interface.spec.md",
     "specs/features/detection_quality_headless.feature",
     "docs/detection-quality-pilot.md",
+    "docs/session-plans/issue-363-coordinator-recovery.json",
 ]
 
 
@@ -76,9 +78,9 @@ def _definition(
 _DEFINITIONS: dict[str, dict[str, Any]] = {
     "cops_start": _definition(
         "start",
-        "Admit or recover the one packaged Detection Quality fixture review.",
+        "Admit or recover a supported packaged offline review.",
         {
-            "operation": {"type": "string", "const": _OPERATION},
+            "operation": {"type": "string", "enum": list(_OPERATIONS)},
             "request_id": {
                 "type": "string",
                 "pattern": r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
@@ -88,7 +90,7 @@ _DEFINITIONS: dict[str, dict[str, Any]] = {
             "request_text": {"type": "string", "minLength": 1, "maxLength": 600},
         },
         ["operation", "request_id", "request_text"],
-        ["Reserve one private checkout-bound run with fixed bundled inputs."],
+        ["Reserve one private checkout-bound run with fixed local inputs."],
         "An identical request ID and exact request recover one verified run; changed inputs conflict.",
     ),
     "cops_advance": _definition(
@@ -214,7 +216,7 @@ def _validate(name: str, value: Any) -> dict[str, Any]:
     if name == "cops_start":
         text = value["request_text"]
         if (
-            value["operation"] != _OPERATION
+            value["operation"] not in _OPERATIONS
             or not isinstance(value["request_id"], str)
             or _REQUEST_ID.fullmatch(value["request_id"]) is None
             or not isinstance(text, str)
