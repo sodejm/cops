@@ -81,6 +81,12 @@ jobs:
         with:
           python-version: "3.14"
           cache: pip
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.13"
+          require-checksums: true
+          checksum: "f5721ccf97321af0b405ca7d615a830a332848e3dfb293bcd93e95c829ab37a9"
+          enable-cache: false
       - name: Install test dependencies
         run: python -m pip install -r requirements.txt
       - name: Verify generated headless metadata and public interfaces

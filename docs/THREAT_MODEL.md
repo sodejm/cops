@@ -1121,7 +1121,9 @@ evaluation requires a separately validated adapter and request context.
   ACLs. The manifest records
   `authenticity: false`. These controls cannot establish the provenance of the
   source graph, manifest, interpreter, operating system, or transfer channel and
-  do not isolate a malicious same-user process.
+  do not isolate a malicious same-user process. Source packaging checks tracked
+  bytes against the Git index on Windows, but cannot verify executable-bit
+  agreement with the index on that platform.
 - Proposed mitigation and validation: Retain exact inventory-generation checks,
   the feature coverage and unresolved-declaration selectors, deterministic export
   and pre-import tamper cases, source and foreign-directory wheel exports, and

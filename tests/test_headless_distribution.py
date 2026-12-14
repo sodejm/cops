@@ -221,6 +221,31 @@ def test_source_export_preserves_index_mode_when_checkout_mode_is_unreliable(
         exporter._source_graph()
 
 
+@pytest.mark.skipif(os.name == "nt", reason="requires POSIX executable mode changes")
+def test_package_graph_handles_index_executable_on_windows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import cops.package_graph as graph
+
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    source = tmp_path / "reviewed.py"
+    source.write_bytes(b"reviewed\n")
+    subprocess.run(["git", "add", "reviewed.py"], cwd=tmp_path, check=True)
+    subprocess.run(["git", "update-index", "--chmod=+x", "reviewed.py"], cwd=tmp_path, check=True)
+    index = graph._git_index(tmp_path)
+    assert index is not None
+    with pytest.raises(graph.PackageGraphError, match="mode differs"):
+        graph._verify_file(tmp_path, Path("reviewed.py"), index)
+
+    monkeypatch.setattr(graph, "_POSIX_MODE_BITS", False)
+    verified = graph._verify_file(tmp_path, Path("reviewed.py"), index)
+    assert verified.mode == 0o755
+    assert verified.data == b"reviewed\n"
+    source.write_bytes(b"modified\n")
+    with pytest.raises(graph.PackageGraphError, match="bytes differ"):
+        graph._verify_file(tmp_path, Path("reviewed.py"), index)
+
+
 def test_standalone_export_is_deterministic_and_states_consistency_not_authenticity(
     tmp_path: Path,
 ) -> None:
