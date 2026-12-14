@@ -49,9 +49,7 @@ def _downgrade_reservations_to_v2(registry) -> None:
         db.commit()
 
 
-def test_legacy_v2_retention_preview_requires_explicit_migration_without_mutation(
-    tmp_path, monkeypatch, capsys
-):
+def test_legacy_v2_retention_preview_requires_explicit_migration_without_mutation(tmp_path, monkeypatch, capsys):
     store = _store(tmp_path)
     _create(store, "legacy-v2")
     registry = store.state_root / store.checkout_key / "reservations.sqlite3"
@@ -92,6 +90,4 @@ def test_writable_admission_migrates_legacy_v2_reservations(tmp_path):
     _create(store, "explicit-writable-migration")
     with sqlite3.connect(registry) as db:
         assert db.execute("PRAGMA user_version").fetchone() == (3,)
-        assert db.execute(
-            "SELECT created_at_ns > 0 FROM requests WHERE request_id = 'legacy-v2'"
-        ).fetchone() == (1,)
+        assert db.execute("SELECT created_at_ns > 0 FROM requests WHERE request_id = 'legacy-v2'").fetchone() == (1,)
