@@ -1115,8 +1115,10 @@ evaluation requires a separately validated adapter and request context.
   It retains the one unresolved dynamic CLI declaration as unsupported and keeps
   `package_feature_complete: false`. The exporter requires a new absolute output
   destination and writes a closed sorted inventory. Its launcher verifies safe
-  relative paths, regular non-link files, exact modes, sizes, SHA-256 values, and
-  absence of extras before importing COPS. The manifest records
+  relative paths, regular non-link files, sizes, SHA-256 values, and absence of
+  extras before importing COPS. It verifies exact modes on POSIX; Windows does
+  not provide equivalent POSIX mode bits, so access depends on operator-managed
+  ACLs. The manifest records
   `authenticity: false`. These controls cannot establish the provenance of the
   source graph, manifest, interpreter, operating system, or transfer channel and
   do not isolate a malicious same-user process.

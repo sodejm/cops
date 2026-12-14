@@ -25,6 +25,7 @@ _MAX_FILE_BYTES = 16 * 1024 * 1024
 _MAX_FILES = 2_000
 _PACKAGE_ROOT = Path(__file__).resolve().parent
 _SOURCE_ROOT = _PACKAGE_ROOT.parent
+_POSIX_MODE_BITS = os.name != "nt"
 
 _LAUNCHER = rb'''#!/usr/bin/env python3
 """Verified entry point for an exported COPS headless bundle."""
@@ -118,7 +119,7 @@ def _canonical(value: object) -> bytes:
 
 def verify(root: Path) -> dict[str, object]:
     data, manifest_mode = _read_regular(root, PurePosixPath(MANIFEST_NAME))
-    if manifest_mode != 0o644:
+    if os.name != "nt" and manifest_mode != 0o644:
         raise VerificationError("bundle manifest mode is invalid")
     try:
         document = json.loads(data)
@@ -183,7 +184,7 @@ def verify(root: Path) -> dict[str, object]:
         contents, mode = _read_regular(root, PurePosixPath(relative))
         if (
             len(contents) != record["size"]
-            or mode != record["mode"]
+            or (os.name != "nt" and mode != record["mode"])
             or hashlib.sha256(contents).hexdigest() != record["sha256"]
         ):
             raise VerificationError(f"bundle file verification failed: {relative}")
@@ -365,7 +366,11 @@ def _source_graph() -> tuple[_ExportFile, ...]:
     selected: list[_ExportFile] = []
     for item in graph:
         data, mode = _read_regular(item.source, _SOURCE_ROOT)
-        if len(data) != item.size or mode != item.mode or hashlib.sha256(data).hexdigest() != item.sha256:
+        if (
+            len(data) != item.size
+            or (_POSIX_MODE_BITS and mode != item.mode)
+            or hashlib.sha256(data).hexdigest() != item.sha256
+        ):
             raise ExportError(f"source package graph changed while exporting: {item.destination}")
         selected.append(_ExportFile(source=item.source, destination=item.destination, mode=item.mode, data=data))
     _required_installed_paths({item.destination for item in selected})

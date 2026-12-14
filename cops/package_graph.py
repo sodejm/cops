@@ -47,6 +47,7 @@ GENERATED_METADATA = (
     Path("catalog/schemas/operation-run.schema.json"),
 )
 _MAX_SOURCE_FILE_BYTES = 16 * 1024 * 1024
+_POSIX_MODE_BITS = os.name != "nt"
 
 
 class PackageGraphError(RuntimeError):
@@ -204,20 +205,21 @@ def _verify_file(
     relative = _safe_relative(relative)
     data, info = _read_regular(root / relative, root)
     executable = bool(info.st_mode & 0o111)
-    normalized_mode = 0o755 if executable else 0o644
     if index is not None:
         entries, object_format = index
         entry = entries.get(relative)
         if entry is None:
             raise PackageGraphError(f"package input is not tracked: {relative.as_posix()}")
         expected_executable = entry.mode == 0o100755
-        if executable != expected_executable:
+        if _POSIX_MODE_BITS and executable != expected_executable:
             raise PackageGraphError(f"package input mode differs from the Git index: {relative.as_posix()}")
+        executable = expected_executable
         digest = hashlib.new(object_format)
         digest.update(f"blob {len(data)}\0".encode("ascii"))
         digest.update(data)
         if digest.hexdigest() != entry.oid:
             raise PackageGraphError(f"package input bytes differ from the Git index: {relative.as_posix()}")
+    normalized_mode = 0o755 if executable else 0o644
     return GraphFile(
         source=root / relative,
         destination=PurePosixPath(relative.as_posix()),

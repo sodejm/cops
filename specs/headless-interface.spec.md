@@ -263,8 +263,10 @@ runtime graph, including `_bundle/catalog/features.json` and
 only.
 
 Before importing `cops`, the launcher MUST verify a sorted closed inventory of
-safe relative regular non-link paths, exact mode, size, and SHA-256 values, and
-the absence of extras. Verification failure MUST stop before an import or tool
+safe relative regular non-link paths, size, and SHA-256 values, and the absence
+of extras. On POSIX, it MUST also verify exact file modes. Windows does not
+provide equivalent POSIX mode bits; operators must manage access using the
+bundle directory's Windows ACL. Verification failure MUST stop before an import or tool
 invocation. The manifest MUST state `authenticity: false`: co-located hashes
 provide deterministic consistency and tamper detection, not signer identity,
 provenance, or authenticity. The exported bundle remains an offline,

@@ -7,7 +7,7 @@ import json
 import os
 import subprocess
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import pytest
 
@@ -169,6 +169,56 @@ def test_package_graph_uses_checkout_index_despite_git_environment_overrides(
     index = _git_index(repo)
     assert index is not None
     assert set(index[0]) == {Path("cops/reviewed.py")}
+
+
+def test_package_graph_uses_git_executable_mode_when_checkout_mode_is_unreliable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from cops.package_graph import PackageGraphError, _IndexEntry, _verify_file
+
+    relative = Path("script.py")
+    data = b"print('reviewed')\n"
+    (tmp_path / relative).write_bytes(data)
+    (tmp_path / relative).chmod(0o644)
+    digest = hashlib.sha1(f"blob {len(data)}\0".encode() + data).hexdigest()
+    index = ({relative: _IndexEntry(mode=0o100755, oid=digest)}, "sha1")
+
+    monkeypatch.setattr("cops.package_graph._POSIX_MODE_BITS", False)
+    assert _verify_file(tmp_path, relative, index).mode == 0o755
+
+    monkeypatch.setattr("cops.package_graph._POSIX_MODE_BITS", True)
+    with pytest.raises(PackageGraphError, match="mode differs"):
+        _verify_file(tmp_path, relative, index)
+
+
+def test_source_export_preserves_index_mode_when_checkout_mode_is_unreliable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import cops.headless_export as exporter
+    from cops.package_graph import GraphFile
+
+    source = tmp_path / "script.py"
+    data = b"print('reviewed')\n"
+    source.write_bytes(data)
+    source.chmod(0o644)
+    graph = GraphFile(
+        source=source,
+        destination=PurePosixPath("cops/script.py"),
+        mode=0o755,
+        size=len(data),
+        sha256=hashlib.sha256(data).hexdigest(),
+        data=data,
+    )
+    monkeypatch.setattr(exporter, "source_package_files", lambda _root: (graph,))
+    monkeypatch.setattr(exporter, "_required_installed_paths", lambda _paths: None)
+    monkeypatch.setattr(exporter, "_SOURCE_ROOT", tmp_path)
+
+    monkeypatch.setattr(exporter, "_POSIX_MODE_BITS", False)
+    assert exporter._source_graph()[0].mode == 0o755
+
+    monkeypatch.setattr(exporter, "_POSIX_MODE_BITS", True)
+    with pytest.raises(exporter.ExportError, match="changed while exporting"):
+        exporter._source_graph()
 
 
 def test_standalone_export_is_deterministic_and_states_consistency_not_authenticity(
