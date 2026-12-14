@@ -820,6 +820,36 @@ def test_runtime_configuration_and_state_storage_fail_closed(runtime_operator: d
     assert list(redirected.iterdir()) == [outside]
 
 
+def test_fresh_xdg_state_home_creates_default_private_lifecycle_storage(runtime_operator: dict) -> None:
+    xdg_state = runtime_operator["config"].parent / "fresh-xdg-state"
+    xdg_state.mkdir(mode=0o700)
+    assert list(xdg_state.iterdir()) == []
+
+    operator = dict(runtime_operator)
+    operator["env"] = dict(runtime_operator["env"])
+    operator["env"].pop("COPS_RUNTIME_CONFIG")
+    operator["env"]["XDG_STATE_HOME"] = str(xdg_state)
+    operator["state"] = xdg_state / "cops-operations" / "offline"
+
+    created = _succeeded(
+        _cli(
+            operator,
+            "cops.run.create",
+            {"request": _nested_work_request("Use fresh default storage", "nested-fresh-xdg")},
+            "fresh-xdg-create",
+        )
+    )
+    installation_state = xdg_state / "cops-operations"
+    assert installation_state.is_dir() and not installation_state.is_symlink()
+    assert operator["state"].is_dir() and not operator["state"].is_symlink()
+    assert installation_state.stat().st_mode & 0o777 == 0o700
+    assert operator["state"].stat().st_mode & 0o777 == 0o700
+
+    restarted = _succeeded(_mcp(operator, "cops.run.status", {"run_id": created["run_id"]}, 702))
+    assert restarted == created
+    assert runtime_operator["sentinel"].read_text(encoding="utf-8") == "caller-owned evidence\n"
+
+
 def _large_soc_request() -> dict:
     case = json.loads(json.dumps(SOC_CASE))
     case["budget"] = {"max_steps": 600, "max_cost": 600, "max_no_progress": 600}
@@ -851,6 +881,59 @@ def _large_soc_request() -> dict:
     return nested
 
 
+def _large_soc_report_request() -> dict:
+    case = json.loads(json.dumps(SOC_CASE))
+    case["budget"] = {"max_steps": 1000, "max_cost": 1000, "max_no_progress": 1000}
+    entities = [
+        {"id": f"e{index:04d}" + "x" * 59, "key": f"{index:064x}"[-64:], "kind": "account"} for index in range(1000)
+    ]
+    hypotheses = [
+        {
+            "id": f"h{index:04d}" + "y" * 58,
+            "statement": "Hypothesis",
+            "kind": "malicious" if index % 2 == 0 else "benign",
+        }
+        for index in range(1000)
+    ]
+    evidence = [
+        {
+            "id": f"v{index:03d}" + "x" * 60,
+            "source": "measurement",
+            "record_ref": f"{index + 10000:064x}"[-64:],
+            "event_time": case["scope"]["start"],
+            "scope": {
+                "tenant": case["scope"]["tenant"],
+                "workspace": case["scope"]["workspace"],
+            },
+            "entities": [entity["id"] for entity in entities],
+            "summary": "Measured evidence",
+            "assessments": [
+                {
+                    "hypothesis_id": hypotheses[0]["id"],
+                    "stance": "supports" if assessment % 2 == 0 else "refutes",
+                    "reason": "r",
+                }
+                for assessment in range(2)
+            ],
+        }
+        for index in range(90)
+    ]
+    step = json.loads(json.dumps(case["steps"][0]))
+    step["hypothesis_ids"] = [hypotheses[0]["id"]]
+    step["basis"] = []
+    step["depends_on"] = []
+    step["when"] = []
+    step["query"]["entities"] = [entities[0]["id"]]
+    case["entities"] = entities
+    case["hypotheses"] = hypotheses
+    case["evidence"] = evidence
+    case["results"] = []
+    case["steps"] = [step]
+    nested = _request("cops.soc.report", {"case": case}, "nested-large-report")
+    assert len(json.dumps(nested, separators=(",", ":")).encode()) < PUBLIC_MESSAGE_LIMIT
+    return nested
+
+
 def _start_cli_invoke(operator: dict, operation_id: str, arguments: dict, request_id: str) -> subprocess.Popen:
     process = subprocess.Popen(
         [operator["python"], "-B", "-m", "cops", "tools", "invoke", "--request", "-"],
@@ -876,6 +959,43 @@ def _read_started_cli(process: subprocess.Popen, operation_id: str, timeout: flo
     assert process.returncode == (2 if envelope["status"] in REJECTED else 0), (envelope, stderr)
     assert "Traceback" not in stdout + stderr
     return envelope
+
+
+def test_large_valid_soc_report_rejection_is_terminal_after_durable_claim(runtime_operator: dict) -> None:
+    nested = _large_soc_report_request()
+    create_arguments = {"request": nested, "idempotency_key": "large-report-run"}
+    encoded_create = json.dumps(
+        _request("cops.run.create", create_arguments, "large-report-create"),
+    ).encode()
+    assert len(encoded_create) < PUBLIC_MESSAGE_LIMIT
+    created = _succeeded(_cli(runtime_operator, "cops.run.create", create_arguments, "large-report-create"))
+    store = RunStore(runtime_operator["state"], INSTALLATION_ROOT, _offline_snapshot())
+
+    _rejected(
+        _cli(runtime_operator, "cops.run.resume", {"run_id": created["run_id"]}, "large-report-resume"),
+        "output_size_limit",
+    )
+    rejected = store.read_run(created["run_id"])
+    evidence = {item["sha256"]: json.loads(item["json"]) for item in rejected["evidence"]}
+    events = [evidence[item["evidence_sha256"]] for item in rejected["history"]]
+    assert [event["event"] for event in events] == ["admitted", "claimed", "result_rejected"]
+    assert events[-1]["reason"] == "output_size_limit"
+    assert rejected["version"] == 3
+
+    status = _succeeded(_mcp(runtime_operator, "cops.run.status", {"run_id": created["run_id"]}, 799))
+    assert status == {
+        **created,
+        "state": "failed",
+        "attempt": 1,
+    }
+    assert status["operation_result"] is None
+    assert status["cancellation_requested"] is False
+    assert (
+        _succeeded(_cli(runtime_operator, "cops.run.resume", {"run_id": created["run_id"]}, "large-report-no-rerun"))
+        == status
+    )
+    assert _succeeded(_mcp(runtime_operator, "cops.run.recover", {"run_id": created["run_id"]}, 800)) == status
+    assert store.read_run(created["run_id"]) == rejected
 
 
 def test_competing_resume_cancel_and_recover_are_fenced_across_processes(runtime_operator: dict) -> None:
@@ -1269,16 +1389,40 @@ def test_crashed_boundary_claim_can_recover_and_preserve_terminal_capacity(runti
     queued = _succeeded(_mcp(runtime_operator, "cops.run.status", {"run_id": run_id}, 911))
     assert queued["state"] == "queued" and queued["attempt"] == 510
 
+    run_dir = runtime_operator["state"] / store.checkout_key / run_id
+    database = run_dir / "run.sqlite3"
+    journal = run_dir / "run.sqlite3-journal"
     worker = _start_cli_invoke(runtime_operator, "cops.run.resume", {"run_id": run_id}, "boundary-worker")
     try:
         deadline = time.monotonic() + 15
-        running = None
+        saved = None
         while time.monotonic() < deadline and worker.poll() is None:
-            status = _succeeded(_mcp(runtime_operator, "cops.run.status", {"run_id": run_id}, 912))
-            if status["state"] == "running":
-                running = status
+            saved = store.read_run(run_id)
+            if saved["version"] >= 1022:
                 break
-        assert running is not None and running["attempt"] == 511
+        assert saved is not None and saved["version"] == 1022 and worker.poll() is None
+
+        while True:
+            assert worker.poll() is None, "worker finished before the boundary evaluation pause"
+            os.kill(worker.pid, signal.SIGSTOP)
+            stopped_pid, stopped_status = os.waitpid(worker.pid, os.WUNTRACED)
+            assert stopped_pid == worker.pid and os.WIFSTOPPED(stopped_status)
+            if not journal.exists():
+                with closing(sqlite3.connect(database, isolation_level=None, timeout=0)) as probe:
+                    try:
+                        probe.execute("BEGIN EXCLUSIVE")
+                    except sqlite3.OperationalError as error:
+                        assert error.sqlite_errorcode == sqlite3.SQLITE_BUSY
+                    else:
+                        probe.rollback()
+                        break
+            assert time.monotonic() < deadline, "worker retained a SQLite lock at the boundary"
+            os.kill(worker.pid, signal.SIGCONT)
+            time.sleep(0.001)
+
+        assert not journal.exists(), "worker must be stopped during boundary evaluation"
+        running = _succeeded(_mcp(runtime_operator, "cops.run.status", {"run_id": run_id}, 912))
+        assert running["state"] == "running" and running["attempt"] == 511
         assert store.read_run(run_id)["version"] == 1022
 
         worker.kill()
@@ -1302,6 +1446,7 @@ def test_crashed_boundary_claim_can_recover_and_preserve_terminal_capacity(runti
         assert store.read_run(run_id)["version"] == 1024
     finally:
         if worker.poll() is None:
+            os.kill(worker.pid, signal.SIGCONT)
             worker.kill()
             worker.wait(timeout=5)
 

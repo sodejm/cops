@@ -17,6 +17,7 @@ from typing import Any
 from cops import operations_detection_quality as quality
 from cops.catalog import ROOT as INSTALLATION_ROOT
 from cops.evidence.canonical import canonical, digest
+from cops.evidence.filesystem import open_directory_no_symlinks
 from cops.orchestration_store import (
     _MAX_TRANSITIONS,
     RunCapacityExceeded,
@@ -57,6 +58,55 @@ def _default_state_dir() -> Path:
     else:
         parent = Path.home() / ".local" / "state"
     return parent / "cops-operations"
+
+
+def _ensure_default_state_dir() -> Path:
+    """Create only installation-owned default state components without links."""
+    configured = os.environ.get("XDG_STATE_HOME")
+    if configured is not None:
+        base = Path(configured)
+        components = ("cops-operations",)
+    elif sys.platform == "darwin":
+        base = Path.home()
+        components = ("Library", "Application Support", "cops-operations")
+    else:
+        base = Path.home()
+        components = (".local", "state", "cops-operations")
+
+    descriptor = -1
+    try:
+        descriptor = open_directory_no_symlinks(base)
+        base_metadata = os.fstat(descriptor)
+        if base_metadata.st_uid != os.getuid() or base_metadata.st_mode & 0o022:
+            raise OperationsLifecycleError("unsafe_state")
+        current = base
+        flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
+        for component in components:
+            try:
+                os.mkdir(component, mode=0o700, dir_fd=descriptor)
+            except FileExistsError:
+                pass
+            child = os.open(component, flags, dir_fd=descriptor)
+            metadata = os.fstat(child)
+            if metadata.st_uid != os.getuid() or metadata.st_mode & 0o022:
+                os.close(child)
+                raise OperationsLifecycleError("unsafe_state")
+            os.close(descriptor)
+            descriptor = child
+            current /= component
+    except OperationsLifecycleError:
+        raise
+    except OSError as error:
+        raise OperationsLifecycleError("unsafe_state") from error
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+
+    expected = _default_state_dir()
+    if current != expected:
+        raise OperationsLifecycleError("unsafe_state")
+    _safe_state_root(current)
+    return current
 
 
 def _handoff(version: int) -> dict[str, str]:
@@ -499,7 +549,8 @@ def _offline_handoff(version: int) -> dict[str, str]:
 def _offline_config() -> Path:
     configured = os.environ.get("COPS_RUNTIME_CONFIG")
     if configured is None:
-        return _default_state_dir() / "offline"
+        default_root = _ensure_default_state_dir()
+        return default_root / "offline"
     config_path = Path(configured)
     if not config_path.is_absolute() or ".." in config_path.parts:
         raise OperationsLifecycleError("invalid_runtime_configuration")
@@ -758,7 +809,13 @@ def _validated_offline_request(request: Any) -> tuple[dict[str, Any], bytes, str
     return normalized, raw, hashlib.sha256(raw).hexdigest()
 
 
-def _validated_operation_result(value: Any, operation_id: str, *, code: str) -> dict[str, Any]:
+def _validated_operation_result(
+    value: Any,
+    operation_id: str,
+    *,
+    code: str,
+    public_transport: bool = False,
+) -> dict[str, Any]:
     from cops import headless_operations as headless
 
     if (
@@ -790,8 +847,14 @@ def _validated_operation_result(value: Any, operation_id: str, *, code: str) -> 
         raise OperationsLifecycleError(code)
     try:
         headless._walk_json(value)
+        if public_transport:
+            headless.encode_json(value)
         _offline_json(value)
-    except (headless.OperationError, OperationsLifecycleError) as error:
+    except headless.OperationError as error:
+        if public_transport and error.code in {"input_depth_limit", "input_node_limit", "output_size_limit"}:
+            raise OperationsLifecycleError("output_size_limit") from error
+        raise OperationsLifecycleError(code) from error
+    except OperationsLifecycleError as error:
         raise OperationsLifecycleError(code) from error
     return value
 
@@ -1098,8 +1161,20 @@ class OfflineOperationsLifecycle:
                 )
                 check_lock()
                 result = headless.invoke_request(request)
-                _validated_operation_result(result, request["operation_id"], code="invalid_result")
-                result_raw = _offline_json(result)
+                result_error: OperationsLifecycleError | None = None
+                result_raw: bytes | None = None
+                try:
+                    _validated_operation_result(
+                        result,
+                        request["operation_id"],
+                        code="invalid_result",
+                        public_transport=True,
+                    )
+                    result_raw = _offline_json(result)
+                except OperationsLifecycleError as error:
+                    if error.code != "output_size_limit":
+                        raise
+                    result_error = error
                 check_lock()
                 for _ in range(4):
                     current, _request, current_run, active = self._verified(store, clean_id)
@@ -1124,6 +1199,24 @@ class OfflineOperationsLifecycle:
                                 continue
                             raise
                         return _replay_offline_run(store, cancelled)[0]
+                    if result_error is not None:
+                        try:
+                            rejected = self._append(
+                                store,
+                                current_run,
+                                {
+                                    "event": "result_rejected",
+                                    "attempt": attempt,
+                                    "claim_id": claim_id,
+                                    "reason": "output_size_limit",
+                                },
+                            )
+                        except OperationsLifecycleError as error:
+                            if error.code == "run_conflict":
+                                continue
+                            raise
+                        _replay_offline_run(store, rejected)
+                        raise result_error
                     terminal = "succeeded" if result["status"] == "succeeded" else "failed"
                     candidate = {
                         **current,
@@ -1154,6 +1247,8 @@ class OfflineOperationsLifecycle:
                         _replay_offline_run(store, rejected)
                         raise
                     try:
+                        if result_raw is None:
+                            raise OperationsLifecycleError("invalid_result")
                         completed = self._append(
                             store,
                             current_run,
