@@ -494,6 +494,12 @@ def build_parser() -> argparse.ArgumentParser:
     tools_invoke = tools_sub.add_parser("invoke", help="invoke one versioned request from standard input")
     tools_invoke.add_argument("--request", choices=("-",), required=True)
     tools_sub.add_parser("mcp", help="serve stateless operations over standard input and output")
+    state = subparsers.add_parser("state", help="inspect and retire durable operator state")
+    state_sub = state.add_subparsers(dest="state_command", required=True)
+    retire = state_sub.add_parser("retire", help="dry-run or apply digest-bound state retirement")
+    retire.add_argument("--before", required=True, help="retire eligible state created before this RFC3339 time")
+    retire.add_argument("--apply", metavar="PLAN_DIGEST", help="apply the exact current dry-run plan")
+    retire.add_argument("--abandon-run", action="append", default=[], help="explicitly abandon one safe inactive run")
     listing = subparsers.add_parser("list", help="list plugins, or runnable offline skills with --skills")
     listing.add_argument("--skills", action="store_true", help="list runnable offline skills and flows")
     listing.add_argument("--json", action="store_true", help="JSON output (requires --skills)")
@@ -858,6 +864,10 @@ def main(argv: list[str] | None = None, *, root: Path = ROOT) -> int:
             operation_id=getattr(args, "operation_id", None),
             request=getattr(args, "request", None),
         )
+    if args.command == "state":
+        from .orchestration_retention import command_retire
+
+        return command_retire(args.before, args.apply, args.abandon_run)
     if args.command == "list" and args.json and not args.skills:
         parser.error("list --json requires --skills")
     if args.command in {"run", "resume"} or (args.command == "list" and args.skills):

@@ -10,7 +10,16 @@ from pathlib import Path
 
 import pytest
 
-from cops.triad_operations import OperationError, _snapshot_sha256, discovery, parse_json_object, tool_declarations
+from cops import triad_operations
+from cops.orchestration_store import RunIdempotencyExpired
+from cops.triad_operations import (
+    OperationError,
+    _snapshot_sha256,
+    discovery,
+    execute,
+    parse_json_object,
+    tool_declarations,
+)
 
 SOURCE = Path(__file__).resolve().parents[1]
 
@@ -68,6 +77,37 @@ def test_discovery_and_mcp_declarations_share_closed_schemas(tmp_path: Path, mon
         assert tool["inputSchema"] == listed[tool["name"]]["input_schema"]
         assert tool["inputSchema"]["additionalProperties"] is False
     assert list(state.iterdir()) == []
+
+
+def test_public_start_preserves_sanitized_idempotency_expired(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    checkout, state, _env = _operator(tmp_path)
+    monkeypatch.chdir(checkout)
+    monkeypatch.setenv("XDG_STATE_HOME", str(state))
+
+    class ExpiredWorkflow:
+        def start_idempotent(self, *_args: object, **_kwargs: object) -> dict:
+            raise RunIdempotencyExpired("private retired-run tombstone detail")
+
+    monkeypatch.setattr(triad_operations, "_workflow", ExpiredWorkflow)
+    response = execute(
+        "cops_start",
+        {
+            "schema_version": "cops.triad-start-request/v1",
+            "request_id": "retired-request",
+            "plan_sha256": "a" * 64,
+            "critical": False,
+        },
+    )
+
+    assert response == {
+        "schema_version": "cops.triad-response/v1",
+        "ok": False,
+        "error": {
+            "code": "idempotency_expired",
+            "message": "The idempotency key belongs to a retired run.",
+        },
+    }
+    assert "private retired-run tombstone detail" not in json.dumps(response)
 
 
 @pytest.mark.parametrize(

@@ -17,6 +17,7 @@ from cops.catalog import ROOT
 from cops.orchestration_store import (
     RunCapacityExceeded,
     RunConflict,
+    RunIdempotencyExpired,
     RunIntegrityError,
     RunStore,
     RunStoreError,
@@ -87,6 +88,27 @@ def test_idempotent_run_payloads_are_atomic_and_survive_reopen(store):
             payloads={"raced": b'{"value":1}'},
         )
     assert reopened.read_run(admitted["run_id"]) == completed
+
+
+def test_changed_binding_precedes_operation_snapshot_integrity(store):
+    handoff = {"handoff_id": "admit", "from_actor": "caller", "to_actor": "runtime"}
+
+    def create(target, plan, policy):
+        return target.create_run_idempotent(
+            "shared-request",
+            plan,
+            policy,
+            handoff,
+            lambda _run_id: b'{"state":"queued"}',
+        )
+
+    create(store, PLAN, b'{"operation":"first"}')
+    other_operation = RunStore(store.state_root, store.checkout_dir, "c" * 64)
+
+    with pytest.raises(RunConflict, match="already binds another policy"):
+        create(other_operation, "d" * 64, b'{"operation":"second"}')
+    with pytest.raises(RunIntegrityError, match="reservation runtime snapshot changed"):
+        create(other_operation, PLAN, b'{"operation":"first"}')
 
 
 def test_run_payload_tampering_fails_closed(store):
@@ -176,6 +198,7 @@ def test_versioned_payloads_match_bundled_schemas(store):
     Draft202012Validator(run_schema).validate(run)
     response_validator.validate(run_response(run))
     response_validator.validate(error_response(RunConflict("version conflict")))
+    response_validator.validate(error_response(RunIdempotencyExpired("retired request")))
     for invalid in (
         {**run, "schema_version": "cops.orchestration-run/v2"},
         {**run, "unexpected": True},
@@ -360,6 +383,7 @@ def test_legacy_reservation_index_migrates_without_rebinding_old_request(store):
         db.execute("INSERT INTO requests_v1 SELECT request_id, run_id, plan_sha256, policy_sha256 FROM requests")
         db.execute("DROP TABLE requests")
         db.execute("ALTER TABLE requests_v1 RENAME TO requests")
+        db.execute("DROP TABLE tombstones")
         db.execute("PRAGMA user_version = 1")
         db.commit()
     updated = RunStore(store.state_root, store.checkout_dir, "c" * 64)

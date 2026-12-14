@@ -17,7 +17,7 @@ import pytest
 from cops import operations_security_logging as logging_review
 from cops.operations import discovery, execute
 from cops.operations_lifecycle import OperationsLifecycle, OperationsLifecycleError
-from cops.orchestration_store import RunConflict, RunIntegrityError
+from cops.orchestration_store import RunConflict, RunIdempotencyExpired, RunIntegrityError
 
 REQUEST = "Review both bundled logging examples and recommend what to log in production."
 SOURCE = Path(__file__).resolve().parents[1]
@@ -113,6 +113,37 @@ def test_public_path_completes_two_deterministic_offline_stages(
     )
     assert completed["ok"] is True
     assert_logging_oracle(completed["result"])
+
+
+def test_public_start_preserves_sanitized_idempotency_expired(
+    repository: Path, state_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(repository)
+    monkeypatch.setenv("XDG_STATE_HOME", str(state_dir))
+
+    def expired(*_args: object, **_kwargs: object) -> dict:
+        raise RunIdempotencyExpired("private retired-run tombstone detail")
+
+    monkeypatch.setattr(OperationsLifecycle, "start", expired)
+    response = execute(
+        "cops_start",
+        {
+            "schema_version": "cops.operations-start-request/v1",
+            "operation": logging_review.OPERATION,
+            "request_id": "retired-request",
+            "request_text": REQUEST,
+        },
+    )
+
+    assert response == {
+        "schema_version": "cops.operations-response/v1",
+        "ok": False,
+        "error": {
+            "code": "idempotency_expired",
+            "message": "The idempotency key belongs to a retired run.",
+        },
+    }
+    assert "private retired-run tombstone detail" not in json.dumps(response)
 
 
 @pytest.mark.parametrize(

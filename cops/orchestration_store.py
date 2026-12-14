@@ -14,8 +14,9 @@ import re
 import secrets
 import sqlite3
 import stat
+import time
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -25,12 +26,14 @@ _DIGEST = re.compile(r"[0-9a-f]{64}\Z")
 _RUN_ID = re.compile(r"[0-9a-f]{32}\Z")
 _LABEL = re.compile(r"[A-Za-z][A-Za-z0-9._-]{0,63}\Z")
 _DB_NAME = "run.sqlite3"
+_EVALUATION_LOCK_NAME = "evaluation.lock"
 _RESERVATIONS_NAME = "reservations.sqlite3"
 _MAX_TRANSITIONS = 1024
 _MAX_EVIDENCE_BYTES = 65536
 _MAX_PAYLOAD_BYTES = 8 * 1024 * 1024
 _MAX_PAYLOADS = 16
 _MAX_RESERVATIONS = 64
+_MAX_TOMBSTONES = 1024
 _MAX_JSON_DEPTH = 16
 _MAX_JSON_ITEMS = 4096
 _OPEN_FLAGS = os.O_RDONLY | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0)
@@ -53,6 +56,12 @@ class RunConflict(RunStoreError):
     """The expected version or handoff identity is no longer available."""
 
     code = "conflict"
+
+
+class RunIdempotencyExpired(RunConflict):
+    """The request key names a deliberately retired run and cannot be reused."""
+
+    code = "idempotency_expired"
 
 
 class RunStoreBusy(RunConflict):
@@ -82,8 +91,32 @@ _PUBLIC_MESSAGES = {
     "storage_unavailable": "Private run storage is unavailable.",
     "integrity_error": "The saved run failed integrity checks.",
     "conflict": "The run changed or the handoff already exists.",
+    "idempotency_expired": "The idempotency key belongs to a retired run.",
     "not_found": "The run was not found.",
 }
+
+
+def _validate_reservation_replay(
+    *,
+    saved_plan: str,
+    saved_policy: str,
+    saved_snapshot: str,
+    retention_state: str,
+    plan: str,
+    policy: str,
+    snapshot: str,
+) -> None:
+    """Classify an existing idempotency key before replaying its run."""
+
+    if retention_state != "active":
+        raise RunIdempotencyExpired("request_id belongs to a retiring run")
+    # The request key binds the caller's operation policy. Operation adapters
+    # can legitimately have different runtime snapshots, so report a changed
+    # binding before comparing the operation-specific snapshot.
+    if saved_plan != plan or saved_policy != policy:
+        raise RunConflict("request_id already binds another policy")
+    if saved_snapshot != snapshot:
+        raise RunIntegrityError("reservation runtime snapshot changed")
 
 
 def run_response(run: dict[str, Any]) -> dict[str, Any]:
@@ -244,12 +277,22 @@ def _payloads(value: dict[str, bytes] | None) -> dict[str, tuple[str, bytes]]:
 class RunStore:
     """Record immutable plan bindings and atomic, versioned local handoffs."""
 
-    def __init__(self, state_root: Path | str, checkout_dir: Path | str, snapshot_sha256: str) -> None:
+    def __init__(
+        self,
+        state_root: Path | str,
+        checkout_dir: Path | str,
+        snapshot_sha256: str,
+        *,
+        recover_reads: bool = True,
+    ) -> None:
         if os.name != "posix" or not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY"):
             raise RunStoreError("safe POSIX directory access is unavailable")
+        if type(recover_reads) is not bool:
+            raise ValueError("recover_reads must be a boolean")
         self.state_root = _absolute_path(state_root, "state_root")
         self.checkout_dir = _absolute_path(checkout_dir, "checkout_dir")
         self.snapshot_sha256 = _digest(snapshot_sha256, "snapshot_sha256")
+        self._recover_reads = recover_reads
         self.checkout_key = hashlib.sha256(os.fsencode(self.checkout_dir)).hexdigest()
         try:
             checkout_fd = open_directory_no_symlinks(self.checkout_dir)
@@ -306,6 +349,15 @@ class RunStore:
                 raise RunNotFound("run not found") from error
             _private_dir(run_fd)
             self._check_run_path(run_id, run_fd)
+            # The root and namespace descriptors are needed only for the
+            # no-symlink traversal above.  Keeping them open for every locked
+            # run multiplies descriptor use across a bounded retirement batch;
+            # the verified run descriptor and end-of-context path check retain
+            # the identity guarantee after traversal is complete.
+            os.close(namespace_fd)
+            namespace_fd = -1
+            os.close(root_fd)
+            root_fd = -1
             yield run_fd
             self._check_checkout()
             self._check_run_path(run_id, run_fd)
@@ -391,7 +443,9 @@ class RunStore:
                 original = os.fstat(db_fd)
                 _file_metadata(original)
                 db_path = self.state_root / self.checkout_key / run_id / _DB_NAME
-                uri = db_path.as_uri() + "?mode=rw&nofollow=1"
+                recovering = write or self._recover_reads
+                mode = "rw" if recovering else "ro"
+                uri = db_path.as_uri() + f"?mode={mode}&nofollow=1"
                 db = sqlite3.connect(uri, uri=True, isolation_level=None, timeout=5.0)
                 try:
                     self._check_run_path(run_id, run_fd)
@@ -400,7 +454,10 @@ class RunStore:
                     db.execute("PRAGMA trusted_schema = OFF")
                     db.execute("PRAGMA foreign_keys = ON")
                     db.execute("PRAGMA busy_timeout = 5000")
-                    db.execute("PRAGMA synchronous = FULL")
+                    if not recovering:
+                        db.execute("PRAGMA query_only = ON")
+                    else:
+                        db.execute("PRAGMA synchronous = FULL")
                     if db.execute("PRAGMA journal_mode").fetchone()[0] != "delete":
                         raise RunIntegrityError("unsupported SQLite journal mode")
                     if (
@@ -512,7 +569,7 @@ class RunStore:
             raise RunIntegrityError("database initialization failed") from error
 
     @contextmanager
-    def _reservation_connection(self) -> Iterator[sqlite3.Connection]:
+    def _reservation_connection(self, *, read_only: bool = False) -> Iterator[sqlite3.Connection]:
         """Open the private checkout reservation index with the run-store safeguards."""
 
         self._check_checkout()
@@ -522,10 +579,11 @@ class RunStore:
             _private_dir(root_fd)
             if _identity(os.fstat(root_fd)) != self._root_identity:
                 raise RunIntegrityError("private state root changed")
-            try:
-                os.mkdir(self.checkout_key, mode=0o700, dir_fd=root_fd)
-            except FileExistsError:
-                pass
+            if not read_only:
+                try:
+                    os.mkdir(self.checkout_key, mode=0o700, dir_fd=root_fd)
+                except FileExistsError:
+                    pass
             namespace_fd = os.open(self.checkout_key, _DIR_FLAGS, dir_fd=root_fd)
             _private_dir(namespace_fd)
             namespace_path = self.state_root / self.checkout_key
@@ -540,19 +598,23 @@ class RunStore:
                     os.close(reopened)
 
             check_namespace()
-            try:
-                file_fd = os.open(
-                    _RESERVATIONS_NAME,
-                    os.O_CREAT | os.O_EXCL | os.O_RDWR | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0),
-                    0o600,
-                    dir_fd=namespace_fd,
-                )
-            except FileExistsError:
+            if read_only:
                 file_fd = os.open(_RESERVATIONS_NAME, _OPEN_FLAGS, dir_fd=namespace_fd)
+            else:
+                try:
+                    file_fd = os.open(
+                        _RESERVATIONS_NAME,
+                        os.O_CREAT | os.O_EXCL | os.O_RDWR | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0),
+                        0o600,
+                        dir_fd=namespace_fd,
+                    )
+                except FileExistsError:
+                    file_fd = os.open(_RESERVATIONS_NAME, _OPEN_FLAGS, dir_fd=namespace_fd)
             original = os.fstat(file_fd)
             _file_metadata(original)
             self._check_sidecars(namespace_fd, _RESERVATIONS_NAME)
-            uri = (namespace_path / _RESERVATIONS_NAME).as_uri() + "?mode=rw&nofollow=1"
+            mode = "ro" if read_only else "rw"
+            uri = (namespace_path / _RESERVATIONS_NAME).as_uri() + f"?mode={mode}&nofollow=1"
             db = sqlite3.connect(uri, uri=True, isolation_level=None, timeout=5.0)
             try:
                 check_namespace()
@@ -563,13 +625,17 @@ class RunStore:
                 db.execute("PRAGMA trusted_schema = OFF")
                 db.execute("PRAGMA foreign_keys = ON")
                 db.execute("PRAGMA busy_timeout = 5000")
-                db.execute("PRAGMA synchronous = FULL")
+                if read_only:
+                    db.execute("PRAGMA query_only = ON")
+                else:
+                    db.execute("PRAGMA synchronous = FULL")
                 if db.execute("PRAGMA journal_mode").fetchone()[0] != "delete":
                     raise RunIntegrityError("unsupported reservation journal mode")
                 if (
                     db.execute("PRAGMA trusted_schema").fetchone()[0] != 0
                     or db.execute("PRAGMA foreign_keys").fetchone()[0] != 1
-                    or db.execute("PRAGMA synchronous").fetchone()[0] != 2
+                    or (read_only and db.execute("PRAGMA query_only").fetchone()[0] != 1)
+                    or (not read_only and db.execute("PRAGMA synchronous").fetchone()[0] != 2)
                 ):
                     raise RunStoreError("SQLite reservation integrity controls unavailable")
                 yield db
@@ -589,12 +655,14 @@ class RunStore:
                 if fd >= 0:
                     os.close(fd)
 
-    def _reservation_schema(self, db: sqlite3.Connection) -> None:
+    def _reservation_schema(self, db: sqlite3.Connection, *, allow_migration: bool = True) -> None:
         """Bind the index to this checkout and each reservation to its snapshot."""
 
-        db.execute("BEGIN IMMEDIATE")
+        db.execute("BEGIN IMMEDIATE" if allow_migration else "BEGIN")
         try:
             version = db.execute("PRAGMA user_version").fetchone()[0]
+            if not allow_migration and version in (0, 1, 2):
+                raise RunIntegrityError("reservation schema migration required")
             if version == 0:
                 if db.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone() is not None:
                     raise RunIntegrityError("incomplete reservation schema")
@@ -606,7 +674,14 @@ class RunStore:
                 db.execute("""CREATE TABLE requests (
                     request_id TEXT PRIMARY KEY, run_id TEXT NOT NULL UNIQUE,
                     plan_sha256 TEXT NOT NULL, policy_sha256 TEXT NOT NULL,
-                    snapshot_sha256 TEXT NOT NULL
+                    snapshot_sha256 TEXT NOT NULL, created_at_ns INTEGER NOT NULL,
+                    retention_state TEXT NOT NULL DEFAULT 'active'
+                        CHECK (retention_state IN ('active', 'deleting')),
+                    retention_digest TEXT
+                )""")
+                db.execute("""CREATE TABLE tombstones (
+                    request_id TEXT PRIMARY KEY, run_id TEXT NOT NULL UNIQUE,
+                    retired_at_ns INTEGER NOT NULL, retirement_digest TEXT NOT NULL
                 )""")
                 db.execute(
                     "INSERT INTO binding VALUES (1, ?, ?, ?, ?)",
@@ -617,7 +692,7 @@ class RunStore:
                         self.snapshot_sha256,
                     ),
                 )
-                db.execute("PRAGMA user_version = 2")
+                db.execute("PRAGMA user_version = 3")
             elif version == 1:
                 # The first index schema bound the entire checkout to one
                 # snapshot. Migrate its reservations without weakening their
@@ -641,7 +716,22 @@ class RunStore:
                 db.execute("DROP TABLE requests")
                 db.execute("ALTER TABLE requests_v2 RENAME TO requests")
                 db.execute("PRAGMA user_version = 2")
-            elif version != 2:
+                version = 2
+            if version == 2:
+                db.execute("ALTER TABLE requests ADD COLUMN created_at_ns INTEGER NOT NULL DEFAULT 0")
+                # A v2 reservation has no trustworthy creation timestamp. Date
+                # it at migration so a later cutoff cannot silently treat every
+                # legacy reservation as ancient and immediately eligible.
+                db.execute("UPDATE requests SET created_at_ns = ?", (time.time_ns(),))
+                db.execute("""ALTER TABLE requests ADD COLUMN retention_state TEXT NOT NULL DEFAULT 'active'
+                    CHECK (retention_state IN ('active', 'deleting'))""")
+                db.execute("ALTER TABLE requests ADD COLUMN retention_digest TEXT")
+                db.execute("""CREATE TABLE tombstones (
+                    request_id TEXT PRIMARY KEY, run_id TEXT NOT NULL UNIQUE,
+                    retired_at_ns INTEGER NOT NULL, retirement_digest TEXT NOT NULL
+                )""")
+                db.execute("PRAGMA user_version = 3")
+            elif version not in (0, 1, 3):
                 raise RunIntegrityError("incompatible reservation schema")
             if db.execute("PRAGMA quick_check(1)").fetchone()[0] != "ok":
                 raise RunIntegrityError("reservation integrity check failed")
@@ -698,9 +788,12 @@ class RunStore:
                 db.execute("BEGIN IMMEDIATE")
                 try:
                     row = db.execute(
-                        "SELECT run_id, plan_sha256, policy_sha256, snapshot_sha256 FROM requests WHERE request_id = ?",
+                        """SELECT run_id, plan_sha256, policy_sha256, snapshot_sha256, retention_state
+                           FROM requests WHERE request_id = ?""",
                         (request,),
                     ).fetchone()
+                    if db.execute("SELECT 1 FROM tombstones WHERE request_id = ?", (request,)).fetchone() is not None:
+                        raise RunIdempotencyExpired("request_id belongs to a retired run")
                     if row is None:
                         # Every durable idempotency reservation consumes the
                         # checkout-wide bound, including an interrupted
@@ -712,17 +805,20 @@ class RunStore:
                             raise RunCapacityExceeded("reservation capacity exhausted")
                         run_id = secrets.token_hex(16)
                         db.execute(
-                            "INSERT INTO requests VALUES (?, ?, ?, ?, ?)",
+                            """INSERT INTO requests
+                               (request_id, run_id, plan_sha256, policy_sha256, snapshot_sha256, created_at_ns)
+                               VALUES (?, ?, ?, ?, ?, ?)""",
                             (
                                 request,
                                 run_id,
                                 plan,
                                 policy_digest,
                                 self.snapshot_sha256,
+                                time.time_ns(),
                             ),
                         )
                     else:
-                        run_id, saved_plan, saved_policy, saved_snapshot = row
+                        run_id, saved_plan, saved_policy, saved_snapshot, retention_state = row
                         if (
                             not isinstance(run_id, str)
                             or _RUN_ID.fullmatch(run_id) is None
@@ -734,10 +830,15 @@ class RunStore:
                             or _DIGEST.fullmatch(saved_snapshot) is None
                         ):
                             raise RunIntegrityError("invalid saved reservation")
-                        if saved_plan != plan or saved_policy != policy_digest:
-                            raise RunConflict("request_id already binds another policy")
-                        if saved_snapshot != self.snapshot_sha256:
-                            raise RunIntegrityError("reservation runtime snapshot changed")
+                        _validate_reservation_replay(
+                            saved_plan=saved_plan,
+                            saved_policy=saved_policy,
+                            saved_snapshot=saved_snapshot,
+                            retention_state=retention_state,
+                            plan=plan,
+                            policy=policy_digest,
+                            snapshot=self.snapshot_sha256,
+                        )
                     db.commit()  # The reservation must outlive any interrupted run creation.
                 except BaseException:
                     db.rollback()
@@ -746,10 +847,13 @@ class RunStore:
                 db.execute("BEGIN IMMEDIATE")  # Serialize recovery and creation for this checkout.
                 try:
                     row = db.execute(
-                        "SELECT run_id, plan_sha256, policy_sha256, snapshot_sha256 FROM requests WHERE request_id = ?",
+                        """SELECT run_id, plan_sha256, policy_sha256, snapshot_sha256, retention_state
+                           FROM requests WHERE request_id = ?""",
                         (request,),
                     ).fetchone()
-                    if row != (run_id, plan, policy_digest, self.snapshot_sha256):
+                    if row is not None and row[-1] == "deleting":
+                        raise RunIdempotencyExpired("request_id belongs to a retiring run")
+                    if row != (run_id, plan, policy_digest, self.snapshot_sha256, "active"):
                         raise RunIntegrityError("reservation changed during initialization")
                     evidence = evidence_for_run(run_id)
                     evidence_digest, _source = _evidence(evidence)
@@ -803,6 +907,341 @@ class RunStore:
             raise RunIntegrityError("reservation constraint failed") from error
         except sqlite3.Error as error:
             raise _sqlite_failure(error, "reservation operation failed") from error
+
+    def reservation_records(self) -> list[dict[str, Any]]:
+        """Return the bounded reservation metadata used to build a retention plan."""
+
+        try:
+            with self._reservation_connection(read_only=True) as db:
+                self._reservation_schema(db, allow_migration=False)
+                rows = db.execute(
+                    """SELECT request_id, run_id, plan_sha256, policy_sha256, snapshot_sha256,
+                              created_at_ns, retention_state, retention_digest
+                       FROM requests ORDER BY request_id LIMIT ?""",
+                    (_MAX_TOMBSTONES + 1,),
+                ).fetchall()
+                if len(rows) > _MAX_TOMBSTONES:
+                    raise RunCapacityExceeded("legacy reservation count exceeds bounded retirement capacity")
+                result = []
+                for row in rows:
+                    request, run_id, plan, policy, snapshot, created, state, retirement = row
+                    if (
+                        not isinstance(request, str)
+                        or not isinstance(run_id, str)
+                        or _RUN_ID.fullmatch(run_id) is None
+                        or any(
+                            not isinstance(value, str) or _DIGEST.fullmatch(value) is None
+                            for value in (plan, policy, snapshot)
+                        )
+                        or type(created) is not int
+                        or created < 0
+                        or state not in ("active", "deleting")
+                        or (
+                            retirement is not None
+                            and (not isinstance(retirement, str) or _DIGEST.fullmatch(retirement) is None)
+                        )
+                    ):
+                        raise RunIntegrityError("invalid saved reservation")
+                    result.append(
+                        {
+                            "request_id": request,
+                            "run_id": run_id,
+                            "plan_sha256": plan,
+                            "policy_sha256": policy,
+                            "snapshot_sha256": snapshot,
+                            "created_at_ns": created,
+                            "retention_state": state,
+                            "retention_digest": retirement,
+                        }
+                    )
+                return result
+        except sqlite3.Error as error:
+            raise _sqlite_failure(error, "reservation listing failed") from error
+
+    def retirement_progress(self, retirement_digest: str) -> dict[str, Any]:
+        """Return bounded durable progress for one digest-bound retirement."""
+
+        digest = _digest(retirement_digest, "retirement_digest")
+        try:
+            with self._reservation_connection() as db:
+                self._reservation_schema(db)
+                retired = db.execute(
+                    "SELECT COUNT(*) FROM tombstones WHERE retirement_digest = ?", (digest,)
+                ).fetchone()[0]
+                rows = db.execute(
+                    """SELECT request_id, run_id, created_at_ns
+                       FROM requests
+                       WHERE retention_state = 'deleting' AND retention_digest = ?
+                       ORDER BY request_id LIMIT ?""",
+                    (digest, _MAX_TOMBSTONES + 1),
+                ).fetchall()
+                if retired > _MAX_TOMBSTONES or len(rows) > _MAX_TOMBSTONES:
+                    raise RunCapacityExceeded("retirement progress exceeds bounded capacity")
+                pending = []
+                for request, run_id, created in rows:
+                    if (
+                        not isinstance(request, str)
+                        or not isinstance(run_id, str)
+                        or _RUN_ID.fullmatch(run_id) is None
+                        or type(created) is not int
+                        or created < 0
+                    ):
+                        raise RunIntegrityError("invalid saved retirement progress")
+                    pending.append({"request_id": request, "run_id": run_id, "created_at_ns": created})
+                return {"retired": retired, "pending": pending}
+        except sqlite3.Error as error:
+            raise _sqlite_failure(error, "retirement progress lookup failed") from error
+
+    def _retention_checkpoint(self, checkpoint: str, run_id: str) -> None:
+        """Test hook for simulating process loss at durable retention boundaries."""
+
+    @staticmethod
+    def _acquire_evaluation_lock(directory_fd: int) -> int:
+        try:
+            lock_fd = os.open(
+                _EVALUATION_LOCK_NAME,
+                os.O_RDWR | os.O_NONBLOCK | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0),
+                dir_fd=directory_fd,
+            )
+        except FileNotFoundError:
+            return -1
+        try:
+            _file_metadata(os.fstat(lock_fd))
+            try:
+                import fcntl
+
+                fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError as error:
+                raise RunConflict("evaluation claim is still active") from error
+            lock_metadata = os.stat(_EVALUATION_LOCK_NAME, dir_fd=directory_fd, follow_symlinks=False)
+            _file_metadata(lock_metadata)
+            if _identity(lock_metadata) != _identity(os.fstat(lock_fd)):
+                raise RunIntegrityError("evaluation lock changed")
+            return lock_fd
+        except BaseException:
+            os.close(lock_fd)
+            raise
+
+    def _quarantine_run(self, run_id: str) -> None:
+        self._check_checkout()
+        root_fd = namespace_fd = run_fd = evaluation_lock_fd = -1
+        quarantine = ".retired-" + _run_id(run_id)
+        try:
+            root_fd = open_directory_no_symlinks(self.state_root)
+            _private_dir(root_fd)
+            if _identity(os.fstat(root_fd)) != self._root_identity:
+                raise RunIntegrityError("private state root changed")
+            namespace_fd = os.open(self.checkout_key, _DIR_FLAGS, dir_fd=root_fd)
+            _private_dir(namespace_fd)
+            try:
+                run_fd = os.open(run_id, _DIR_FLAGS, dir_fd=namespace_fd)
+            except FileNotFoundError:
+                run_fd = -1
+            if run_fd >= 0:
+                _private_dir(run_fd)
+                self._check_run_path(run_id, run_fd)
+                evaluation_lock_fd = self._acquire_evaluation_lock(run_fd)
+                try:
+                    existing = os.open(quarantine, _DIR_FLAGS, dir_fd=namespace_fd)
+                except FileNotFoundError:
+                    existing = -1
+                if existing >= 0:
+                    os.close(existing)
+                    raise RunIntegrityError("retired run path already exists")
+                os.rename(run_id, quarantine, src_dir_fd=namespace_fd, dst_dir_fd=namespace_fd)
+            try:
+                retired_fd = os.open(quarantine, _DIR_FLAGS, dir_fd=namespace_fd)
+            except FileNotFoundError:
+                return
+            try:
+                _private_dir(retired_fd)
+                if run_fd >= 0 and _identity(os.fstat(retired_fd)) != _identity(os.fstat(run_fd)):
+                    raise RunIntegrityError("retired run directory changed")
+                reopened = open_directory_no_symlinks(self.state_root / self.checkout_key / quarantine)
+                try:
+                    _private_dir(reopened)
+                    if _identity(os.fstat(reopened)) != _identity(os.fstat(retired_fd)):
+                        raise RunIntegrityError("retired run directory changed")
+                finally:
+                    os.close(reopened)
+                self._check_checkout()
+                if evaluation_lock_fd < 0:
+                    evaluation_lock_fd = self._acquire_evaluation_lock(retired_fd)
+                names = os.listdir(retired_fd)
+                allowed = (_DB_NAME, _DB_NAME + "-journal", _EVALUATION_LOCK_NAME)
+                if any(name not in allowed for name in names):
+                    raise RunIntegrityError("retired run contains unexpected files")
+                for name in names:
+                    metadata = os.stat(name, dir_fd=retired_fd, follow_symlinks=False)
+                    _file_metadata(metadata)
+                    if name == _EVALUATION_LOCK_NAME and (
+                        evaluation_lock_fd < 0 or _identity(metadata) != _identity(os.fstat(evaluation_lock_fd))
+                    ):
+                        raise RunIntegrityError("evaluation lock changed")
+                for name in names:
+                    os.unlink(name, dir_fd=retired_fd)
+            finally:
+                os.close(retired_fd)
+            os.rmdir(quarantine, dir_fd=namespace_fd)
+        except (OSError, SecureDirectoryError) as error:
+            raise RunStoreError("retired run cleanup failed") from error
+        finally:
+            for fd in (evaluation_lock_fd, run_fd, namespace_fd, root_fd):
+                if fd >= 0:
+                    os.close(fd)
+
+    def retire_reservations(self, retirement_digest: str, candidates: list[dict[str, Any]]) -> dict[str, Any]:
+        """Retire an exact digest-bound batch and preserve its request keys forever."""
+
+        digest = _digest(retirement_digest, "retirement_digest")
+        expected: dict[str, tuple[str, int, int | None]] = {}
+        for item in candidates:
+            if not isinstance(item, dict):
+                raise ValueError("retention candidates must be objects")
+            request = _request_id(item.get("request_id"))
+            run_id = _run_id(item.get("run_id"))
+            created = item.get("created_at_ns")
+            version = item.get("version")
+            if type(created) is not int or created < 0 or request in expected:
+                raise ValueError("invalid retention candidate")
+            if version is not None and (type(version) is not int or version < 1):
+                raise ValueError("invalid retention candidate version")
+            expected[request] = (run_id, created, version)
+        try:
+            # Lock each live run before the reservation index. Transitions use
+            # the same run -> reservation order, so the version checked here
+            # cannot change between plan validation and the durable mark.
+            with ExitStack() as run_locks:
+                with self._reservation_connection() as probe:
+                    self._reservation_schema(probe)
+                    saved = {
+                        row[0]: (row[1], row[2], row[3], row[4], row[5])
+                        for row in probe.execute(
+                            """SELECT request_id, run_id, created_at_ns, snapshot_sha256,
+                                      retention_state, retention_digest
+                               FROM requests"""
+                        ).fetchall()
+                    }
+                    retired = {
+                        row[0]: (row[1], row[2])
+                        for row in probe.execute(
+                            "SELECT request_id, run_id, retirement_digest FROM tombstones"
+                        ).fetchall()
+                    }
+                candidate_stores: dict[str, RunStore] = {}
+                for request, (run_id, created, version) in expected.items():
+                    if retired.get(request) == (run_id, digest):
+                        continue
+                    row = saved.get(request)
+                    if row is None:
+                        raise RunConflict("retention plan no longer matches saved reservations")
+                    saved_run_id, saved_created, saved_snapshot, retention_state, retention_digest = row
+                    if not isinstance(saved_snapshot, str) or _DIGEST.fullmatch(saved_snapshot) is None:
+                        raise RunIntegrityError("invalid saved reservation")
+                    candidate_store = RunStore(self.state_root, self.checkout_dir, saved_snapshot)
+                    candidate_stores[request] = candidate_store
+                    if row == (run_id, created, saved_snapshot, "deleting", digest):
+                        continue
+                    if (saved_run_id, saved_created, retention_state, retention_digest) != (
+                        run_id,
+                        created,
+                        "active",
+                        None,
+                    ) or version is None:
+                        raise RunConflict("retention plan no longer matches saved reservations")
+                    run_db = run_locks.enter_context(candidate_store._connection(run_id, write=True))
+                    run_db.execute("BEGIN IMMEDIATE")
+                    current = candidate_store._load(run_db, run_id)
+                    if current["version"] != version:
+                        raise RunConflict("retention plan no longer matches saved run version")
+
+                with self._reservation_connection() as db:
+                    self._reservation_schema(db)
+                    db.execute("BEGIN IMMEDIATE")
+                    try:
+                        tombstones = db.execute("SELECT COUNT(*) FROM tombstones").fetchone()[0]
+                        deleting = db.execute(
+                            "SELECT COUNT(*) FROM requests WHERE retention_state = 'deleting'"
+                        ).fetchone()[0]
+                        new_count = 0
+                        candidate_states: dict[str, str] = {}
+                        for request, (run_id, created, _version) in expected.items():
+                            tombstone = db.execute(
+                                "SELECT run_id, retirement_digest FROM tombstones WHERE request_id = ?", (request,)
+                            ).fetchone()
+                            if tombstone is not None:
+                                if tombstone != (run_id, digest):
+                                    raise RunConflict("retention candidate already retired by another plan")
+                                candidate_states[request] = "retired"
+                                continue
+                            row = db.execute(
+                                """SELECT run_id, created_at_ns, snapshot_sha256,
+                                          retention_state, retention_digest
+                                   FROM requests WHERE request_id = ?""",
+                                (request,),
+                            ).fetchone()
+                            saved_snapshot = saved[request][2]
+                            if row == (run_id, created, saved_snapshot, "active", None):
+                                candidate_states[request] = "active"
+                                new_count += 1
+                            elif row == (run_id, created, saved_snapshot, "deleting", digest):
+                                candidate_states[request] = "deleting"
+                            else:
+                                raise RunConflict("retention plan no longer matches saved reservations")
+                        if tombstones + deleting + new_count > _MAX_TOMBSTONES:
+                            raise RunCapacityExceeded("retention tombstone capacity exhausted")
+                        for request in expected:
+                            state = candidate_states[request]
+                            if state in ("retired", "deleting"):
+                                continue
+                            db.execute(
+                                """UPDATE requests SET retention_state = 'deleting', retention_digest = ?
+                                   WHERE request_id = ?""",
+                                (digest, request),
+                            )
+                        db.commit()
+                    except BaseException:
+                        db.rollback()
+                        raise
+            for request, (run_id, _created, _version) in expected.items():
+                self._retention_checkpoint("marked", run_id)
+                candidate_stores.get(request, self)._quarantine_run(run_id)
+                self._retention_checkpoint("quarantined", run_id)
+                with self._reservation_connection() as db:
+                    self._reservation_schema(db)
+                    db.execute("BEGIN IMMEDIATE")
+                    try:
+                        row = db.execute(
+                            "SELECT retention_state, retention_digest FROM requests WHERE request_id = ? AND run_id = ?",
+                            (request, run_id),
+                        ).fetchone()
+                        if row is not None:
+                            if row != ("deleting", digest):
+                                raise RunConflict("retirement state changed")
+                            db.execute(
+                                "INSERT INTO tombstones VALUES (?, ?, ?, ?)",
+                                (request, run_id, time.time_ns(), digest),
+                            )
+                            db.execute("DELETE FROM requests WHERE request_id = ?", (request,))
+                        db.commit()
+                    except BaseException:
+                        db.rollback()
+                        raise
+                self._retention_checkpoint("finalized", run_id)
+            return {"retired": len(expected), "retirement_digest": digest}
+        except sqlite3.IntegrityError as error:
+            raise RunIntegrityError("retention constraint failed") from error
+        except sqlite3.Error as error:
+            raise _sqlite_failure(error, "retention operation failed") from error
+
+    def _ensure_run_active(self, run_id: str) -> None:
+        """Reject mutations after retention has durably claimed a reserved run."""
+
+        with self._reservation_connection() as db:
+            self._reservation_schema(db)
+            row = db.execute("SELECT retention_state FROM requests WHERE run_id = ?", (run_id,)).fetchone()
+            if row == ("deleting",):
+                raise RunIdempotencyExpired("run is being retired")
 
     def _load(self, db: sqlite3.Connection, run_id: str) -> dict[str, Any]:
         schema_version = db.execute("PRAGMA user_version").fetchone()[0]
@@ -962,6 +1401,7 @@ class RunStore:
             with self._connection(run_id, write=True) as db:
                 db.execute("BEGIN IMMEDIATE")
                 try:
+                    self._ensure_run_active(run_id)
                     current = self._load(db, run_id)
                     if clean_payloads and "payloads" not in current:
                         raise RunConflict("run does not support payloads")

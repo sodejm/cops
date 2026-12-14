@@ -11,13 +11,20 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 from pytest_bdd import given, scenarios, then, when
 
-from cops.orchestration_store import RunCapacityExceeded, RunIntegrityError, RunStore
+from cops.orchestration_retention import build_plan
+from cops.orchestration_store import (
+    RunCapacityExceeded,
+    RunIdempotencyExpired,
+    RunIntegrityError,
+    RunStore,
+)
 
 scenarios("../../specs/features/orchestration_run_store.feature")
 
 PLAN = "a" * 64
 SNAPSHOT = "b" * 64
 EVIDENCE = b'{ "source": "synthetic", "count": 2 }'
+BEFORE = "2999-01-01T00:00:00Z"
 
 
 @pytest.fixture
@@ -37,6 +44,30 @@ def bound_store(state):
 @given("a private store with a new run")
 def new_run(state):
     bound_store(state)
+
+
+def _reserved_store(state):
+    checkout = state["tmp"] / "checkout"
+    checkout.mkdir(mode=0o700)
+    state.update(checkout=checkout, root=state["tmp"] / "private")
+    state["store"] = RunStore(state["root"], checkout, SNAPSHOT)
+    state["run"] = state["store"].create_run_idempotent(
+        "offline:retention-feature",
+        PLAN,
+        b'{"policy":1}',
+        {"handoff_id": "admit", "from_actor": "caller", "to_actor": "runtime"},
+        lambda _run_id: b'{"state":"queued"}',
+    )
+
+
+@given("a private store with one terminal reserved run")
+def terminal_reserved_run(state):
+    _reserved_store(state)
+
+
+@given("a private store with one active reserved run")
+def active_reserved_run(state):
+    _reserved_store(state)
 
 
 @given("a private store with one committed handoff")
@@ -263,3 +294,44 @@ def bounded_reservations_replay(state):
     for namespace in ("offline", "delegation", "detection-quality", "triad"):
         with pytest.raises(RunCapacityExceeded):
             state["create"](f"{namespace}:overflow")
+
+
+@when("the operator previews and applies the exact retention digest")
+def preview_and_apply(state):
+    state["plan"] = build_plan(
+        state["store"],
+        BEFORE,
+        [],
+        classifier=lambda _store, _reservation: ("succeeded", True, False, 1),
+    )
+    state["store"].retire_reservations(state["plan"]["plan_digest"], state["plan"]["eligible"])
+
+
+@then("the reservation is released and its request key remains expired")
+def reservation_released(state):
+    assert state["store"].reservation_records() == []
+    with pytest.raises(RunIdempotencyExpired):
+        state["store"].create_run_idempotent(
+            "offline:retention-feature",
+            PLAN,
+            b'{"policy":1}',
+            {"handoff_id": "admit", "from_actor": "caller", "to_actor": "runtime"},
+            lambda _run_id: b'{"state":"queued"}',
+        )
+
+
+@when("the operator previews retirement without naming that run")
+def preview_active(state):
+    state["plan"] = build_plan(
+        state["store"],
+        BEFORE,
+        [],
+        classifier=lambda _store, _reservation: ("queued", False, True, 1),
+    )
+
+
+@then("the active reservation remains blocked and unchanged")
+def active_remains(state):
+    assert state["plan"]["eligible"] == []
+    assert state["plan"]["blocked"][0]["reason"] == "active_run"
+    assert state["store"].reservation_records()[0]["retention_state"] == "active"

@@ -27,6 +27,7 @@ _RUN_ID = re.compile(r"[0-9a-f]{32}\Z")
 _PUBLIC_MESSAGES = {
     "invalid_request": "The request does not match the closed Triad schema.",
     "conflict": "The run changed or the request ID is already bound.",
+    "idempotency_expired": "The idempotency key belongs to a retired run.",
     "not_found": "The run was not found.",
     "integrity_error": "The saved run failed integrity checks.",
     "storage_unavailable": "Private run storage is unavailable.",

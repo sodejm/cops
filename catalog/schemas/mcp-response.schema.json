@@ -22,7 +22,9 @@
           "type": "object", "additionalProperties": false,
           "required": ["code", "message"],
           "properties": {
-            "code": {"enum": ["storage_unavailable", "integrity_error", "conflict", "not_found"]},
+            "code": {
+              "enum": ["storage_unavailable", "integrity_error", "conflict", "idempotency_expired", "not_found"]
+            },
             "message": {"type": "string", "minLength": 1, "maxLength": 128}
           }
         }

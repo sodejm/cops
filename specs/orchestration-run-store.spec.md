@@ -81,3 +81,38 @@ SQLite controls. A separate isolated wheel check verifies installed API and
 schema contents. Synthetic evidence proves local consistency, not source
 authenticity or execution authority. Platform qualification is reported
 separately for each host.
+
+## Operator retention
+
+The local operator may preview eligible reservations with `cops state retire
+--before <RFC3339>`. Preview is the default and does not mutate state. Applying
+requires `--apply <plan-digest>` matching the exact current preview, including
+the authenticated run version. Apply rechecks the saved reservation and run
+version while holding write locks. Terminal offline, delegation, Detection
+Quality, Triad, and Security Logging runs may be retired; Security Logging's
+fenced `budget_exhausted` state is terminal. Only queued offline runs and
+prepared delegations support explicit `--abandon-run`; active Detection Quality,
+Triad, and Security Logging runs cannot be abandoned by retention.
+Surface classification comes from the authenticated first journal event. An
+operator-selected request ID prefix cannot make a public operation look like an
+offline run or delegation, while authenticated offline and delegation journals
+must remain consistent with their reserved prefixes. RFC3339 cutoffs are
+converted with integer calendar arithmetic, preserving exact microsecond input
+without rounding a boundary forward.
+
+The operator command discovers the checkout-bound namespaces used by every
+public surface: the configured offline installation state, the current
+checkout's `cops-operations` state, and its `cops-triad` state. Each existing
+namespace and saved runtime snapshot receives a separate digest-bound plan, so
+applying one reviewed digest cannot partially retire another state root or a
+run written by a different runtime snapshot. Missing namespaces are ignored
+without being created; malformed existing namespaces fail closed.
+
+Retirement first marks the reservation as deleting, removes its private run
+database, then atomically replaces the reservation with a durable tombstone.
+Retries carrying the original digest recover those boundaries. Same-key start
+or transition attempts fail closed once the mark commits. Tombstones never
+evict: the bounded table holds at most 1,024 entries and fails closed when full,
+so an expired idempotency key cannot silently execute again. Retired entries do
+not consume the active reservation limit. A bounded legacy reservation listing
+permits recovery of stores that predate the shared 64-reservation limit.
