@@ -520,6 +520,10 @@ def test_default_preview_skips_absent_optional_xdg_parent_with_runtime_config(tm
     with pytest.raises(public_operations.OperationError, match="storage_unavailable"):
         retention._retention_stores()
 
+    monkeypatch.setenv("XDG_STATE_HOME", "relative-public-state")
+    with pytest.raises(public_operations.OperationError, match="storage_unavailable"):
+        retention._retention_stores()
+
 
 def test_empty_preview_does_not_create_default_or_configured_state_roots(tmp_path, monkeypatch, capsys):
     checkout = tmp_path / "checkout"
@@ -559,6 +563,27 @@ def test_empty_preview_does_not_create_default_or_configured_state_roots(tmp_pat
         "applied": False,
     }
     assert list(public_state.iterdir()) == []
+
+
+def test_empty_preview_skips_absent_implicit_default_state_parent(tmp_path, monkeypatch, capsys):
+    checkout = tmp_path / "checkout"
+    checkout.mkdir(mode=0o700)
+    home = tmp_path / "home"
+    home.mkdir(mode=0o700)
+    monkeypatch.chdir(checkout)
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.delenv("XDG_STATE_HOME", raising=False)
+    monkeypatch.delenv("COPS_RUNTIME_CONFIG", raising=False)
+    monkeypatch.setattr(retention, "INSTALLATION_ROOT", checkout)
+    monkeypatch.setattr(retention, "_offline_snapshot", lambda: SNAPSHOT)
+
+    assert cli.main(["state", "retire", "--before", BEFORE]) == 0
+    assert json.loads(capsys.readouterr().out)["result"] == {
+        "schema_version": "cops.retention-preview/v1",
+        "plans": [],
+        "applied": False,
+    }
+    assert list(home.iterdir()) == []
 
 
 def test_default_preview_discovers_public_operation_and_triad_state_roots(tmp_path, monkeypatch, capsys):

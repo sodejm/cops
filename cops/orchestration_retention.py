@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import re
+import sys
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -193,17 +194,23 @@ def _operations_snapshot() -> str:
 
 
 def _optional_public_state_root(resolver: Callable[[], Path], error_type: type[Exception]) -> Path | None:
-    """Skip only a syntactically valid, explicitly configured XDG parent that is absent."""
+    """Skip an absent public-state parent without weakening invalid-path failures."""
 
     try:
         return resolver()
     except error_type as error:
         configured = os.environ.get("XDG_STATE_HOME")
-        if str(error) != "storage_unavailable" or configured is None:
+        if str(error) != "storage_unavailable":
             raise
-        parent = Path(configured)
-        if not configured or not parent.is_absolute() or ".." in parent.parts:
-            raise
+        if configured is None:
+            if sys.platform == "darwin":
+                parent = Path.home() / "Library" / "Application Support"
+            else:
+                parent = Path.home() / ".local" / "state"
+        else:
+            parent = Path(configured)
+            if not configured or not parent.is_absolute() or ".." in parent.parts:
+                raise
         try:
             os.lstat(parent)
         except FileNotFoundError:
