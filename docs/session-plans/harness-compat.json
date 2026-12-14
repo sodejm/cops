@@ -1,6 +1,6 @@
 {
   "request": "Support stable Claude Code, GitHub Copilot, Cursor, Antigravity, OpenCode and Devin from 2026-12-14 forward. Require six offline layouts, available native smoke tests and separate tracking for unverified surfaces. Qualify Detection Quality, SOC Investigation and Exposure Triage on macOS. Verify Logging recovery separately. Merge reviewed passing changes and keep release in draft. Related work #334 #336 #337 #338 #364 #365.",
-  "stage": "plan",
+  "stage": "implementation",
   "scope": "Milestone #1, parent #404, HC01 to HC09. Project skills, contributor adapters, packaging, session pickup, validation and documentation.",
   "setup": "Use a clean branch from main, Python 3.14 virtual environment and requirements.txt. Verify issue dependencies before assignment.",
   "constraints": "Keep vendor locks and managed blocks intact. No unattended work, live providers, automatic tool enablement, or release. Roll back by reverting this batch and selecting a fresh project directory.",
@@ -15,7 +15,10 @@
       "verify": {
         "command": "python3 tools/push_gate/session_delivery.py plan docs/session-plans/harness-compat.json",
         "expected": "Refresh the inventory, write the ADR, capability matrix and executable acceptance plan. Preserve existing unrelated work."
-      }
+      },
+      "issue": 405,
+      "role": "lead",
+      "requires": []
     },
     {
       "action": "#406 lead — Configure Squad pickup and Spec Kit workflow. After #405.",
@@ -27,7 +30,12 @@
       "verify": {
         "command": "python3 -m unittest discover -s tests -p test_harness_queue.py",
         "expected": "Route the authorized batch by dependency and role on start, resume, completion and unblock. Verify contested claims, recovery and disabled unattended dispatch. Pin development tooling."
-      }
+      },
+      "issue": 406,
+      "role": "lead",
+      "requires": [
+        405
+      ]
     },
     {
       "action": "#407 builder — Build shared capability registry and adapter generator. After #405, #406.",
@@ -39,7 +47,13 @@
       "verify": {
         "command": "python3 -m unittest discover -s tests -p test_harness.py",
         "expected": "Ship list, detect, diff, check and sync via the installed CLI. Require safe ownership, rollback, drift detection and idempotence."
-      }
+      },
+      "issue": 407,
+      "role": "builder",
+      "requires": [
+        405,
+        406
+      ]
     },
     {
       "action": "#408 builder — Consolidate instructions and skill installation. After #407.",
@@ -53,7 +67,12 @@
       "verify": {
         "command": "make check-agent-adapters",
         "expected": "Verify six clients, two layouts, 38 self-contained skills, dual installs and thin instruction wrappers."
-      }
+      },
+      "issue": 408,
+      "role": "builder",
+      "requires": [
+        407
+      ]
     },
     {
       "action": "#409 builder — Consolidate agents and MCP configuration. After #407.",
@@ -64,7 +83,12 @@
       "verify": {
         "command": "make check-harnesses",
         "expected": "Preserve native operators, 27 restricted Copilot specialists, separate servers and explicit trust. Verify generated outputs."
-      }
+      },
+      "issue": 409,
+      "role": "builder",
+      "requires": [
+        407
+      ]
     },
     {
       "action": "#410 builder — Consolidate plugin manifests and marketplaces. After #407.",
@@ -74,7 +98,12 @@
       "verify": {
         "command": "make check-marketplaces check-harnesses",
         "expected": "Derive 46 manifests from 23 portable sources with reviewed overrides. Verify all three indexes and preserve vendor locks."
-      }
+      },
+      "issue": 410,
+      "role": "builder",
+      "requires": [
+        407
+      ]
     },
     {
       "action": "#411 documenter — Complete migration guides and published examples. After #408, #409, #410.",
@@ -85,7 +114,14 @@
       "verify": {
         "command": "make check-docs",
         "expected": "Verify CLI and contributor guidance, compatibility evidence, recovery, navigation and site build."
-      }
+      },
+      "issue": 411,
+      "role": "documenter",
+      "requires": [
+        408,
+        409,
+        410
+      ]
     },
     {
       "action": "#412 validator — Qualify six offline layouts and security boundaries. After #408, #409, #410.",
@@ -96,7 +132,14 @@
       "verify": {
         "command": "make check-offline-wheel",
         "expected": "Test installed candidate across six clients, independent safety checks, three workbenches and separate Logging recovery. Record native gaps."
-      }
+      },
+      "issue": 412,
+      "role": "validator",
+      "requires": [
+        408,
+        409,
+        410
+      ]
     },
     {
       "action": "#413 lead — Integrate and reconcile harness compatibility delivery. After #411, #412.",
@@ -107,7 +150,13 @@
       "verify": {
         "command": "make check",
         "expected": "Confirm exact-head checks, review, merges, Pages and milestone evidence. Preserve draft release."
-      }
+      },
+      "issue": 413,
+      "role": "lead",
+      "requires": [
+        411,
+        412
+      ]
     }
   ],
   "acceptance": [
@@ -178,6 +227,21 @@
       ],
       "runner": "unittest",
       "test": "tests/test_harness.py::HarnessTests::test_conflict"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "python3 scripts/agent/harness_queue.py",
+      "given": "An active authorized board with a stale prerequisite.",
+      "when": "Refresh the batch on resume.",
+      "then": "Keep blocked tasks out of the ready queue.",
+      "paths": [
+        ".squad/routing.md",
+        "scripts/agent/harness_queue.py",
+        "tests/test_harness_queue.py",
+        ".specify/project-context.md"
+      ],
+      "runner": "unittest",
+      "test": "tests/test_harness_queue.py::QueueTests::test_blocked"
     }
   ],
   "pending": []
