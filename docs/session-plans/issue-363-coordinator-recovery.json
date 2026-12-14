@@ -7,7 +7,7 @@
   "steps": [
     {
       "action": "Freeze independent expected recommendation reports and canonical digests for complete-context and partial-context packaged fixtures.",
-      "paths": ["plugins/logging-telemetry/security-logging-advisor", "tests/fixtures", "tests/test_operations_security_logging.py"],
+      "paths": ["plugins/logging-telemetry/security-logging-advisor/scripts/playback/contexts/complete-context.json", "plugins/logging-telemetry/security-logging-advisor/scripts/playback/contexts/partial-context.json", "tests/fixtures/security-logging-expected-reports.json", "tests/test_operations_security_logging.py"],
       "verify": {"command": ".venv/bin/python -m pytest -q tests/test_operations_security_logging.py", "expected": "Both fixture oracles show LOG-BASELINE, LOG-DIAGNOSTICS, LOG-WEB and LOG-CLOUD; only the partial fixture reports incomplete coverage."}
     },
     {
@@ -17,7 +17,7 @@
     },
     {
       "action": "Exercise public CLI and MCP subprocess recovery, installed wheel and standalone distribution, then update operator guidance and evidence.",
-      "paths": ["tests", "docs", "specs"],
+      "paths": ["tests/test_operations_recovery.py", "tests/test_operations_security_logging.py", "docs/MCP.md", "specs/headless-interface.spec.md"],
       "verify": {"command": "make check-headless PYTHON=.venv/bin/python && make check-offline-wheel PYTHON=.venv/bin/python && make check PYTHON=.venv/bin/python", "expected": "The installed wheel and package-free standalone bundle preserve the shared operation lifecycle; required checks pass on the outgoing revision with no skipped or expected-failure acceptance scenario."}
     }
   ],
