@@ -39,6 +39,8 @@ PR1_IDS = (*ASSESSMENT_IDS, *SOC_IDS, *WORK_IDS)
 RUN_IDS = tuple("cops.run." + action for action in ("create", "status", "resume", "cancel", "recover"))
 DELEGATION_IDS = ("cops.delegate.prepare", "cops.delegate.accept")
 PR2_IDS = (*RUN_IDS, *DELEGATION_IDS)
+FEATURE_IDS = ("cops.features.list", "cops.features.info")
+ALL_OPERATION_IDS = (*PR1_IDS, *PR2_IDS, *FEATURE_IDS)
 RESULT_FIELDS = {
     "schema_version",
     "operation_id",
@@ -192,6 +194,28 @@ def test_cli_discovery_is_inert_and_declares_all_pr2_operations(operator: dict) 
     assert _caller_snapshot(operator) == before
 
 
+def test_cli_catalog_declares_exactly_all_28_operations(operator: dict) -> None:
+    before = _caller_snapshot(operator)
+    process = _run(operator, "list")
+    assert process.returncode == 0, process.stderr
+    catalog = _json_line(process)
+    declarations = {item["operation_id"]: item for item in catalog["operations"]}
+    assert tuple(declarations) == ALL_OPERATION_IDS
+    assert len(declarations) == 28
+    for operation_id in FEATURE_IDS:
+        declaration = declarations[operation_id]
+        assert declaration["effects"] == {
+            "network": False,
+            "durable_writes": False,
+            "executes_samples": False,
+        }
+        assert declaration["input_schema"]["additionalProperties"] is False
+        assert declaration["authorization"]
+        assert declaration["limits"]
+        assert declaration["retry"]
+    assert _caller_snapshot(operator) == before
+
+
 def test_real_stdio_mcp_discovery_matches_the_exact_pr2_cli_catalog(operator: dict) -> None:
     before = _caller_snapshot(operator)
     cli = _json_line(_run(operator, "list"))
@@ -234,12 +258,74 @@ def test_cli_describe_round_trips_each_exact_pr2_id(operator: dict, operation_id
     assert declaration["input_schema"]["additionalProperties"] is False
 
 
+@pytest.mark.parametrize("operation_id", FEATURE_IDS, ids=FEATURE_IDS)
+def test_cli_describe_round_trips_each_exact_inventory_id(operator: dict, operation_id: str) -> None:
+    process = subprocess.run(
+        [
+            operator["python"],
+            "-B",
+            "-m",
+            "cops",
+            "tools",
+            "describe",
+            operation_id,
+        ],
+        text=True,
+        capture_output=True,
+        cwd=operator["checkout"],
+        env=operator["env"],
+        timeout=20,
+        check=False,
+    )
+    assert process.returncode == 0, process.stderr
+    declaration = _json_line(process)
+    assert declaration["operation_id"] == operation_id
+    assert declaration["input_schema"]["additionalProperties"] is False
+
+
 def test_cli_validate_checks_the_public_catalog(operator: dict) -> None:
     process = _run(operator, "validate")
     assert process.returncode == 0, process.stderr
     result = _json_line(process)
     assert result["status"] == "valid"
-    assert result["operations"] >= len(PR1_IDS)
+    assert result["operations"] == len(ALL_OPERATION_IDS)
+
+
+def test_cli_feature_inventory_is_inert_bounded_and_truthful(operator: dict) -> None:
+    before = _caller_snapshot(operator)
+    listing = succeeded(
+        invoke(
+            operator,
+            "cops.features.list",
+            {"plugin_id": "security-logging-advisor", "limit": 1},
+            "inventory-list",
+        )
+    )
+    assert listing["execution_authorized"] is False
+    assert listing["package_feature_complete"] is False
+    assert len(listing["features"]) == 1
+    feature = listing["features"][0]
+    assert feature["plugin_id"] == "security-logging-advisor"
+    assert feature["headless_status"] in {
+        "implemented",
+        "externally_delegated",
+        "blocked_by_prerequisite",
+        "unsupported",
+    }
+    detail = succeeded(
+        invoke(
+            operator,
+            "cops.features.info",
+            {"feature_id": feature["feature_id"]},
+            "inventory-info",
+        )
+    )
+    assert detail == {
+        "feature": feature,
+        "execution_authorized": False,
+        "package_feature_complete": False,
+    }
+    assert _caller_snapshot(operator) == before
 
 
 @pytest.mark.parametrize("case", FIXTURE["cases"], ids=[case["id"] for case in FIXTURE["cases"]])

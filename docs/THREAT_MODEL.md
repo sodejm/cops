@@ -68,8 +68,9 @@ and escalation returns a blocked human-review proposal instead of performing an
 action. Local deterministic coverage is not installed-wheel or live-provider
 qualification and does not constitute independent human security review. The
 PR2 lifecycle below can persist and resume an explicitly wrapped PR1 request; it
-does not make a direct PR1 call durable. Feature inventory and deterministic
-standalone export remain PR3 work outside this boundary.
+does not make a direct PR1 call durable. Generated feature inventory and
+standalone export have the separate boundary described below; they do not alter
+these stateless-operation guarantees.
 
 ## Durable supplied-data lifecycle boundary
 
@@ -117,8 +118,41 @@ Local source and installed-wheel restart tests can demonstrate the closed
 schemas, private storage, one-RunStore fencing, offline dispatch, and CLI/MCP
 parity in their tested environments. They do not qualify native host
 integration, live providers, peer transport, independent identity, same-user
-isolation, or independent human security review. PR3 feature inventory,
-deterministic standalone export, and final parity remain pending.
+isolation, or independent human security review. The final PR3 acceptance and
+closure evidence remain pending.
+
+## Generated feature inventory and standalone export boundary
+
+The generated headless inventory describes exactly 28 operations: the 19
+stateless operations, seven durable lifecycle/delegation operations, and the
+inert `cops.features.list` and `cops.features.info` discovery operations. The
+reviewed catalog currently maps 273 feature rows across 23 package manifests,
+plus the `cops-core` filter. Rows use only `implemented`,
+`externally_delegated`, `blocked_by_prerequisite`, or `unsupported`. One dynamic
+CLI declaration remains explicit and unsupported. Both discovery results report
+`execution_authorized: false` and `package_feature_complete: false`; neither a
+generated manifest nor an absent declaration can promote package completeness.
+
+Generation produces closed operation and feature catalogs, four versioned
+operation schemas, and one `org.cops/operations.json` manifest for each of the
+23 catalog packages. The standalone exporter accepts only an absent absolute
+destination outside the source and package roots with a safe existing parent.
+It writes a manifest, launcher, and the reviewed `cops/**` runtime graph. Before
+any COPS import, the launcher rejects unsafe paths, links, non-regular files,
+missing or extra files, and mismatched mode, size, or SHA-256 values. The
+verification-only route performs the same closed-inventory check without
+running an operation.
+
+Those hashes establish internal consistency and detect alteration only. The
+manifest explicitly records `authenticity: false`; it is co-located with the
+content it describes and cannot establish source identity, signer provenance,
+or trusted transfer. The source or installed COPS graph, Python interpreter,
+operating system, and same-user processes remain trusted. The bundle is an
+offline operator interface, not a sandbox, peer authenticator, live-provider
+qualification, independent human review, or execution-authority mechanism.
+Issue #334 remains open until all twelve final scenarios have verified evidence
+and the repository owner approves the pending retired-execution scope amendment,
+or the original execution scope is implemented. No amendment has been approved.
 
 ## Local headless Triad review boundary
 
@@ -236,6 +270,8 @@ private payloads and real identifiers must never be copied into this document.
 | Flow | Boundary and effective authority |
 | --- | --- |
 | Caller-supplied JSON → stateless operation registry → CLI or stdio MCP result | Closed schemas and resource budgets constrain parsing, and one fixed registry prevents adapter drift. Assessment, SOC, and work helpers transform only supplied data; they do not collect, persist, execute, contact a service, or grant authority. Skill references describe source provenance and are not runtime file dependencies. The local host, installed code, same-user processes, source authenticity, sensitive output handling, and live qualification remain outside the guarantee. |
+| Reviewed catalog/package declarations → inventory generator → feature/operation catalogs, four schemas, and 23 package manifests → inert list/info result | Generation retains unresolved declarations as explicit unsupported rows and keeps `package_feature_complete` false. The inventory describes reviewed source; it grants no authority and does not prove package completeness, runtime activation, live behavior, or authenticity. |
+| Reviewed COPS runtime graph → standalone exporter → manifest, launcher, and copied `cops/**` bundle → offline operator | A closed sorted inventory of safe regular files, modes, sizes, and SHA-256 values is verified before import. The co-located manifest provides consistency and tamper detection, not signer or source authenticity; the interpreter, operating system, transfer, and same-user account remain trusted. |
 | Plugin source → validators/generator → marketplace → installed agent | Content and metadata become agent instructions and advertised capabilities. |
 | Operator decision → approval store → tool execution | Approval must be bound to action, effective resource and current revision, atomically consumed. |
 | Cloud integration → remote API / telemetry → agent | Credentials go only to intended recipients; telemetry remains untrusted even from authenticated services. |
@@ -1017,9 +1053,10 @@ evaluation requires a separately validated adapter and request context.
   adversarial, stale, or false. Direct PR1 calls have no durable recovery or
   remote isolation, and they establish neither live service behavior nor
   independent authorship. PR2 adds an explicit durable wrapper without changing
-  those direct-call semantics. PR3 feature discovery and deterministic
-  standalone export remain pending. Independent human security review is
-  pending.
+  those direct-call semantics. The generated inventory and standalone bundle
+  add inert discovery and portable offline packaging without changing those
+  authority boundaries. Final PR3 scenario evidence and independent human
+  security review remain pending.
 
 ### T40: Durable run storage, claim race, or delegation-evidence overclaim
 
@@ -1061,8 +1098,44 @@ evaluation requires a separately validated adapter and request context.
   library, operating system, and undeclared resources, so it is not complete
   installed-environment attestation. Offline and installed-wheel evidence
   establishes no authenticated peer identity, live service behavior, native
-  integration, or independent human review. PR3 inventory, deterministic
-  standalone export, and final scenario parity remain pending.
+  integration, or independent human review. The separate generated inventory
+  and standalone bundle do not widen lifecycle authority; final scenario parity
+  remains pending.
+
+### T41: Generated inventory omission or standalone-bundle authenticity overclaim
+
+- Attack path / prerequisite: A declaration is omitted or promoted despite an
+  unresolved dynamic command; generated metadata drifts from the registry; an
+  exported bundle contains a link, unsafe path, missing, altered, or extra file;
+  or a consumer treats co-located hashes as proof of source authenticity.
+- Inherent impact: High; likelihood: Medium; priority: P1 before distribution or
+  release claims.
+- Existing evidence / limitation: Generation closes the catalog at 28
+  operations, 273 feature rows, 23 package manifests, and four operation schemas.
+  It retains the one unresolved dynamic CLI declaration as unsupported and keeps
+  `package_feature_complete: false`. The exporter requires a new absolute output
+  destination and writes a closed sorted inventory. Its launcher verifies safe
+  relative paths, regular non-link files, sizes, SHA-256 values, and absence of
+  extras before importing COPS. It verifies exact modes on POSIX; Windows does
+  not provide equivalent POSIX mode bits, so access depends on operator-managed
+  ACLs. The manifest records
+  `authenticity: false`. These controls cannot establish the provenance of the
+  source graph, manifest, interpreter, operating system, or transfer channel and
+  do not isolate a malicious same-user process. Source packaging checks tracked
+  bytes against the Git index on Windows, but cannot verify executable-bit
+  agreement with the index on that platform.
+- Proposed mitigation and validation: Retain exact inventory-generation checks,
+  the feature coverage and unresolved-declaration selectors, deterministic export
+  and pre-import tamper cases, source and foreign-directory wheel exports, and
+  CLI/MCP restart coverage for stateless, lifecycle, and delegation operations.
+  Preserve an explicit cryptographic provenance or trusted-signing requirement
+  if authenticity becomes a release claim. Independently review the exact
+  integrated revision before release.
+- Residual risk / status: The closed manifest provides consistency, not
+  authenticity, and does not qualify live providers, native hosts, external
+  execution, peer identity, or independent human review. Final PR3 acceptance is
+  pending; issue #334 also remains open pending owner approval of the proposed
+  retired-execution scope amendment or implementation of the original scope.
 
 ## STRIDE and privacy coverage
 

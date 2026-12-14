@@ -41,6 +41,28 @@ canonical product skill, a safe demo, deterministic checks, and explicit structu
 offline, host-installation, and live-integration states. Root-generated marketplace
 indexes must never become independent sources of truth.
 
+## Headless tools, inventory, and distribution
+
+The shared `tools` CLI and standard-library stdio MCP expose exactly 28 operations:
+19 stateless supplied-data transforms, seven durable run/delegation operations,
+and the inert `cops.features.list` and `cops.features.info` inventory routes. The
+generated inventory currently contains 273 feature rows and one manifest for each
+of the 23 catalog packages. Its single unresolved dynamic CLI declaration remains
+explicitly unsupported, and inventory results always report
+`execution_authorized: false` and `package_feature_complete: false`.
+
+The standalone exporter copies the reviewed COPS runtime graph to a new absolute
+destination and records a closed, sorted file inventory. Its launcher verifies
+safe regular non-link paths, modes, sizes, SHA-256 values, and absence of extras
+before importing COPS. This is internal consistency and tamper detection, not
+source provenance or authenticity; the manifest records `authenticity: false`.
+Neither discovery nor export grants execution authority, authenticates a peer,
+qualifies live providers or native hosts, or substitutes for independent human
+review. Issue #334 remains open pending verified evidence for all twelve final
+scenarios and repository-owner approval of the proposed retired-execution scope
+amendment, or implementation of the original execution scope. No amendment has
+been approved.
+
 PARK-derived contributor workflows live under `.agents/`, with generated
 `.claude/skills/` copies. Root `AGENTS.md` is canonical across environments.
 `make check` combines repository and package contracts, adapter drift checks,

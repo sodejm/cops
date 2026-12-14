@@ -1,0 +1,252 @@
+{
+  "coverage": "operation_mapped",
+  "feature_inventory": {
+    "by_status": {
+      "blocked_by_prerequisite": 0,
+      "externally_delegated": 1,
+      "implemented": 1,
+      "unsupported": 2
+    },
+    "total": 4,
+    "unresolved_declarations": 0
+  },
+  "features": [
+    {
+      "command": "entrypoint",
+      "feature_id": "cli:plugins/offensive-security/web-api-assessment-workbench/scripts/demo.py:1",
+      "headless_status": "unsupported",
+      "kind": "cli",
+      "line": 1,
+      "operation_ids": [],
+      "plugin_id": "web-api-assessment-workbench",
+      "reason": "No reviewed structured binding exists for this public CLI entrypoint.",
+      "source": "plugins/offensive-security/web-api-assessment-workbench/scripts/demo.py",
+      "source_digest": "7511c9167bac3cc680813d46d10b22502125ab425ec4dc2ca52b4e1b3cbc50aa"
+    },
+    {
+      "command": "entrypoint",
+      "feature_id": "cli:plugins/offensive-security/web-api-assessment-workbench/scripts/validate-package.py:1",
+      "headless_status": "unsupported",
+      "kind": "cli",
+      "line": 1,
+      "operation_ids": [],
+      "plugin_id": "web-api-assessment-workbench",
+      "reason": "No reviewed structured binding exists for this public CLI entrypoint.",
+      "source": "plugins/offensive-security/web-api-assessment-workbench/scripts/validate-package.py",
+      "source_digest": "91420f7fed072dd13353040a83ad7a58644d6a9bf6dc86d134dbc654b5189a6e"
+    },
+    {
+      "feature_id": "operation:cops.assess.application_security",
+      "headless_status": "implemented",
+      "kind": "operation",
+      "operation_ids": [
+        "cops.assess.application_security"
+      ],
+      "operation_owner": "web-api-assessment-workbench",
+      "plugin_id": "web-api-assessment-workbench",
+      "reason": "Reviewed shared Python handler is exposed through the common CLI and MCP registry.",
+      "source": "cops/headless_operations.py",
+      "source_digest": "b6282084b23142bad11bedb3d691498323e2d5c0ff7ff5f8b4f210305bcea39c"
+    },
+    {
+      "feature_id": "skill:plugins/offensive-security/web-api-assessment-workbench/skills/web-api-inventory-and-replay/SKILL.md",
+      "headless_status": "externally_delegated",
+      "kind": "skill",
+      "operation_ids": [],
+      "plugin_id": "web-api-assessment-workbench",
+      "reason": "An external agent interprets this skill; its presence is not executable coverage.",
+      "source": "plugins/offensive-security/web-api-assessment-workbench/skills/web-api-inventory-and-replay/SKILL.md",
+      "source_digest": "e9b45373e65d816914df402a814408c7320b8ff961fcba42ad5f89afebe2ba3e"
+    }
+  ],
+  "limitations": [
+    "The inventory does not infer package completion from source presence or operation mapping.",
+    "No live-provider, host-installation, or laboratory readiness promotion is claimed."
+  ],
+  "operations": [
+    {
+      "authorization": "supplied_data_only; no execution authority",
+      "cancellation": "cooperative; no external rollback is required",
+      "coverage": "offline supplied-data operation; not live-provider acceptance",
+      "description": "Assess supplied offline artifacts: application_security",
+      "effects": {
+        "durable_writes": false,
+        "executes_samples": false,
+        "network": false
+      },
+      "feature_id": "offline-application_security",
+      "implementation": "artifact_assessment",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "artifacts": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "artifact_id": {
+                  "maxLength": 96,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "collected_at": {
+                  "maxLength": 32,
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "collection_authorized": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "content": {},
+                "content_b64": {
+                  "maxLength": 6000000,
+                  "type": "string"
+                },
+                "custody": {
+                  "items": {
+                    "type": "object"
+                  },
+                  "maxItems": 128,
+                  "type": "array"
+                },
+                "framework": {
+                  "maxLength": 256,
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "framework_version": {
+                  "maxLength": 96,
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "kind": {
+                  "maxLength": 96,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sha256": {
+                  "maxLength": 64,
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "source_ref": {
+                  "maxLength": 256,
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "artifact_id",
+                "kind"
+              ],
+              "type": "object"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
+          "as_of": {
+            "maxLength": 32,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "artifacts",
+          "as_of"
+        ],
+        "type": "object"
+      },
+      "limits": {
+        "input_bytes": 8388608,
+        "output_bytes": 8388608
+      },
+      "operation_id": "cops.assess.application_security",
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "limitations": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "next_action": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "operation_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "request_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "result": {},
+          "schema_version": {
+            "const": "cops.operation-result/v1"
+          },
+          "status": {
+            "enum": [
+              "succeeded",
+              "needs_input",
+              "blocked",
+              "failed"
+            ]
+          }
+        },
+        "required": [
+          "schema_version",
+          "operation_id",
+          "request_id",
+          "status",
+          "result",
+          "error",
+          "next_action",
+          "limitations"
+        ],
+        "type": "object"
+      },
+      "owner": "web-api-assessment-workbench",
+      "retry": "pure transformation; resubmit caller-owned input; no durable server session",
+      "schema_version": "cops.operation/v1",
+      "skill_references": [
+        "plugins/offensive-security/web-api-assessment-workbench/skills/web-api-inventory-and-replay/SKILL.md"
+      ],
+      "version": "1.0.0"
+    }
+  ],
+  "package_feature_complete": false,
+  "plugin_id": "web-api-assessment-workbench",
+  "runtime": "shared COPS headless runtime; package installation alone does not provide it",
+  "schema_version": "cops.package-operations/v1",
+  "skill_references": [
+    "plugins/offensive-security/web-api-assessment-workbench/skills/web-api-inventory-and-replay/SKILL.md"
+  ],
+  "unresolved_declarations": []
+}

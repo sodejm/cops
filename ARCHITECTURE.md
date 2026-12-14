@@ -128,9 +128,10 @@ absent from an installed wheel. Installed behavior depends on the packaged
 operation implementation and schemas, not on reading those labels as files.
 
 This stateless layer has no run identity, durable recovery, delegation
-acceptance, feature inventory, or remote transport. The durable lifecycle layer
-below composes these direct operations without changing their schemas or pure
-supplied-data behavior.
+acceptance, or remote transport. The durable lifecycle layer below composes
+these direct operations without changing their schemas or pure supplied-data
+behavior. The generated inventory layer later in this section describes these
+operations and package features without executing them.
 
 ## Durable supplied-data lifecycle
 
@@ -178,11 +179,42 @@ implementation provides no peer transport, and every delegation state keeps
 the PR #394 Detection Quality specialist-return receipt, whose exact return
 redelivery is operation-specifically idempotent.
 
-The combined tools catalog therefore has 26 operations: 19 direct stateless
-operations and seven durable lifecycle operations. PR3 remains responsible for
-feature list/info, deterministic standalone export, and final parity across all
-12 reconciled issue #334 scenarios. No live-provider, native-host, remote-peer
-or independent human review claim follows from local lifecycle acceptance.
+## Generated feature inventory and standalone distribution
+
+Two inert declarations, `cops.features.list` and `cops.features.info`, complete
+the 28-operation registry. They query a persisted, generated inventory rather
+than scanning plugin code at runtime. The reviewed snapshot contains 273 rows
+across 23 package manifests and uses only `implemented`,
+`externally_delegated`, `blocked_by_prerequisite`, and `unsupported` states.
+One dynamic CLI declaration remains explicit and unsupported, so every response
+reports `package_feature_complete=false`; missing or dynamic behavior is never
+converted into a completeness claim. Both operations also report
+`execution_authorized=false`.
+
+The generator is the single source for `catalog/features.json`,
+`catalog/operations.json`, four operation schemas, and the 23 plugin
+`org.cops/operations.json` manifests. Generated ordering and digests make stale
+or manually divergent metadata detectable without making the metadata an
+authority or execution surface.
+
+`python -m cops.headless_export --output ABSOLUTE_NEW_DIRECTORY` copies the
+reviewed packaged runtime graph into a standalone bundle containing
+`bundle-manifest.json`, `cops_headless.py`, and the exact `cops/**` runtime
+contents. The destination must be new, absolute, outside source and package
+roots, and have a safe existing parent. The launcher verifies a closed, sorted
+inventory of safe regular files, modes, sizes, and SHA-256 digests before any
+COPS import; both `--verify` and normal CLI or stdio MCP launch paths use that
+pre-import gate. Unexpected files, links, unsafe paths, or content and metadata
+drift fail closed.
+
+The manifest explicitly records `authenticity=false`. Co-located hashes prove
+only self-consistency against the co-located manifest and detect post-export
+change; they do not establish who produced the bundle, which revision it came
+from, or whether its source was trusted. The exported interface remains local,
+offline, operator-only, and without execution authority. No live-provider,
+native-host, remote-peer, multi-user isolation, source-authenticity, or
+independent human review claim follows from inventory, lifecycle, or export
+acceptance.
 
 The host-assessment Windows collector queries local service DACLs with
 `READ_CONTROL`, a 64 KiB descriptor limit and a 256-ACE analysis limit. It reports

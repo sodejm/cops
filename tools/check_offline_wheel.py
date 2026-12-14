@@ -21,6 +21,40 @@ from pathlib import Path
 
 MAX_OUTPUT = 1_000_000
 COMMAND_TIMEOUT_SECONDS = 60
+EXPECTED_HEADLESS_OPERATION_IDS = {
+    *(
+        "cops.assess." + capability
+        for capability in (
+            "application_security",
+            "foundry_security",
+            "compliance_evidence",
+            "forensic_evidence",
+            "malware_static",
+            "cloud_configuration",
+            "supply_chain",
+            "credential_history",
+            "network_segmentation",
+            "transport_identity",
+        )
+    ),
+    *(
+        "cops.soc." + action
+        for action in (
+            "validate",
+            "next",
+            "handoff",
+            "import",
+            "revise",
+            "report",
+        )
+    ),
+    *("cops.work." + action for action in ("request", "note", "escalate")),
+    *("cops.run." + action for action in ("create", "status", "resume", "cancel", "recover")),
+    "cops.delegate.prepare",
+    "cops.delegate.accept",
+    "cops.features.list",
+    "cops.features.info",
+}
 
 
 class AcceptanceError(RuntimeError):
@@ -144,7 +178,7 @@ def _assert_detection_quality_review(cops: Path, cwd: Path, state: Path) -> None
         raise AcceptanceError("installed detection-quality review did not safely resume saved fixture receipts")
 
 
-def _assert_headless_triad(cops: Path, cwd: Path, state_home: Path) -> None:
+def _assert_headless_triad(command: list[str], cwd: Path, state_home: Path) -> None:
     """Resume installed Triad reviews across both transports and fresh processes."""
 
     if os.name != "posix" or not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY"):
@@ -153,7 +187,7 @@ def _assert_headless_triad(cops: Path, cwd: Path, state_home: Path) -> None:
 
     def cli(action: str, request: dict[str, object]) -> dict[str, object]:
         completed = _require_success(
-            [str(cops), "triad", action],
+            [*command, "triad", action],
             cwd=cwd,
             state_home=state_home,
             input_text=json.dumps(request, separators=(",", ":")),
@@ -177,7 +211,7 @@ def _assert_headless_triad(cops: Path, cwd: Path, state_home: Path) -> None:
             "params": {"name": name, "arguments": request},
         }
         completed = _require_success(
-            [str(cops), "triad", "mcp"],
+            [*command, "triad", "mcp"],
             cwd=cwd,
             state_home=state_home,
             input_text=json.dumps(message, separators=(",", ":")) + "\n",
@@ -240,7 +274,7 @@ def _assert_headless_triad(cops: Path, cwd: Path, state_home: Path) -> None:
         raise AcceptanceError("installed MCP did not recover the CLI-advanced review")
 
 
-def _assert_headless_operations(cops: Path, cwd: Path, state_home: Path) -> None:
+def _assert_headless_operations(command: list[str], cwd: Path, state_home: Path) -> None:
     """Verify the fixed Detection Quality lifecycle across installed transports."""
 
     if os.name != "posix" or not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY"):
@@ -261,7 +295,7 @@ def _assert_headless_operations(cops: Path, cwd: Path, state_home: Path) -> None
 
     def cli(action: str, request: dict[str, object]) -> dict[str, object]:
         completed = _require_success(
-            [str(cops), "operations", action],
+            [*command, "operations", action],
             cwd=cwd,
             state_home=state_home,
             input_text=json.dumps(request, separators=(",", ":")),
@@ -280,7 +314,7 @@ def _assert_headless_operations(cops: Path, cwd: Path, state_home: Path) -> None
             "params": {"name": f"cops_{action}", "arguments": request},
         }
         completed = _require_success(
-            [str(cops), "operations", "mcp"],
+            [*command, "operations", "mcp"],
             cwd=cwd,
             state_home=state_home,
             input_text=json.dumps(message, separators=(",", ":")) + "\n",
@@ -358,13 +392,18 @@ def _assert_headless_operations(cops: Path, cwd: Path, state_home: Path) -> None
         raise AcceptanceError("installed operations MCP did not replay CLI terminal state")
 
 
-def _assert_headless_tools(cops: Path, cwd: Path, state_home: Path) -> None:
+def _assert_headless_tools(command: list[str], cwd: Path, state_home: Path) -> None:
     """Exercise installed stateless assessment and SOC tools over both transports."""
 
     source = Path(__file__).resolve().parents[1]
     fixture = json.loads((source / "tests/fixtures/artifact_assessment_cases_v1.json").read_text(encoding="utf-8"))
     case = json.loads(
         (source / "plugins/detection-hunting/soc-investigation-workbench/examples/case.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    observation = json.loads(
+        (source / "plugins/detection-hunting/soc-investigation-workbench/examples/signin-result.json").read_text(
             encoding="utf-8"
         )
     )
@@ -388,7 +427,7 @@ def _assert_headless_tools(cops: Path, cwd: Path, state_home: Path) -> None:
             "arguments": arguments,
         }
         completed = _require_success(
-            [str(cops), "tools", "invoke", "--request", "-"],
+            [*command, "tools", "invoke", "--request", "-"],
             cwd=cwd,
             state_home=state_home,
             input_text=json.dumps(request, separators=(",", ":")),
@@ -409,7 +448,7 @@ def _assert_headless_tools(cops: Path, cwd: Path, state_home: Path) -> None:
             "params": {"name": operation_id.replace(".", "_"), "arguments": arguments},
         }
         completed = _require_success(
-            [str(cops), "tools", "mcp"],
+            [*command, "tools", "mcp"],
             cwd=cwd,
             state_home=state_home,
             input_text=json.dumps(message, separators=(",", ":")) + "\n",
@@ -426,41 +465,146 @@ def _assert_headless_tools(cops: Path, cwd: Path, state_home: Path) -> None:
             raise AcceptanceError(f"installed tools MCP {operation_id} returned invalid JSON-RPC") from error
         return envelope(value, f"MCP {operation_id}")
 
-    listed = _require_success([str(cops), "tools", "list"], cwd=cwd, state_home=state_home)
-    validated = _require_success([str(cops), "tools", "validate"], cwd=cwd, state_home=state_home)
+    listed = _require_success([*command, "tools", "list"], cwd=cwd, state_home=state_home)
+    validated = _require_success([*command, "tools", "validate"], cwd=cwd, state_home=state_home)
     try:
         catalog = json.loads(listed.stdout)
         validation = json.loads(validated.stdout)
-        operation_ids = {item["operation_id"] for item in catalog["operations"]}
+        declarations = catalog["operations"]
+        operation_ids = {item["operation_id"] for item in declarations}
     except (json.JSONDecodeError, KeyError, TypeError) as error:
         raise AcceptanceError("installed tools catalog is invalid") from error
     if catalog.get("schema_version") != "cops.operation-catalog/v1" or validation.get("status") != "valid":
         raise AcceptanceError("installed tools catalog did not validate")
+    if len(declarations) != 28 or operation_ids != EXPECTED_HEADLESS_OPERATION_IDS:
+        raise AcceptanceError("installed tools catalog does not declare exactly the 28 supported operations")
+    listed_mcp = _require_success(
+        [*command, "tools", "mcp"],
+        cwd=cwd,
+        state_home=state_home,
+        input_text=json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}) + "\n",
+    )
+    try:
+        mcp_names = {item["name"] for item in json.loads(listed_mcp.stdout)["result"]["tools"]}
+    except (json.JSONDecodeError, KeyError, TypeError) as error:
+        raise AcceptanceError("installed MCP discovery is invalid") from error
+    if mcp_names != {operation_id.replace(".", "_") for operation_id in operation_ids}:
+        raise AcceptanceError("installed CLI and MCP operation inventories differ")
 
-    assessment_case = fixture["cases"][0]
-    assessment_id = "cops.assess." + assessment_case["capability"]
     soc_id = "cops.soc.validate"
-    if not {assessment_id, soc_id} <= operation_ids:
+    if soc_id not in operation_ids:
         raise AcceptanceError("installed tools catalog omitted assessment or SOC validation")
-    assessment_arguments = {"artifacts": assessment_case["artifacts"], "as_of": fixture["as_of"]}
+    cases = fixture.get("cases")
+    if not isinstance(cases, list) or len(cases) != 40:
+        raise AcceptanceError("installed assessment fixture does not contain all 40 cases")
+    for assessment_case in cases:
+        assessment_id = "cops.assess." + assessment_case["capability"]
+        if assessment_id not in operation_ids:
+            raise AcceptanceError(f"installed tools catalog omitted {assessment_id}")
+        arguments = {"artifacts": assessment_case["artifacts"], "as_of": fixture["as_of"]}
+        cli_result = cli(assessment_id, arguments)
+        mcp_result = mcp(assessment_id, arguments)
+        if {key: value for key, value in cli_result.items() if key != "request_id"} != {
+            key: value for key, value in mcp_result.items() if key != "request_id"
+        }:
+            raise AcceptanceError(f"installed tools CLI/MCP mismatch for {assessment_id}")
+        result = cli_result["result"]
+        if (
+            result.get("schema_version") != "cops.artifact-assessment/v1"
+            or result.get("assessment_mode") != "offline"
+            or sorted(result.get("finding_codes", {}).values()) != sorted(assessment_case["expected_codes"])
+        ):
+            raise AcceptanceError(f"installed {assessment_id} diverged from its fixture oracle")
+
     soc_arguments = {"case": case}
-    for operation_id, arguments in ((assessment_id, assessment_arguments), (soc_id, soc_arguments)):
+    cli_result = cli(soc_id, soc_arguments)
+    mcp_result = mcp(soc_id, soc_arguments)
+    if {key: value for key, value in cli_result.items() if key != "request_id"} != {
+        key: value for key, value in mcp_result.items() if key != "request_id"
+    }:
+        raise AcceptanceError(f"installed tools CLI/MCP mismatch for {soc_id}")
+    if cli_result["result"].get("status") != "valid":
+        raise AcceptanceError("installed SOC tool did not validate the supplied case")
+
+    soc_steps = (
+        ("cops.soc.next", {"case": case}),
+        ("cops.soc.handoff", {"case": case, "step_id": "signin"}),
+        ("cops.soc.import", {"case": case, "observation": observation}),
+        ("cops.soc.revise", {"case": case, "steps": case["steps"]}),
+    )
+    for operation_id, arguments in soc_steps:
         cli_result = cli(operation_id, arguments)
         mcp_result = mcp(operation_id, arguments)
         if {key: value for key, value in cli_result.items() if key != "request_id"} != {
             key: value for key, value in mcp_result.items() if key != "request_id"
         }:
             raise AcceptanceError(f"installed tools CLI/MCP mismatch for {operation_id}")
-        result = cli_result["result"]
-        if operation_id == assessment_id:
-            if (
-                result.get("schema_version") != "cops.artifact-assessment/v1"
-                or result.get("assessment_mode") != "offline"
-                or sorted(result.get("finding_codes", {}).values()) != sorted(assessment_case["expected_codes"])
-            ):
-                raise AcceptanceError("installed assessment diverged from its fixture oracle")
-        elif result.get("status") != "valid":
-            raise AcceptanceError("installed SOC tool did not validate the supplied case")
+        if operation_id == "cops.soc.import":
+            snapshot = cli_result["result"].get("case")
+            results = snapshot.get("results") if isinstance(snapshot, dict) else None
+            if not isinstance(results, list) or not results or results[0].get("step_id") != "signin":
+                raise AcceptanceError("installed SOC import did not preserve the supplied observation")
+        if operation_id == "cops.soc.revise" and cli_result["result"].get("case") != case:
+            raise AcceptanceError("installed SOC revise changed an identical supplied plan")
+    if not isinstance(snapshot, dict):
+        raise AcceptanceError("installed SOC import did not produce a case snapshot")
+    cli_result = cli("cops.soc.report", {"case": snapshot})
+    mcp_result = mcp("cops.soc.report", {"case": snapshot})
+    if {key: value for key, value in cli_result.items() if key != "request_id"} != {
+        key: value for key, value in mcp_result.items() if key != "request_id"
+    } or cli_result["result"].get("completed_steps") != ["signin"]:
+        raise AcceptanceError("installed SOC report diverged across transports or omitted the completed step")
+
+    features: list[dict[str, object]] = []
+    offset = 0
+    while True:
+        arguments = {"offset": offset, "limit": 100}
+        cli_result = cli("cops.features.list", arguments)["result"]
+        mcp_result = mcp("cops.features.list", arguments)["result"]
+        if cli_result != mcp_result:
+            raise AcceptanceError("installed feature list differs across CLI and MCP")
+        page = cli_result.get("features")
+        summary = cli_result.get("summary")
+        if (
+            not isinstance(page, list)
+            or not isinstance(summary, dict)
+            or summary.get("total") != 273
+            or summary.get("unresolved_declarations") != 1
+            or not isinstance(cli_result.get("unresolved_declarations"), list)
+            or len(cli_result["unresolved_declarations"]) != 1
+            or cli_result.get("execution_authorized") is not False
+            or cli_result.get("package_feature_complete") is not False
+        ):
+            raise AcceptanceError("installed feature list is incomplete or unsafe")
+        features.extend(page)
+        next_offset = cli_result.get("next_offset")
+        if next_offset is None:
+            break
+        if not isinstance(next_offset, int) or next_offset <= offset or next_offset > 273:
+            raise AcceptanceError("installed feature pagination did not advance")
+        offset = next_offset
+    feature_ids = [row.get("feature_id") for row in features if isinstance(row, dict)]
+    if len(features) != 273 or len(feature_ids) != 273 or len(set(feature_ids)) != 273:
+        raise AcceptanceError("installed feature pagination omitted or duplicated a feature")
+    plugin_ids = {
+        record["id"] for record in json.loads((source / "catalog/plugins.json").read_text(encoding="utf-8"))["plugins"]
+    }
+    if len(plugin_ids) != 23 or {row["plugin_id"] for row in features} != plugin_ids | {"cops-core"}:
+        raise AcceptanceError("installed feature inventory omitted a plugin package")
+    representatives: dict[str, dict[str, object]] = {}
+    for row in features:
+        representatives.setdefault(row["headless_status"], row)
+    for row in representatives.values():
+        arguments = {"feature_id": row["feature_id"]}
+        cli_result = cli("cops.features.info", arguments)["result"]
+        mcp_result = mcp("cops.features.info", arguments)["result"]
+        if cli_result != mcp_result or cli_result.get("feature") != row:
+            raise AcceptanceError("installed feature info differs across CLI and MCP")
+        if (
+            cli_result.get("execution_authorized") is not False
+            or cli_result.get("package_feature_complete") is not False
+        ):
+            raise AcceptanceError("installed feature info asserted runtime authority or package completeness")
 
     if state_home.exists() and any(state_home.rglob("*")):
         raise AcceptanceError("installed stateless tools created durable state")
@@ -564,6 +708,46 @@ def _installed_skill_names(python: Path, cwd: Path) -> set[str]:
     return set(names)
 
 
+def _assert_standalone_bundle(installed_python: Path, cwd: Path, work: Path) -> None:
+    """Export from the wheel, then exercise a verified bundle without COPS installed."""
+
+    bundle = work / "standalone-bundle"
+    repeat = work / "standalone-repeat"
+    for output in (bundle, repeat):
+        _require_success(
+            [str(installed_python), "-I", "-m", "cops.headless_export", "--output", str(output)],
+            cwd=cwd,
+        )
+    if (bundle / "bundle-manifest.json").read_bytes() != (repeat / "bundle-manifest.json").read_bytes():
+        raise AcceptanceError("standalone export manifest is not deterministic")
+    if (bundle / "cops_headless.py").read_bytes() != (repeat / "cops_headless.py").read_bytes():
+        raise AcceptanceError("standalone launcher is not deterministic")
+
+    empty_venv = work / "standalone-venv"
+    _require_success([sys.executable, "-m", "venv", str(empty_venv)], cwd=cwd)
+    python = _venv_executable(empty_venv, "python")
+    absent = _require_success(
+        [str(python), "-I", "-c", "import importlib.util; print(importlib.util.find_spec('cops'))"],
+        cwd=cwd,
+    )
+    if absent.stdout.strip() != "None":
+        raise AcceptanceError("standalone environment unexpectedly resolves an installed COPS package")
+    command = [str(python), "-I", str(bundle / "cops_headless.py")]
+    _require_success([*command, "--verify"], cwd=cwd)
+    _assert_headless_triad(command, cwd, work / "standalone-triad-state")
+    _assert_headless_operations(command, cwd, work / "standalone-operations-state")
+    _assert_headless_tools(command, cwd, work / "standalone-tools-state")
+
+    metadata = bundle / "cops" / "_bundle" / "catalog" / "features.json"
+    if not metadata.is_file():
+        raise AcceptanceError("standalone bundle lacks feature metadata")
+    metadata.write_bytes(metadata.read_bytes() + b"\n")
+    if _run([*command, "--verify"], cwd=cwd).returncode == 0:
+        raise AcceptanceError("standalone verification accepted tampered feature metadata")
+    if _run([*command, "tools", "list"], cwd=cwd).returncode == 0:
+        raise AcceptanceError("standalone launcher accepted tampered feature metadata")
+
+
 def check(wheel_directory: Path) -> dict[str, object]:
     """Run a portable, entirely local wheel-plus-copied-pack acceptance check."""
 
@@ -597,9 +781,10 @@ def check(wheel_directory: Path) -> dict[str, object]:
                 cwd=run_root,
             )
             run_store_result = "installed create, append, Triad replay, reopen and schemas verified"
-        _assert_headless_triad(cops, run_root, work / "triad-state")
-        _assert_headless_operations(cops, run_root, work / "operations-state")
-        _assert_headless_tools(cops, run_root, work / "tools-state")
+        _assert_headless_triad([str(cops)], run_root, work / "triad-state")
+        _assert_headless_operations([str(cops)], run_root, work / "operations-state")
+        _assert_headless_tools([str(cops)], run_root, work / "tools-state")
+        _assert_standalone_bundle(python, run_root, work)
         assets = _installed_asset_root(python, run_root)
         _assert_report_exports(cops, assets, run_root)
         expected = _installed_skill_names(python, run_root)
@@ -621,7 +806,13 @@ def check(wheel_directory: Path) -> dict[str, object]:
         "headless_operations": "installed CLI and MCP bidirectional fixed fixture oracle verified"
         if run_store_result.startswith("installed")
         else "not exercised: POSIX no-follow directory access unavailable",
-        "headless_tools": "installed CLI and MCP assessment and SOC fixture oracles verified",
+        "headless_tools": "installed CLI and MCP 40 assessment cases, SOC, and 273 feature inventory verified",
+        "standalone_bundle": (
+            "deterministic export, clean-environment CLI/MCP replay, and tamper rejection verified"
+            if run_store_result.startswith("installed")
+            else "deterministic export, clean-environment stateless CLI/MCP tools, and tamper rejection verified; "
+            "durable replay not exercised: POSIX no-follow directory access unavailable"
+        ),
         "local_detection_review": True,
         "local_report_export": True,
         "retired_execution_rejected": True,

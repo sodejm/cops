@@ -69,7 +69,7 @@ def test_aggregate_and_ruleset_require_sbom_job():
     check_name = "CycloneDX SBOM freshness"
     assert sbom_job.startswith(f"    name: {check_name}\n")
     assert {"context": check_name, "integration_id": 15368} in status_rule["required_status_checks"]
-    assert "needs: [offline-pack, portability-smoke, sbom]" in validate_job
+    assert "needs: [offline-pack, portability-smoke, sbom, headless-conformance]" in validate_job
     assert 'test "$SBOM_RESULT" = success' in validate_job
     assert "uv lock --check --offline" in sbom_job
     assert "python tools/generate_sbom.py --check" in sbom_job

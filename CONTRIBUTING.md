@@ -205,8 +205,24 @@ operation. Keep declarations, closed request schemas, state transitions and
 transport behavior aligned. Changes to selection, persisted bindings, replay,
 claim fencing or cancellation need success, malformed-input, stale-version,
 interruption and cross-transport coverage through the public entry points.
+The generated headless inventory must keep all 28 registry IDs, 23 package
+manifests, `catalog/features.json`, `catalog/operations.json`, and the four
+operation schemas synchronized. Do not omit dynamic declarations or infer
+package completion from static discovery: unresolved rows remain explicit and
+force `package_feature_complete=false`. Inventory list/info paths must remain
+inert, read only persisted generated data, and grant no execution authority.
+
+Standalone export changes need deterministic-generation, unsafe destination,
+link/path, unexpected-file, mode/size/digest drift, pre-import tamper, CLI and
+real stdio MCP tests. The bundle manifest and co-located hashes establish
+consistency, not authenticity or source provenance; contributor documentation
+and security boundaries must preserve that distinction.
 Run `make check-headless` and `make check-offline-wheel` with the prepared Python
 interpreter, in addition to `make check`; report environment-specific and
 installed-wheel evidence separately. Fixture results do not validate a live SIEM
 or confer execution authority. Update the threat model and review inventory
 when their boundaries change.
+
+The headless lifecycle acceptance requires `uv` on PATH to build an sdist and
+wheel. Windows source packaging verifies tracked bytes but cannot compare Git
+executable bits to filesystem modes.

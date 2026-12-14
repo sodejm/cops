@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "authorization": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "cancellation": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "coverage": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "description": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "effects": {
+      "type": "object"
+    },
+    "feature_id": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "implementation": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "input_schema": {
+      "type": "object"
+    },
+    "limits": {
+      "type": "object"
+    },
+    "operation_id": {
+      "pattern": "^cops\\.[a-z][a-z0-9_]*(?:\\.[a-z][a-z0-9_]*)+$",
+      "type": "string"
+    },
+    "output_schema": {
+      "type": "object"
+    },
+    "owner": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "retry": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "cops.operation/v1"
+    },
+    "skill_references": {
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "version": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "operation_id",
+    "version",
+    "owner",
+    "description",
+    "implementation",
+    "input_schema",
+    "output_schema",
+    "feature_id",
+    "skill_references",
+    "effects",
+    "authorization",
+    "limits",
+    "retry",
+    "cancellation",
+    "coverage"
+  ],
+  "type": "object"
+}

@@ -128,17 +128,18 @@ verify packaged inputs, not the identity of a separate agent.
 See the [headless interface contract](specs/headless-interface.spec.md) for the
 request schemas and recovery boundaries.
 
-For processing caller-supplied data, COPS also exposes one fixed catalog of 26
+For processing caller-supplied data, COPS also exposes one fixed catalog of 28
 offline operations. Nineteen are direct stateless operations: ten artifact
 assessments, six SOC case transformations, and three work-request helpers.
-Seven more provide local durable run and delegation-evidence lifecycle. All
-discovery and invocation use the same registry from the CLI and local stdio MCP
-transport:
+Seven more provide local durable run and delegation-evidence lifecycle, and two
+inert operations query the generated feature inventory. All discovery and
+invocation use the same registry from the CLI and local stdio MCP transport:
 
 ```bash
 python3 -m cops tools list
 python3 -m cops tools describe cops.work.request
 printf '%s\n' '{"schema_version":"cops.operation-request/v1","operation_id":"cops.work.request","request_id":"example-work-1","arguments":{"task":"Review the supplied evidence summary."}}' | python3 -m cops tools invoke --request -
+printf '%s\n' '{"schema_version":"cops.operation-request/v1","operation_id":"cops.features.list","request_id":"features-1","arguments":{"limit":10}}' | python3 -m cops tools invoke --request -
 python3 -m cops tools mcp
 ```
 
@@ -159,15 +160,23 @@ This integrity boundary is not complete installed-environment attestation; the
 interpreter, standard library, operating system, and undeclared resources remain
 outside it.
 
+The generated snapshot maps 273 feature rows across 23 package manifests. It
+retains one unresolved dynamic CLI declaration as unsupported and therefore
+reports `package_feature_complete: false`; absence is never inferred as
+completion. `cops.features.list` and `cops.features.info` read that persisted
+snapshot without scanning or importing plugin code and always return
+`execution_authorized: false`.
+
 Catalog `skill_references` identify the repository or package source that
 informed an operation; they are provenance labels, not runtime file locators,
 and the referenced paths need not exist in an installed wheel. See the
 [headless interface contract](specs/headless-interface.spec.md) for the complete
 operation IDs and schemas, and the
 [local lifecycle operator guide](docs/HEADLESS_AGENT_WORKFLOWS.md) for private
-configuration, restart, cancellation, recovery and delegation examples.
-Feature inventory and deterministic standalone export remain the final issue
-#334 slice.
+configuration, restart, cancellation, recovery, delegation, inventory and
+standalone export examples. The export verifies a closed local file inventory
+before importing COPS; its co-located hashes establish consistency and tamper
+detection, not provenance or authenticity.
 
 ### What these commands do for you
 - `cops doctor`: Checks the Python version, catalog and package manifests, and generated marketplace indexes. It does not run plugins or audit their network behavior.
@@ -176,7 +185,7 @@ Feature inventory and deterministic standalone export remain the final issue
 - `cops demo`: Runs a self-contained, offline walkthrough using synthetic test data.
 - `cops check`: Executes deterministic verification suites (syntax checks, schema tests, mutation tests) right on your machine.
 - `cops engagement goal`: Resolves a narrow request to one in-scope target and reports that execution is unavailable and coverage is `not_assessed`.
-- `cops tools`: Discovers and invokes 19 direct supplied-data operations plus seven local lifecycle operations, or serves the same catalog over local stdio MCP, without granting execution authority.
+- `cops tools`: Discovers and invokes 19 direct supplied-data operations, seven local lifecycle operations, and two inert feature-inventory queries, or serves the same 28-operation catalog over local stdio MCP, without granting execution authority.
 
 ---
 

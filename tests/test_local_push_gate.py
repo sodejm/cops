@@ -93,27 +93,65 @@ class PolicyTests(unittest.TestCase):
         self.assertIn("os: [ubuntu-latest, macos-latest, windows-latest]", jobs)
         self.assertIn("fail-fast: false", jobs)
         self.assertIn("run: python scripts/agent/check_offline_pack.py", jobs)
-        self.assertIn("needs: [offline-pack, portability-smoke, sbom]", validate)
+        self.assertIn("name: Headless conformance", jobs)
+        self.assertIn("run: make check-headless PYTHON=python", jobs)
+        headless_target = (
+            (ROOT / "Makefile").read_text().split("\ncheck-headless:\n", 1)[1]
+        )
+        self.assertIn(
+            "tests/test_copilot_entry.py::CopilotTests::test_one_chat_request",
+            headless_target,
+        )
+        self.assertIn(
+            "tests/test_copilot_entry.py::CopilotTests::test_interrupted_chat_resumes",
+            headless_target,
+        )
+        self.assertIn(
+            "needs: [offline-pack, portability-smoke, sbom, headless-conformance]",
+            validate,
+        )
         self.assertIn("PACK_RESULT: ${{ needs.offline-pack.result }}", validate)
         self.assertIn("SMOKE_RESULT: ${{ needs.portability-smoke.result }}", validate)
         self.assertIn("SBOM_RESULT: ${{ needs.sbom.result }}", validate)
+        self.assertIn(
+            "HEADLESS_RESULT: ${{ needs.headless-conformance.result }}", validate
+        )
         self.assertIn("if: always()", validate)
         script = textwrap.dedent(validate.split("        run: |\n", 1)[1])
         outcomes = ("success", "failure", "skipped", "cancelled")
-        for pack, smoke, sbom in product(outcomes, repeat=3):
-            with self.subTest(pack=pack, smoke=smoke, sbom=sbom):
+        for pack, smoke, sbom, headless in product(outcomes, repeat=4):
+            with self.subTest(pack=pack, smoke=smoke, sbom=sbom, headless=headless):
                 proc = subprocess.run(
                     ["bash", "-e", "-c", script],
                     env={
                         "PACK_RESULT": pack,
                         "SMOKE_RESULT": smoke,
                         "SBOM_RESULT": sbom,
+                        "HEADLESS_RESULT": headless,
                     },
                     check=False,
                 )
                 self.assertEqual(
-                    proc.returncode == 0, pack == smoke == sbom == "success"
+                    proc.returncode == 0,
+                    pack == smoke == sbom == headless == "success",
                 )
+
+    def test_headless_job_installs_uv_before_conformance(self):
+        workflow = (ROOT / GATE.REVIEW_WORKFLOW).read_text()
+        job = workflow.split("\n  headless-conformance:\n", 1)[1].split(
+            "\n  validate:\n", 1
+        )[0]
+        self.assertIn(
+            "astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d", job
+        )
+        self.assertIn('version: "0.13.13"', job)
+        self.assertIn("require-checksums: true", job)
+        self.assertIn(
+            "f5721ccf97321af0b405ca7d615a830a332848e3dfb293bcd93e95c829ab37a9", job
+        )
+        self.assertLess(
+            job.index("astral-sh/setup-uv@"), job.index("make check-headless")
+        )
 
     def test_sbom_uv_checksum_matches_pinned_linux_release(self):
         workflow = (ROOT / GATE.REVIEW_WORKFLOW).read_text()

@@ -23,9 +23,19 @@
   crashes, without rerunning the handler. The lifecycle adds no peer transport,
   agent launch, network access or execution authority. The separate PR #394
   Detection Quality specialist-return receipt remains idempotent for an exact
-  typed return. Feature inventory,
-  deterministic standalone export and final issue #334 scenario parity remain
-  PR3 work.
+  typed return.
+- Add two inert feature-inventory operations to complete the fixed 28-operation
+  registry. Generate 273 explicit feature rows, the operations catalog, four
+  operation schemas, and 23 package manifests from reviewed inputs. Preserve
+  one unresolved dynamic CLI declaration as unsupported and keep
+  `package_feature_complete=false`; inventory queries never scan or import
+  plugin code and always return `execution_authorized=false`. Add a deterministic
+  standalone exporter and pre-import launcher verification for an exact closed
+  runtime inventory. Bundle digests and metadata provide consistency and
+  post-export tamper detection only, with `authenticity=false`; they do not
+  establish provenance, source trust, live-provider qualification or execution
+  authority. Final issue #334 closure remains subject to the reconciled
+  twelve-scenario evidence and the unapproved retired-execution scope amendment.
 - Retire the lab engine, worker entry points and live provider dispatch. The
   offline Phase 1 pack continues to process local evidence. The
   [retirement record](docs/decisions/0002-lab-engine-retirement.md) identifies

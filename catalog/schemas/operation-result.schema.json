@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "error": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "limitations": {
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "next_action": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "operation_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "request_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "result": {},
+    "schema_version": {
+      "const": "cops.operation-result/v1"
+    },
+    "status": {
+      "enum": [
+        "succeeded",
+        "needs_input",
+        "blocked",
+        "failed"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "operation_id",
+    "request_id",
+    "status",
+    "result",
+    "error",
+    "next_action",
+    "limitations"
+  ],
+  "type": "object"
+}
