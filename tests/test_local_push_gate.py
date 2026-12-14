@@ -93,26 +93,47 @@ class PolicyTests(unittest.TestCase):
         self.assertIn("os: [ubuntu-latest, macos-latest, windows-latest]", jobs)
         self.assertIn("fail-fast: false", jobs)
         self.assertIn("run: python scripts/agent/check_offline_pack.py", jobs)
-        self.assertIn("needs: [offline-pack, portability-smoke, sbom]", validate)
+        self.assertIn("name: Headless conformance", jobs)
+        self.assertIn("run: make check-headless PYTHON=python", jobs)
+        headless_target = (
+            (ROOT / "Makefile").read_text().split("\ncheck-headless:\n", 1)[1]
+        )
+        self.assertIn(
+            "tests/test_copilot_entry.py::CopilotTests::test_one_chat_request",
+            headless_target,
+        )
+        self.assertIn(
+            "tests/test_copilot_entry.py::CopilotTests::test_interrupted_chat_resumes",
+            headless_target,
+        )
+        self.assertIn(
+            "needs: [offline-pack, portability-smoke, sbom, headless-conformance]",
+            validate,
+        )
         self.assertIn("PACK_RESULT: ${{ needs.offline-pack.result }}", validate)
         self.assertIn("SMOKE_RESULT: ${{ needs.portability-smoke.result }}", validate)
         self.assertIn("SBOM_RESULT: ${{ needs.sbom.result }}", validate)
+        self.assertIn(
+            "HEADLESS_RESULT: ${{ needs.headless-conformance.result }}", validate
+        )
         self.assertIn("if: always()", validate)
         script = textwrap.dedent(validate.split("        run: |\n", 1)[1])
         outcomes = ("success", "failure", "skipped", "cancelled")
-        for pack, smoke, sbom in product(outcomes, repeat=3):
-            with self.subTest(pack=pack, smoke=smoke, sbom=sbom):
+        for pack, smoke, sbom, headless in product(outcomes, repeat=4):
+            with self.subTest(pack=pack, smoke=smoke, sbom=sbom, headless=headless):
                 proc = subprocess.run(
                     ["bash", "-e", "-c", script],
                     env={
                         "PACK_RESULT": pack,
                         "SMOKE_RESULT": smoke,
                         "SBOM_RESULT": sbom,
+                        "HEADLESS_RESULT": headless,
                     },
                     check=False,
                 )
                 self.assertEqual(
-                    proc.returncode == 0, pack == smoke == sbom == "success"
+                    proc.returncode == 0,
+                    pack == smoke == sbom == headless == "success",
                 )
 
     def test_sbom_uv_checksum_matches_pinned_linux_release(self):

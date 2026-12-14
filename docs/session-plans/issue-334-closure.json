@@ -1,0 +1,445 @@
+{
+  "stage": "implementation",
+  "request": "Complete the issue #334 headless-conformance delivery with a truthful generated feature inventory, two inert inventory operations, and a deterministic standalone offline bundle. Preserve the 19 stateless and seven durable lifecycle/delegation operations delivered by PRs #395 and #396, prove the frozen twelve-scenario reconciliation matrix, and keep issue #334 open. A proposed amendment would classify ADR 0002 retired execution and remote-worker capabilities as explicitly unsupported and outside v0.1.0 runtime scope, but no repository-owner approval has been granted; issue closure therefore remains blocked on that approval or implementation of the original execution scope as well as final integrated evidence.",
+  "scope": "Declare exactly 28 public headless operation IDs: 19 supplied-data operations, seven durable run/delegation operations, and inert cops.features.list/info. Generate a closed inventory of 273 feature rows for cops-core and the exact 23 catalog packages, preserving the one unresolved dynamic CLI declaration explicitly and returning package_feature_complete=false. Generate catalog/operations.json, catalog/features.json, four operation schemas and 23 package operations manifests from reviewed inputs. Export a new absolute standalone bundle containing a closed reviewed cops distribution graph, bundle-manifest.json and cops_headless.py; verify sorted safe relative paths, regular-file/no-link status, exact mode, size and SHA-256, and no extras before importing cops. The manifest states authenticity=false because co-located hashes establish consistency and tamper detection, not publisher provenance. Run the exact twelve reconciled scenarios plus focused inventory/export boundaries without adding execution, network, host-write, peer, credential or live-environment authority.",
+  "setup": "Use Python 3.14 in the issue #334 PR3 integration worktree based on PR #396 merge a8a84d9ac25ada5eaca3529d42f93e2034ad8e97. Create and activate an isolated Python 3.14 virtual environment with the repository test dependencies if one is not already active; the commands below use the activated python. Read AGENTS.md, docs/AGENT_CONTRACT.md, docs/SESSION_HANDOFF.md, specs/headless-interface.spec.md, docs/issue334-reconciliation.md and this plan. Integrate the inventory, standalone-distribution, acceptance-test and documentation checkpoints without reverting unrelated work. Generate metadata deterministically before comparing checked-in outputs. Export alone may use the source checkout PYTHONPATH; every bundle verify, CLI and stdio MCP subprocess must remove PYTHONPATH and run isolated with Python -I from outside the repository. Do not close issue #334 or describe the proposed retired-execution amendment as approved.",
+  "constraints": "The 28-operation catalog is immutable and shared by the CLI and stdio MCP. features.list accepts only optional plugin_id, offset 0..100000 (default 0) and limit 1..100 (default 50); it returns summary, features, next_offset, execution_authorized=false, package_feature_complete=false and unresolved_declarations. features.info requires feature_id and returns one exact feature plus the same false authority/completeness flags; unknown filters and IDs fail as unknown_package and unknown_feature. Feature states are limited to implemented, externally_delegated, blocked_by_prerequisite and unsupported. Dynamic declarations are never silently omitted or inferred complete. Standalone export requires an absent new absolute destination outside source/package roots with a safe existing parent. Verification occurs before any cops import and rejects unsafe paths, links, missing or extra entries and metadata/hash drift. The standalone bundle remains operator-only and offline, grants no execution authority and makes no authenticity or provenance claim. Existing one-use generic delegation, installation-owned lifecycle state, Detection Quality, SOC, Copilot and retired-worker boundaries remain unchanged. The 23-package completeness claim is unavailable while package_feature_complete is false. The owner-pending scope amendment and all final evidence remain explicit blockers.",
+  "steps": [
+    {
+      "action": "Build the deterministic source inventory and generated operation metadata for exactly 28 headless IDs, 273 feature rows, 23 package manifests and one explicitly unresolved dynamic CLI declaration. Keep completion and execution authority false.",
+      "paths": [
+        "cops/headless_operations.py",
+        "cops/headless_inventory.py",
+        "cops/headless_metadata.py",
+        "catalog/operations.json",
+        "catalog/features.json",
+        "catalog/schemas/operation.schema.json",
+        "catalog/schemas/operation-request.schema.json",
+        "catalog/schemas/operation-result.schema.json",
+        "catalog/schemas/operation-run.schema.json",
+        "plugins/detection-hunting/attack-path-workbench/org.cops/operations.json",
+        "plugins/detection-hunting/detection-quality-workbench/org.cops/operations.json",
+        "plugins/detection-hunting/sentinel-hunt-workbench/org.cops/operations.json",
+        "plugins/detection-hunting/soc-investigation-workbench/org.cops/operations.json",
+        "plugins/detection-hunting/threat-intelligence-enrichment/org.cops/operations.json",
+        "plugins/governance-compliance/governance-evidence-workbench/org.cops/operations.json",
+        "plugins/identity-access/ad-assessment-workbench/org.cops/operations.json",
+        "plugins/identity-access/entra-identity-workbench/org.cops/operations.json",
+        "plugins/identity-access/secrets-remediation-workbench/org.cops/operations.json",
+        "plugins/incident-response/incident-response-sandbox/org.cops/operations.json",
+        "plugins/logging-telemetry/security-logging-advisor/org.cops/operations.json",
+        "plugins/logging-telemetry/telemetry-proof-pack/org.cops/operations.json",
+        "plugins/offensive-security/attack-surface-planner/org.cops/operations.json",
+        "plugins/offensive-security/foundry-agent-harness/org.cops/operations.json",
+        "plugins/offensive-security/host-assessment-workbench/org.cops/operations.json",
+        "plugins/offensive-security/kubernetes-assessment-workbench/org.cops/operations.json",
+        "plugins/offensive-security/offensive-engagement-workbench/org.cops/operations.json",
+        "plugins/offensive-security/web-api-assessment-workbench/org.cops/operations.json",
+        "plugins/vulnerability-management/artifact-security-workbench/org.cops/operations.json",
+        "plugins/vulnerability-management/exploit-validation-workbench/org.cops/operations.json",
+        "plugins/vulnerability-management/exposure-triage-workbench/org.cops/operations.json",
+        "plugins/vulnerability-management/network-segmentation-workbench/org.cops/operations.json",
+        "plugins/vulnerability-management/patch-security-review/org.cops/operations.json",
+        "scripts/agent/check_headless_operations.py",
+        "tests/test_headless_inventory.py",
+        "tests/test_headless_tools.py",
+        "tests/test_headless_tools_mcp.py"
+      ],
+      "verify": {
+        "command": "python scripts/agent/check_headless_operations.py && python -m pytest -q tests/test_headless_inventory.py tests/test_headless_tools.py tests/test_headless_tools_mcp.py",
+        "expected": "Generation is current and deterministic; CLI/MCP expose exactly 28 inert declarations; 273 feature rows cover the 23 catalog packages plus cops-core with the unresolved dynamic declaration retained and package_feature_complete=false."
+      }
+    },
+    {
+      "action": "Implement deterministic standalone export over the exact reviewed runtime graph and a pre-import verifier. Prove bundle CLI, stdio MCP, durable run/delegation restart and real SOC/assessment behavior outside the source checkout under isolated Python.",
+      "paths": [
+        "cops/package_graph.py",
+        "cops/headless_export.py",
+        "setup.py",
+        "catalog/schemas/headless-bundle.schema.json",
+        "scripts/agent/check.py",
+        "scripts/agent/check_offline_pack.py",
+        "tools/check_offline_wheel.py",
+        "Makefile",
+        "tests/test_headless_distribution.py"
+      ],
+      "verify": {
+        "command": "python -m pytest -q tests/test_headless_distribution.py && make check-offline-wheel PYTHON=python",
+        "expected": "Export is deterministic, checkout-independent bundle processes run with Python -I and no PYTHONPATH, verification rejects tampering before import, and manifest hashes are labeled consistency-only with authenticity=false."
+      }
+    },
+    {
+      "action": "Reconcile the exact twelve draft scenarios with executable selectors, retain unsupported retired worker execution as an owner-pending scope decision, and wire the aggregate headless-conformance result into the repository contract without weakening the four existing needs.",
+      "paths": [
+        ".github/workflows/repository-contract.yml",
+        "tests/test_local_push_gate.py",
+        "tests/test_sbom.py",
+        "specs/features/headless_agent_interface.feature",
+        "tests/step_defs/test_headless_agent_interface.py",
+        "specs/headless-interface.spec.md",
+        "docs/issue334-reconciliation.md"
+      ],
+      "verify": {
+        "command": "python -m pytest -q tests/test_local_push_gate.py::PolicyTests::test_draft_review_workflow_requires_the_offline_pack_and_sbom tests/test_sbom.py::test_aggregate_and_ruleset_require_sbom_job tests/step_defs/test_headless_agent_interface.py::test_worker_operations_are_unavailable",
+        "expected": "The headless-conformance aggregate is exact across all four-needs outcomes and retired worker operations remain unavailable; documentation says the scope amendment is pending and issue #334 remains open."
+      }
+    },
+    {
+      "action": "Update operator, architecture, security, threat, contribution and project-context documentation to match the implemented inventory/export contract and its authority, completeness and authenticity limits.",
+      "paths": [
+        "README.md",
+        "ARCHITECTURE.md",
+        "CONTRIBUTING.md",
+        "CHANGELOG.md",
+        ".specify/project-context.md",
+        "docs/HEADLESS_AGENT_WORKFLOWS.md",
+        "docs/SECURITY_MODEL.md",
+        "docs/THREAT_MODEL.md",
+        "docs/security/REVIEW_COVERAGE.md",
+        "docs/issue334-reconciliation.md",
+        "specs/headless-interface.spec.md"
+      ],
+      "verify": {
+        "command": "make check-docs validate-contract PYTHON=python && python tools/push_gate/session_delivery.py plan docs/session-plans/issue-334-closure.json && git diff --check",
+        "expected": "Docs, public contract, closure plan and diff syntax agree on 28 IDs, 273 rows, 23 manifests, false package completeness, consistency-not-authenticity and the unapproved scope amendment."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "python -m cops tools invoke and real stdio MCP tools/call",
+      "given": "The 19 PR1 operations with supplied, bounded requests",
+      "when": "CLI and MCP invoke each operation through the shared service",
+      "then": "Both return equivalent bounded envelopes across all 19 operations",
+      "paths": [
+        "cops/headless_operations.py",
+        "catalog/operations.json",
+        "tests/test_headless_tools_mcp.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_tools_mcp.py::test_cli_and_stdio_mcp_return_equivalent_operation_envelopes"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "stdio MCP tools/call with unknown tool and private invalid arguments",
+      "given": "An untrusted request includes a private argument marker",
+      "when": "MCP rejects the unknown or invalid request",
+      "then": "The response omits the private marker, stays bounded, and reveals no internal error detail",
+      "paths": [
+        "tests/test_headless_tools_mcp.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_tools_mcp.py::test_stdio_mcp_rejects_unknown_and_sanitizes_private_arguments"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops.features.list and cops.features.info",
+      "given": "The exact 23 catalog packages, cops-core, 273 generated feature rows and one unresolved declaration",
+      "when": "An operator pages or filters the inert inventory and reads an exact feature",
+      "then": "The closed status model and exact row are returned with execution_authorized=false and package_feature_complete=false",
+      "paths": [
+        "cops/headless_inventory.py",
+        "cops/headless_metadata.py",
+        "catalog/features.json",
+        "tests/test_headless_inventory.py",
+        "tests/test_headless_tools.py",
+        "tests/test_headless_distribution.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_inventory.py::test_feature_inventory_covers_exactly_the_23_catalog_packages_without_completion_claims"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "feature inventory generation",
+      "given": "A CLI declaration that cannot be resolved statically",
+      "when": "Metadata is regenerated and queried",
+      "then": "The declaration remains explicit as unsupported/unresolved and cannot make its package complete",
+      "paths": [
+        "cops/headless_inventory.py",
+        "cops/headless_metadata.py",
+        "catalog/features.json",
+        "tests/test_headless_distribution.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_inventory.py::test_dynamic_and_unresolved_declarations_remain_explicitly_unsupported"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops.features.list and cops.features.info identifier validation",
+      "given": "An unknown package filter or feature identifier",
+      "when": "The operator queries the generated inventory",
+      "then": "The operation fails as unknown_package or unknown_feature without disclosing filesystem paths",
+      "paths": [
+        "cops/headless_inventory.py",
+        "cops/headless_operations.py",
+        "tests/test_headless_inventory.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_inventory.py::test_feature_query_rejects_unknown_identifiers_without_path_disclosure"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "generated headless metadata check",
+      "given": "Reviewed source inventory and the exact checked-in generated outputs",
+      "when": "The deterministic generator compares every operation, schema and package manifest",
+      "then": "All generated metadata is closed, current and truthful",
+      "paths": [
+        "cops/headless_operations.py",
+        "cops/headless_inventory.py",
+        "cops/headless_metadata.py",
+        "catalog/operations.json",
+        "catalog/features.json",
+        "catalog/schemas/operation.schema.json",
+        "catalog/schemas/operation-request.schema.json",
+        "catalog/schemas/operation-result.schema.json",
+        "catalog/schemas/operation-run.schema.json",
+        "plugins/detection-hunting/attack-path-workbench/org.cops/operations.json",
+        "plugins/detection-hunting/detection-quality-workbench/org.cops/operations.json",
+        "plugins/detection-hunting/sentinel-hunt-workbench/org.cops/operations.json",
+        "plugins/detection-hunting/soc-investigation-workbench/org.cops/operations.json",
+        "plugins/detection-hunting/threat-intelligence-enrichment/org.cops/operations.json",
+        "plugins/governance-compliance/governance-evidence-workbench/org.cops/operations.json",
+        "plugins/identity-access/ad-assessment-workbench/org.cops/operations.json",
+        "plugins/identity-access/entra-identity-workbench/org.cops/operations.json",
+        "plugins/identity-access/secrets-remediation-workbench/org.cops/operations.json",
+        "plugins/incident-response/incident-response-sandbox/org.cops/operations.json",
+        "plugins/logging-telemetry/security-logging-advisor/org.cops/operations.json",
+        "plugins/logging-telemetry/telemetry-proof-pack/org.cops/operations.json",
+        "plugins/offensive-security/attack-surface-planner/org.cops/operations.json",
+        "plugins/offensive-security/foundry-agent-harness/org.cops/operations.json",
+        "plugins/offensive-security/host-assessment-workbench/org.cops/operations.json",
+        "plugins/offensive-security/kubernetes-assessment-workbench/org.cops/operations.json",
+        "plugins/offensive-security/offensive-engagement-workbench/org.cops/operations.json",
+        "plugins/offensive-security/web-api-assessment-workbench/org.cops/operations.json",
+        "plugins/vulnerability-management/artifact-security-workbench/org.cops/operations.json",
+        "plugins/vulnerability-management/exploit-validation-workbench/org.cops/operations.json",
+        "plugins/vulnerability-management/exposure-triage-workbench/org.cops/operations.json",
+        "plugins/vulnerability-management/network-segmentation-workbench/org.cops/operations.json",
+        "plugins/vulnerability-management/patch-security-review/org.cops/operations.json",
+        "scripts/agent/check_headless_operations.py",
+        "tests/test_headless_distribution.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_inventory.py::test_generated_metadata_is_closed_current_and_truthful"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "python -m cops.headless_export and cops_headless.py --verify",
+      "given": "A new absolute destination outside source and package roots",
+      "when": "The same reviewed runtime graph is exported twice and each bundle is verified under isolated Python",
+      "then": "The sorted inventories are deterministic and explicitly state that consistency is not authenticity",
+      "paths": [
+        "cops/package_graph.py",
+        "cops/headless_export.py",
+        "setup.py",
+        "catalog/schemas/headless-bundle.schema.json",
+        "tests/test_headless_distribution.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_distribution.py::test_standalone_export_is_deterministic_and_states_consistency_not_authenticity"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "standalone launcher pre-import verifier",
+      "given": "A bundle with modified content, metadata, unsafe entries, links, omissions or extras",
+      "when": "The launcher starts in verify, CLI or stdio MCP mode",
+      "then": "Verification rejects the bundle before any cops module is imported",
+      "paths": [
+        "cops/package_graph.py",
+        "cops/headless_export.py",
+        "catalog/schemas/headless-bundle.schema.json",
+        "tests/test_headless_distribution.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_distribution.py::test_bundle_verification_rejects_tampering_before_import"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "python -m cops.headless_export destination validation",
+      "given": "A relative, existing, source-contained, package-contained or otherwise unsafe destination",
+      "when": "Standalone export is requested",
+      "then": "The request fails before creating a partial bundle",
+      "paths": [
+        "cops/package_graph.py",
+        "cops/headless_export.py",
+        "tests/test_headless_distribution.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_distribution.py::test_export_rejects_unsafe_destinations_without_partial_writes"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "standalone CLI and stdio MCP durable lifecycle",
+      "given": "A verified bundle outside the repository with PYTHONPATH removed",
+      "when": "Work, durable run and delegation operations cross CLI/MCP process restart under Python -I",
+      "then": "Existing public contracts remain equivalent without importing from the checkout",
+      "paths": [
+        "cops/package_graph.py",
+        "cops/headless_export.py",
+        "scripts/agent/check_offline_pack.py",
+        "tools/check_offline_wheel.py",
+        "tests/test_headless_distribution.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_distribution.py::test_bundle_runs_work_run_and_delegation_across_cli_mcp_restart"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "installed wheel standalone export",
+      "given": "An installed COPS wheel invoked from a foreign working directory",
+      "when": "It exports a bundle and the bundle exercises work, run and delegation operations",
+      "then": "The distribution graph is complete for the reviewed offline contract and remains checkout-independent",
+      "paths": [
+        "setup.py",
+        "scripts/agent/check.py",
+        "tools/check_offline_wheel.py",
+        "Makefile",
+        "tests/test_headless_distribution.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_distribution.py::test_foreign_directory_wheel_exports_bundle_with_work_run_and_delegation"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "CLI/MCP durable state after process restart",
+      "given": "Installation-owned runtime configuration and a valid nested operation request",
+      "when": "A run is created through one transport and inspected or resumed through the other after restart",
+      "then": "Both transports use the same durable record without caller-selected storage",
+      "paths": [
+        "specs/headless-interface.spec.md",
+        "tests/test_headless_lifecycle.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_lifecycle.py::test_cli_mcp_restart_uses_installation_owned_configuration"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "legacy worker run lookup",
+      "given": "State created by the retired worker contract",
+      "when": "The supported lifecycle reads or advances it",
+      "then": "The incompatible record remains unavailable and unchanged",
+      "paths": [
+        "docs/issue334-reconciliation.md"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_lifecycle.py::test_legacy_worker_run_cannot_be_read_or_advanced"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "runtime configuration validation",
+      "given": "Configuration with retired dispatch settings",
+      "when": "The lifecycle service initializes",
+      "then": "It rejects the configuration before creating state",
+      "paths": [
+        "docs/SECURITY_MODEL.md"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_lifecycle.py::test_configuration_rejects_legacy_dispatch_settings_before_creating_state"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops.delegate.accept",
+      "given": "A prepared delegation and identical, changed or concurrent responses",
+      "when": "More than one writer attempts acceptance across CLI and MCP",
+      "then": "Exactly one response is accepted and all later submissions fail delegation_replayed without mutation",
+      "paths": [
+        "docs/HEADLESS_AGENT_WORKFLOWS.md",
+        "specs/headless-interface.spec.md"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_lifecycle.py::test_delegation_accept_is_strictly_one_use_across_cli_mcp_and_competing_writers"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "generated package metadata coverage",
+      "given": "All 23 catalog package IDs and the generated package manifests",
+      "when": "Distribution metadata is reconciled against the catalog",
+      "then": "Every package is represented without inferring feature completeness",
+      "paths": [
+        "catalog/features.json",
+        "catalog/operations.json",
+        "tests/test_headless_distribution.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_distribution.py::test_metadata_covers_all_catalog_packages_without_completion_claims"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "standalone SOC and assessment workflows",
+      "given": "A verified standalone bundle outside the repository under Python -I with PYTHONPATH removed",
+      "when": "Real supported SOC and assessment requests are invoked through the public headless interface",
+      "then": "The reviewed offline operations run without checkout imports or added execution authority",
+      "paths": [
+        "cops/headless_export.py",
+        "tests/test_headless_distribution.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_distribution.py::test_bundle_runs_real_soc_and_assessment_outside_repository"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "real stdio MCP discovery without optional SDK",
+      "given": "Only the standard-library stdio MCP transport is available",
+      "when": "A client performs tools/list",
+      "then": "Discovery remains inert, complete and independent of an optional MCP SDK",
+      "paths": [
+        "tests/test_headless_tools_mcp.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_tools_mcp.py::test_stdio_mcp_discovery_is_inert_without_optional_sdk"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "retired worker operation declarations",
+      "given": "The owner-pending proposal to exclude retired execution from v0.1.0 runtime scope",
+      "when": "An agent attempts a retired worker operation",
+      "then": "The operation remains unavailable and no documentation describes the proposed amendment as approved",
+      "paths": [
+        "specs/features/headless_agent_interface.feature",
+        "tests/step_defs/test_headless_agent_interface.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/step_defs/test_headless_agent_interface.py::test_worker_operations_are_unavailable"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "COPS Copilot single-chat workflow",
+      "given": "The existing Copilot entrypoint and the reconciled headless PR3 surface",
+      "when": "One chat request completes",
+      "then": "The existing chat contract remains compatible",
+      "paths": [
+        ".specify/project-context.md"
+      ],
+      "runner": "unittest",
+      "test": "tests/test_copilot_entry.py::CopilotTests::test_one_chat_request"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "COPS Copilot interrupted-chat workflow",
+      "given": "An interrupted existing Copilot conversation",
+      "when": "The chat resumes after interruption",
+      "then": "The existing resumability contract remains compatible",
+      "paths": [
+        "ARCHITECTURE.md"
+      ],
+      "runner": "unittest",
+      "test": "tests/test_copilot_entry.py::CopilotTests::test_interrupted_chat_resumes"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "repository-contract headless-conformance aggregate",
+      "given": "The offline pack, SBOM and the four prerequisite job results",
+      "when": "The repository contract evaluates every combination of the four needs",
+      "then": "HEADLESS_RESULT and the exact headless-conformance job preserve all 4^4 outcomes without bypassing required evidence",
+      "paths": [
+        ".github/workflows/repository-contract.yml",
+        "tests/test_local_push_gate.py",
+        "tests/test_sbom.py"
+      ],
+      "runner": "unittest",
+      "test": "tests/test_local_push_gate.py::PolicyTests::test_draft_review_workflow_requires_the_offline_pack_and_sbom"
+    }
+  ],
+  "pending": []
+}

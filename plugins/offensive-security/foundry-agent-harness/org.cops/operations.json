@@ -1,0 +1,323 @@
+{
+  "coverage": "operation_mapped",
+  "feature_inventory": {
+    "by_status": {
+      "blocked_by_prerequisite": 0,
+      "externally_delegated": 2,
+      "implemented": 1,
+      "unsupported": 7
+    },
+    "total": 10,
+    "unresolved_declarations": 0
+  },
+  "features": [
+    {
+      "command": "evaluate",
+      "feature_id": "cli:plugins/offensive-security/foundry-agent-harness/foundryharness/cli.py:67",
+      "headless_status": "unsupported",
+      "kind": "cli",
+      "line": 67,
+      "operation_ids": [],
+      "plugin_id": "foundry-agent-harness",
+      "reason": "No reviewed structured binding exists for this public CLI entrypoint.",
+      "source": "plugins/offensive-security/foundry-agent-harness/foundryharness/cli.py",
+      "source_digest": "e74334eea10a07359322a965450d2ca74bd67c93adfba531a087d945d9f73da6"
+    },
+    {
+      "command": "list",
+      "feature_id": "cli:plugins/offensive-security/foundry-agent-harness/foundryharness/cli.py:76",
+      "headless_status": "unsupported",
+      "kind": "cli",
+      "line": 76,
+      "operation_ids": [],
+      "plugin_id": "foundry-agent-harness",
+      "reason": "No reviewed structured binding exists for this public CLI entrypoint.",
+      "source": "plugins/offensive-security/foundry-agent-harness/foundryharness/cli.py",
+      "source_digest": "e74334eea10a07359322a965450d2ca74bd67c93adfba531a087d945d9f73da6"
+    },
+    {
+      "command": "entrypoint",
+      "feature_id": "cli:plugins/offensive-security/foundry-agent-harness/foundryharness/provider_assessment.py:1",
+      "headless_status": "unsupported",
+      "kind": "cli",
+      "line": 1,
+      "operation_ids": [],
+      "plugin_id": "foundry-agent-harness",
+      "reason": "No reviewed structured binding exists for this public CLI entrypoint.",
+      "source": "plugins/offensive-security/foundry-agent-harness/foundryharness/provider_assessment.py",
+      "source_digest": "fbb9fffc9b011fe8268875434ca0c802dbea2a1f32b05ecfedba4e9a3bb81778"
+    },
+    {
+      "command": "entrypoint",
+      "feature_id": "cli:plugins/offensive-security/foundry-agent-harness/scripts/run_demo.py:1",
+      "headless_status": "unsupported",
+      "kind": "cli",
+      "line": 1,
+      "operation_ids": [],
+      "plugin_id": "foundry-agent-harness",
+      "reason": "No reviewed structured binding exists for this public CLI entrypoint.",
+      "source": "plugins/offensive-security/foundry-agent-harness/scripts/run_demo.py",
+      "source_digest": "a8a21badc3717e60b11025e38da4cc5613b97e7f9bf85af9a4ddddd856762fad"
+    },
+    {
+      "command": "entrypoint",
+      "feature_id": "cli:plugins/offensive-security/foundry-agent-harness/scripts/run_playback.py:1",
+      "headless_status": "unsupported",
+      "kind": "cli",
+      "line": 1,
+      "operation_ids": [],
+      "plugin_id": "foundry-agent-harness",
+      "reason": "No reviewed structured binding exists for this public CLI entrypoint.",
+      "source": "plugins/offensive-security/foundry-agent-harness/scripts/run_playback.py",
+      "source_digest": "4829a0abcc74a30a0ccd2040d258107aa7d3870d8faaec55c08572c02d67e7be"
+    },
+    {
+      "command": "entrypoint",
+      "feature_id": "cli:plugins/offensive-security/foundry-agent-harness/scripts/run_provider_assessment.py:1",
+      "headless_status": "unsupported",
+      "kind": "cli",
+      "line": 1,
+      "operation_ids": [],
+      "plugin_id": "foundry-agent-harness",
+      "reason": "No reviewed structured binding exists for this public CLI entrypoint.",
+      "source": "plugins/offensive-security/foundry-agent-harness/scripts/run_provider_assessment.py",
+      "source_digest": "701f35619c52403a6e3fe66d7f25529e29d40849b346fa8391ba5f6326611a2c"
+    },
+    {
+      "command": "entrypoint",
+      "feature_id": "cli:plugins/offensive-security/foundry-agent-harness/scripts/validate_package.py:1",
+      "headless_status": "unsupported",
+      "kind": "cli",
+      "line": 1,
+      "operation_ids": [],
+      "plugin_id": "foundry-agent-harness",
+      "reason": "No reviewed structured binding exists for this public CLI entrypoint.",
+      "source": "plugins/offensive-security/foundry-agent-harness/scripts/validate_package.py",
+      "source_digest": "982865a0b5885c4a6c962fd7cf8c443c37cb4eff056f2d8fb5737432c1f1b840"
+    },
+    {
+      "feature_id": "operation:cops.assess.foundry_security",
+      "headless_status": "implemented",
+      "kind": "operation",
+      "operation_ids": [
+        "cops.assess.foundry_security"
+      ],
+      "operation_owner": "foundry-agent-harness",
+      "plugin_id": "foundry-agent-harness",
+      "reason": "Reviewed shared Python handler is exposed through the common CLI and MCP registry.",
+      "source": "cops/headless_operations.py",
+      "source_digest": "b6282084b23142bad11bedb3d691498323e2d5c0ff7ff5f8b4f210305bcea39c"
+    },
+    {
+      "feature_id": "skill:plugins/offensive-security/foundry-agent-harness/skills/ai-provider-assessment/SKILL.md",
+      "headless_status": "externally_delegated",
+      "kind": "skill",
+      "operation_ids": [],
+      "plugin_id": "foundry-agent-harness",
+      "reason": "An external agent interprets this skill; its presence is not executable coverage.",
+      "source": "plugins/offensive-security/foundry-agent-harness/skills/ai-provider-assessment/SKILL.md",
+      "source_digest": "1f289d6c50b2cd89a58bb15a8110e26ae2eb07b55b0d76a9997b5b4b12e0be86"
+    },
+    {
+      "feature_id": "skill:plugins/offensive-security/foundry-agent-harness/skills/foundry-agent-review/SKILL.md",
+      "headless_status": "externally_delegated",
+      "kind": "skill",
+      "operation_ids": [],
+      "plugin_id": "foundry-agent-harness",
+      "reason": "An external agent interprets this skill; its presence is not executable coverage.",
+      "source": "plugins/offensive-security/foundry-agent-harness/skills/foundry-agent-review/SKILL.md",
+      "source_digest": "f345d3b2e6059716b57f23a517babdb6103e56b64f2b3e14db407f75e4bc1f5e"
+    }
+  ],
+  "limitations": [
+    "The inventory does not infer package completion from source presence or operation mapping.",
+    "No live-provider, host-installation, or laboratory readiness promotion is claimed."
+  ],
+  "operations": [
+    {
+      "authorization": "supplied_data_only; no execution authority",
+      "cancellation": "cooperative; no external rollback is required",
+      "coverage": "offline supplied-data operation; not live-provider acceptance",
+      "description": "Assess supplied offline artifacts: foundry_security",
+      "effects": {
+        "durable_writes": false,
+        "executes_samples": false,
+        "network": false
+      },
+      "feature_id": "offline-foundry_security",
+      "implementation": "artifact_assessment",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "artifacts": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "artifact_id": {
+                  "maxLength": 96,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "collected_at": {
+                  "maxLength": 32,
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "collection_authorized": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "content": {},
+                "content_b64": {
+                  "maxLength": 6000000,
+                  "type": "string"
+                },
+                "custody": {
+                  "items": {
+                    "type": "object"
+                  },
+                  "maxItems": 128,
+                  "type": "array"
+                },
+                "framework": {
+                  "maxLength": 256,
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "framework_version": {
+                  "maxLength": 96,
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "kind": {
+                  "maxLength": 96,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sha256": {
+                  "maxLength": 64,
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "source_ref": {
+                  "maxLength": 256,
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "artifact_id",
+                "kind"
+              ],
+              "type": "object"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
+          "as_of": {
+            "maxLength": 32,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "artifacts",
+          "as_of"
+        ],
+        "type": "object"
+      },
+      "limits": {
+        "input_bytes": 8388608,
+        "output_bytes": 8388608
+      },
+      "operation_id": "cops.assess.foundry_security",
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "limitations": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "next_action": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "operation_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "request_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "result": {},
+          "schema_version": {
+            "const": "cops.operation-result/v1"
+          },
+          "status": {
+            "enum": [
+              "succeeded",
+              "needs_input",
+              "blocked",
+              "failed"
+            ]
+          }
+        },
+        "required": [
+          "schema_version",
+          "operation_id",
+          "request_id",
+          "status",
+          "result",
+          "error",
+          "next_action",
+          "limitations"
+        ],
+        "type": "object"
+      },
+      "owner": "foundry-agent-harness",
+      "retry": "pure transformation; resubmit caller-owned input; no durable server session",
+      "schema_version": "cops.operation/v1",
+      "skill_references": [
+        "plugins/offensive-security/foundry-agent-harness/skills/foundry-agent-review/SKILL.md"
+      ],
+      "version": "1.0.0"
+    }
+  ],
+  "package_feature_complete": false,
+  "plugin_id": "foundry-agent-harness",
+  "runtime": "shared COPS headless runtime; package installation alone does not provide it",
+  "schema_version": "cops.package-operations/v1",
+  "skill_references": [
+    "plugins/offensive-security/foundry-agent-harness/skills/ai-provider-assessment/SKILL.md",
+    "plugins/offensive-security/foundry-agent-harness/skills/foundry-agent-review/SKILL.md"
+  ],
+  "unresolved_declarations": []
+}

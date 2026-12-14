@@ -91,15 +91,20 @@ WORK_ACTIONS = ("request", "note", "escalate")
 WORK_SKILL = "plugins/logging-telemetry/security-logging-advisor/skills/repository-context/SKILL.md"
 RUN_ACTIONS = ("create", "status", "resume", "cancel", "recover")
 DELEGATION_ACTIONS = ("prepare", "accept")
+FEATURE_ACTIONS = ("list", "info")
 STATELESS_OPERATION_IDS = (
     *(f"cops.assess.{capability}" for capability, _ in ASSESSMENTS),
     *(f"cops.soc.{action}" for action in SOC_ACTIONS),
     *(f"cops.work.{action}" for action in WORK_ACTIONS),
+    *(f"cops.features.{action}" for action in FEATURE_ACTIONS),
 )
 OPERATION_IDS = (
-    *STATELESS_OPERATION_IDS,
+    *(f"cops.assess.{capability}" for capability, _ in ASSESSMENTS),
+    *(f"cops.soc.{action}" for action in SOC_ACTIONS),
+    *(f"cops.work.{action}" for action in WORK_ACTIONS),
     *(f"cops.run.{action}" for action in RUN_ACTIONS),
     *(f"cops.delegate.{action}" for action in DELEGATION_ACTIONS),
+    *(f"cops.features.{action}" for action in FEATURE_ACTIONS),
 )
 
 _REQUEST_ID = re.compile(r"[A-Za-z0-9_.:-]{1,96}\Z")
@@ -344,6 +349,32 @@ def _build_declarations() -> list[dict[str, Any]]:
                 durable=True,
             )
         )
+    feature_schemas = {
+        "list": _object_schema(
+            {
+                "plugin_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,95}$"},
+                "offset": {"type": "integer", "minimum": 0, "maximum": 100_000},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 100},
+            },
+            [],
+        ),
+        "info": _object_schema(
+            {"feature_id": {"type": "string", "minLength": 1, "maxLength": 1024}},
+            ["feature_id"],
+        ),
+    }
+    for action in FEATURE_ACTIONS:
+        declarations.append(
+            _declaration(
+                f"cops.features.{action}",
+                "cops-core",
+                f"{action.title()} generated package feature declarations without executing them",
+                feature_schemas[action],
+                f"features_{action}",
+                f"headless-feature-inventory-{action}",
+                WORK_SKILL,
+            )
+        )
     return declarations
 
 
@@ -401,7 +432,7 @@ def tool_declarations() -> list[dict[str, Any]]:
 
 def validate_catalog() -> dict[str, Any]:
     """Recheck the full immutable registry and its transport projections."""
-    if len(_REGISTRY) != 26 or tuple(_BY_ID) != OPERATION_IDS:
+    if len(_REGISTRY) != 28 or tuple(_BY_ID) != OPERATION_IDS:
         raise OperationError("invalid_catalog")
     names: set[str] = set()
     for item in _REGISTRY:
@@ -658,6 +689,21 @@ def _missing_input(arguments: dict[str, Any], schema: Mapping[str, Any]) -> bool
     return any(key not in arguments for key in schema.get("required", ()))
 
 
+def _features(action: str, arguments: dict[str, Any]) -> dict[str, Any]:
+    from cops.headless_inventory import InventoryError, query
+
+    try:
+        if action == "info":
+            return query(feature_id=arguments["feature_id"])
+        return query(
+            plugin_id=arguments.get("plugin_id"),
+            offset=arguments.get("offset", 0),
+            limit=arguments.get("limit", 50),
+        )
+    except InventoryError as error:
+        raise OperationError(error.code) from None
+
+
 def invoke_operation(operation_id: str, arguments: Any, *, request_id: str | None = None) -> dict[str, Any]:
     """Validate and dispatch one operation for either public transport."""
     declaration = _BY_ID.get(operation_id)
@@ -686,6 +732,9 @@ def invoke_operation(operation_id: str, arguments: Any, *, request_id: str | Non
         elif operation_id.startswith("cops.run.") or operation_id.startswith("cops.delegate."):
             family, action = operation_id.split(".")[1:]
             result = _lifecycle(family, action, deepcopy(arguments))
+            status = "succeeded"
+        elif operation_id.startswith("cops.features."):
+            result = _features(operation_id.rsplit(".", 1)[1], deepcopy(arguments))
             status = "succeeded"
         else:
             result, status = _work(operation_id.rsplit(".", 1)[1], deepcopy(arguments))

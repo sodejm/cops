@@ -68,8 +68,9 @@ content. Input objects are not mutated.
 functions through newline-delimited JSON-RPC 2.0 on stdin and stdout. It opens
 no network listener and requires only the Python standard library. MCP tool
 names replace operation-ID dots with underscores, for example
-`cops_assess_application_security`. After PR2, `tools/list` exposes the 19
-direct operations in this section plus the seven lifecycle operations below.
+`cops_assess_application_security`. The final catalog contains the 19 direct
+operations in this section, the seven lifecycle operations below, and the two
+inert feature-inventory operations specified for PR3, for exactly 28 tools.
 `tools/call` returns the operation envelope in both
 `structuredContent` and JSON text. `needs_input`, `blocked`, and `failed` also
 set MCP `isError`; the envelope remains the authoritative operation result.
@@ -95,8 +96,9 @@ separate skill or agent ran.
 This PR1 interface has local deterministic test coverage, but that is not live
 provider qualification or independent human security review. Its direct
 operations remain stateless after the lifecycle operations below are added.
-Feature list/info discovery and standalone export are deferred to PR3; neither
-is implied by the operation catalog.
+The PR3 inventory and export boundary is specified separately below; neither
+changes the direct-operation authority or makes a provenance label a runtime
+path.
 
 ## Durable supplied-data lifecycle (#334 PR2)
 
@@ -210,6 +212,71 @@ identity. There is no peer transport, network listener, agent launch, model
 selection, scheduler, target contact, approval consumption or execution
 authority. Local and installed-wheel acceptance does not establish live
 provider qualification or independent human security review.
+
+## Generated feature inventory and standalone export (#334 PR3)
+
+The shared registry adds two read-only inventory operations, bringing the
+public `tools` catalog to exactly 28 IDs. Both use the same CLI and local stdio
+MCP adapters, perform no network access or durable write, and return
+`execution_authorized: false`.
+
+| Operation | Required arguments | Optional arguments | Result |
+| --- | --- | --- | --- |
+| `cops.features.list` | none | `plugin_id`; `offset` from 0 through 100000, default 0; `limit` from 1 through 100, default 50 | `summary`, bounded `features`, `next_offset`, `unresolved_declarations`, `execution_authorized: false`, `package_feature_complete: false` |
+| `cops.features.info` | `feature_id`, a string of 1 through 1024 characters | none | the exact `feature`, `execution_authorized: false`, `package_feature_complete: false` |
+
+The argument objects are closed. A `plugin_id` filter MUST name one of the 23
+catalog package IDs or `cops-core`; an unknown filter fails with
+`unknown_package`. An unknown feature ID fails with `unknown_feature`. Listing,
+filtering, pagination, and lookup are inert catalog reads and MUST NOT import a
+plugin command, resolve a dynamic declaration, launch a skill, or infer
+completion from the absence of an entry.
+
+The checked-in generated snapshot contains 273 feature rows across exactly 23
+package manifests. Every row records `feature_id`, `plugin_id`, `kind`,
+`source`, `source_digest`, `headless_status`, `operation_ids`, and `reason`.
+Operation rows additionally record `operation_owner`; CLI rows may record
+`line` and `command`; skill-step rows record `line` and `ordinal`. The closed
+status vocabulary is `implemented`, `externally_delegated`,
+`blocked_by_prerequisite`, and `unsupported`. The snapshot summary is 28
+implemented, 40 externally delegated, zero blocked by prerequisite, and 205
+unsupported. One unresolved dynamic CLI declaration is retained explicitly as
+unsupported at
+`cli:plugins/detection-hunting/soc-investigation-workbench/investigationwb/cli.py:54`.
+Consequently `package_feature_complete` is always false; generation MUST fail
+instead of silently omitting or promoting an unresolved declaration.
+
+The generator owns `catalog/features.json`, `catalog/operations.json`, the four
+catalog schemas `operation.schema.json`, `operation-request.schema.json`,
+`operation-result.schema.json`, and `operation-run.schema.json`, plus one
+`org.cops/operations.json` beneath each of the 23 current plugin paths. Those
+files are generated views of reviewed repository inputs, not independent
+sources of truth.
+
+`python -m cops.headless_export --output /absolute/new-bundle` exports to an
+absent absolute destination outside the source and package roots whose parent
+already exists safely. The bundle contains `bundle-manifest.json` with schema
+`cops.headless-bundle/v1`, `cops_headless.py`, and the exact reviewed `cops/**`
+runtime graph, including `_bundle/catalog/features.json` and
+`_bundle/catalog/operations.json`. The launcher supports both normal
+`tools ...` CLI commands and `tools mcp`; `--verify` performs verification
+only.
+
+Before importing `cops`, the launcher MUST verify a sorted closed inventory of
+safe relative regular non-link paths, exact mode, size, and SHA-256 values, and
+the absence of extras. Verification failure MUST stop before an import or tool
+invocation. The manifest MUST state `authenticity: false`: co-located hashes
+provide deterministic consistency and tamper detection, not signer identity,
+provenance, or authenticity. The exported bundle remains an offline,
+operator-controlled process under the same-user trust boundary. It adds no
+network listener, remote-worker support, agent launch, target contact, approval
+consumption, or execution authority.
+
+The 28-ID inventory, generated metadata, and bundle contract do not by
+themselves close issue #334. Closure still requires executable evidence for all
+twelve reconciled scenarios and repository-owner approval of the pending
+retired-execution scope amendment, or implementation of the original execution
+scope. No amendment is approved by this specification.
 
 ## Offline Detection Quality operations (#361, #362)
 
@@ -384,9 +451,12 @@ remote transport.
 | --- | --- |
 | Reuse | The closed JSON and bounded-input patterns in `cops/operations/contracts.py`, operation declaration fields in `catalog/operations.json`, and real stdio vectors in `tests/test_cops_mcp.py` and `specs/features/headless_agent_interface.feature` inform the narrower Triad contract. The offline-only checks in `tests/test_headless_operations.py` remain useful scenarios. This slice implements its own three declared operations and acceptance tests. |
 | Replace | `cops/operations/runs.py`, `runtime.py`, `service.py`, and `cops/mcp/server.py` contain a parallel run lifecycle and transport. The merged `cops/orchestration_store.py` and `cops/triad_workflow.py` own Triad state, policy, replay, and authority boundaries; the new shared Triad service and stdio adapter expose them without copying that runtime. |
-| Defer | `catalog/features.json`, the plugin `org.cops/operations.json` manifests, `cops/operations/inventory.py`, `delegation.py`, and `bundle.py` cover package-wide operation mapping, broader lifecycle/delegation, and standalone export. Those remain separate #334 work; this PR supplies only Triad discovery and review. |
+| Deliver separately | The shared registry and generated catalog now own package-wide operation mapping, the 23 `org.cops/operations.json` manifests, inert feature inventory, lifecycle/delegation, and deterministic standalone export. These components remain separate from the narrower Triad service and do not confer execution authority. |
 | Exclude | The older lab-style exported runtime, worker-backed dispatch, caller-controlled authority, and `requirements-mcp.txt` / `pyproject.toml` MCP SDK addition would expand this slice's execution or dependency surface. The local transport uses the standard library and never grants execution authority. |
 
-Draft PR #370 remains untouched. Issue #334 stays open for its broader
-acceptance work. Synthetic fixtures, wheel installation, hosted checks, native
-host qualification, and independent human review are separate evidence types.
+Draft PR #370 remains untouched. Issue #334 stays open until all twelve
+reconciled acceptance scenarios have executable delivery evidence and the
+repository owner approves the pending retired-execution scope amendment, or
+the original execution scope is implemented. No amendment is approved here.
+Synthetic fixtures, wheel installation, hosted checks, native host
+qualification, and independent human review are separate evidence types.

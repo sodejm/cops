@@ -10,6 +10,7 @@ import signal
 import sqlite3
 import subprocess
 import sys
+import tarfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
@@ -1487,12 +1488,23 @@ def _installed_wheel_operator(runtime_operator: dict, tmp_path: Path) -> tuple[d
     uv_cache = tmp_path / "uv-cache"
     uv_cache.mkdir(mode=0o700)
     uv_env = {**runtime_operator["env"], "UV_CACHE_DIR": str(uv_cache)}
-    build_source = tmp_path / "source"
-    shutil.copytree(
-        ROOT,
-        build_source,
-        ignore=shutil.ignore_patterns(".git", ".venv", ".pytest_cache", "build", "dist", "__pycache__"),
+    sourcehouse = tmp_path / "sourcehouse"
+    sourcehouse.mkdir()
+    source = subprocess.run(
+        [uv, "build", "--sdist", "--no-cache", "--out-dir", str(sourcehouse), str(ROOT)],
+        text=True,
+        capture_output=True,
+        cwd=runtime_operator["checkout"],
+        env=uv_env,
+        timeout=120,
+        check=False,
     )
+    assert source.returncode == 0, source.stderr
+    (sdist,) = sourcehouse.glob("cops-*.tar.gz")
+    source_root = tmp_path / "source"
+    with tarfile.open(sdist, "r:gz") as archive:
+        archive.extractall(source_root, filter="data")
+    (build_source,) = source_root.iterdir()
     built = subprocess.run(
         [
             uv,

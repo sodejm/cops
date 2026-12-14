@@ -71,17 +71,34 @@ jobs:
           uv lock --check --offline --no-config --python "$(command -v python)"
           python tools/generate_sbom.py --check
 
+  headless-conformance:
+    name: Headless conformance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+      - name: Install test dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Verify generated headless metadata and public interfaces
+        run: make check-headless PYTHON=python
+
   validate:
-    needs: [offline-pack, portability-smoke, sbom]
+    needs: [offline-pack, portability-smoke, sbom, headless-conformance]
     if: always()
     runs-on: ubuntu-24.04
     steps:
-      - name: Require the offline fixtures, portability smoke tests, and SBOM check
+      - name: Require the offline fixtures, portability smoke tests, SBOM, and headless conformance
         env:
           PACK_RESULT: ${{ needs.offline-pack.result }}
           SMOKE_RESULT: ${{ needs.portability-smoke.result }}
           SBOM_RESULT: ${{ needs.sbom.result }}
+          HEADLESS_RESULT: ${{ needs.headless-conformance.result }}
         run: |
           test "$PACK_RESULT" = success
           test "$SMOKE_RESULT" = success
           test "$SBOM_RESULT" = success
+          test "$HEADLESS_RESULT" = success

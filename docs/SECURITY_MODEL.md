@@ -315,7 +315,46 @@ tracks configuration substitution, storage tampering, concurrency, replay and
 capacity risks. Local source and installed-wheel acceptance do not establish a
 native-host security qualification, a live provider assessment, authenticated
 peer identity or independent human review. Feature inventory and deterministic
-standalone export remain PR3 work.
+standalone export use the separate boundary below.
+
+## Generated feature inventory and standalone export
+
+The final `tools` registry contains 28 declarations: the 19 supplied-data
+operations, seven durable lifecycle/delegation operations, and two inert
+feature-inventory operations. `cops.features.list` and `cops.features.info`
+read only generated metadata. They do not import plugin commands, resolve
+dynamic declarations, launch a skill, write state, contact a network service,
+or authorize execution. Both explicitly return `execution_authorized: false`
+and `package_feature_complete: false`.
+
+The generated snapshot covers 273 feature rows and one operations manifest for
+each of the 23 catalog packages. Its closed status vocabulary distinguishes
+implemented behavior, external delegation, a blocked prerequisite, and
+unsupported behavior. An unresolved dynamic CLI declaration is retained as
+unsupported rather than omitted or promoted. The generator checks the catalog,
+operation registry, schemas, feature snapshot, and package manifests together;
+the generated files remain views of reviewed repository inputs, not independent
+sources of truth or evidence that every package feature is headlessly complete.
+
+The standalone exporter writes only to a new absolute destination outside the
+source and package roots. Its launcher verifies the closed sorted inventory of
+safe relative regular non-link paths, modes, sizes, and SHA-256 values before
+importing `cops`; extras and mismatches fail closed. This protects deterministic
+bundle consistency and detects post-export changes within the tested local
+model. It is not a signing or provenance scheme. The manifest therefore states
+`authenticity: false`, and operators must establish origin and transfer
+authenticity through a separate trusted channel.
+
+The bundle remains an offline, operator-launched process under the same-user,
+operating-system, interpreter, and copied-code trust boundary. It provides the
+same CLI and stdio MCP surface and adds no network listener, remote worker,
+agent launch, target contact, approval consumption, multi-user isolation, or
+execution authority. Automated source, wheel, and exported-bundle acceptance
+are not native-host or live-provider qualification and do not constitute
+independent human security review. Issue #334 also remains open pending all
+twelve reconciled scenario results and repository-owner approval of the
+retired-execution scope amendment, or implementation of the original execution
+scope; no amendment is approved here.
 
 ## Headless Detection Quality operations
 

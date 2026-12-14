@@ -52,6 +52,7 @@ def main(*, coverage: bool = False) -> int:
         run([sys.executable, "-m", "cops", "generate", "--check"]),
         run([sys.executable, "-m", "cops", "coverage", "--check"]),
         run([sys.executable, "tools/generate_sbom.py", "--check"]),
+        run([sys.executable, "scripts/agent/check_headless_operations.py"]),
     ]
     if not coverage and (ROOT / "tests").is_dir():
         checks.append(run([sys.executable, "scripts/agent/check_offline_pack.py"]))

@@ -1,0 +1,74 @@
+{
+  "coverage": "inventory_only",
+  "feature_inventory": {
+    "by_status": {
+      "blocked_by_prerequisite": 0,
+      "externally_delegated": 1,
+      "implemented": 0,
+      "unsupported": 3
+    },
+    "total": 4,
+    "unresolved_declarations": 0
+  },
+  "features": [
+    {
+      "command": "entrypoint",
+      "feature_id": "cli:plugins/offensive-security/attack-surface-planner/scripts/plan.py:1",
+      "headless_status": "unsupported",
+      "kind": "cli",
+      "line": 1,
+      "operation_ids": [],
+      "plugin_id": "attack-surface-planner",
+      "reason": "No reviewed structured binding exists for this public CLI entrypoint.",
+      "source": "plugins/offensive-security/attack-surface-planner/scripts/plan.py",
+      "source_digest": "233f07415ed27f964ff175fcbc189078039c39519924c6b51d6e45aee3e687d5"
+    },
+    {
+      "command": "entrypoint",
+      "feature_id": "cli:plugins/offensive-security/attack-surface-planner/scripts/run_playback.py:1",
+      "headless_status": "unsupported",
+      "kind": "cli",
+      "line": 1,
+      "operation_ids": [],
+      "plugin_id": "attack-surface-planner",
+      "reason": "No reviewed structured binding exists for this public CLI entrypoint.",
+      "source": "plugins/offensive-security/attack-surface-planner/scripts/run_playback.py",
+      "source_digest": "1ed7c6ace9b3949453fe79740e82075a6686d712ed25c01c0e694047e716595e"
+    },
+    {
+      "command": "entrypoint",
+      "feature_id": "cli:plugins/offensive-security/attack-surface-planner/scripts/validate-package.py:1",
+      "headless_status": "unsupported",
+      "kind": "cli",
+      "line": 1,
+      "operation_ids": [],
+      "plugin_id": "attack-surface-planner",
+      "reason": "No reviewed structured binding exists for this public CLI entrypoint.",
+      "source": "plugins/offensive-security/attack-surface-planner/scripts/validate-package.py",
+      "source_digest": "7754d527df08146f079b38a9bc0a2a88b959a7bcd4793df72e01ba042c0e7b19"
+    },
+    {
+      "feature_id": "skill:plugins/offensive-security/attack-surface-planner/skills/network-passive-discovery/SKILL.md",
+      "headless_status": "externally_delegated",
+      "kind": "skill",
+      "operation_ids": [],
+      "plugin_id": "attack-surface-planner",
+      "reason": "An external agent interprets this skill; its presence is not executable coverage.",
+      "source": "plugins/offensive-security/attack-surface-planner/skills/network-passive-discovery/SKILL.md",
+      "source_digest": "34bb43c15cd22d0b11430113909ca135b413d2393fa2f1dd17e98453920d9688"
+    }
+  ],
+  "limitations": [
+    "The inventory does not infer package completion from source presence or operation mapping.",
+    "No live-provider, host-installation, or laboratory readiness promotion is claimed."
+  ],
+  "operations": [],
+  "package_feature_complete": false,
+  "plugin_id": "attack-surface-planner",
+  "runtime": "shared COPS headless runtime; package installation alone does not provide it",
+  "schema_version": "cops.package-operations/v1",
+  "skill_references": [
+    "plugins/offensive-security/attack-surface-planner/skills/network-passive-discovery/SKILL.md"
+  ],
+  "unresolved_declarations": []
+}

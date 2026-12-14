@@ -79,7 +79,8 @@ test-fast:
 # The installed-wheel workflow is exercised by check-offline-wheel during the
 # full gate; keep this scoped target quick for the CLI/MCP behavior loop.
 check-headless:
-	"$(PYTHON)" -m pytest -q tests/test_triad_headless.py tests/step_defs/test_triad_headless_steps.py tests/test_operations_headless.py tests/test_headless_tools.py tests/test_headless_tools_mcp.py tests/test_headless_lifecycle.py -k 'not installed_wheel_cross_transport_workflow and not installed_wheel_lifecycle and not installed_wheel_preserves_cli_mcp_lifecycle_restart'
+	"$(PYTHON)" scripts/agent/check_headless_operations.py
+	"$(PYTHON)" -m pytest -q tests/test_triad_headless.py tests/step_defs/test_triad_headless_steps.py tests/test_operations_headless.py tests/test_headless_tools.py tests/test_headless_tools_mcp.py tests/test_headless_lifecycle.py tests/test_headless_inventory.py tests/test_headless_distribution.py tests/step_defs/test_headless_agent_interface.py tests/test_local_push_gate.py tests/test_copilot_entry.py::CopilotTests::test_one_chat_request tests/test_copilot_entry.py::CopilotTests::test_interrupted_chat_resumes -k 'not installed_wheel_cross_transport_workflow and not installed_wheel_lifecycle and not installed_wheel_preserves_cli_mcp_lifecycle_restart'
 
 check: check-prerequisites
 	"$(PYTHON)" scripts/agent/check.py

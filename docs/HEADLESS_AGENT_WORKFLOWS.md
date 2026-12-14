@@ -1,11 +1,11 @@
 # Durable offline operation workflows
 
 The COPS `tools` CLI and local stdio MCP expose 19 direct supplied-data
-operations and seven local lifecycle operations. The direct operations are
-stateless. A host that needs restart-safe local records can explicitly wrap one
-direct request with `cops.run.create`, then execute it with `cops.run.resume`.
-These interfaces do not launch an agent, contact a provider, authenticate a
-peer, or grant execution authority.
+operations, seven local lifecycle operations, and two inert feature-inventory
+queries. The direct operations are stateless. A host that needs restart-safe
+local records can explicitly wrap one direct request with `cops.run.create`,
+then execute it with `cops.run.resume`. These interfaces do not launch an agent,
+contact a provider, authenticate a peer, or grant execution authority.
 
 ## Configure private local state
 
@@ -140,9 +140,73 @@ labels. Catalog `skill_references` are source-provenance labels and may not be
 readable paths in an installed wheel. Neither kind of label authenticates a
 person, process, package, or peer.
 
+## Query the generated feature inventory
+
+`cops.features.list` and `cops.features.info` query a generated, persisted
+snapshot. They do not scan source trees, import plugin code, create lifecycle
+state, or authorize execution. The snapshot contains 273 feature rows across 23
+package manifests. Its closed `headless_status` values are `implemented`,
+`externally_delegated`, `blocked_by_prerequisite`, and `unsupported`.
+
+List accepts optional `plugin_id`, `offset`, and `limit` arguments. `plugin_id`
+is a known package ID or `cops-core`; `offset` defaults to 0 and is bounded at
+100000; `limit` defaults to 50 and is bounded from 1 through 100:
+
+```sh
+printf '%s\n' '{"schema_version":"cops.operation-request/v1","operation_id":"cops.features.list","request_id":"features-1","arguments":{"plugin_id":"cops-core","offset":0,"limit":25}}' | python3 -m cops tools invoke --request -
+```
+
+The result contains `summary`, `features`, `next_offset`,
+`unresolved_declarations`, `execution_authorized: false`, and
+`package_feature_complete: false`. Unknown package filters fail with
+`unknown_package`. The inventory retains one unresolved dynamic CLI declaration
+as unsupported rather than silently omitting it, so static discovery never
+becomes a false package-completeness claim.
+
+Info requires a generated `feature_id` and returns the exact feature row plus
+the same two false truth flags. An unknown identifier fails with
+`unknown_feature`:
+
+```sh
+printf '%s\n' '{"schema_version":"cops.operation-request/v1","operation_id":"cops.features.info","request_id":"feature-1","arguments":{"feature_id":"FEATURE_ID"}}' | python3 -m cops tools invoke --request -
+```
+
+Feature rows bind their source digest, package, kind, status, operation IDs, and
+reason. Source locations and line numbers are descriptive evidence, not
+runtime-readable path or authorship guarantees.
+
+## Export and verify a standalone copy
+
+Create a bundle only at a new absolute destination outside the source and
+installed-package roots. The parent must already exist and pass the exporter's
+path and link checks:
+
+```sh
+python3 -m cops.headless_export --output /absolute/path/to/new-cops-bundle
+python3 -I /absolute/path/to/new-cops-bundle/cops_headless.py --verify
+```
+
+The bundle contains `bundle-manifest.json`, `cops_headless.py`, and the exact
+reviewed `cops/**` runtime graph, including generated feature and operation
+catalogs. `--verify` checks a closed, sorted inventory of safe relative regular
+files, exact modes and sizes, and SHA-256 digests before any COPS import. Normal
+launcher use performs that same verification first:
+
+```sh
+python3 -I /absolute/path/to/new-cops-bundle/cops_headless.py tools list
+python3 -I /absolute/path/to/new-cops-bundle/cops_headless.py tools mcp
+```
+
+Links, unsafe paths, missing or unexpected files, and metadata or content drift
+fail closed. The bundle manifest records `authenticity: false`: its co-located
+hashes detect change relative to the co-located manifest, but do not prove the
+producer, revision, signing identity, or trustworthiness of the exported code.
+Transfer the directory only through a separately authenticated channel and
+verify source provenance independently when that assurance is required.
+
 ## Transport and evidence boundaries
 
-The local stdio MCP exposes the same 26 declarations and result envelopes as
+The local stdio MCP exposes the same 28 declarations and result envelopes as
 the CLI. For example, its `tools/call` name for `cops.run.status` is
 `cops_run_status`, with `{"run_id":"RUN_ID"}` as arguments. MCP opens no
 network listener, and discovery creates no lifecycle state.
@@ -150,6 +214,7 @@ network listener, and discovery creates no lifecycle state.
 Source and installed-wheel restart tests exercise the offline CLI/MCP contract
 in their tested environments. They do not establish native host integration,
 live-provider behavior, peer transport or identity, multi-user isolation, or
-independent human security review. PR3 must add `cops.features.list`,
-`cops.features.info`, deterministic standalone export, and final parity for all
-twelve scenarios in the issue #334 reconciliation matrix.
+independent human security review. Inventory and bundle tests establish only
+the exact generated and exported boundaries they exercise. Issue #334 remains
+open pending final evidence for all twelve reconciled scenarios and owner
+disposition of the retired-execution scope amendment.
