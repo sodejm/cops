@@ -120,7 +120,7 @@ def _schemas() -> dict[Path, dict[str, Any]]:
             "operation_id": {"type": "string", "minLength": 1, "maxLength": 128},
             "request_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
             "binding_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
-            "state": {"enum": ["pending", "running", "succeeded", "failed", "cancelled"]},
+            "state": {"enum": ["queued", "running", "succeeded", "failed", "cancelled"]},
             "attempt": {"type": "integer", "minimum": 0},
             "cancellation_requested": {"type": "boolean"},
             "operation_result": {"type": ["object", "null"]},

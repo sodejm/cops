@@ -19,6 +19,7 @@ from threading import Barrier
 
 import pytest
 
+from cops._schema_validation import validate as validate_schema
 from cops.catalog import ROOT as INSTALLATION_ROOT
 from cops.operations_lifecycle import _encode, _offline_handoff, _offline_snapshot
 from cops.orchestration_store import RunStore
@@ -243,6 +244,8 @@ def test_cli_mcp_restart_uses_installation_owned_configuration(runtime_operator:
     created = _succeeded(_cli(runtime_operator, "cops.run.create", create_arguments, "create-01"))
     run_id = created["run_id"]
     assert created["state"] == "queued" and created["attempt"] == 0
+    run_schema = json.loads((ROOT / "catalog/schemas/operation-run.schema.json").read_text(encoding="utf-8"))
+    validate_schema(created, run_schema)
     correlated = {
         "request": _nested_work_request(),
         "idempotency_key": "restart-acceptance",
@@ -263,9 +266,12 @@ def test_cli_mcp_restart_uses_installation_owned_configuration(runtime_operator:
     _rejected(_cli(runtime_operator, "cops.run.create", changed, "create-conflict"), "idempotency_conflict")
 
     # Each call is a fresh process, and both public transports resolve the same private state root.
-    assert _succeeded(_mcp(runtime_operator, "cops.run.status", {"run_id": run_id}, 101)) == created
+    status = _succeeded(_mcp(runtime_operator, "cops.run.status", {"run_id": run_id}, 101))
+    assert status == created
+    validate_schema(status, run_schema)
     resumed = _succeeded(_mcp(runtime_operator, "cops.run.resume", {"run_id": run_id}, 102))
     assert resumed["state"] == "succeeded" and resumed["attempt"] == 1
+    validate_schema(resumed, run_schema)
     assert resumed["operation_result"]["operation_id"] == "cops.work.request"
     assert resumed["operation_result"]["request_id"] == "nested-01"
     assert _succeeded(_cli(runtime_operator, "cops.run.status", {"run_id": run_id}, "status-01")) == resumed

@@ -210,6 +210,17 @@ def test_stdio_mcp_catalog_matches_exactly_all_28_cli_operations(
     assert after == before
 
 
+def test_feature_pagination_accepts_integral_json_decimals_across_transports(operator: dict) -> None:
+    arguments = {"offset": 0.0, "limit": 1.0}
+    cli = cli_call(operator, "cops.features.list", arguments)
+    mcp = mcp_call(operator, "cops.features.list", arguments)
+    assert cli["status"] == mcp["status"] == "succeeded"
+    assert cli["result"] == mcp["result"]
+    assert len(cli["result"]["features"]) == 1
+    assert cli["result"]["next_offset"] == 1
+    assert isinstance(cli["result"]["next_offset"], int)
+
+
 def test_stdio_mcp_feature_inventory_matches_cli_without_execution_authority(
     operator: dict,
 ) -> None:

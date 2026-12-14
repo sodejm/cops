@@ -248,6 +248,8 @@ def query(
         if plugin_id not in document["inventory_subject_ids"]:
             raise InventoryError("unknown_package")
         features = [row for row in features if row.get("plugin_id") == plugin_id]
+    offset = int(offset)
+    limit = int(limit)
     return {
         "summary": summarize(features),
         "features": features[offset : offset + limit],

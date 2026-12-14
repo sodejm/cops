@@ -41,7 +41,7 @@
     },
     "state": {
       "enum": [
-        "pending",
+        "queued",
         "running",
         "succeeded",
         "failed",
