@@ -5,3 +5,5 @@ data, security, operations, portability, or contributor workflows. Copy
 `0000-template.md`, assign the next number, and record alternatives and consequences.
 
 - [0002. Lab-engine retirement and archive custody](0002-lab-engine-retirement.md)
+
+- [0003. Explicit harness preparation](0003-harness-compat.md)
