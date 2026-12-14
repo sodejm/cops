@@ -222,3 +222,7 @@ interpreter, in addition to `make check`; report environment-specific and
 installed-wheel evidence separately. Fixture results do not validate a live SIEM
 or confer execution authority. Update the threat model and review inventory
 when their boundaries change.
+
+The headless lifecycle acceptance requires `uv` on PATH to build an sdist and
+wheel. Windows source packaging verifies tracked bytes but cannot compare Git
+executable bits to filesystem modes.

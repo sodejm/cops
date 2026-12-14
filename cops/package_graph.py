@@ -47,6 +47,7 @@ GENERATED_METADATA = (
     Path("catalog/schemas/operation-run.schema.json"),
 )
 _MAX_SOURCE_FILE_BYTES = 16 * 1024 * 1024
+_CHECK_EXECUTABLE_BITS = os.name != "nt"
 
 
 class PackageGraphError(RuntimeError):
@@ -211,7 +212,7 @@ def _verify_file(
         if entry is None:
             raise PackageGraphError(f"package input is not tracked: {relative.as_posix()}")
         expected_executable = entry.mode == 0o100755
-        if executable != expected_executable:
+        if _CHECK_EXECUTABLE_BITS and executable != expected_executable:
             raise PackageGraphError(f"package input mode differs from the Git index: {relative.as_posix()}")
         digest = hashlib.new(object_format)
         digest.update(f"blob {len(data)}\0".encode("ascii"))
