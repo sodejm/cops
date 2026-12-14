@@ -69,3 +69,22 @@ class HarnessTests(unittest.TestCase):
             with self.assertRaises(SkillInstallError):
                 install_layouts(TARGETS, self.project)
         self.assertFalse(list(self.project.rglob("SKILL.md")))
+
+    def test_legacy(self):
+        for folder in (".github", ".cursor", ".opencode", ".agent"):
+            old = self.project / folder / "skills" / SKILLS[0].name
+            old.mkdir(parents=True)
+            for action in ("check", "sync"):
+                failure = self.run_cli(action, "--all", "--root", self.project, status=1)
+                self.assertIn("Legacy skill conflicts", failure["error"])
+                self.assertFalse((self.project / ".claude").exists())
+                self.assertFalse((self.project / ".agents").exists())
+            old.rmdir()
+
+    def test_junction(self):
+        from cops.skill_install import SkillInstallError, install_layouts
+
+        with patch.object(Path, "is_junction", lambda path: path.name == ".agents"):
+            with self.assertRaises(SkillInstallError):
+                install_layouts(["claude", "copilot"], self.project)
+        self.assertEqual([], list(self.project.iterdir()))

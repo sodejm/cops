@@ -47,6 +47,12 @@ root. The result includes `client`, `root`, `skills_root`, and name lists in
 `installed`, `unchanged`, and `skills`. `SkillInstallError` describes unsupported
 clients, unsafe paths, missing assets, and conflicts.
 
+Before syncing the shared pack, check for old COPS skill directories under
+`.github/skills`, `.opencode/skills`, `.cursor/skills` and `.agent/skills`.
+Both installers and read-only checks reject matching IDs there. Use a clean
+project or review and move only the conflicting directories to a backup
+outside the project. Preserve unrelated skills. No automatic migration runs.
+
 ## Client directories
 
 | Project clients | Destination | Qualification scope |

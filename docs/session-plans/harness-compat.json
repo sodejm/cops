@@ -78,7 +78,7 @@
       "action": "#409 builder — Consolidate agents and MCP configuration. After #407.",
       "paths": [
         "scripts/agent/check_harnesses.py",
-        ".mcp.json"
+        "tests/test_harness_sources.py"
       ],
       "verify": {
         "command": "make check-harnesses",
@@ -170,9 +170,7 @@
         "docs/decisions/0003-harness-compat.md",
         "specs/harness-compat.spec.md",
         "specs/features/harness_compat.feature",
-        ".squad/routing.md",
         "docs/SQUAD.md",
-        "scripts/agent/harness_queue.py",
         "cops/harness.py",
         "cops/cli.py",
         "tests/test_harness.py",
@@ -181,15 +179,10 @@
         "CLAUDE.md",
         "GEMINI.md",
         ".github/copilot-instructions.md",
-        "scripts/agent/check_harnesses.py",
-        ".mcp.json",
-        "scripts/agent/native_manifests.py",
         "docs/harness-compat.md",
         "README.md",
         "tools/check_offline_wheel.py",
         "tests/step_defs/test_harness_steps.py",
-        "Makefile",
-        "scripts/agent/check.py",
         ".agents/workflows/check.md",
         "docs/skill-installation.md",
         ".github/workflows/repository-contract.yml",
@@ -207,29 +200,9 @@
       "when": "Sync all six targets.",
       "then": "Refuse the batch without creating any shared skill or changing the conflict.",
       "paths": [
-        "docs/decisions/0003-harness-compat.md",
-        "specs/harness-compat.spec.md",
-        "specs/features/harness_compat.feature",
-        ".squad/routing.md",
-        "docs/SQUAD.md",
-        "scripts/agent/harness_queue.py",
         "cops/harness.py",
-        "cops/cli.py",
-        "tests/test_harness.py",
         "cops/skill_install.py",
-        "tests/test_skill_install.py",
-        "CLAUDE.md",
-        "GEMINI.md",
-        ".github/copilot-instructions.md",
-        "scripts/agent/check_harnesses.py",
-        ".mcp.json",
-        "scripts/agent/native_manifests.py",
-        "docs/harness-compat.md",
-        "README.md",
-        "tools/check_offline_wheel.py",
-        "tests/step_defs/test_harness_steps.py",
-        "Makefile",
-        "scripts/agent/check.py"
+        "tests/test_harness.py"
       ],
       "runner": "unittest",
       "test": "tests/test_harness.py::HarnessTests::test_conflict"
@@ -299,6 +272,35 @@
       ],
       "runner": "unittest",
       "test": "tests/test_harness_sources.py::SourceTests::test_drift"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "python3 scripts/agent/harness_queue.py",
+      "given": "Two workers see one ready task on a temporary board.",
+      "when": "Both try to claim the task.",
+      "then": "Only the first claim succeeds and the task leaves the queue.",
+      "paths": [
+        ".squad/routing.md",
+        "scripts/agent/harness_queue.py",
+        "tests/test_harness_queue.py",
+        ".specify/project-context.md"
+      ],
+      "runner": "unittest",
+      "test": "tests/test_harness_queue.py::QueueTests::test_contention"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "python3 -m cops harness sync --all --root PROJECT",
+      "given": "A retired layout contains a COPS skill ID.",
+      "when": "Check or sync the shared pack.",
+      "then": "Report the conflict before writing either layout.",
+      "paths": [
+        "cops/harness.py",
+        "cops/skill_install.py",
+        "tests/test_harness.py"
+      ],
+      "runner": "unittest",
+      "test": "tests/test_harness.py::HarnessTests::test_legacy"
     }
   ],
   "pending": []

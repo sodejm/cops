@@ -30,6 +30,12 @@ class SourceTests(unittest.TestCase):
             (self.project / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / name, self.project / name)
         check_mcp(self.project)
+        path = self.project / ".mcp.json"
+        original = path.read_text()
+        path.write_text(original.replace('"tools":', '"tools": [], "tools":', 1))
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            check_mcp(self.project)
+        path.write_text(original)
         for relative, server, key, value in (
             (".mcp.json", "cops", "tools", ["*"]),
             (".cursor/mcp.json", "squad_state", "command", "other"),

@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from cops.catalog import ROOT
-from cops.harness import CLIENT_PATHS
+from cops.harness import CLIENT_PATHS, SHARED
 from cops.pack_artifacts import SPECS as ARTIFACT_SPECS
 from cops.pack_inventory import SPECS as INVENTORY_SPECS
 from cops.pack_logging import SPECS as LOGGING_SPECS
@@ -170,13 +170,17 @@ business impact rating, or real-environment validation.
 """
 
 
+def _linked(path: Path) -> bool:
+    return path.is_symlink() or path.is_junction()
+
+
 def _files(path: Path) -> dict[str, bytes]:
     """Snapshot regular files, rejecting links and nonregular payloads."""
-    if path.is_symlink() or not path.is_dir():
+    if _linked(path) or not path.is_dir():
         raise SkillInstallError("Skill path is not a regular directory")
     result = {}
     for item in sorted(path.rglob("*")):
-        if item.is_symlink():
+        if _linked(item):
             raise SkillInstallError("Skill assets must not contain symbolic links")
         if "__pycache__" in item.parts or item.suffix == ".pyc":
             continue
@@ -198,7 +202,7 @@ def _source_path(root: Path, relative: Path) -> Path:
     path = root
     for part in relative.parts:
         path /= part
-        if path.is_symlink():
+        if _linked(path):
             raise SkillInstallError("Source assets must not be symbolic links")
     return path
 
@@ -288,9 +292,9 @@ def _rollback(target: Path, payload: dict[str, bytes], identities: dict[str, tup
         try:
             # A replaced directory must not redirect cleanup outside our tree.
             parents = (target, *[target / parent for parent in Path(relative).parents if str(parent) != "."])
-            if any(parent.is_symlink() for parent in parents):
+            if any(_linked(parent) for parent in parents):
                 continue
-            if path.is_symlink() or _identity(path) != identities[relative]:
+            if _linked(path) or _identity(path) != identities[relative]:
                 continue
             if relative in payload:
                 if path.is_file() and path.read_bytes() == payload[relative]:
@@ -304,7 +308,7 @@ def _rollback(target: Path, payload: dict[str, bytes], identities: dict[str, tup
 
 def project_path(destination_root: Path) -> Path:
     destination_root = Path(os.path.abspath(destination_root))
-    if destination_root.is_symlink():
+    if _linked(destination_root):
         raise SkillInstallError("Destination project must not be a symbolic link")
     # Resolve system path aliases (for example macOS /var -> /private/var).
     # The project and all directories inside it remain guarded below.
@@ -326,18 +330,26 @@ def install_layouts(
     payloads = {spec.name: _render(spec, root) for spec in SKILLS}
     if len(payloads) != len(SKILLS):
         raise SkillInstallError("Duplicate installed skill name")
+    if SHARED in groups:
+        for folder in (".github", ".opencode", ".cursor", ".agent"):
+            previous = destination_root / folder / "skills"
+            if _linked(previous.parent) or _linked(previous):
+                raise SkillInstallError(f"Cannot inspect linked legacy path: {folder}/skills")
+            for name in payloads:
+                if _linked(previous / name) or (previous / name).exists():
+                    raise SkillInstallError(f"Legacy skill conflicts: {folder}/skills/{name}; choose a clean root")
     reports = []
     for relative_path, members in groups.items():
         skills_root = destination_root / relative_path
         for item in (skills_root, skills_root.parent, destination_root):
-            if item.is_symlink():
+            if _linked(item):
                 raise SkillInstallError("Destination path must not traverse symbolic links")
             if item.exists() and not item.is_dir():
                 raise SkillInstallError("Destination path is not a directory")
         installed, unchanged = [], []
         for name, payload in payloads.items():
             target = skills_root / name
-            if target.exists() or target.is_symlink():
+            if target.exists() or _linked(target):
                 if _files(target) != payload:
                     raise SkillInstallError(f"Existing skill conflicts: {name}; choose a clean root")
                 unchanged.append(name)
