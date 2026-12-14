@@ -93,6 +93,20 @@ Quality, Triad, and Security Logging runs may be retired; Security Logging's
 fenced `budget_exhausted` state is terminal. Only queued offline runs and
 prepared delegations support explicit `--abandon-run`; active Detection Quality,
 Triad, and Security Logging runs cannot be abandoned by retention.
+Surface classification comes from the authenticated first journal event. An
+operator-selected request ID prefix cannot make a public operation look like an
+offline run or delegation, while authenticated offline and delegation journals
+must remain consistent with their reserved prefixes. RFC3339 cutoffs are
+converted with integer calendar arithmetic, preserving exact microsecond input
+without rounding a boundary forward.
+
+The operator command discovers the checkout-bound namespaces used by every
+public surface: the configured offline installation state, the current
+checkout's `cops-operations` state, and its `cops-triad` state. Each existing
+namespace and saved runtime snapshot receives a separate digest-bound plan, so
+applying one reviewed digest cannot partially retire another state root or a
+run written by a different runtime snapshot. Missing namespaces are ignored
+without being created; malformed existing namespaces fail closed.
 
 Retirement first marks the reservation as deleting, removes its private run
 database, then atomically replaces the reservation with a durable tombstone.

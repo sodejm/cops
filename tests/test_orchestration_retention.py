@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
@@ -10,9 +11,12 @@ from datetime import UTC, datetime
 import pytest
 
 from cops import cli
+from cops import operations as public_operations
+from cops import operations_lifecycle as lifecycle_module
 from cops import operations_security_logging as logging_review
 from cops import orchestration_retention as retention
-from cops.operations_lifecycle import OperationsLifecycle, _store_error
+from cops import triad_operations as public_triad
+from cops.operations_lifecycle import OfflineDelegations, OperationsLifecycle, _store_error
 from cops.orchestration_store import (
     RunCapacityExceeded,
     RunConflict,
@@ -50,6 +54,13 @@ def _plan(store: RunStore, *, state="succeeded", terminal=True, abandonable=Fals
         [],
         classifier=lambda _store, reservation: (state, terminal, abandonable, 1),
     )
+
+
+def test_cutoff_conversion_uses_exact_integer_nanoseconds():
+    canonical, before_ns = retention._before("2026-12-14T12:34:56.000001Z")
+
+    assert canonical == "2026-12-14T12:34:56.000001Z"
+    assert before_ns == 1_797_251_696_000_001_000
 
 
 def test_dry_run_then_exact_apply_releases_reservation_and_expires_key(store):
@@ -233,6 +244,9 @@ def test_high_level_apply_recovers_all_finalized_batch_after_lost_ack(store, mon
     monkeypatch.setattr(retention, "_offline_snapshot", lambda: SNAPSHOT)
     monkeypatch.setattr(retention, "_offline_config", lambda: store.state_root)
     monkeypatch.setattr(retention, "INSTALLATION_ROOT", store.checkout_dir)
+    public_state = store.state_root.parent / "public-state"
+    public_state.mkdir(mode=0o700)
+    monkeypatch.setenv("XDG_STATE_HOME", str(public_state))
     recovered = retention.retire(BEFORE, plan["plan_digest"], [])
 
     assert recovered == {
@@ -318,21 +332,21 @@ def test_transition_and_retirement_serialize_to_one_coherent_winner(store):
             _create(store)
 
 
-def test_security_logging_public_path_retires_budget_exhaustion_and_releases_reservation(tmp_path):
+def test_security_logging_prefix_cannot_override_authenticated_surface(tmp_path):
     checkout = tmp_path / "checkout"
     checkout.mkdir(mode=0o700)
     state_root = tmp_path / "private"
     state_root.mkdir(mode=0o700)
     lifecycle = OperationsLifecycle(checkout, state_root)
     request = "Review both bundled logging examples and recommend what to log in production."
-    state = lifecycle.start(logging_review.OPERATION, "logging-retention", request)
+    state = lifecycle.start(logging_review.OPERATION, "offline:logging-retention", request)
     store = RunStore(state_root, checkout, logging_review.snapshot_sha256())
 
     active_plan = retention.build_plan(store, BEFORE, [])
     assert active_plan["eligible"] == []
     assert active_plan["blocked"] == [
         {
-            "request_id": "logging-retention",
+            "request_id": "offline:logging-retention",
             "run_id": state["run_id"],
             "created_at_ns": active_plan["blocked"][0]["created_at_ns"],
             "state": "ready",
@@ -350,7 +364,7 @@ def test_security_logging_public_path_retires_budget_exhaustion_and_releases_res
 
     terminal_plan = retention.build_plan(store, BEFORE, [])
     assert [(item["request_id"], item["state"], item["reason"]) for item in terminal_plan["eligible"]] == [
-        ("logging-retention", "budget_exhausted", "terminal")
+        ("offline:logging-retention", "budget_exhausted", "terminal")
     ]
     assert store.retire_reservations(terminal_plan["plan_digest"], terminal_plan["eligible"])["retired"] == 1
     assert store.reservation_records() == []
@@ -420,6 +434,87 @@ def test_cross_surface_classifiers_only_accept_verified_terminal_states(store, m
 
     state, is_terminal, abandonable, version = retention._classify(store, reservation)
     assert (state, is_terminal, abandonable, version) == (status, terminal, False, run["version"])
+
+
+def test_delegation_classifier_uses_authenticated_persisted_version(tmp_path, monkeypatch):
+    checkout = tmp_path / "checkout"
+    checkout.mkdir(mode=0o700)
+    state_root = tmp_path / "offline"
+    state_root.mkdir(mode=0o700)
+    monkeypatch.setattr(lifecycle_module, "INSTALLATION_ROOT", checkout)
+    monkeypatch.setattr(lifecycle_module, "_offline_config", lambda: state_root)
+    monkeypatch.setattr(lifecycle_module, "_offline_snapshot", lambda: SNAPSHOT)
+
+    prepared = OfflineDelegations().prepare({"task": "Review the bounded local case"})
+    store = RunStore(state_root, checkout, SNAPSHOT)
+    reservation = store.reservation_records()[0]
+
+    assert prepared["state"] == "prepared"
+    assert retention._classify(store, reservation) == ("prepared", False, True, 1)
+
+
+def test_default_preview_discovers_public_operation_and_triad_state_roots(tmp_path, monkeypatch, capsys):
+    checkout = tmp_path / "checkout"
+    checkout.mkdir(mode=0o700)
+    public_state = tmp_path / "public-state"
+    public_state.mkdir(mode=0o700)
+    monkeypatch.chdir(checkout)
+    monkeypatch.setenv("XDG_STATE_HOME", str(public_state))
+    monkeypatch.setattr(retention, "_offline_config", lambda: tmp_path / "absent-offline")
+    monkeypatch.setattr(retention, "_offline_snapshot", lambda: SNAPSHOT)
+    monkeypatch.setattr(retention, "INSTALLATION_ROOT", checkout)
+
+    request = {
+        "schema_version": "cops.operations-start-request/v1",
+        "operation": "logging-recommendations",
+        "request_id": "logging-public-retention",
+        "request_text": "Review both bundled logging examples and recommend what to log in production.",
+    }
+    started = public_operations.execute("cops_start", request)
+    assert started["ok"] is True
+    state = started["result"]
+    cancelled = public_operations.execute(
+        "cops_cancel",
+        {
+            "schema_version": "cops.operations-cancel-request/v1",
+            "run_id": state["run_id"],
+            "expected_version": state["version"],
+        },
+    )
+    assert cancelled["result"]["status"] == "cancelled"
+
+    triad = public_triad.execute(
+        "cops_start",
+        {
+            "schema_version": "cops.triad-start-request/v1",
+            "request_id": "triad-public-retention",
+            "plan_sha256": PLAN,
+            "critical": False,
+        },
+    )
+    assert triad["ok"] is True
+
+    assert cli.main(["state", "retire", "--before", BEFORE]) == 0
+    preview = json.loads(capsys.readouterr().out)["result"]
+    plans = {plan["scope"]: plan for plan in preview["plans"]}
+    assert preview["schema_version"] == "cops.retention-preview/v1"
+    assert set(plans) == {"operations", "triad"}
+    assert [(item["request_id"], item["state"]) for item in plans["operations"]["eligible"]] == [
+        ("logging-public-retention", "cancelled")
+    ]
+    assert [(item["request_id"], item["state"]) for item in plans["triad"]["blocked"]] == [
+        ("triad-public-retention", "waiting")
+    ]
+
+    assert cli.main(
+        ["state", "retire", "--before", BEFORE, "--apply", plans["operations"]["plan_digest"]]
+    ) == 0
+    applied = json.loads(capsys.readouterr().out)["result"]
+    assert applied["scope"] == "operations"
+    assert applied["retired"] == 1
+    retry = public_operations.execute("cops_start", request)
+    assert retry["ok"] is False
+    assert retry["error"]["code"] == "idempotency_expired"
 
 
 def test_cli_is_dry_run_by_default_and_does_not_change_mcp_catalog(monkeypatch):

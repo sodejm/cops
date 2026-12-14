@@ -18,15 +18,15 @@
       }
     },
     {
-      "action": "Add operator-only dry-run and exact-digest apply with verified lifecycle classification and guarded abandonment.",
+      "action": "Add operator-only dry-run and exact-digest apply across the configured offline, current-checkout operations, and current-checkout Triad state roots with verified lifecycle classification and guarded abandonment.",
       "paths": [
         "cops/orchestration_retention.py",
         "cops/cli.py",
         "tests/test_orchestration_retention.py"
       ],
       "verify": {
-        "command": "python -m pytest -q tests/test_orchestration_retention.py::test_dry_run_then_exact_apply_releases_reservation_and_expires_key tests/test_orchestration_retention.py::test_active_guard_only_allows_explicitly_named_abandonable_run tests/test_orchestration_retention.py::test_cross_surface_classifiers_only_accept_verified_terminal_states tests/test_orchestration_retention.py::test_security_logging_public_path_retires_budget_exhaustion_and_releases_reservation tests/test_orchestration_retention.py::test_retirement_fails_closed_while_evaluation_lock_is_held tests/test_orchestration_retention.py::test_cli_is_dry_run_by_default_and_does_not_change_mcp_catalog",
-        "expected": "Preview, apply, abandonment, verified cross-surface classification, Security Logging budget release, evaluation fencing, and CLI catalog-boundary cases pass."
+        "command": "python -m pytest -q tests/test_orchestration_retention.py::test_dry_run_then_exact_apply_releases_reservation_and_expires_key tests/test_orchestration_retention.py::test_active_guard_only_allows_explicitly_named_abandonable_run tests/test_orchestration_retention.py::test_cutoff_conversion_uses_exact_integer_nanoseconds tests/test_orchestration_retention.py::test_cross_surface_classifiers_only_accept_verified_terminal_states tests/test_orchestration_retention.py::test_security_logging_prefix_cannot_override_authenticated_surface tests/test_orchestration_retention.py::test_default_preview_discovers_public_operation_and_triad_state_roots tests/test_orchestration_retention.py::test_delegation_classifier_uses_authenticated_persisted_version tests/test_orchestration_retention.py::test_retirement_fails_closed_while_evaluation_lock_is_held tests/test_orchestration_retention.py::test_cli_is_dry_run_by_default_and_does_not_change_mcp_catalog",
+        "expected": "Preview, exact cutoff conversion, per-root exact apply, delegation replay, abandonment, authenticated cross-surface classification, prefixed Security Logging budget release, evaluation fencing, and CLI catalog-boundary cases pass."
       }
     },
     {
@@ -45,6 +45,33 @@
   "acceptance": [
     {
       "kind": "success",
+      "entrypoint": "cops state retire --before <timestamp> across public state roots",
+      "given": "A terminal Security Logging reservation and an active Triad reservation exist under the current checkout's public state directories while offline state is absent.",
+      "when": "The operator previews all existing scopes and applies only the Security Logging plan digest.",
+      "then": "Both public scopes are discovered, only the reviewed operations reservation is retired, and its real public same-key retry returns idempotency_expired.",
+      "paths": [
+        "cops/orchestration_retention.py",
+        "specs/orchestration-run-store.spec.md",
+        "tests/test_orchestration_retention.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_retention.py::test_default_preview_discovers_public_operation_and_triad_state_roots"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "delegation retention classification",
+      "given": "A valid prepared delegation whose public replay document omits the authenticated run version.",
+      "when": "The operator builds a retention preview for the persisted delegation.",
+      "then": "Classification obtains the version from the authenticated persisted run and returns a safely abandonable prepared state.",
+      "paths": [
+        "cops/orchestration_retention.py",
+        "tests/test_orchestration_retention.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_retention.py::test_delegation_classifier_uses_authenticated_persisted_version"
+    },
+    {
+      "kind": "success",
       "entrypoint": "cops state retire --before <timestamp> followed by --apply <plan-digest>",
       "given": "A verified terminal reservation older than the cutoff.",
       "when": "The operator reviews the preview and applies its exact digest.",
@@ -61,17 +88,31 @@
     },
     {
       "kind": "success",
-      "entrypoint": "Security Logging start, claim, recover, resume, then operator retention",
-      "given": "A Security Logging reservation has exhausted its bounded claim budget and reached the verified fenced budget_exhausted state.",
+      "entrypoint": "Security Logging start with an offline-prefixed request ID, claim, recover, resume, then operator retention",
+      "given": "A Security Logging reservation with an offline-prefixed operator request ID has exhausted its bounded claim budget and reached the verified fenced budget_exhausted state.",
       "when": "The operator applies the exact retirement digest.",
-      "then": "The reservation and verified inactive evaluation lock are removed, and a replacement request can reserve capacity.",
+      "then": "Authenticated journal evidence selects the Security Logging classifier, the reservation and verified inactive evaluation lock are removed, and a replacement request can reserve capacity.",
       "paths": [
         "cops/orchestration_retention.py",
         "cops/orchestration_store.py",
         "tests/test_orchestration_retention.py"
       ],
       "runner": "pytest",
-      "test": "tests/test_orchestration_retention.py::test_security_logging_public_path_retires_budget_exhaustion_and_releases_reservation"
+      "test": "tests/test_orchestration_retention.py::test_security_logging_prefix_cannot_override_authenticated_surface"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops state retire --before <RFC3339>",
+      "given": "An RFC3339 cutoff with one exact microsecond beyond a whole second.",
+      "when": "The cutoff is converted to the integer nanosecond value used to compare reservation creation times.",
+      "then": "The result is the exact calendar-derived nanosecond boundary and is never rounded forward by floating-point timestamp conversion.",
+      "paths": [
+        "cops/orchestration_retention.py",
+        "specs/orchestration-run-store.spec.md",
+        "tests/test_orchestration_retention.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_retention.py::test_cutoff_conversion_uses_exact_integer_nanoseconds"
     },
     {
       "kind": "boundary",
