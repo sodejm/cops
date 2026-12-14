@@ -138,12 +138,20 @@ class PolicyTests(unittest.TestCase):
 
     def test_headless_job_installs_uv_before_conformance(self):
         workflow = (ROOT / GATE.REVIEW_WORKFLOW).read_text()
-        job = workflow.split("\n  headless-conformance:\n", 1)[1].split("\n  validate:\n", 1)[0]
-        self.assertIn("astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d", job)
+        job = workflow.split("\n  headless-conformance:\n", 1)[1].split(
+            "\n  validate:\n", 1
+        )[0]
+        self.assertIn(
+            "astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d", job
+        )
         self.assertIn('version: "0.13.13"', job)
         self.assertIn("require-checksums: true", job)
-        self.assertIn("f5721ccf97321af0b405ca7d615a830a332848e3dfb293bcd93e95c829ab37a9", job)
-        self.assertLess(job.index("astral-sh/setup-uv@"), job.index("make check-headless"))
+        self.assertIn(
+            "f5721ccf97321af0b405ca7d615a830a332848e3dfb293bcd93e95c829ab37a9", job
+        )
+        self.assertLess(
+            job.index("astral-sh/setup-uv@"), job.index("make check-headless")
+        )
 
     def test_sbom_uv_checksum_matches_pinned_linux_release(self):
         workflow = (ROOT / GATE.REVIEW_WORKFLOW).read_text()
