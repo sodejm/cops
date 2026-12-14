@@ -1,0 +1,33 @@
+{
+  "stage": "plan",
+  "request": "Qualify issue #363 as a second recoverable, local-only coordinator workbench using the bundled Security Logging Advisor.",
+  "scope": "One logging-recommendations operation across the existing CLI and local stdio MCP lifecycle. Two packaged synthetic contexts, four review-required recommendations per stage, one explicit coverage gap, and durable recovery. Preserve Detection Quality behavior. No remote access, live-system assertion, execution authority, version change, tag, release, or deployment.",
+  "setup": "Use the attached isolated codex/issue-363-coordinator-recovery worktree based on current main. Reconcile the existing partial codex/v010-issue363 commit before integrating it. Keep unrelated worktrees unchanged.",
+  "constraints": "Use the existing private checkout-bound run store and standard-library runtime. Only packaged synthetic contexts and supplied local files are admissible. Persist evaluator claims before evaluation and verified receipts atomically. Reject stale or altered specialist returns. Keep execution_authorized false and do not access remote systems.",
+  "steps": [
+    {
+      "action": "Freeze independent expected recommendation reports and canonical digests for complete-context and partial-context packaged fixtures.",
+      "paths": ["plugins/logging-telemetry/security-logging-advisor", "tests/fixtures", "tests/test_operations_security_logging.py"],
+      "verify": {"command": "pytest -q tests/test_operations_security_logging.py", "expected": "Both fixture oracles show LOG-BASELINE, LOG-DIAGNOSTICS, LOG-WEB and LOG-CLOUD; only the partial fixture reports incomplete coverage."}
+    },
+    {
+      "action": "Add adapter-based logging recommendations to the shared durable lifecycle, with bounded assignments, accepted receipts, three charged evaluator claims, and fail-closed local inputs.",
+      "paths": ["cops/operations.py", "cops/operations_lifecycle.py", "cops/operations_security_logging.py", "cops/routing/handoff.py"],
+      "verify": {"command": "pytest -q tests/test_operations_security_logging.py tests/test_operations_recovery.py tests/test_operations_assignments.py tests/test_operations_headless.py", "expected": "Two logging receipts and the existing Detection Quality 18/15/3 result survive restart, cancellation, stale returns and concurrent resume."}
+    },
+    {
+      "action": "Exercise public CLI and MCP subprocess recovery, installed wheel and standalone distribution, then update operator guidance and evidence.",
+      "paths": ["tests", "docs", "specs"],
+      "verify": {"command": "make check-headless PYTHON=.venv/bin/python && make check-offline-wheel PYTHON=.venv/bin/python && make check PYTHON=.venv/bin/python", "expected": "Required checks pass on the outgoing revision with no skipped or expected-failure acceptance scenario."}
+    }
+  ],
+  "acceptance": [
+    {"kind": "success", "entrypoint": "CLI and local stdio MCP", "given": "Review both bundled logging examples", "when": "The operation completes and restarts through the other interface", "then": "The same run has two accepted receipts, four recommendations per stage, exactly one coverage gap and stable canonical digests", "paths": ["tests/test_operations_security_logging.py"], "runner": "pytest", "test": "tests/test_operations_security_logging.py::test_public_path_completes_two_deterministic_offline_stages"},
+    {"kind": "success", "entrypoint": "Fresh subprocesses", "given": "Termination immediately before or after first acceptance", "when": "The operation resumes", "then": "Evaluator invocation counts are respectively (2, 1) and (1, 1), with exactly two accepted receipts", "paths": ["tests/test_operations_recovery.py"], "runner": "pytest", "test": "tests/test_operations_recovery.py::test_logging_subprocess_crash_windows"},
+    {"kind": "boundary", "entrypoint": "Lifecycle resume and return", "given": "Simultaneous resumes, cancellation, stale or late return, exhausted budget, damaged state, altered fixture or SQLite contention", "when": "The public operation is invoked", "then": "One effective writer, unchanged accepted evidence, explicit terminal or recoverable dispositions, and no fourth evaluation", "paths": ["tests/test_operations_recovery.py", "tests/test_operations_assignments.py"], "runner": "pytest", "test": "tests/test_operations_recovery.py::test_logging_recovery_boundaries"},
+    {"kind": "boundary", "entrypoint": "Detection Quality operation", "given": "Existing persisted runs and bundled fixture", "when": "The shared lifecycle is used", "then": "The 18 evaluated, 15 passed and three missed results, replay behavior and specialist verification remain intact", "paths": ["tests/test_operations_headless.py"], "runner": "pytest", "test": "tests/test_operations_headless.py::test_detection_quality_fixture_counts"}
+  ],
+  "pending": ["Implement failing behavioral tests, logging adapter and packaged reports, then record exact selectors and independent expected digests."],
+  "delivery_pending": ["Open a draft PR, complete independent review and protected checks, verify merge, repeat decisive checks on merged main, then close #363 with evidence."],
+  "qualification_limitations": ["Synthetic, packaged local inputs do not establish live telemetry or production outcomes.", "No remote system access or recommendation application is in scope.", "Stable maturity for the three milestone workbenches requires separate installed-host and independent-review evidence."]
+}
