@@ -48,7 +48,7 @@ def guard(root: Path, path: Path) -> None:
     current = root
     for part in path.relative_to(root).parts:
         current = current / part
-        if current.is_symlink():
+        if current.is_symlink() or current.is_junction():
             raise ValueError(f"Linked plugin path: {current}")
     if path.exists() and (not path.is_file() or path.stat().st_nlink != 1):
         raise ValueError(f"Unsafe manifest: {path}")

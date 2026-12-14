@@ -88,3 +88,17 @@ class HarnessTests(unittest.TestCase):
             with self.assertRaises(SkillInstallError):
                 install_layouts(["claude", "copilot"], self.project)
         self.assertEqual([], list(self.project.iterdir()))
+
+    def test_detect_excludes_junctions(self):
+        import argparse
+        import io
+
+        from cops.harness import command
+
+        (self.project / ".agents/skills").mkdir(parents=True)
+        (self.project / ".claude/skills").mkdir(parents=True)
+        args = argparse.Namespace(operation="detect", root=self.project, json=True)
+        with patch.object(Path, "is_junction", lambda path: path.name == ".agents"):
+            with patch("sys.stdout", new_callable=io.StringIO) as out:
+                self.assertEqual(0, command(args, self.project))
+        self.assertEqual(["claude"], json.loads(out.getvalue())["candidates"])
