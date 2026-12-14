@@ -5,6 +5,7 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -60,6 +61,9 @@ class SourceTests(unittest.TestCase):
                 target = self.project / path.relative_to(ROOT)
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(path, target)
+        with patch.object(Path, "is_junction", lambda path: path.name == ".claude-plugin"):
+            with self.assertRaisesRegex(ValueError, "Linked plugin path"):
+                changes(self.project)
         original = target.read_bytes()
         target.write_text("{}")
         pending = changes(self.project)

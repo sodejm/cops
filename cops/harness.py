@@ -19,6 +19,10 @@ TARGETS = {
 CLIENT_PATHS = {**TARGETS, "codex": SHARED, "kiro": ".kiro/skills"}
 
 
+def linked_path(path: Path) -> bool:
+    return path.is_symlink() or path.is_junction()
+
+
 def register(parsers) -> None:
     parser = parsers.add_parser("harness", help="inspect or prepare project skill layouts")
     commands = parser.add_subparsers(dest="operation", required=True)
@@ -45,7 +49,7 @@ def command(args: argparse.Namespace, root: Path) -> int:
             candidates = []
             for client, path in TARGETS.items():
                 destination = project / path
-                if not destination.parent.is_symlink() and not destination.is_symlink() and destination.is_dir():
+                if not linked_path(destination.parent) and not linked_path(destination) and destination.is_dir():
                     candidates.append(client)
             result = {"candidates": candidates}
         else:
