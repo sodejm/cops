@@ -1,0 +1,76 @@
+{
+  "stage": "implementation",
+  "request": "Correct issue #399 by enforcing one crash-safe checkout-wide reservation pool across every production orchestration state root, with explicit legacy migration and guarded pending-intent recovery.",
+  "scope": "Introduce a shared checkout-scoped capacity registry, bind each local reservation index to it, require digest-bound operator attestation before legacy import, preserve idempotent retries at the 64-slot boundary, reconcile crash-left pending intents, and wire offline, delegation, operations, Triad, and retention to the same authenticated physical checkout scope.",
+  "setup": "Run from the isolated codex/safe-mcp-capacity-correction worktree with repository test dependencies installed. Tests use private temporary state and checkout roots and require no network access.",
+  "constraints": "Migration preview is non-mutating and does not recover SQLite journals. Apply requires exact inventory, quiescence, and completeness attestations. Admission never holds local and pool write transactions simultaneously. Pending intents count against capacity until same-key repair or digest-bound operator reconciliation. Existing reservations, including an oversubscribed legacy inventory, are never truncated.",
+  "steps": [
+    {
+      "action": "Implement the shared registry, local binding, bounded synchronization, durable migration manifest, pending-intent recovery, and retention release ordering.",
+      "paths": ["cops/orchestration_store.py", "cops/orchestration_retention.py"],
+      "verify": {
+        "command": "PYTHONPATH=. pytest -q -p no:cacheprovider tests/test_orchestration_capacity_crash_recovery.py tests/test_orchestration_shared_capacity.py",
+        "expected": "Crash retries are exact-once, shared admission is bounded, pending intents are recoverable, and retirement cannot free a slot before local durable completion."
+      }
+    },
+    {
+      "action": "Wire every production lifecycle factory to one authenticated physical checkout scope while preserving the existing per-surface state roots and runtime evidence snapshots.",
+      "paths": ["cops/operations_lifecycle.py", "cops/operations.py", "cops/triad_operations.py"],
+      "verify": {
+        "command": "PYTHONPATH=. pytest -q -p no:cacheprovider tests/test_orchestration_shared_capacity.py::test_public_factories_share_checkout_capacity_and_isolate_another_checkout",
+        "expected": "The four real production factories share 64 slots in one checkout while a second authenticated checkout retains an independent quota."
+      }
+    },
+    {
+      "action": "Run the focused source, crash-recovery, operator-CLI, style, and session-plan checks before committing the scoped correction.",
+      "paths": ["tests/test_orchestration_shared_capacity.py", "tests/test_orchestration_capacity_crash_recovery.py", "docs/session-plans/safe-mcp-capacity-correction.json"],
+      "verify": {
+        "command": "python3 tools/push_gate/session_delivery.py plan docs/session-plans/safe-mcp-capacity-correction.json && PYTHONPATH=. pytest -q -p no:cacheprovider tests/test_orchestration_shared_capacity.py tests/test_orchestration_capacity_crash_recovery.py tests/test_orchestration_capacity_migration.py && ruff check cops/orchestration_store.py cops/orchestration_retention.py cops/operations_lifecycle.py cops/operations.py cops/triad_operations.py tests/test_orchestration_shared_capacity.py tests/test_orchestration_capacity_crash_recovery.py && git diff --check",
+        "expected": "The implementation handoff validates, all focused regressions pass, Ruff is clean, and the diff has no whitespace errors."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "RunStore.migrate_shared_capacity",
+      "given": "An attested v1, v2, or v3 legacy inventory and an interruption after the durable manifest, local upgrade, pool import, or final ready commit.",
+      "when": "The operator retries the exact same digest-bound migration.",
+      "then": "The saved manifest resumes without reinterpreting mutated database bytes, each reservation imports exactly once, and a lost acknowledgement returns the durable receipt.",
+      "paths": ["cops/orchestration_store.py", "tests/test_orchestration_capacity_crash_recovery.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_capacity_crash_recovery.py::test_exact_digest_resumes_each_durable_checkpoint"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "RunStore.migrate_shared_capacity",
+      "given": "A durable migration manifest exists but an inventoried local binding changes before retry.",
+      "when": "The operator retries the saved digest.",
+      "then": "Migration fails closed without importing the tampered binding or declaring the pool ready.",
+      "paths": ["cops/orchestration_store.py", "tests/test_orchestration_capacity_crash_recovery.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_capacity_crash_recovery.py::test_upgraded_local_binding_tamper_fails_closed_on_resume"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "RunStore.create_run_idempotent",
+      "given": "Sixty-three durable reservations distributed across offline, delegation, operations, and Triad state roots in one checkout.",
+      "when": "The final slot is claimed and callers submit both a new key and exact retries.",
+      "then": "The pool stops at 64, the new key is rejected, exact retries return their original run IDs, and a second checkout has an independent quota.",
+      "paths": ["cops/orchestration_store.py", "cops/operations_lifecycle.py", "cops/operations.py", "cops/triad_operations.py", "tests/test_orchestration_shared_capacity.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_shared_capacity.py::test_public_factories_share_checkout_capacity_and_isolate_another_checkout"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "RunStore.reconcile_shared_capacity_pending",
+      "given": "A writer committed a counted pending intent but crashed before creating its local reservation.",
+      "when": "The operator applies an exact digest-bound reconciliation after attesting that writers are quiesced.",
+      "then": "The local observation is revalidated under the pool transaction, only the headless intent is reclaimed, and stale plans make no mutation.",
+      "paths": ["cops/orchestration_store.py", "tests/test_orchestration_capacity_crash_recovery.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_capacity_crash_recovery.py::test_empty_inventory_retry_recovers_lost_ack"
+    }
+  ],
+  "pending": []
+}
