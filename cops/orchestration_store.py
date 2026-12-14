@@ -894,11 +894,17 @@ class RunStore:
                         not isinstance(request, str)
                         or not isinstance(run_id, str)
                         or _RUN_ID.fullmatch(run_id) is None
-                        or any(not isinstance(value, str) or _DIGEST.fullmatch(value) is None for value in (plan, policy, snapshot))
+                        or any(
+                            not isinstance(value, str) or _DIGEST.fullmatch(value) is None
+                            for value in (plan, policy, snapshot)
+                        )
                         or type(created) is not int
                         or created < 0
                         or state not in ("active", "deleting")
-                        or (retirement is not None and (not isinstance(retirement, str) or _DIGEST.fullmatch(retirement) is None))
+                        or (
+                            retirement is not None
+                            and (not isinstance(retirement, str) or _DIGEST.fullmatch(retirement) is None)
+                        )
                     ):
                         raise RunIntegrityError("invalid saved reservation")
                     result.append(
@@ -975,10 +981,7 @@ class RunStore:
                 try:
                     evaluation_lock_fd = os.open(
                         _EVALUATION_LOCK_NAME,
-                        os.O_RDWR
-                        | os.O_NONBLOCK
-                        | getattr(os, "O_CLOEXEC", 0)
-                        | getattr(os, "O_NOFOLLOW", 0),
+                        os.O_RDWR | os.O_NONBLOCK | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0),
                         dir_fd=run_fd,
                     )
                 except FileNotFoundError:
@@ -991,9 +994,7 @@ class RunStore:
                         fcntl.flock(evaluation_lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
                     except BlockingIOError as error:
                         raise RunConflict("evaluation claim is still active") from error
-                    lock_metadata = os.stat(
-                        _EVALUATION_LOCK_NAME, dir_fd=run_fd, follow_symlinks=False
-                    )
+                    lock_metadata = os.stat(_EVALUATION_LOCK_NAME, dir_fd=run_fd, follow_symlinks=False)
                     _file_metadata(lock_metadata)
                     if _identity(lock_metadata) != _identity(os.fstat(evaluation_lock_fd)):
                         raise RunIntegrityError("evaluation lock changed")
@@ -1029,8 +1030,7 @@ class RunStore:
                     metadata = os.stat(name, dir_fd=retired_fd, follow_symlinks=False)
                     _file_metadata(metadata)
                     if name == _EVALUATION_LOCK_NAME and (
-                        evaluation_lock_fd < 0
-                        or _identity(metadata) != _identity(os.fstat(evaluation_lock_fd))
+                        evaluation_lock_fd < 0 or _identity(metadata) != _identity(os.fstat(evaluation_lock_fd))
                     ):
                         raise RunIntegrityError("evaluation lock changed")
                 for name in names:
@@ -1129,7 +1129,7 @@ class RunStore:
                                 raise RunConflict("retention plan no longer matches saved reservations")
                         if tombstones + deleting + new_count > _MAX_TOMBSTONES:
                             raise RunCapacityExceeded("retention tombstone capacity exhausted")
-                        for request, (run_id, created, _version) in expected.items():
+                        for request in expected:
                             state = candidate_states[request]
                             if state in ("retired", "deleting"):
                                 continue

@@ -79,9 +79,7 @@ def test_discovery_and_mcp_declarations_share_closed_schemas(tmp_path: Path, mon
     assert list(state.iterdir()) == []
 
 
-def test_public_start_preserves_sanitized_idempotency_expired(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_public_start_preserves_sanitized_idempotency_expired(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     checkout, state, _env = _operator(tmp_path)
     monkeypatch.chdir(checkout)
     monkeypatch.setenv("XDG_STATE_HOME", str(state))

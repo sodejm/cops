@@ -5,11 +5,12 @@ from __future__ import annotations
 import os
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 
-from cops import cli, operations_security_logging as logging_review
+from cops import cli
+from cops import operations_security_logging as logging_review
 from cops import orchestration_retention as retention
 from cops.operations_lifecycle import OperationsLifecycle, _store_error
 from cops.orchestration_store import (
@@ -19,7 +20,6 @@ from cops.orchestration_store import (
     RunIntegrityError,
     RunStore,
 )
-
 
 PLAN = "a" * 64
 SNAPSHOT = "b" * 64
@@ -131,7 +131,7 @@ def test_legacy_reservations_are_dated_at_migration_not_the_epoch(store):
         db.execute("PRAGMA user_version = 2")
         db.commit()
 
-    cutoff = datetime.now(timezone.utc).isoformat()
+    cutoff = datetime.now(UTC).isoformat()
     plan = retention.build_plan(
         store,
         cutoff,
@@ -170,10 +170,7 @@ def test_exact_tombstone_limit_rejects_before_mutation_and_preserves_expired_key
     with sqlite3.connect(registry) as db:
         db.executemany(
             "INSERT INTO tombstones VALUES (?, ?, ?, ?)",
-            [
-                (f"expired-{index:04d}", f"{index + 1:032x}", 1, "c" * 64)
-                for index in range(1024)
-            ],
+            [(f"expired-{index:04d}", f"{index + 1:032x}", 1, "c" * 64) for index in range(1024)],
         )
         db.commit()
 
@@ -196,10 +193,7 @@ def test_deleting_row_reserves_last_tombstone_slot_across_crash(store, monkeypat
     with sqlite3.connect(registry) as db:
         db.executemany(
             "INSERT INTO tombstones VALUES (?, ?, ?, ?)",
-            [
-                (f"expired-{index:04d}", f"{index + 1:032x}", 1, "c" * 64)
-                for index in range(1023)
-            ],
+            [(f"expired-{index:04d}", f"{index + 1:032x}", 1, "c" * 64) for index in range(1023)],
         )
         db.commit()
 
@@ -405,6 +399,7 @@ def test_cross_surface_classifiers_only_accept_verified_terminal_states(store, m
     )
     reservation = store.reservation_records()[0]
     if surface == "dq":
+
         def verified_state(adapter, scoped, saved_run, checkout_root):
             assert adapter.OPERATION == "detection-quality-review"
             assert scoped.checkout_dir == checkout_root
@@ -413,6 +408,7 @@ def test_cross_surface_classifiers_only_accept_verified_terminal_states(store, m
 
         monkeypatch.setattr(retention, "_verified_state", verified_state)
     else:
+
         class Workflow:
             def __init__(self, _store):
                 pass
@@ -428,7 +424,9 @@ def test_cross_surface_classifiers_only_accept_verified_terminal_states(store, m
 
 def test_cli_is_dry_run_by_default_and_does_not_change_mcp_catalog(monkeypatch):
     captured = []
-    monkeypatch.setattr(retention, "command_retire", lambda before, apply, abandon: captured.append((before, apply, abandon)) or 0)
+    monkeypatch.setattr(
+        retention, "command_retire", lambda before, apply, abandon: captured.append((before, apply, abandon)) or 0
+    )
 
     assert cli.main(["state", "retire", "--before", BEFORE]) == 0
     assert captured == [(BEFORE, None, [])]

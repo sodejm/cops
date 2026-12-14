@@ -295,6 +295,7 @@ def bounded_reservations_replay(state):
         with pytest.raises(RunCapacityExceeded):
             state["create"](f"{namespace}:overflow")
 
+
 @when("the operator previews and applies the exact retention digest")
 def preview_and_apply(state):
     state["plan"] = build_plan(

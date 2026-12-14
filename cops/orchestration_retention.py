@@ -5,13 +5,14 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from datetime import datetime, timezone
-from typing import Any, Callable
+from collections.abc import Callable
+from datetime import UTC, datetime
+from typing import Any
 
 from cops.operations_lifecycle import (
+    _ADAPTER_BY_OPERATION,
     INSTALLATION_ROOT,
     OperationsLifecycleError,
-    _ADAPTER_BY_OPERATION,
     _delegation_replay,
     _offline_config,
     _offline_snapshot,
@@ -37,7 +38,7 @@ def _before(value: str) -> tuple[str, int]:
         raise ValueError("--before must be an RFC3339 timestamp") from error
     if parsed.tzinfo is None:
         raise ValueError("--before must include a timezone")
-    utc = parsed.astimezone(timezone.utc)
+    utc = parsed.astimezone(UTC)
     return utc.isoformat().replace("+00:00", "Z"), int(utc.timestamp() * 1_000_000_000)
 
 
@@ -89,12 +90,24 @@ def build_plan(
     blocked: list[dict[str, Any]] = []
     for reservation in store.reservation_records():
         if reservation["retention_state"] == "deleting":
-            blocked.append({"request_id": reservation["request_id"], "run_id": reservation["run_id"], "reason": "recovery_requires_original_digest"})
+            blocked.append(
+                {
+                    "request_id": reservation["request_id"],
+                    "run_id": reservation["run_id"],
+                    "reason": "recovery_requires_original_digest",
+                }
+            )
             continue
         try:
             state, terminal, abandonable, version = classifier(store, reservation)
-        except (OperationsLifecycleError, RunStoreError):
-            blocked.append({"request_id": reservation["request_id"], "run_id": reservation["run_id"], "reason": "verification_failed"})
+        except OperationsLifecycleError, RunStoreError:
+            blocked.append(
+                {
+                    "request_id": reservation["request_id"],
+                    "run_id": reservation["run_id"],
+                    "reason": "verification_failed",
+                }
+            )
             continue
         old_enough = reservation["created_at_ns"] < before_ns
         named = reservation["run_id"] in abandon
@@ -150,7 +163,11 @@ def command_retire(before: str, apply_digest: str | None, abandon_runs: list[str
     try:
         result = retire(before, apply_digest, abandon_runs)
     except (OperationsLifecycleError, RunStoreError, ValueError) as error:
-        print(json.dumps({"ok": False, "error": {"code": getattr(error, "code", "invalid_retention_request")}}, sort_keys=True))
+        print(
+            json.dumps(
+                {"ok": False, "error": {"code": getattr(error, "code", "invalid_retention_request")}}, sort_keys=True
+            )
+        )
         return 1
     print(json.dumps({"ok": True, "result": result}, sort_keys=True))
     return 0
