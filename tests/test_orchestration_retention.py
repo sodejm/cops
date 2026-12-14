@@ -242,7 +242,7 @@ def test_high_level_apply_recovers_all_finalized_batch_after_lost_ack(store, mon
         store.retire_reservations(plan["plan_digest"], plan["eligible"])
 
     monkeypatch.setattr(retention, "_offline_snapshot", lambda: SNAPSHOT)
-    monkeypatch.setattr(retention, "_offline_config", lambda: store.state_root)
+    monkeypatch.setattr(retention, "_offline_state_root", lambda: store.state_root)
     monkeypatch.setattr(retention, "INSTALLATION_ROOT", store.checkout_dir)
     public_state = store.state_root.parent / "public-state"
     public_state.mkdir(mode=0o700)
@@ -453,6 +453,114 @@ def test_delegation_classifier_uses_authenticated_persisted_version(tmp_path, mo
     assert retention._classify(store, reservation) == ("prepared", False, True, 1)
 
 
+def test_scoped_preview_uses_one_reservation_snapshot_during_insert(tmp_path, monkeypatch):
+    checkout = tmp_path / "checkout"
+    checkout.mkdir(mode=0o700)
+    state_root = tmp_path / "offline"
+    state_root.mkdir(mode=0o700)
+    monkeypatch.setattr(lifecycle_module, "INSTALLATION_ROOT", checkout)
+    monkeypatch.setattr(lifecycle_module, "_offline_config", lambda: state_root)
+    monkeypatch.setattr(lifecycle_module, "_offline_snapshot", lambda: SNAPSHOT)
+
+    OfflineDelegations().prepare({"task": "Review the first bounded local case"})
+    store = RunStore(state_root, checkout, SNAPSHOT)
+    initial = store.reservation_records()
+    original_records = store.reservation_records
+    calls = 0
+
+    def insert_after_snapshot():
+        nonlocal calls
+        records = original_records()
+        calls += 1
+        if calls == 1:
+            OfflineDelegations().prepare({"task": "Review the concurrently inserted local case"})
+        return records
+
+    monkeypatch.setattr(store, "reservation_records", insert_after_snapshot)
+
+    scoped = retention._scoped_plans("offline", store, BEFORE, [])
+
+    assert calls == 1
+    assert len(original_records()) == 2
+    assert len(scoped) == 1
+    plan = scoped[0][1]
+    assert plan["eligible"] == []
+    assert [item["request_id"] for item in plan["blocked"]] == [initial[0]["request_id"]]
+
+
+def test_default_preview_skips_absent_optional_xdg_parent_with_runtime_config(tmp_path, monkeypatch):
+    checkout = tmp_path / "checkout"
+    checkout.mkdir(mode=0o700)
+    state_root = tmp_path / "offline"
+    state_root.mkdir(mode=0o700)
+    config = tmp_path / "runtime.json"
+    config.write_text(
+        json.dumps(
+            {
+                "schema_version": "cops.operation-runtime/v1",
+                "state_directory": str(state_root),
+            }
+        )
+    )
+    config.chmod(0o600)
+    monkeypatch.setenv("COPS_RUNTIME_CONFIG", str(config))
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "absent-public-state"))
+    monkeypatch.setattr(retention, "INSTALLATION_ROOT", checkout)
+    monkeypatch.setattr(retention, "_offline_snapshot", lambda: SNAPSHOT)
+    store = RunStore(state_root, checkout, SNAPSHOT)
+    _create(store)
+
+    stores = retention._retention_stores()
+
+    assert [(scope, discovered.state_root) for scope, discovered in stores] == [("offline", state_root)]
+
+    invalid_parent = tmp_path / "public-state-file"
+    invalid_parent.write_text("not a directory")
+    monkeypatch.setenv("XDG_STATE_HOME", str(invalid_parent))
+    with pytest.raises(public_operations.OperationError, match="storage_unavailable"):
+        retention._retention_stores()
+
+
+def test_empty_preview_does_not_create_default_or_configured_state_roots(tmp_path, monkeypatch, capsys):
+    checkout = tmp_path / "checkout"
+    checkout.mkdir(mode=0o700)
+    public_state = tmp_path / "public-state"
+    public_state.mkdir(mode=0o700)
+    configured_state = tmp_path / "absent-configured-offline"
+    config = tmp_path / "runtime.json"
+    config.write_text(
+        json.dumps(
+            {
+                "schema_version": "cops.operation-runtime/v1",
+                "state_directory": str(configured_state),
+            }
+        )
+    )
+    config.chmod(0o600)
+    monkeypatch.chdir(checkout)
+    monkeypatch.setenv("XDG_STATE_HOME", str(public_state))
+    monkeypatch.setenv("COPS_RUNTIME_CONFIG", str(config))
+    monkeypatch.setattr(retention, "INSTALLATION_ROOT", checkout)
+    monkeypatch.setattr(retention, "_offline_snapshot", lambda: SNAPSHOT)
+
+    assert retention.retire(BEFORE, None, []) == {
+        "schema_version": "cops.retention-preview/v1",
+        "plans": [],
+        "applied": False,
+    }
+    assert not configured_state.exists()
+    assert list(public_state.iterdir()) == []
+
+    monkeypatch.delenv("COPS_RUNTIME_CONFIG")
+    assert cli.main(["state", "retire", "--before", BEFORE]) == 0
+    assert json.loads(capsys.readouterr().out)["result"] == {
+        "schema_version": "cops.retention-preview/v1",
+        "plans": [],
+        "applied": False,
+    }
+    assert list(public_state.iterdir()) == []
+
+
 def test_default_preview_discovers_public_operation_and_triad_state_roots(tmp_path, monkeypatch, capsys):
     checkout = tmp_path / "checkout"
     checkout.mkdir(mode=0o700)
@@ -460,7 +568,7 @@ def test_default_preview_discovers_public_operation_and_triad_state_roots(tmp_pa
     public_state.mkdir(mode=0o700)
     monkeypatch.chdir(checkout)
     monkeypatch.setenv("XDG_STATE_HOME", str(public_state))
-    monkeypatch.setattr(retention, "_offline_config", lambda: tmp_path / "absent-offline")
+    monkeypatch.setattr(retention, "_offline_state_root", lambda: tmp_path / "absent-offline")
     monkeypatch.setattr(retention, "_offline_snapshot", lambda: SNAPSHOT)
     monkeypatch.setattr(retention, "INSTALLATION_ROOT", checkout)
 

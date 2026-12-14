@@ -17,6 +17,7 @@ from cops.operations_lifecycle import (
     _ADAPTER_BY_OPERATION,
     INSTALLATION_ROOT,
     OperationsLifecycleError,
+    _default_state_dir,
     _delegation_replay,
     _offline_config,
     _offline_snapshot,
@@ -100,11 +101,22 @@ def build_plan(
 ) -> dict[str, Any]:
     """Verify saved state and return an immutable operator review plan."""
 
+    return _build_plan(store, before, abandon_runs, tuple(store.reservation_records()), classifier=classifier)
+
+
+def _build_plan(
+    store: RunStore,
+    before: str,
+    abandon_runs: list[str] | tuple[str, ...],
+    reservations: tuple[dict[str, Any], ...],
+    *,
+    classifier: Callable[[RunStore, dict[str, Any]], tuple[str, bool, bool, int]],
+) -> dict[str, Any]:
     canonical_before, before_ns = _before(before)
     abandon = sorted(set(abandon_runs))
     eligible: list[dict[str, Any]] = []
     blocked: list[dict[str, Any]] = []
-    for reservation in store.reservation_records():
+    for reservation in reservations:
         if reservation["retention_state"] == "deleting":
             blocked.append(
                 {
@@ -180,13 +192,42 @@ def _operations_snapshot() -> str:
     return hashlib.sha256(_canonical(snapshots)).hexdigest()
 
 
+def _optional_public_state_root(resolver: Callable[[], Path], error_type: type[Exception]) -> Path | None:
+    """Skip only a syntactically valid, explicitly configured XDG parent that is absent."""
+
+    try:
+        return resolver()
+    except error_type as error:
+        configured = os.environ.get("XDG_STATE_HOME")
+        if str(error) != "storage_unavailable" or configured is None:
+            raise
+        parent = Path(configured)
+        if not configured or not parent.is_absolute() or ".." in parent.parts:
+            raise
+        try:
+            os.lstat(parent)
+        except FileNotFoundError:
+            return None
+        except OSError:
+            pass
+        raise
+
+
+def _offline_state_root() -> Path:
+    if os.environ.get("COPS_RUNTIME_CONFIG") is None:
+        return _default_state_dir() / "offline"
+    return _offline_config()
+
+
 def _retention_stores() -> list[tuple[str, RunStore]]:
     checkout = Path.cwd()
-    sources = (
-        ("offline", _offline_config(), INSTALLATION_ROOT, _offline_snapshot()),
-        ("operations", public_operations._state_dir(), checkout, _operations_snapshot()),
-        ("triad", public_triad._state_dir(), checkout, public_triad._snapshot_sha256()),
-    )
+    sources = [("offline", _offline_state_root(), INSTALLATION_ROOT, _offline_snapshot())]
+    operations_root = _optional_public_state_root(public_operations._state_dir, public_operations.OperationError)
+    if operations_root is not None:
+        sources.append(("operations", operations_root, checkout, _operations_snapshot()))
+    triad_root = _optional_public_state_root(public_triad._state_dir, public_triad.OperationError)
+    if triad_root is not None:
+        sources.append(("triad", triad_root, checkout, public_triad._snapshot_sha256()))
     stores: list[tuple[str, RunStore]] = []
     bindings: set[tuple[str, str]] = set()
     for scope, state_root, bound_checkout, snapshot in sources:
@@ -204,8 +245,8 @@ def _retention_stores() -> list[tuple[str, RunStore]]:
 def _scoped_plans(
     scope: str, store: RunStore, before: str, abandon_runs: list[str]
 ) -> list[tuple[RunStore, dict[str, Any]]]:
-    records = store.reservation_records()
-    plan = build_plan(store, before, abandon_runs)
+    records = tuple(store.reservation_records())
+    plan = _build_plan(store, before, abandon_runs, records, classifier=_classify)
     snapshots = sorted({record["snapshot_sha256"] for record in records}) or [store.snapshot_sha256]
     snapshot_by_request = {record["request_id"]: record["snapshot_sha256"] for record in records}
     result: list[tuple[RunStore, dict[str, Any]]] = []
