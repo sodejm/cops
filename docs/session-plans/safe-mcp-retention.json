@@ -141,6 +141,32 @@
     },
     {
       "kind": "boundary",
+      "entrypoint": "Detection Quality and Security Logging public start",
+      "given": "A same-key retry reaches a durable retirement marker or tombstone.",
+      "when": "The public operations adapter converts the lifecycle exception to a result.",
+      "then": "The public code remains idempotency_expired with sanitized detail.",
+      "paths": [
+        "cops/operations.py",
+        "tests/test_operations_security_logging.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_operations_security_logging.py::test_public_start_preserves_sanitized_idempotency_expired"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "Triad public start",
+      "given": "A same-key retry reaches a durable retirement marker or tombstone.",
+      "when": "The public Triad operations adapter converts the workflow exception to a result.",
+      "then": "The public code remains idempotency_expired with sanitized detail.",
+      "paths": [
+        "cops/triad_operations.py",
+        "tests/test_triad_operations.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_triad_operations.py::test_public_start_preserves_sanitized_idempotency_expired"
+    },
+    {
+      "kind": "boundary",
       "entrypoint": "RunStore reservation schema migration",
       "given": "A legacy reservation index predates retention markers and tombstones.",
       "when": "The current store migrates and reopens the index.",
