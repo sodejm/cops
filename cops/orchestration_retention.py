@@ -213,17 +213,9 @@ def _scoped_plans(
         snapshot_store = RunStore(store.state_root, store.checkout_dir, snapshot)
         scoped = scope if len(snapshots) == 1 else f"{scope}:{snapshot[:12]}"
         body = {
-            **{
-                key: value
-                for key, value in plan.items()
-                if key not in {"plan_digest", "eligible", "blocked"}
-            },
-            "eligible": [
-                item for item in plan["eligible"] if snapshot_by_request[item["request_id"]] == snapshot
-            ],
-            "blocked": [
-                item for item in plan["blocked"] if snapshot_by_request[item["request_id"]] == snapshot
-            ],
+            **{key: value for key, value in plan.items() if key not in {"plan_digest", "eligible", "blocked"}},
+            "eligible": [item for item in plan["eligible"] if snapshot_by_request[item["request_id"]] == snapshot],
+            "blocked": [item for item in plan["blocked"] if snapshot_by_request[item["request_id"]] == snapshot],
             "scope": scoped,
             "checkout_sha256": store.checkout_key,
             "state_root_sha256": hashlib.sha256(os.fsencode(store.state_root)).hexdigest(),
@@ -253,15 +245,11 @@ def retire(before: str, apply_digest: str | None, abandon_runs: list[str]) -> di
                 "retired": progress["retired"],
                 "retirement_digest": apply_digest,
             }
-    scoped_plans = [
-        item for scope, store in stores for item in _scoped_plans(scope, store, before, abandon_runs)
-    ]
+    scoped_plans = [item for scope, store in stores for item in _scoped_plans(scope, store, before, abandon_runs)]
     plans = [plan for _store, plan in scoped_plans]
     if apply_digest is None:
         return {"schema_version": "cops.retention-preview/v1", "plans": plans, "applied": False}
-    matches = [
-        (store, plan) for store, plan in scoped_plans if plan["plan_digest"] == apply_digest
-    ]
+    matches = [(store, plan) for store, plan in scoped_plans if plan["plan_digest"] == apply_digest]
     if _DIGEST.fullmatch(apply_digest) is None or len(matches) != 1:
         raise ValueError("--apply must equal the current dry-run plan digest")
     store, plan = matches[0]

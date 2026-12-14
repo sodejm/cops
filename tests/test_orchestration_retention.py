@@ -506,9 +506,7 @@ def test_default_preview_discovers_public_operation_and_triad_state_roots(tmp_pa
         ("triad-public-retention", "waiting")
     ]
 
-    assert cli.main(
-        ["state", "retire", "--before", BEFORE, "--apply", plans["operations"]["plan_digest"]]
-    ) == 0
+    assert cli.main(["state", "retire", "--before", BEFORE, "--apply", plans["operations"]["plan_digest"]]) == 0
     applied = json.loads(capsys.readouterr().out)["result"]
     assert applied["scope"] == "operations"
     assert applied["retired"] == 1
