@@ -15,7 +15,6 @@ from pathlib import Path
 from typing import Any
 
 from . import harness
-
 from .catalog import ROOT, CatalogError, PluginRecord, find_plugin, plugin_records, validate_declared_command
 from .coverage import (
     CoverageError,

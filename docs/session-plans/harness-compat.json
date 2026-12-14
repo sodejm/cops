@@ -244,6 +244,57 @@
       ],
       "runner": "unittest",
       "test": "tests/test_harness_queue.py::QueueTests::test_blocked"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "make check-harnesses",
+      "given": "The COPS checkout",
+      "when": "Validate repository projections.",
+      "then": "Verify four operators, 27 restricted specialists and 46 native manifests.",
+      "paths": [
+        "Makefile",
+        "scripts/agent/check.py",
+        "scripts/agent/check_harnesses.py",
+        "scripts/agent/native_manifests.py",
+        "scripts/agent/native_overrides.json",
+        "tests/test_harness_sources.py"
+      ],
+      "runner": "unittest",
+      "test": "tests/test_harness_sources.py::SourceTests::test_projection"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "make check-harnesses",
+      "given": "An expanded operator tool list or altered server launch",
+      "when": "Validate repository projections.",
+      "then": "Reject unexpected trust changes.",
+      "paths": [
+        "Makefile",
+        "scripts/agent/check.py",
+        "scripts/agent/check_harnesses.py",
+        "scripts/agent/native_manifests.py",
+        "scripts/agent/native_overrides.json",
+        "tests/test_harness_sources.py"
+      ],
+      "runner": "unittest",
+      "test": "tests/test_harness_sources.py::SourceTests::test_permissions"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "make check-harnesses",
+      "given": "A divergent or linked native manifest",
+      "when": "Validate repository projections.",
+      "then": "Report drift without writing and reject links.",
+      "paths": [
+        "Makefile",
+        "scripts/agent/check.py",
+        "scripts/agent/check_harnesses.py",
+        "scripts/agent/native_manifests.py",
+        "scripts/agent/native_overrides.json",
+        "tests/test_harness_sources.py"
+      ],
+      "runner": "unittest",
+      "test": "tests/test_harness_sources.py::SourceTests::test_drift"
     }
   ],
   "pending": []
