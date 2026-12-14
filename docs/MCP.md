@@ -73,11 +73,18 @@ limit. Until the pending source correction is qualified, restrict callers and
 monitor every state root rather than treating PR #401's single-store evidence as
 production-topology coverage. The approved but still pending design keeps quota
 per authenticated checkout scope in a pool under the canonical operations state
-home. Production callers pass the physical current checkout as that capacity
-scope; offline/delegation evidence retains `INSTALLATION_ROOT`. Adopting the pool
-also requires a census and safe migration of existing indexes, quiescence of old
-writers, and operator inventory of any historical custom offline roots; those
-upgrade behaviors are not claimed by the current implementation.
+home. All four public surfaces derive the same capacity scope from the canonical
+authenticated physical Git checkout root. Offline/delegation continues to use
+`INSTALLATION_ROOT` as the distinct runtime-evidence `checkout_dir`. For an
+installed wheel outside a Git worktree, the physical current directory may be
+the capacity scope; a root and its subdirectory cannot be treated as equivalent
+without a Git marker or explicit root. Adopting the pool also requires a census
+and recoverable migration of existing indexes, quiescence of old writers, and an
+operator-attested inventory of historical custom offline roots, including an
+explicit attestation when that inventory is empty. Pending shared reservations
+left by a crash must remain visible and reclaimable through an authorized
+recovery path rather than being hidden or silently dropped. None of these
+correction or upgrade behaviors is claimed by the current implementation.
 
 Issue [#399](https://github.com/sodejm/cops/issues/399) tracks ordered transport,
 atomic-reservation, retention, and documentation changes for these gaps. The

@@ -76,10 +76,17 @@ Triad callers currently resolve to separate reservation indexes, so they do not
 yet establish one checkout-wide production limit. A source correction and
 production-entrypoint regressions remain pending. The approved target keeps the
 checkout-wide contract: a pool under the canonical operations state home is
-partitioned by authenticated checkout scope; production callers pass the
-physical current checkout, while offline/delegation evidence retains
-`INSTALLATION_ROOT`. Existing-index census and migration, old-writer quiescence,
-and historical custom-root inventory remain unimplemented pending evidence.
+partitioned by a capacity scope derived from the canonical authenticated
+physical Git checkout root across offline, delegation, Detection
+Quality/operations, and Triad. Offline/delegation still uses
+`INSTALLATION_ROOT` as its separate runtime-evidence `checkout_dir`. Installed-
+wheel operation outside a Git worktree may use the physical current directory
+as capacity scope; root/subdirectory equivalence is not inferable without a Git
+marker or explicit root. Existing-index census and recoverable migration, old-
+writer quiescence, operator-attested historical custom-root inventory
+(including an explicit empty inventory), and operator-visible, authorized
+reclamation of pending shared reservations after a crash remain unimplemented
+pending exact source and test evidence.
 Exact reviewed-head installed-
 wheel, standalone-bundle, and hosted checks passed; documentation merge evidence is tracked in #399, while live-deployment
 qualification remains pending. Operator retention is exposed
