@@ -191,13 +191,13 @@ detection, not provenance or authenticity.
 
 ## Install the offline skill pack
 
-The optional native pack provides 38 bounded offline skills in seven supported
-client layouts. It preserves the catalog and workbench commands below. From this
-checkout, choose the project root explicitly:
+The [six-client setup guide](docs/harness-compat.md) covers 38 offline skills
+in two project layouts. Use a fresh project directory before opening a client.
 
 ```bash
-python3.14 -m cops install-skills --target codex --root /path/to/project
-python3.14 -m cops install-skills --target opencode --root /path/to/project
+python3.14 -m cops harness diff --all --root /path/to/project
+python3.14 -m cops harness sync --all --root /path/to/project
+python3.14 -m cops harness check --all --root /path/to/project
 python3.14 -m cops list --skills --json
 ```
 
