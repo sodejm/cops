@@ -234,10 +234,10 @@ applied. They are paraphrases of the pinned technique records, not new taxonomy.
 
 This crosswalk closes only the documentation reconciliation acceptance item in
 #399, subject to exact-revision review. It does not prove that a technique is
-impossible, remediate the remaining implementation slice, qualify the final
-combined main or any distribution, or accept residual risk. Transport PR #400
-and capacity PR #401 have merged; issue #399 must remain open until retention PR
-#402 and the documentation PR are merged and the requested evidence is recorded.
+impossible, qualify a live deployment, or accept residual risk. Transport PR
+#400, capacity PR #401, and retention PR #402 have merged. Issue #399 remains
+open until the documentation PR merges and final combined-main evidence and
+residual dispositions are recorded.
 Issue #334 remains independently governed by its own acceptance matrix, 12 scenarios,
 distribution evidence, and human-review gate. Independent human threat-model
 validation remains pending as a separate ongoing review item; neither this table,

@@ -70,8 +70,9 @@ PR #400 merged bounded stdio transport to main at
 reservation boundary at `5e7c84cdd9451ef357972442960d46b0394eb6f5`.
 Oversized unfinished frames terminate after a bounded prefix, and all four local
 lifecycle namespaces share one atomic checkout-wide limit of 64 request rows,
-with exact-key replay checked before rejection. Installed-wheel, standalone-
-bundle, and hosted qualification remains pending. Operator retention is exposed
+with exact-key replay checked before rejection. Exact reviewed-head installed-
+wheel, standalone-bundle, and hosted checks passed; documentation delivery and
+live-deployment qualification remain pending. Operator retention is exposed
 only through `cops state retire --before`; there is no MCP retention method. Its
 dry-run, digest-bound apply, and explicit-abandon contract preserves retired-key
 replay with at most 1,024 durable tombstones: retirement refuses before
@@ -129,9 +130,11 @@ offline `queued` and delegation `prepared` states. Triad has no cancellation
 operation. Even terminal records cannot
 lose their request-key binding merely to recover reservation capacity because
 the public start contracts require an identical-key retry to recover the
-original run and changed input to conflict. Any final expiry design therefore
-needs a durable non-cap-counting tombstone or an equally explicit expiry
-contract rather than raw reservation deletion.
+original run and changed input to conflict. The implemented expiry path
+preserves that contract with a durable tombstone and explicit
+`idempotency_expired` response rather than raw reservation deletion. The
+1,024-tombstone limit fails
+closed; restoring capacity requires a separately reviewed safe-compaction design.
 
 PARK-derived contributor workflows live under `.agents/`, with generated
 `.claude/skills/` copies. Root `AGENTS.md` is canonical across environments.
