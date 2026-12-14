@@ -820,6 +820,34 @@ def test_runtime_configuration_and_state_storage_fail_closed(runtime_operator: d
     assert list(redirected.iterdir()) == [outside]
 
 
+@pytest.mark.parametrize("xdg_state_home", ("", "relative-xdg-state"))
+def test_unsafe_xdg_state_home_is_rejected_before_creating_cwd_relative_storage(
+    runtime_operator: dict, xdg_state_home: str
+) -> None:
+    operator = dict(runtime_operator)
+    operator["env"] = dict(runtime_operator["env"])
+    operator["env"].pop("COPS_RUNTIME_CONFIG")
+    operator["env"]["XDG_STATE_HOME"] = xdg_state_home
+
+    relative_base = operator["checkout"] / xdg_state_home
+    if xdg_state_home:
+        relative_base.mkdir(mode=0o700)
+    attempted_state = relative_base / "cops-operations"
+    assert not attempted_state.exists()
+
+    _rejected(
+        _cli(
+            operator,
+            "cops.run.create",
+            {"request": _nested_work_request("Reject unsafe default storage", "nested-unsafe-xdg")},
+            "unsafe-xdg-create",
+        ),
+        "unsafe_state",
+    )
+    assert not attempted_state.exists()
+    assert runtime_operator["sentinel"].read_text(encoding="utf-8") == "caller-owned evidence\n"
+
+
 def test_fresh_xdg_state_home_creates_default_private_lifecycle_storage(runtime_operator: dict) -> None:
     xdg_state = runtime_operator["config"].parent / "fresh-xdg-state"
     xdg_state.mkdir(mode=0o700)

@@ -64,7 +64,11 @@ def _ensure_default_state_dir() -> Path:
     """Create only installation-owned default state components without links."""
     configured = os.environ.get("XDG_STATE_HOME")
     if configured is not None:
+        if not configured:
+            raise OperationsLifecycleError("unsafe_state")
         base = Path(configured)
+        if not base.is_absolute() or ".." in base.parts:
+            raise OperationsLifecycleError("unsafe_state")
         components = ("cops-operations",)
     elif sys.platform == "darwin":
         base = Path.home()
