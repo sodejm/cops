@@ -71,8 +71,8 @@ reservation boundary at `5e7c84cdd9451ef357972442960d46b0394eb6f5`.
 Oversized unfinished frames terminate after a bounded prefix, and all four local
 lifecycle namespaces share one atomic checkout-wide limit of 64 request rows,
 with exact-key replay checked before rejection. Exact reviewed-head installed-
-wheel, standalone-bundle, and hosted checks passed; documentation delivery and
-live-deployment qualification remain pending. Operator retention is exposed
+wheel, standalone-bundle, and hosted checks passed; documentation merge evidence is tracked in #399, while live-deployment
+qualification remains pending. Operator retention is exposed
 only through `cops state retire --before`; there is no MCP retention method. Its
 dry-run, digest-bound apply, and explicit-abandon contract preserves retired-key
 replay with at most 1,024 durable tombstones: retirement refuses before
@@ -81,10 +81,8 @@ retired keys continue to return `idempotency_expired`, and automatic eviction or
 key reuse is forbidden. Capacity exhaustion requires a separately designed and
 reviewed safe-compaction follow-up. Retention PR #402 merged at
 `4436224985df349e83f5e6a4e43f8f15988b7725` from reviewed head
-`16ce1f89805596fa8c14bfe79f1f0cb794e9003e`; the documentation PR remains
-pending. This documentation distinguishes merged source from final
-documentation delivery and live-deployment qualification and does not close
-#399. Independent human threat-model validation
+`16ce1f89805596fa8c14bfe79f1f0cb794e9003e`; issue #399 records the documentation merge and closure evidence.
+This documentation distinguishes merged source from live-deployment qualification. Independent human threat-model validation
 remains a separate ongoing review item, not an additional #399 gate absent a
 blocking risk. Interim retention review head
 `e1b0afcc1fee7efd6ee240e59167143d9e96c08b`, saved-runtime-binding fix
@@ -120,8 +118,8 @@ validate; current-head CodeQL/security and Snyk checks also passed. All 11 revie
 threads were resolved before merge, with no current-head Codex review response.
 Post-merge main workflows also passed at `4436224`: repository checks
 `49396709302`, security/quality `49396709335`, CodeQL `49396709349`, and docs
-site `49396709425`. These results establish merged source, merged-main CI, and exact-head package/bundle evidence,
-but not documentation delivery or live-deployment qualification. The
+site `49396709425`. These results establish merged source, merged-main CI, and exact-head package/bundle evidence. Documentation merge evidence is tracked in #399; live-deployment
+qualification is still required. The
 classifier treats verified Detection Quality `completed`/`cancelled` and Triad
 `complete`/`escalated`
 records as terminal, while guarding Detection Quality `ready`/`evaluating` and

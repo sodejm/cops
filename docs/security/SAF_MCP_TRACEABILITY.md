@@ -12,8 +12,7 @@ was reconciled at immutable integration revision
 `06a1c15c9a88dc568b9cf6a1e6409f868cd7498d`, and capacity PR #401 merged at
 `5e7c84cdd9451ef357972442960d46b0394eb6f5`. Retention PR #402 merged at
 `4436224985df349e83f5e6a4e43f8f15988b7725` from exact reviewed head
-`16ce1f89805596fa8c14bfe79f1f0cb794e9003e`; the documentation PR remains
-pending.
+`16ce1f89805596fa8c14bfe79f1f0cb794e9003e`; documentation merge evidence is tracked in #399.
 Interim retention review head `e1b0afcc1fee7efd6ee240e59167143d9e96c08b`
 adds default discovery of existing offline, public-operations, and public-Triad
 roots, skips only a valid absent optional XDG parent, leaves an empty dry-run
@@ -45,8 +44,8 @@ Headless conformance, Linux, macOS, Windows, lab, SBOM, and validate;
 current-head CodeQL/security and Snyk also passed. All 11 review threads were
 resolved before merge, with no current-head Codex review response. The merged
 main workflows also passed: repository checks `49396709302`, security/quality
-`49396709335`, CodeQL `49396709349`, and docs site `49396709425`. The merged implementation does not itself establish documentation delivery or live
-deployment qualification.
+`49396709335`, CodeQL `49396709349`, and docs site `49396709425`. Implementation evidence does not establish live-deployment qualification;
+documentation merge evidence is tracked in #399.
 
 The registry has 76 active techniques. Documentation maturity is 28 stable, 35
 under review, and 13 draft; evidence maturity is 43 demonstrated, 24
@@ -67,10 +66,10 @@ remain with the operator that enables those boundaries.
 
 ### B1: Supply, installation, and server identity
 
-- **Status:** Partial; exact reviewed-head source, installed-wheel, standalone-bundle, and hosted consistency gates passed, while documentation delivery and deployment-specific provenance remain pending.
+- **Status:** Partial; exact reviewed-head source, installed-wheel, standalone-bundle, and hosted consistency gates passed, and documentation merge evidence is tracked in #399; deployment-specific provenance remains pending.
 - **Evidence:** [`cops/headless_export.py`](../../cops/headless_export.py), [`tests/test_headless_distribution.py`](../../tests/test_headless_distribution.py), and threat-model controls T40-T41 establish bounded snapshot and bundle consistency at the assessed source baseline.
 - **Owner and residual:** The repository owner / COPS Squad lead owns exact-revision qualification. Package provenance, hostile same-user isolation, and the installed host remain operator residuals.
-- **Closure gate:** Exact reviewed-head package, bundle, hosted, and required security-review evidence is recorded below. Documentation delivery and deployment-specific provenance remain open. Independent human threat-model validation remains a separate ongoing review item, not an additional #399 merge or closure gate absent a blocking risk.
+- **Closure gate:** Exact reviewed-head package, bundle, hosted, and required security-review evidence is recorded below. Documentation merge evidence is tracked in #399; deployment-specific provenance remains open. Independent human threat-model validation remains a separate ongoing review item, not an additional #399 merge or closure gate absent a blocking risk.
 
 ### B2: Discovery metadata and content
 
@@ -91,21 +90,21 @@ remain with the operator that enables those boundaries.
 - **Status:** Partial; local closed dispatch and no-execution declarations exist, while peer identity and host authority remain external.
 - **Evidence:** [`cops/headless_operations.py`](../../cops/headless_operations.py), [`tests/test_headless_tools.py`](../../tests/test_headless_tools.py), and [`tests/test_headless_lifecycle.py`](../../tests/test_headless_lifecycle.py) exercise exact local bindings and untrusted peer labels.
 - **Owner and residual:** The repository owner owns local dispatch and the #399 atomic reservation control; the host operator owns caller identity and action approval.
-- **Closure gate:** Integrated transport and reservation controls are merged, and exact-head package, bundle, hosted, and security-review evidence is recorded. Documentation delivery, deployment-specific caller authority, and residual disposition remain open.
+- **Closure gate:** Integrated transport and reservation controls are merged, and exact-head package, bundle, hosted, and security-review evidence is recorded. Documentation merge evidence is tracked in #399; deployment-specific caller authority remains open, and residual disposition is recorded before issue closure.
 
 ### B5: Process, file, and secret input
 
 - **Status:** Partial; direct tools do not accept arbitrary commands, credentials, output paths, or caller-selected host paths.
 - **Evidence:** [`cops/headless_operations.py`](../../cops/headless_operations.py), [`cops/operations_mcp.py`](../../cops/operations_mcp.py), and [`tests/test_headless_tools_mcp.py`](../../tests/test_headless_tools_mcp.py) cover the current closed requests and local framing behavior.
 - **Owner and residual:** The repository owner owns bounded framing and exact distribution evidence. The operator owns installed-code and same-user process exposure.
-- **Closure gate:** The integrated #399 transport control has exact PR, merged-main, wheel, bundle, hosted, and security-review evidence. This appendix does not claim documentation delivery, deployment-specific qualification, or live-host validation.
+- **Closure gate:** The integrated #399 transport control has exact PR, merged-main, wheel, bundle, hosted, and security-review evidence. Documentation merge evidence is tracked in #399. This appendix does not claim deployment-specific qualification or live-host validation.
 
 ### B6: Responses, peer content, and consumer context
 
 - **Status:** Partial; protocol errors are sanitized and current replies have explicit bounds, but successful content can remain sensitive or adversarial.
 - **Evidence:** [`cops/operations_mcp.py`](../../cops/operations_mcp.py), [`cops/triad_mcp.py`](../../cops/triad_mcp.py), and [`tests/test_headless_tools_mcp.py`](../../tests/test_headless_tools_mcp.py) cover response envelopes and current large-result behavior.
 - **Owner and residual:** The repository owner owns #399 final-response and retention controls; the consumer/host owner owns truth, prompt injection, log, and downstream-use risk.
-- **Closure gate:** Exact-revision PR, merged-main, wheel, bundle, hosted, and required security-review evidence is recorded. Documentation delivery and deployment-specific consumer controls remain open; independent human threat-model validation is tracked separately.
+- **Closure gate:** Exact-revision PR, merged-main, wheel, bundle, hosted, and required security-review evidence is recorded. Documentation merge evidence is tracked in #399; deployment-specific consumer controls remain open; independent human threat-model validation is tracked separately.
 
 ### B7: Enumeration and collection
 
@@ -119,11 +118,11 @@ remain with the operator that enables those boundaries.
 - **Status:** Covered for direct supported operations, which make no outbound call or sample execution; compromised installation and future bridges are out of local scope.
 - **Evidence:** [`cops/headless_operations.py`](../../cops/headless_operations.py), [`tests/test_headless_tools.py`](../../tests/test_headless_tools.py), and the no-execution contract in [`specs/headless-interface.spec.md`](../../specs/headless-interface.spec.md).
 - **Owner and residual:** The repository owner owns current declarations and lifecycle-state handling. The deployment owner owns network isolation, stdout, logging, and any bridge or compromised-installation exposure.
-- **Closure gate:** #399 transport/retention and exact-head distribution evidence is recorded. Documentation delivery remains open; separately review any outbound-capable integration before support.
+- **Closure gate:** #399 transport/retention and exact-head distribution evidence is recorded. Documentation merge evidence is tracked in #399; separately review any outbound-capable integration before support.
 
 ### B9: Persistent metadata, memory, and model corpus
 
-- **Status:** Partial; transport PR #400, capacity PR #401, and retention PR #402 have merged to main. PR #402 merged at `4436224985df349e83f5e6a4e43f8f15988b7725` from reviewed head `16ce1f89805596fa8c14bfe79f1f0cb794e9003e`, which includes predecessor review head `e1b0afc`, saved-runtime-binding fix `72b7fb0`/`930b086`, and hot run-journal fix `6fbb367`/`16ce1f8`. At that exact head, the 533.8-second local full-profile gate passed, including installed-wheel, standalone-bundle, 80% coverage, Ruff, and pip-audit checks. Hosted suite `49395668594` passed Headless conformance, Linux, macOS, Windows, lab, SBOM, and validate; current-head CodeQL/security and Snyk also passed. All 11 review threads were resolved before merge, with no current-head Codex review response. Post-merge main workflows passed at `4436224`: repository checks `49396709302`, security/quality `49396709335`, CodeQL `49396709349`, and docs site `49396709425`. Documentation delivery, live-deployment qualification, the plugin scan gap, residual disposition, independent human threat-model validation, and issue closure remain pending.
+- **Status:** Partial; transport PR #400, capacity PR #401, and retention PR #402 have merged to main. PR #402 merged at `4436224985df349e83f5e6a4e43f8f15988b7725` from reviewed head `16ce1f89805596fa8c14bfe79f1f0cb794e9003e`, which includes predecessor review head `e1b0afc`, saved-runtime-binding fix `72b7fb0`/`930b086`, and hot run-journal fix `6fbb367`/`16ce1f8`. At that exact head, the 533.8-second local full-profile gate passed, including installed-wheel, standalone-bundle, 80% coverage, Ruff, and pip-audit checks. Hosted suite `49395668594` passed Headless conformance, Linux, macOS, Windows, lab, SBOM, and validate; current-head CodeQL/security and Snyk also passed. All 11 review threads were resolved before merge, with no current-head Codex review response. Post-merge main workflows passed at `4436224`: repository checks `49396709302`, security/quality `49396709335`, CodeQL `49396709349`, and docs site `49396709425`. Documentation merge evidence and residual disposition are tracked in #399; live-deployment qualification, the plugin scan gap, and independent human threat-model validation remain separate follow-ups.
 - **Evidence:** The immutable integration revision pins [`cops/orchestration_retention.py`](https://github.com/sodejm/cops/blob/55556c1ccdbd8fc72848c83522623c6a3cb403e3/cops/orchestration_retention.py), [`cops/orchestration_store.py`](https://github.com/sodejm/cops/blob/55556c1ccdbd8fc72848c83522623c6a3cb403e3/cops/orchestration_store.py), and [`tests/test_orchestration_retention.py`](https://github.com/sodejm/cops/blob/55556c1ccdbd8fc72848c83522623c6a3cb403e3/tests/test_orchestration_retention.py), which implement and exercise the operator retention boundary. Interim review head `e1b0afc` additionally covers mutation-free rejection of legacy reservation schema v2 and a hot reservation rollback journal during preview, a clean fresh-HOME preview, complete 64-item apply under `RLIMIT_NOFILE=256`, and bundled-schema acceptance of `idempotency_expired`. Saved-binding regressions are `test_terminal_operation_preview_uses_authenticated_saved_runtime_binding` and `test_terminal_operation_preview_rejects_tampered_saved_runtime_binding`. Hot run-journal regressions are `test_retention_preview_preserves_hot_run_database_and_journal`, `test_retention_apply_preflight_preserves_hot_run_database_and_journal`, and `test_ordinary_read_still_recovers_hot_run`. Other exact selectors include `test_legacy_v2_retention_preview_requires_explicit_migration_without_mutation`, `test_hot_journal_preview_fails_sanitized_without_recovery_mutation`, `test_empty_preview_skips_absent_implicit_default_state_parent`, `test_retirement_holds_64_run_locks_under_constrained_descriptor_limit`, and `test_versioned_payloads_match_bundled_schemas`; the previously named exact-limit and cross-surface selectors remain required.
 - **Owner and residual:** The repository owner / COPS Squad lead owns delivery qualification; operators own backups and sensitive stored content. The durable tombstone set is capped at exactly 1,024: retirement refuses before mutation at the limit, a crash-state `deleting` row reserves the last slot, retired keys continue to return `idempotency_expired`, and there is no automatic eviction or key reuse. Reaching the cap requires a separately designed, reviewed, and proven safe-compaction follow-up. Detection Quality `completed`/`cancelled` and Triad `complete`/`escalated` are verified terminal; Detection Quality `ready`/`evaluating` and Triad `waiting` remain guarded. Explicit abandonment is limited to offline `queued` and delegation `prepared`. Triad has no cancellation operation.
 - **Closure gate:** Prove the operator-only `cops state retire --before <RFC3339>` dry-run, digest-bound `--apply <PLAN_DIGEST>`, guarded repeatable `--abandon-run <RUN_ID>`, crash-safe deletion, exact 1,024-entry fail-closed limit, durable `idempotency_expired` replay, and no eviction at exact PR/main/wheel/bundle/hosted revisions. This is an operator CLI, not an MCP retention method. Record classification and expiry evidence separately for all four namespaces, security-review findings before each merge, and residual disposition before issue closure. Owner authorization for the named four-PR batch is durable; independent human threat-model validation remains a separate ongoing review item unless it identifies a blocking risk.
@@ -235,9 +234,8 @@ applied. They are paraphrases of the pinned technique records, not new taxonomy.
 This crosswalk closes only the documentation reconciliation acceptance item in
 #399, subject to exact-revision review. It does not prove that a technique is
 impossible, qualify a live deployment, or accept residual risk. Transport PR
-#400, capacity PR #401, and retention PR #402 have merged. Issue #399 remains
-open until the documentation PR merges and final combined-main evidence and
-residual dispositions are recorded.
+#400, capacity PR #401, and retention PR #402 have merged. Issue #399 records documentation merge, final combined-main evidence, and
+residual dispositions.
 Issue #334 remains independently governed by its own acceptance matrix, 12 scenarios,
 distribution evidence, and human-review gate. Independent human threat-model
 validation remains pending as a separate ongoing review item; neither this table,

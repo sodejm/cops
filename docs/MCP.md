@@ -115,17 +115,16 @@ threads were resolved before PR #402 merged at
 `4436224985df349e83f5e6a4e43f8f15988b7725`, with no current-head Codex review
 response. Post-merge main workflows also passed at `4436224`: repository checks
 `49396709302`, security/quality `49396709335`, CodeQL `49396709349`, and docs
-site `49396709425`. This establishes merged source, merged-main CI, and exact-head package/bundle evidence,
-but not documentation delivery or live-deployment qualification.
+site `49396709425`. This establishes merged source, merged-main CI, and exact-head package/bundle evidence. Documentation merge evidence is tracked in #399; live-deployment
+qualification is still required.
 Transport PR #400 and capacity PR #401 have merged to main at the exact revisions
-above; retention PR #402 is also merged, while the documentation PR remains
-pending. Exact-head wheel and standalone-bundle checks passed as described
+above; retention PR #402 is also merged. Issue #399 records documentation
+merge evidence. Exact-head wheel and standalone-bundle checks passed as described
 above, but live hosted deployment remains unqualified. The classifier
 verifies Detection Quality `completed`/`cancelled` and Triad
 `complete`/`escalated` as terminal, and refuses their nonterminal
 `ready`/`evaluating` and `waiting` states. Only offline `queued` and delegation
-`prepared` records are explicitly abandonable. Do not claim this expiry
-coverage as documentation-delivered until the documentation PR merges. Exact-limit regressions cover
+`prepared` records are explicitly abandonable. Documentation merge evidence for this expiry coverage is tracked in #399. Exact-limit regressions cover
 refusal before mutation and a crash-state `deleting` row reserving the last
 tombstone slot.
 
