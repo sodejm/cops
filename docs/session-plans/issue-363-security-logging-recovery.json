@@ -1,0 +1,123 @@
+{
+  "stage": "implementation",
+  "request": "Implement issue #363 as the second persistent offline workbench operation: run the bundled Security Logging Advisor against the supplied local repository and recover both specialist stages safely across process failure.",
+  "scope": "Extend the closed OperationsLifecycle with one Security Logging Advisor adapter, exact installed specialist and skill resolution, bounded local context collection, deterministic recommendation inputs, durable assignments and verified receipts. Preserve the existing Detection Quality operation. Exclude remote systems, generated security recommendations, execution authority, maturity promotion, release and deployment.",
+  "setup": "Use the isolated codex/v010-issue363 worktree based on integration commit 2cfd761. Apply the repository contract, workboard, GitHub workflow, security-specialist routing and clear-writing guidance. Exercise only disposable local repositories; do not request network access.",
+  "constraints": "Keep the standard-library runtime and private checkout-bound RunStore. Admit only the fixed security-logging-review operation and an existing local directory. Bind the runtime, registries, installed plugin, specialist, skills, collector, playback manifest and canonical collected context into the immutable snapshot. Run the collector in an isolated subprocess with a socket audit denial, bounded time and output. A partial budget result is explicit rather than silently complete. Recommendation output is deliberately not generated. Execution authority is always false.",
+  "steps": [
+    {
+      "action": "Add the Security Logging Advisor stage adapter and register its exact specialist, plugin and stage skills while keeping Detection Quality behavior compatible.",
+      "paths": [
+        "cops/operations_security_logging.py",
+        "cops/operations_lifecycle.py",
+        "cops/operations.py",
+        "cops/routing/handoff.py"
+      ],
+      "verify": {
+        "command": "pytest -q tests/test_operations_security_logging.py tests/test_operations_headless.py tests/test_operations_assignments.py",
+        "expected": "Both closed operations discover and execute through the same lifecycle without changing the existing Detection Quality receipt behavior."
+      }
+    },
+    {
+      "action": "Exercise ordinary local input, both crash windows, concurrent resume, cancellation and late return, exhausted collection budget, deterministic replay, malformed and stale evidence, and the socket-denial boundary.",
+      "paths": [
+        "tests/test_operations_security_logging.py"
+      ],
+      "verify": {
+        "command": "pytest -q tests/test_operations_security_logging.py",
+        "expected": "All issue #363 recovery and offline-boundary cases pass without skips or expected failures."
+      }
+    },
+    {
+      "action": "Re-run the plugin's supplied-repository playback, package validator, generated artifact check and clean installed-wheel lifecycle after committing the exact package graph.",
+      "paths": [
+        "plugins/logging-telemetry/security-logging-advisor",
+        "tests/test_operations_security_logging.py"
+      ],
+      "verify": {
+        "command": "python3 plugins/logging-telemetry/security-logging-advisor/scripts/test_playback.py && python3 -m cops check security-logging-advisor && python3 -m cops generate --check",
+        "expected": "Supplied-local-repository playback and package validation remain deterministic and offline; generated artifacts are current."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "operations start and resume",
+      "given": "An ordinary supplied local repository with logging, infrastructure and dependency signals",
+      "when": "The security-logging-review operation completes",
+      "then": "Exactly two verified receipts persist for repository-context and logging-recommendations; the second records deterministic recommendation inputs and recommendation_status not_generated",
+      "paths": [
+        "cops/operations.py",
+        "cops/operations_security_logging.py",
+        "cops/routing/handoff.py",
+        "tests/test_operations_security_logging.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_operations_security_logging.py::test_public_path_completes_two_deterministic_offline_stages"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "operations recover and resume",
+      "given": "A restart before the first return or after the first receipt",
+      "when": "A new lifecycle instance recovers or resumes the run",
+      "then": "Only unaccepted work remains eligible and terminal state contains one receipt per stage",
+      "paths": [
+        "cops/operations_lifecycle.py",
+        "tests/test_operations_security_logging.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_operations_security_logging.py::test_restart_after_acceptance_resumes_only_the_outstanding_stage"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "operations resume, cancel and internal return acceptance",
+      "given": "Concurrent claimants or a cancellation committed before a late specialist return",
+      "when": "The competing operation attempts to accept work",
+      "then": "Version fencing permits one durable result and rejects stale or late acceptance without adding a receipt",
+      "paths": [
+        "cops/operations_lifecycle.py",
+        "tests/test_operations_security_logging.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_operations_security_logging.py::test_cancellation_fences_a_late_specialist_return"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "Security Logging Advisor collector",
+      "given": "A file budget is exhausted, collector output is malformed, repository context drifts, or evaluated code requests a socket",
+      "when": "The lifecycle creates or replays evidence",
+      "then": "Partial coverage is explicit and malformed, stale or network-requesting work fails closed",
+      "paths": [
+        "cops/operations_security_logging.py",
+        "tests/test_operations_security_logging.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_operations_security_logging.py::test_malformed_collector_data_and_stale_repository_fail_closed"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "operations terminal status",
+      "given": "Equivalent supplied repository context admitted under different run IDs",
+      "when": "Both runs complete",
+      "then": "Each has two receipts and the canonical receipt-set digest is identical",
+      "paths": [
+        "cops/operations_security_logging.py",
+        "tests/test_operations_security_logging.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_operations_security_logging.py::test_receipt_count_and_digest_are_stable_across_run_ids"
+    }
+  ],
+  "pending": [],
+  "delivery_pending": [
+    "Integration into the parent branch and its exact-commit gates",
+    "Hosted checks and any protected merge requested by the issue owner"
+  ],
+  "qualification_limitations": [
+    "The operation analyzes only bounded supplied-local-repository signals and does not contact or attest remote systems.",
+    "The recommendation stage packages deterministic inputs but does not generate, approve or apply a security recommendation.",
+    "The Python audit denial covers the exercised collector subprocess; it is not host-wide network isolation.",
+    "No live platform, native telemetry, production outcome or independent human-review evidence is claimed."
+  ]
+}

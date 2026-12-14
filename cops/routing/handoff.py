@@ -51,6 +51,8 @@ _SKILL_ID = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 
 _PACKAGE_SKILLS = {
     ("cops-detection-engineer", "detection-quality-workbench", "detection-quality-review"): ("detection-hunting"),
+    ("cops-logging-architect", "security-logging-advisor", "repository-context"): ("logging-telemetry"),
+    ("cops-logging-architect", "security-logging-advisor", "logging-recommendations"): ("logging-telemetry"),
     ("cops-soc-analyst", "soc-investigation-workbench", "soc-investigation-planning"): ("detection-hunting"),
     ("cops-soc-analyst", "soc-investigation-workbench", "soc-investigation-review"): ("detection-hunting"),
     ("cops-compliance-auditor", "governance-evidence-workbench", "compliance-posture-workbench"): (
