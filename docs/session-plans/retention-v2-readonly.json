@@ -68,6 +68,20 @@
       ],
       "runner": "pytest",
       "test": "tests/test_orchestration_store_readonly_retention.py::test_writable_admission_migrates_legacy_v2_reservations"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "Bundled cops.mcp-response/v1 JSON Schema",
+      "given": "A real sanitized public response produced for a retired idempotency reservation.",
+      "when": "The versioned response payload is validated against the bundled MCP response schema.",
+      "then": "The payload validates with error code idempotency_expired while the closed schema continues to reject undeclared response shapes.",
+      "paths": [
+        "catalog/schemas/mcp-response.schema.json",
+        "tests/test_orchestration_store.py",
+        "docs/session-plans/retention-v2-readonly.json"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_store.py::test_versioned_payloads_match_bundled_schemas"
     }
   ],
   "pending": []

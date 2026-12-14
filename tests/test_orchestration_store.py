@@ -17,6 +17,7 @@ from cops.catalog import ROOT
 from cops.orchestration_store import (
     RunCapacityExceeded,
     RunConflict,
+    RunIdempotencyExpired,
     RunIntegrityError,
     RunStore,
     RunStoreError,
@@ -197,6 +198,7 @@ def test_versioned_payloads_match_bundled_schemas(store):
     Draft202012Validator(run_schema).validate(run)
     response_validator.validate(run_response(run))
     response_validator.validate(error_response(RunConflict("version conflict")))
+    response_validator.validate(error_response(RunIdempotencyExpired("retired request")))
     for invalid in (
         {**run, "schema_version": "cops.orchestration-run/v2"},
         {**run, "unexpected": True},
