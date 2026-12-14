@@ -26,11 +26,12 @@ from project-specific setup documentation.
 ## General operations transport
 
 `python3 -m cops operations mcp` (or installed `cops operations mcp`)
-serves the bounded Detection Quality review over newline-delimited JSON-RPC 2.0
-on local stdio. `tools/list` is inert and declares `cops_start`, `cops_advance`,
-`cops_status`, `cops_cancel`, `cops_recover`, and `cops_resume` from the same
-allowlist as `operations list`. Each call uses the closed, versioned request in
-the [headless interface contract](../specs/headless-interface.spec.md); the
+serves the packaged Detection Quality and Security Logging Advisor reviews over
+newline-delimited JSON-RPC 2.0 on local stdio. `tools/list` is inert and declares
+`cops_start`, `cops_advance`, `cops_status`, `cops_cancel`, `cops_recover`, and
+`cops_resume` from the same allowlist as `operations list`. Each call uses the
+closed, versioned request in the
+[headless interface contract](../specs/headless-interface.spec.md); the
 shared response contains a verified state or a sanitized error. The server has
 no network listener and stdout carries protocol responses.
 
@@ -44,6 +45,13 @@ commit during evaluation; late results cannot override cancellation. Completed
 and cancelled runs are terminal. The checkout-bound private store and this
 lifecycle are separate from the Triad and Copilot interfaces. The synthetic
 receipts do not authorize execution or qualify live detections.
+
+The Logging Advisor operation reviews two packaged synthetic repository contexts.
+Its state lists unfinished stages in `outstanding_stages`, with a reason for
+each. Cancellation during evaluation marks the active stage
+`cancelled_during_evaluation` and later stages
+`not_started_due_to_cancellation`. The operation drafts recommendations for
+analyst review; it does not inspect a live repository or apply a configuration.
 
 ## Local Triad review transport
 

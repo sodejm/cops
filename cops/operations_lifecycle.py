@@ -334,6 +334,27 @@ def _replay(adapter: Any, run: dict[str, Any], input_sha256: str, checkout_root:
         "totals": _totals(adapter, receipts),
     }
     if adapter is logging_review:
+        remaining_stages = adapter.STAGES[len(receipts) :]
+        if status == "cancelled":
+            stage_reasons = ["not_started_due_to_cancellation"] * len(remaining_stages)
+            if claim_version is not None and stage_reasons:
+                stage_reasons[0] = "cancelled_during_evaluation"
+        elif status == "budget_exhausted":
+            stage_reasons = ["claim_budget_exhausted"] * len(remaining_stages)
+        elif status == "evaluating":
+            stage_reasons = ["specialist_return_pending"] + ["waiting_for_prior_stage"] * (
+                len(remaining_stages) - 1
+            )
+        else:
+            stage_reasons = (
+                ["stage_pending"] + ["waiting_for_prior_stage"] * (len(remaining_stages) - 1)
+                if remaining_stages
+                else []
+            )
+        outstanding_stages = [
+            {"stage": stage, "reason": reason}
+            for stage, reason in zip(remaining_stages, stage_reasons, strict=True)
+        ]
         if status in {"completed", "cancelled"}:
             outstanding_reason = None
         elif status == "budget_exhausted":
@@ -349,6 +370,7 @@ def _replay(adapter: Any, run: dict[str, Any], input_sha256: str, checkout_root:
                 "claims_used": claims_used,
                 "stage_claim_counts": stage_claim_counts,
                 "outstanding_reason": outstanding_reason,
+                "outstanding_stages": outstanding_stages,
             }
         )
     return state

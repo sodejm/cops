@@ -8,6 +8,7 @@ import re
 import sqlite3
 import subprocess
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from pathlib import Path
@@ -173,6 +174,30 @@ raise SystemExit(main())
 """
 
 
+BLOCK_DURING_EVALUATION = """
+import os
+import time
+from pathlib import Path
+from cops.cli import main
+from cops import operations_security_logging as logging_review
+
+original = logging_review.execute_assignment
+
+def blocked(*args, **kwargs):
+    Path(os.environ["COPS_TEST_EVALUATOR_STARTED"]).write_text("started", encoding="utf-8")
+    release = Path(os.environ["COPS_TEST_EVALUATOR_RELEASE"])
+    deadline = time.monotonic() + 30
+    while not release.exists():
+        if time.monotonic() >= deadline:
+            raise RuntimeError("test evaluator release timed out")
+        time.sleep(0.01)
+    return original(*args, **kwargs)
+
+logging_review.execute_assignment = blocked
+raise SystemExit(main())
+"""
+
+
 def crash_resume(operator: dict, script: str, state: dict, expected_code: int) -> None:
     proc = run(
         operator,
@@ -240,6 +265,55 @@ def test_logging_concurrent_subprocess_recovery_charges_one_retry(operator) -> N
         claims_used=3,
         stage_claim_counts={"complete-context": 2, "partial-context": 1},
     )
+
+
+def test_logging_cancel_during_subprocess_evaluation_preserves_stage_reasons(operator) -> None:
+    initial = logging_state(cli(operator, "start", start_request("cancel-during-evaluation")))
+    started = operator["checkout"] / "evaluator-started"
+    release = operator["checkout"] / "release-evaluator"
+    environment = {
+        **operator["env"],
+        "COPS_TEST_EVALUATOR_STARTED": str(started),
+        "COPS_TEST_EVALUATOR_RELEASE": str(release),
+    }
+    worker = subprocess.Popen(
+        [operator["python"], "-c", BLOCK_DURING_EVALUATION, "operations", "resume"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        cwd=operator["checkout"],
+        env=environment,
+    )
+    try:
+        assert worker.stdin is not None
+        worker.stdin.write(json.dumps(state_request("resume", initial)))
+        worker.stdin.close()
+        deadline = time.monotonic() + 20
+        while not started.exists() and worker.poll() is None and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert started.exists(), (worker.returncode, worker.stderr.read() if worker.poll() is not None else "")
+
+        evaluating = logging_state(mcp(operator, "status", state_request("status", initial)))
+        assert evaluating["status"] == "evaluating"
+        assert evaluating["claims_used"] == 1
+        cancelled = logging_state(cli(operator, "cancel", state_request("cancel", evaluating)))
+        assert cancelled["status"] == "cancelled"
+        assert cancelled["receipt_count"] == 0
+        assert cancelled["claims_used"] == 1
+        assert cancelled["outstanding_stages"] == [
+            {"stage": "complete-context", "reason": "cancelled_during_evaluation"},
+            {"stage": "partial-context", "reason": "not_started_due_to_cancellation"},
+        ]
+    finally:
+        release.write_text("release", encoding="utf-8")
+        worker.wait(timeout=20)
+
+    assert worker.stdout is not None and worker.stderr is not None
+    rejected(json_line(worker.stdout.read(), worker.stderr.read()), code="conflict")
+    final = logging_state(mcp(operator, "status", state_request("status", initial)))
+    assert final == cancelled
+    assert logging_state(cli(operator, "resume", state_request("resume", final))) == final
 
 
 def test_logging_sqlite_busy_is_recoverable_and_not_corruption(operator) -> None:

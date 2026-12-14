@@ -63,6 +63,7 @@ def assert_logging_oracle(
     assert state["claims_used"] == claims_used
     assert state["stage_claim_counts"] == expected_counts
     assert state["outstanding_reason"] is None
+    assert state["outstanding_stages"] == []
     assert state["execution_authorized"] is False
     assert state["evidence_scope"].endswith("network denied")
 
@@ -131,6 +132,10 @@ def test_restart_before_acceptance_charges_retry_without_repeating_receipt(
     recovered = restarted.recover(state["run_id"], evaluating["version"])
     assert recovered["status"] == "ready"
     assert recovered["outstanding_reason"] == "stage_pending"
+    assert recovered["outstanding_stages"] == [
+        {"stage": "complete-context", "reason": "stage_pending"},
+        {"stage": "partial-context", "reason": "waiting_for_prior_stage"},
+    ]
     completed = restarted.resume(state["run_id"], recovered["version"])
     assert_logging_oracle(
         completed,
@@ -183,6 +188,10 @@ def test_cancellation_fences_late_specialist_return(repository: Path, state_dir:
     assert cancelled["status"] == "cancelled"
     assert cancelled["claims_used"] == 1
     assert cancelled["outstanding_reason"] is None
+    assert cancelled["outstanding_stages"] == [
+        {"stage": "complete-context", "reason": "cancelled_during_evaluation"},
+        {"stage": "partial-context", "reason": "not_started_due_to_cancellation"},
+    ]
     with pytest.raises(RunConflict, match="not active"):
         lifecycle.accept_return(state["run_id"], producer_return)
     assert lifecycle.status(state["run_id"])["receipt_count"] == 0
@@ -209,6 +218,9 @@ def test_budget_exhaustion_is_explicit_terminal_and_prevents_fourth_evaluation(
     assert exhausted["stage_claim_counts"] == {"complete-context": 3, "partial-context": 0}
     assert exhausted["receipt_count"] == 0
     assert exhausted["outstanding_reason"] == "claim_budget_exhausted"
+    assert exhausted["outstanding_stages"] == [
+        {"stage": stage, "reason": "claim_budget_exhausted"} for stage in logging_review.STAGES
+    ]
     with pytest.raises(RunConflict, match="not ready"):
         lifecycle.claim(state["run_id"], exhausted["version"])
     assert lifecycle.status(state["run_id"])["version"] == exhausted["version"]
