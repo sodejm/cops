@@ -109,16 +109,17 @@ def main(*, headless: bool = False) -> int:
         reply_limit = _MAX_REPLY_BYTES
     source = sys.stdin.buffer
     while True:
-        raw = source.readline(message_limit + 2)
+        raw = source.readline(message_limit + 1)
         if not raw:
             return 0
-        if len(raw) > message_limit + 1 or (not raw.endswith(b"\n") and len(raw) > message_limit):
-            while raw and not raw.endswith(b"\n"):
-                raw = source.readline(message_limit + 2)
+        terminated = raw.endswith(b"\n")
+        payload = raw[:-1] if terminated else raw
+        if len(payload) > message_limit:
+            # No bounded resynchronization point exists inside an attacker-controlled frame.
             _write(_error(None, -32700, "Parse error"), max_bytes=reply_limit)
-            continue
+            return 0
         try:
-            message = parse_message(raw)
+            message = parse_message(payload)
         except ParseError:
             _write(_error(None, -32700, "Parse error"), max_bytes=reply_limit)
             continue

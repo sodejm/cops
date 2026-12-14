@@ -1,0 +1,120 @@
+{
+  "stage": "implementation",
+  "request": "Close issue #399 MCP stdio transport gaps: stop oversized unterminated frames with bounded work, preserve valid large headless responses, and enforce each surface's final encoded JSON-RPC reply limit.",
+  "scope": "Change only the operations and triad stdio MCP loops, their focused transport regression coverage, and the executable transport specification. Retain the existing JSON-lines protocol, ordinary parse-error recovery, and the larger headless operation envelope.",
+  "setup": "Run from the isolated codex/safe-mcp-transport worktree with Python 3.14. Use the repository source tree and locally available pytest and pytest-bdd test dependencies. All requests and responses are synthetic and remain local to subprocess pipes.",
+  "constraints": "Do not drain an attacker-controlled unterminated frame in search of a delimiter. Emit one bounded JSON-RPC parse error and terminate that stdio session because there is no bounded safe resynchronization point. Apply the response ceiling after final JSON encoding, while retaining enough headless reply capacity for a valid escape-heavy response larger than 17 MiB. Do not change tool semantics, publish the branch, or access external services.",
+  "steps": [
+    {
+      "action": "Replace the unbounded oversized-frame drain in both stdio MCP loops with a bounded parse-error reply followed by clean session termination.",
+      "paths": [
+        "cops/operations_mcp.py",
+        "cops/triad_mcp.py",
+        "tests/test_mcp_transport.py",
+        "specs/mcp-stdio-transport.spec.md",
+        "specs/features/mcp_stdio_transport.feature",
+        "tests/step_defs/test_mcp_stdio_transport_steps.py"
+      ],
+      "verify": {
+        "command": "python -m pytest -q tests/test_mcp_transport.py::test_oversized_unterminated_frame_stops_without_waiting_for_eof tests/test_mcp_transport.py::test_exact_maximum_newline_terminated_frame_is_accepted",
+        "expected": "Operations, triad, and headless-tools processes each emit one parse error and exit on the minimal oversized prefix while the writer keeps stdin open, and accept a newline-terminated frame exactly at the surface limit."
+      }
+    },
+    {
+      "action": "Exercise the final encoded JSON-RPC reply ceilings for all three surfaces and preserve the existing valid large headless-response behavior.",
+      "paths": [
+        "cops/operations_mcp.py",
+        "cops/triad_mcp.py",
+        "tests/test_mcp_transport.py",
+        "specs/mcp-stdio-transport.spec.md",
+        "specs/features/mcp_stdio_transport.feature",
+        "tests/step_defs/test_mcp_stdio_transport_steps.py",
+        "docs/session-plans/safe-mcp-transport.json"
+      ],
+      "verify": {
+        "command": "python -m pytest -q tests/test_mcp_transport.py::test_final_encoded_jsonrpc_reply_is_limited tests/test_headless_tools_mcp.py::test_stdio_mcp_preserves_valid_escape_heavy_result_below_operation_limit",
+        "expected": "Each oversized encoded reply becomes the bounded response-limit error, and the valid escape-heavy headless result larger than 17 MiB remains intact."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "cops tools mcp over stdio",
+      "given": "A valid headless operation whose final escape-heavy JSON-RPC result is larger than 17 MiB but remains inside the headless operation response ceiling.",
+      "when": "The client sends the request through the real stdio MCP process and decodes the response.",
+      "then": "The process returns the complete original tool result instead of replacing or truncating it.",
+      "paths": [
+        "cops/operations_mcp.py",
+        "tests/test_mcp_transport.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_tools_mcp.py::test_stdio_mcp_preserves_valid_escape_heavy_result_below_operation_limit"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops operations mcp, cops triad mcp, and cops tools mcp over stdio",
+      "given": "An attacker-controlled frame that exceeds the surface message limit without a newline while the writer keeps stdin open.",
+      "when": "Each real stdio MCP process reads the bounded prefix.",
+      "then": "Each process emits exactly one bounded parse error and exits promptly without reading until EOF or searching an unbounded suffix for a delimiter.",
+      "paths": [
+        "cops/operations_mcp.py",
+        "cops/triad_mcp.py",
+        "tests/test_mcp_transport.py",
+        "specs/mcp-stdio-transport.spec.md",
+        "specs/features/mcp_stdio_transport.feature",
+        "tests/step_defs/test_mcp_stdio_transport_steps.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_mcp_transport.py::test_oversized_unterminated_frame_stops_without_waiting_for_eof"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "The executable MCP stdio transport feature",
+      "given": "Every supported local MCP stdio surface and a frame that exceeds its message limit without a newline.",
+      "when": "The pytest-bdd scenario holds the writer open while exercising each real stdio process.",
+      "then": "The Gherkin contract observes exactly one parse error and prompt process termination on all three surfaces.",
+      "paths": [
+        "cops/operations_mcp.py",
+        "cops/triad_mcp.py",
+        "tests/test_mcp_transport.py",
+        "specs/mcp-stdio-transport.spec.md",
+        "specs/features/mcp_stdio_transport.feature",
+        "tests/step_defs/test_mcp_stdio_transport_steps.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/step_defs/test_mcp_stdio_transport_steps.py::test_oversized_unterminated_frame_ends_each_stdio_session"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops operations mcp, cops triad mcp, and cops tools mcp over stdio",
+      "given": "A valid JSON-RPC ping frame whose encoded payload is exactly the selected surface message limit and is followed by a newline.",
+      "when": "Each real stdio MCP process reads and parses the maximum valid frame.",
+      "then": "Each process returns the successful ping response rather than rejecting the transport delimiter as part of the payload limit.",
+      "paths": [
+        "cops/operations_mcp.py",
+        "cops/triad_mcp.py",
+        "tests/test_mcp_transport.py",
+        "specs/mcp-stdio-transport.spec.md"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_mcp_transport.py::test_exact_maximum_newline_terminated_frame_is_accepted"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "The operations and triad MCP JSON-RPC response writers",
+      "given": "A response object whose final JSON encoding exceeds the ordinary or headless reply ceiling for the selected surface.",
+      "when": "The response writer serializes the complete JSON-RPC object for stdout.",
+      "then": "The writer replaces it with a bounded JSON-RPC response-limit error whose encoded payload fits that surface's ceiling.",
+      "paths": [
+        "cops/operations_mcp.py",
+        "cops/triad_mcp.py",
+        "tests/test_mcp_transport.py",
+        "specs/mcp-stdio-transport.spec.md"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_mcp_transport.py::test_final_encoded_jsonrpc_reply_is_limited"
+    }
+  ],
+  "pending": []
+}
