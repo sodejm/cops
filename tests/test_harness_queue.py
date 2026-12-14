@@ -15,12 +15,21 @@ def task(n, state="ready", run="a", **extra):
 
 class QueueTests(unittest.TestCase):
     def test_pickup(self):
-        tasks = [task(405, "completed"), task(406, "completed"), task(407, "completed"),
-                 task(408), task(409), task(410), task(411), task(405, run="b")]
+        tasks = [
+            task(405, "completed"),
+            task(406, "completed"),
+            task(407, "completed"),
+            task(408),
+            task(409),
+            task(410),
+            task(411),
+            task(405, run="b"),
+        ]
         for event in EVENTS:
             found = select(tasks, "a", event, True)
-            self.assertEqual([(r["issue"], r["role"]) for r in found],
-                             [(408, "builder"), (409, "builder"), (410, "builder")])
+            self.assertEqual(
+                [(r["issue"], r["role"]) for r in found], [(408, "builder"), (409, "builder"), (410, "builder")]
+            )
         self.assertFalse(select(tasks, "a", "timer", True))
         self.assertFalse(select(tasks, "a", "start", False))
 
@@ -32,10 +41,14 @@ class QueueTests(unittest.TestCase):
 
     def test_contention(self):
         with tempfile.TemporaryDirectory() as temp:
+
             def board(*args, check=True):
                 return subprocess.run(
-                    [sys.executable, str(BOARD), "--cwd", temp, "--db", temp + "/board.sqlite3",
-                     "--json", *args], cwd=temp, capture_output=True, text=True, check=check,
+                    [sys.executable, str(BOARD), "--cwd", temp, "--db", temp + "/board.sqlite3", "--json", *args],
+                    cwd=temp,
+                    capture_output=True,
+                    text=True,
+                    check=check,
                 )
 
             def ready():
@@ -44,10 +57,30 @@ class QueueTests(unittest.TestCase):
 
             board("run", "start", "--run-id", "a", "--title", "Fixture")
             key = "a-issue-405"
-            board("task", "add", "--run-id", "a", "--task-id", key, "--goal", "Fixture",
-                  "--scope", "temporary", "--title", "Fixture", "--inputs-json", '["fixture"]',
-                  "--expected-output", "result", "--acceptance-json", '["fixture"]',
-                  "--model", "gpt-6.2-sol", "--effort", "high")
+            board(
+                "task",
+                "add",
+                "--run-id",
+                "a",
+                "--task-id",
+                key,
+                "--goal",
+                "Fixture",
+                "--scope",
+                "temporary",
+                "--title",
+                "Fixture",
+                "--inputs-json",
+                '["fixture"]',
+                "--expected-output",
+                "result",
+                "--acceptance-json",
+                '["fixture"]',
+                "--model",
+                "gpt-6.2-sol",
+                "--effort",
+                "high",
+            )
             self.assertEqual([{"issue": 405, "role": "lead", "task_id": key}], ready())
             claim = ("task", "claim", "--task-id", key, "--agent-id")
             board(*claim, "first")

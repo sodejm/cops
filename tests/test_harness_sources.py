@@ -26,8 +26,14 @@ class SourceTests(unittest.TestCase):
     def test_permissions(self):
         from scripts.agent.check_harnesses import check_mcp
 
-        for name in (".mcp.json", ".copilot/mcp-config.json", ".cursor/mcp.json",
-                     ".kiro/settings/mcp.json", ".codex/config.toml", "opencode.json"):
+        for name in (
+            ".mcp.json",
+            ".copilot/mcp-config.json",
+            ".cursor/mcp.json",
+            ".kiro/settings/mcp.json",
+            ".codex/config.toml",
+            "opencode.json",
+        ):
             (self.project / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / name, self.project / name)
         check_mcp(self.project)

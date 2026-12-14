@@ -799,8 +799,7 @@ def check(wheel_directory: Path) -> dict[str, object]:
             if report["drift"] or [len(row["installed"]) for row in report["layouts"]] != [count, count]:
                 raise AcceptanceError(f"mixed project {operation} failed")
         actions = sum(
-            _install_and_playback(cops, python, run_root, client, work / client, expected)
-            for client in clients
+            _install_and_playback(cops, python, run_root, client, work / client, expected) for client in clients
         )
     return {
         "wheel": wheel.name,

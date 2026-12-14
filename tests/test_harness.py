@@ -20,7 +20,9 @@ class HarnessTests(unittest.TestCase):
     def run_cli(self, *args, status=0):
         result = subprocess.run(
             [sys.executable, "-m", "cops", "harness", *args, "--json"],
-            text=True, capture_output=True, check=False,
+            text=True,
+            capture_output=True,
+            check=False,
         )
         self.assertEqual(status, result.returncode, result.stderr)
         return json.loads(result.stdout)
