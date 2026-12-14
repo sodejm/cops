@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import stat
 from pathlib import Path
 from typing import Any
@@ -27,6 +28,23 @@ _PACKAGE = ROOT / "plugins" / "logging-telemetry" / SELECTION["workbench"]
 _CONTEXT_DIRECTORY = _PACKAGE / "scripts/playback/contexts"
 _CONTEXTS = {stage: _CONTEXT_DIRECTORY / f"{stage}.json" for stage in STAGES}
 _EXPECTED_RECOMMENDATIONS = ("LOG-BASELINE", "LOG-DIAGNOSTICS", "LOG-WEB", "LOG-CLOUD")
+_EXPECTED_CONTEXT_SHA256 = {
+    "complete-context": "84a489814fd1266bbb1ce56a3f18c7b55759928f4e03b97abadf9334d3c202a5",
+    "partial-context": "9eeacc4377c74e1768289a6b4736f9f50cb556bad843365661c488c57f787994",
+}
+_EXPECTED_REPORT_SHA256 = {
+    "complete-context": "ca5564714b381bf65a42acb9d0226a38eccb57a8c4b0e22f6c8f7a766bb481ac",
+    "partial-context": "b764358a560e0517fc1fd4803be03296ed2c1479799841f51844e7f4b76e96e8",
+}
+_REQUEST = re.compile(
+    r"(?:please )?(?:(?:can|could|would) you (?:please )?)?"
+    r"(?:review|evaluate|assess) (?:both |the (?:two|both) )?"
+    r"(?:bundled|packaged|included|built-in) (?:security )?logging "
+    r"(?:examples|contexts|fixtures)"
+    r"(?: and (?:recommend|suggest|draft) "
+    r"(?:what to log|logging recommendations|a logging plan) (?:for|in) production)?[.!?]?",
+    re.ASCII | re.IGNORECASE,
+)
 _MAX_CONTEXT_BYTES = 64 * 1024
 _MAX_RUNTIME_FILE_BYTES = 1024 * 1024
 _CONTRACT_ERRORS = (OSError, ValueError, KeyError, TypeError, IndexError, MissingCapabilityError)
@@ -71,12 +89,7 @@ class EvaluationFailed(Exception):
 
 def supports_request(request_text: str) -> bool:
     """Match ordinary requests to review bundled logging examples."""
-    lowered = request_text.casefold()
-    return (
-        "log" in lowered
-        and any(term in lowered for term in ("review", "recommend"))
-        and any(term in lowered for term in ("bundled", "example", "security", "production"))
-    )
+    return len(request_text) <= 600 and _REQUEST.fullmatch(" ".join(request_text.split())) is not None
 
 
 def _regular_file(path: Path, max_bytes: int = _MAX_CONTEXT_BYTES) -> Path:
@@ -129,17 +142,8 @@ def _validate_context(stage: str, context: dict[str, Any]) -> dict[str, Any]:
         or len(context["skipped_files"]) != (1 if expected_partial else 0)
     ):
         raise ValueError("context values are invalid")
-    report = draft(context, "production")
-    if (
-        report.get("status") != "draft_requires_analyst_review"
-        or tuple(item.get("id") for item in report.get("prioritized_logging_recommendations", []))
-        != _EXPECTED_RECOMMENDATIONS
-        or any(
-            item.get("example_config", {}).get("debug_enabled_by_default") is not False
-            for item in report["prioritized_logging_recommendations"]
-        )
-    ):
-        raise ValueError("context does not produce the fixed recommendation set")
+    if digest(context) != _EXPECTED_CONTEXT_SHA256[stage]:
+        raise ValueError("context does not match the frozen packaged example")
     return context
 
 
@@ -251,9 +255,8 @@ def assignment_for(
         raise RunIntegrityError("specialist assignment could not be verified") from error
 
 
-def _stage_report(assignment: dict[str, Any]) -> dict[str, Any]:
+def _stage_report(assignment: dict[str, Any], recommendation_report: dict[str, Any]) -> dict[str, Any]:
     context = assignment["repository_context"]
-    recommendation_report = draft(context, "production")
     gap = []
     if context["incomplete_coverage"]:
         gap.append(
@@ -290,7 +293,20 @@ def execute_assignment(assignment: dict[str, Any], checkout_root: Path) -> dict[
         )
         if canonical(assignment) != canonical(expected) or snapshot_sha256() != assignment["snapshot_sha256"]:
             raise RunIntegrityError("assignment binding changed")
-        report = _stage_report(assignment)
+        recommendation_report = draft(assignment["repository_context"], "production")
+        if (
+            recommendation_report.get("status") != "draft_requires_analyst_review"
+            or tuple(item.get("id") for item in recommendation_report.get("prioritized_logging_recommendations", []))
+            != _EXPECTED_RECOMMENDATIONS
+            or any(
+                item.get("example_config", {}).get("debug_enabled_by_default") is not False
+                for item in recommendation_report["prioritized_logging_recommendations"]
+            )
+        ):
+            raise RunIntegrityError("evaluator did not return the fixed recommendation set")
+        report = _stage_report(assignment, recommendation_report)
+        if digest(report) != _EXPECTED_REPORT_SHA256[assignment["stage"]]:
+            raise RunIntegrityError("evaluator report differs from the frozen oracle")
         return {
             "schema_version": "cops.security-logging-return/v1",
             "assignment_id": assignment["assignment_id"],
@@ -309,9 +325,11 @@ def execute_assignment(assignment: dict[str, Any], checkout_root: Path) -> dict[
 
 
 def verified_receipt(assignment: dict[str, Any], producer_return: dict[str, Any]) -> dict[str, Any]:
-    """Verify a return against its persisted assignment and deterministic report."""
+    """Verify a saved return against its assignment and frozen report digest."""
     try:
-        report = _stage_report(assignment)
+        report = producer_return["report"]
+        if not isinstance(report, dict) or digest(report) != _EXPECTED_REPORT_SHA256[assignment["stage"]]:
+            raise RunIntegrityError("specialist report differs from the frozen oracle")
         expected = {
             "schema_version": "cops.security-logging-return/v1",
             "assignment_id": assignment["assignment_id"],

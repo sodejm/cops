@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 import shutil
@@ -15,7 +16,7 @@ import pytest
 
 from cops import operations_security_logging as logging_review
 from cops.operations import discovery, execute
-from cops.operations_lifecycle import OperationsLifecycle
+from cops.operations_lifecycle import OperationsLifecycle, OperationsLifecycleError
 from cops.orchestration_store import RunConflict, RunIntegrityError
 
 REQUEST = "Review both bundled logging examples and recommend what to log in production."
@@ -112,6 +113,78 @@ def test_public_path_completes_two_deterministic_offline_stages(
     )
     assert completed["ok"] is True
     assert_logging_oracle(completed["result"])
+
+
+@pytest.mark.parametrize(
+    "request_text",
+    [
+        "Do not review the bundled logging examples.",
+        "Review our production security logs, not the bundled examples.",
+        "Review our production security logs.",
+    ],
+)
+def test_logging_start_requires_positive_packaged_example_intent(
+    repository: Path, state_dir: Path, request_text: str
+) -> None:
+    lifecycle = OperationsLifecycle(repository, state_dir)
+    with pytest.raises(OperationsLifecycleError, match="unsupported_request"):
+        lifecycle.start(logging_review.OPERATION, "ambiguous-request", request_text)
+
+
+def test_request_id_bound_to_other_operation_is_a_conflict(repository: Path, state_dir: Path) -> None:
+    from test_operations_headless import QUERY
+
+    lifecycle = OperationsLifecycle(repository, state_dir)
+    quality = lifecycle.start("detection-quality-review", "shared-request", QUERY)
+    with pytest.raises(RunConflict, match="already binds another policy"):
+        lifecycle.start(logging_review.OPERATION, "shared-request", REQUEST)
+    assert lifecycle.status(quality["run_id"])["operation"] == "detection-quality-review"
+
+
+def test_evaluator_runs_only_once_per_charged_claim(
+    repository: Path, state_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[str] = []
+    original = logging_review.draft
+
+    def counted(context: dict, environment: str) -> dict:
+        calls.append(context["repository_path"])
+        return original(context, environment)
+
+    monkeypatch.setattr(logging_review, "draft", counted)
+    lifecycle, state = admitted(repository, state_dir, "evaluator-invocations")
+    assert calls == []
+    first = lifecycle.claim(state["run_id"], state["version"])
+    assert calls == []
+    assert lifecycle.status(state["run_id"])["status"] == "evaluating"
+    assert calls == []
+    first_return = logging_review.execute_assignment(first, repository)
+    assert calls == ["synthetic://complete-context"]
+    lifecycle.accept_return(state["run_id"], first_return)
+    restarted = OperationsLifecycle(repository, state_dir)
+    accepted = restarted.status(state["run_id"])
+    assert accepted["receipt_count"] == 1
+    assert calls == ["synthetic://complete-context"]
+    completed = restarted.resume(state["run_id"], accepted["version"])
+    assert_logging_oracle(completed)
+    assert calls == ["synthetic://complete-context", "synthetic://partial-context"]
+    restarted.status(state["run_id"])
+    restarted.recover(state["run_id"], completed["version"])
+    assert calls == ["synthetic://complete-context", "synthetic://partial-context"]
+
+
+def test_changed_logging_report_rejected_against_frozen_oracle(repository: Path, state_dir: Path) -> None:
+    lifecycle, state = admitted(repository, state_dir, "changed-report")
+    assignment = lifecycle.claim(state["run_id"], state["version"])
+    produced = logging_review.execute_assignment(assignment, repository)
+    altered = copy.deepcopy(produced)
+    altered["report"]["recommendation_report"]["limitations"].append("Forged result")
+    from cops.evidence.canonical import digest
+
+    altered["report_sha256"] = digest(altered["report"])
+    with pytest.raises(RunIntegrityError, match="frozen oracle"):
+        lifecycle.accept_return(state["run_id"], altered)
+    assert lifecycle.status(state["run_id"])["status"] == "evaluating"
 
 
 def test_restart_before_acceptance_charges_retry_without_repeating_receipt(repository: Path, state_dir: Path) -> None:
