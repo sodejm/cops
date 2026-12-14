@@ -106,9 +106,7 @@ def _nested_work_request(task: str = "Inspect supplied evidence", request_id: st
 
 def _valid_arguments(operation_id: str) -> dict:
     if operation_id.startswith("cops.assess."):
-        case = next(
-            case for case in ASSESSMENT_FIXTURE["cases"] if operation_id.endswith(case["capability"])
-        )
+        case = next(case for case in ASSESSMENT_FIXTURE["cases"] if operation_id.endswith(case["capability"]))
         return {"artifacts": case["artifacts"], "as_of": ASSESSMENT_FIXTURE["as_of"]}
     if operation_id == "cops.soc.handoff":
         return {"case": SOC_CASE, "step_id": "signin"}
@@ -318,9 +316,10 @@ def test_reservation_index_lock_reports_busy_without_consuming_create(runtime_op
         writer.close()
 
     assert sorted(path.name for path in namespace.iterdir()) == before_entries
-    assert _succeeded(
-        _cli(runtime_operator, "cops.run.status", {"run_id": existing["run_id"]}, "existing-after-lock")
-    ) == existing
+    assert (
+        _succeeded(_cli(runtime_operator, "cops.run.status", {"run_id": existing["run_id"]}, "existing-after-lock"))
+        == existing
+    )
     created = _succeeded(_cli(runtime_operator, "cops.run.create", arguments, "create-after-lock"))
     assert created["state"] == "queued"
     assert _succeeded(_mcp(runtime_operator, "cops.run.create", arguments, 106)) == created
@@ -347,10 +346,11 @@ def test_each_offline_operation_runs_durably_across_cli_and_mcp(
     assert resumed["state"] == expected_state
     assert resumed["operation_result"]["schema_version"] == "cops.operation-result/v1"
     assert resumed["operation_result"]["operation_id"] == operation_id
-    assert resumed["operation_result"]["status"] == (
-        "blocked" if operation_id == "cops.work.escalate" else "succeeded"
+    assert resumed["operation_result"]["status"] == ("blocked" if operation_id == "cops.work.escalate" else "succeeded")
+    assert (
+        _succeeded(_cli(runtime_operator, "cops.run.status", {"run_id": created["run_id"]}, "status-" + suffix))
+        == resumed
     )
-    assert _succeeded(_cli(runtime_operator, "cops.run.status", {"run_id": created["run_id"]}, "status-" + suffix)) == resumed
 
 
 def _create_legacy_worker_run(state: Path) -> str:
@@ -603,9 +603,7 @@ def test_delegation_accept_lock_reports_busy_then_commits_once(runtime_operator:
 
     before_accept = store.read_run(run_id)
     assert before_accept["version"] == 1
-    accepted = _succeeded(
-        _cli(runtime_operator, "cops.delegate.accept", arguments, "locked-delegation-accept")
-    )
+    accepted = _succeeded(_cli(runtime_operator, "cops.delegate.accept", arguments, "locked-delegation-accept"))
     assert accepted["state"] == "accepted"
     assert _succeeded(_mcp(runtime_operator, "cops.delegate.accept", arguments, 306)) == accepted
     after_replay = store.read_run(run_id)
@@ -643,9 +641,7 @@ def test_near_limit_delegation_accept_is_atomic_and_replayable(runtime_operator:
         _request("cops.delegate.accept", arguments, "near-limit-accept"),
         separators=(",", ":"),
     ).encode("ascii")
-    operation_result["result"]["supplied_peer_evidence"] = "x" * (
-        PUBLIC_MESSAGE_LIMIT - len(unpadded) - 64
-    )
+    operation_result["result"]["supplied_peer_evidence"] = "x" * (PUBLIC_MESSAGE_LIMIT - len(unpadded) - 64)
     encoded_request = json.dumps(
         _request("cops.delegate.accept", arguments, "near-limit-accept"),
         separators=(",", ":"),
@@ -660,12 +656,15 @@ def test_near_limit_delegation_accept_is_atomic_and_replayable(runtime_operator:
     )
     if first["status"] == "succeeded":
         # A committed response must remain externally receiptable after restart.
-        assert _cli(
-            runtime_operator,
-            "cops.delegate.accept",
-            arguments,
-            "near-limit-replay",
-        )["result"] == first["result"]
+        assert (
+            _cli(
+                runtime_operator,
+                "cops.delegate.accept",
+                arguments,
+                "near-limit-replay",
+            )["result"]
+            == first["result"]
+        )
         return
 
     # Rejection at the public output boundary is valid only while the delegation
@@ -858,7 +857,10 @@ def test_competing_resume_cancel_and_recover_are_fenced_across_processes(runtime
         assert worker_result["state"] == "cancelled"
         assert worker_result["attempt"] == 1
         assert worker_result["operation_result"] is None
-        assert _succeeded(_cli(runtime_operator, "cops.run.recover", {"run_id": run_id}, "recover-cancelled")) == worker_result
+        assert (
+            _succeeded(_cli(runtime_operator, "cops.run.recover", {"run_id": run_id}, "recover-cancelled"))
+            == worker_result
+        )
 
         saved = store.read_run(run_id)
         evidence = {item["sha256"]: json.loads(item["json"]) for item in saved["evidence"]}
@@ -897,9 +899,10 @@ def test_sqlite_lock_contention_is_busy_while_corruption_remains_integrity(runti
         writer.close()
 
     assert store.read_run(created["run_id"]) == before
-    assert _succeeded(
-        _cli(runtime_operator, "cops.run.status", {"run_id": created["run_id"]}, "status-after-lock")
-    ) == created
+    assert (
+        _succeeded(_cli(runtime_operator, "cops.run.status", {"run_id": created["run_id"]}, "status-after-lock"))
+        == created
+    )
     cancelled = _succeeded(_mcp(runtime_operator, "cops.run.cancel", {"run_id": created["run_id"]}, 822))
     assert cancelled["state"] == "cancelled"
 
@@ -1011,9 +1014,7 @@ def test_resume_preserves_a_terminal_slot_at_the_transition_boundary(runtime_ope
     assert after == before
     assert store.read_run(created["run_id"])["version"] == 1023
 
-    cancelled = _succeeded(
-        _cli(runtime_operator, "cops.run.cancel", {"run_id": created["run_id"]}, "boundary-cancel")
-    )
+    cancelled = _succeeded(_cli(runtime_operator, "cops.run.cancel", {"run_id": created["run_id"]}, "boundary-cancel"))
     assert cancelled["state"] == "cancelled"
     assert cancelled["attempt"] == 511
     assert cancelled["operation_result"] is None
@@ -1166,7 +1167,9 @@ def _installed_wheel_operator(runtime_operator: dict, tmp_path: Path) -> tuple[d
     operator = {
         **runtime_operator,
         "python": str(python),
-        "env": {key: value for key, value in runtime_operator["env"].items() if key not in {"PYTHONPATH", "PYTHONHOME"}},
+        "env": {
+            key: value for key, value in runtime_operator["env"].items() if key not in {"PYTHONPATH", "PYTHONHOME"}
+        },
     }
     package = subprocess.run(
         [str(python), "-c", "import cops; print(cops.__file__)"],
@@ -1235,6 +1238,7 @@ def test_installed_copy_dependency_drift_rejects_resume_before_execution(
     finally:
         dependency.write_bytes(original)
 
-    assert _succeeded(
-        _cli(operator, "cops.run.status", {"run_id": created["run_id"]}, "installed-drift-status")
-    ) == created
+    assert (
+        _succeeded(_cli(operator, "cops.run.status", {"run_id": created["run_id"]}, "installed-drift-status"))
+        == created
+    )

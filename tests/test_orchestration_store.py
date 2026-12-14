@@ -122,6 +122,7 @@ def test_offline_run_and_delegation_share_atomic_reservation_capacity(store):
     first = create("offline:0")
     for index in range(1, 63):
         create(f"offline:{index}")
+
     def race(request_id):
         try:
             return create(request_id)

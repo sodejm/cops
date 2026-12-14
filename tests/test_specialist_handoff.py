@@ -64,8 +64,7 @@ def test_soc_investigation_registered_target_recomputes_binding_integrity() -> N
         "skill_id": "soc-investigation-planning",
         "capability_id": "cops-soc-analyst",
         "implementation": (
-            "plugins/detection-hunting/soc-investigation-workbench/"
-            "skills/soc-investigation-planning/SKILL.md"
+            "plugins/detection-hunting/soc-investigation-workbench/skills/soc-investigation-planning/SKILL.md"
         ),
         "implementation_digest": target["implementation_digest"],
     }
