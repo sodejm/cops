@@ -50,20 +50,34 @@ For an agent-facing installation, pin and review the installed package and
 tool catalog, restrict the launching identity and pipe, enforce any separate
 caller/action approval in the host, bound input and output handling, and protect
 logs and lifecycle-state backups. PR #400 merged bounded stdio transport to main
-at `06a1c15c9a88dc568b9cf6a1e6409f868cd7498d`, and PR #401 merged the shared
-reservation boundary at `5e7c84cdd9451ef357972442960d46b0394eb6f5`. At that
-main revision, all four lifecycle namespaces share one atomic 64-reservation
-limit, and oversized unfinished frames terminate each local MCP reader after a
-bounded prefix. Hosts should still enforce process
+at `06a1c15c9a88dc568b9cf6a1e6409f868cd7498d`, and PR #401 merged atomic
+single-index reservation behavior at
+`5e7c84cdd9451ef357972442960d46b0394eb6f5`. Within one `RunStore` index it
+enforces a 64-reservation limit and checks exact-key replay before capacity
+rejection. Its named shared-cap tests use one store with namespace-like ID
+prefixes. Production offline/delegation, operations, and Triad callers currently
+resolve to separate indexes, so that evidence does not establish one
+checkout-wide production cap. A source correction and production-entrypoint
+regressions remain pending. Oversized unfinished frames terminate each local MCP
+reader after a bounded prefix. Hosts should still enforce process
 deadlines and output-consumption limits for a misbehaving peer. A remote bridge or
 live provider requires its own identity, authorization, endpoint, and data-flow
 review. See the [SAFE MCP framework assessment](THREAT_MODEL.md#safe-mcp-framework-assessment-2026-12-14)
 for the current source-based risk mapping and remaining validation.
 
-The two review transports below use the same checkout-wide 64-row reservation
-boundary as offline and delegation callers. Exact-key replay is checked before
-capacity rejection. The limit is shared rather than per-principal, so an allowed
-peer can still consume the remaining slots; restrict callers and monitor state.
+The two review transports below currently use reservation indexes separate from
+the offline/delegation index. Each index has the same 64-row bound, and exact-key
+replay is checked before capacity rejection within that index, but the split
+production roots permit aggregate reservations above the intended checkout-wide
+limit. Until the pending source correction is qualified, restrict callers and
+monitor every state root rather than treating PR #401's single-store evidence as
+production-topology coverage. The approved but still pending design keeps quota
+per authenticated checkout scope in a pool under the canonical operations state
+home. Production callers pass the physical current checkout as that capacity
+scope; offline/delegation evidence retains `INSTALLATION_ROOT`. Adopting the pool
+also requires a census and safe migration of existing indexes, quiescence of old
+writers, and operator inventory of any historical custom offline roots; those
+upgrade behaviors are not claimed by the current implementation.
 
 Issue [#399](https://github.com/sodejm/cops/issues/399) tracks ordered transport,
 atomic-reservation, retention, and documentation changes for these gaps. The
@@ -118,7 +132,9 @@ response. Post-merge main workflows also passed at `4436224`: repository checks
 site `49396709425`. This establishes merged source, merged-main CI, and exact-head package/bundle evidence. Documentation merge evidence is tracked in #399; live-deployment
 qualification is still required.
 Transport PR #400 and capacity PR #401 have merged to main at the exact revisions
-above; retention PR #402 is also merged. Issue #399 records documentation
+above; retention PR #402 is also merged. PR #401 remains historical single-index
+evidence rather than proof of a shared production pool; the source correction
+and its migration/upgrade qualification remain pending. Issue #399 records documentation
 merge evidence. Exact-head wheel and standalone-bundle checks passed as described
 above, but live hosted deployment remains unqualified. The classifier
 verifies Detection Quality `completed`/`cancelled` and Triad

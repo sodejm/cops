@@ -1,9 +1,9 @@
 {
   "stage": "plan",
-  "request": "Close issue #399 only after the owner-authorized ordered MCP transport, shared reservation-capacity, retirement/expiry, and documentation slices are merged, their exact acceptance selectors pass on the same snapshot, required security-review findings are recorded before each merge, and residual threat-model findings are dispositioned.",
+  "request": "Close issue #399 only after the pending production shared-capacity correction, migration/upgrade evidence, owner-authorized MCP transport, retirement/expiry, and documentation slices are merged, their exact acceptance selectors pass on the same snapshot, required security-review findings are recorded before each merge, and residual threat-model findings are dispositioned.",
   "scope": "Reconcile .specify/project-context.md, docs/MCP.md, docs/THREAT_MODEL.md, docs/security/REVIEW_COVERAGE.md, and docs/security/SAF_MCP_TRACEABILITY.md against immutable integrated-source revision 55556c1ccdbd8fc72848c83522623c6a3cb403e3, predecessor retention review head e1b0afcc1fee7efd6ee240e59167143d9e96c08b, saved-runtime-binding source fix 72b7fb05da407b5ff4b70188f247dd7ba9a31dd4 (delivery cherry-pick 930b086), and hot run-journal source fix 6fbb367cc6ff8d87f5db5fdca39b77b5c17da79f at exact reviewed #402 head 16ce1f89805596fa8c14bfe79f1f0cb794e9003e. Transport PR #400 merged at 06a1c15c9a88dc568b9cf6a1e6409f868cd7498d, capacity PR #401 merged at 5e7c84cdd9451ef357972442960d46b0394eb6f5, and retention PR #402 merged at 4436224985df349e83f5e6a4e43f8f15988b7725. At the exact reviewed #402 head, the 533.8-second local full-profile gate passed, including installed-wheel, standalone-bundle, 80% coverage, Ruff, and pip-audit checks. Hosted suite 49395668594 passed Headless conformance, Linux, macOS, Windows, lab, SBOM, and validate; current-head CodeQL/security and Snyk also passed. All 11 review threads were resolved before merge, with no current-head Codex review response. Post-merge main workflows passed at 4436224: repository checks 49396709302, security/quality 49396709335, CodeQL 49396709349, and docs site 49396709425. The documentation PR, live-deployment qualification, residual disposition, plugin scan gap, and independent human threat-model validation remain pending. Documentation-only commits do not close #399 or establish live-deployment evidence. Independent human threat-model validation remains a separate ongoing review item, not an additional #399 gate absent a known blocking risk.",
   "setup": "Use the ordered issue #399 integration branch after the transport, capacity, and retention commits are present. Use Python 3.14 with repository development dependencies and only synthetic local stdio processes and temporary SQLite stores. Reconcile live main changes before delivery; do not infer coverage from documentation or a different commit.",
-  "constraints": "Preserve bounded framing and final encoded reply ceilings; one atomic checkout-wide limit of 64 durable reservations across offline, delegation, Detection Quality, and Triad; exact-key retry before capacity rejection; and fail-closed retirement with at most 1,024 durable tombstones. At the tombstone limit, retirement refuses before mutation, a deleting row reserves the last slot, retired keys keep returning idempotency_expired, and automatic eviction and key reuse remain forbidden. Safe compaction is a separately reviewed follow-up. Default preview must discover existing offline, public-operations, and public-Triad roots without creating state; an absent optional XDG parent may be skipped only when its configured path is syntactically valid; an empty preview and a clean fresh HOME must remain untouched; one frozen reservation snapshot must prevent concurrent inserts from desynchronizing the plan; plan and apply must use each reservation's persisted snapshot; public surface classification must come from authenticated persisted evidence rather than an ID prefix; delegation must use the persisted version; cutoff conversion must use integer nanoseconds; and recovery after a quarantine rename crash must reacquire the evaluation lock. Sanitized preview rejection must leave legacy reservation schema v2 and a hot reservation rollback journal unchanged. Exact 64-item apply must succeed under RLIMIT_NOFILE=256, and the bundled public response schema must accept idempotency_expired. Detection Quality and Security Logging terminal classification must use authenticated saved operation inputs across runtime upgrades and reject tampered saved bindings fail closed. Preview and apply preflight on a genuine hot run journal must preserve database and journal bytes, journal existence, and directory entries, while an ordinary RunStore read may recover it. Terminality alone never permits raw reservation deletion. Detection Quality ready/evaluating and Triad waiting remain resumable; Triad has no cancellation operation. Retention is an operator CLI, not an MCP method. Distinguish merged implementation and exact-head gate evidence from pending documentation delivery, live-deployment qualification, residual disposition, plugin scan closure, and independent threat-model validation.",
+  "constraints": "Preserve bounded framing and final encoded reply ceilings. The target remains one atomic checkout-wide limit of 64 durable reservations across offline, delegation, Detection Quality, and Triad, but current production callers use separate indexes and PR #401 proves only single-index behavior. The approved pending design places a pool under the canonical operations state home with quota per authenticated checkout scope: production callers pass the physical current checkout, while offline/delegation evidence retains INSTALLATION_ROOT. Do not claim that design implemented until the exact source correction, production-entrypoint regressions, existing-index census and migration, old-writer quiescence, historical custom offline-root inventory, and package/hosted gates pass. Preserve exact-key retry before capacity rejection and fail-closed retirement with at most 1,024 durable tombstones. At the tombstone limit, retirement refuses before mutation, a deleting row reserves the last slot, retired keys keep returning idempotency_expired, and automatic eviction and key reuse remain forbidden. Safe compaction is a separately reviewed follow-up. Default preview must discover existing offline, public-operations, and public-Triad roots without creating state; an absent optional XDG parent may be skipped only when its configured path is syntactically valid; an empty preview and a clean fresh HOME must remain untouched; one frozen reservation snapshot must prevent concurrent inserts from desynchronizing the plan; plan and apply must use each reservation's persisted snapshot; public surface classification must come from authenticated persisted evidence rather than an ID prefix; delegation must use the persisted version; cutoff conversion must use integer nanoseconds; and recovery after a quarantine rename crash must reacquire the evaluation lock. Sanitized preview rejection must leave legacy reservation schema v2 and a hot reservation rollback journal unchanged. Exact 64-item apply must succeed under RLIMIT_NOFILE=256, and the bundled public response schema must accept idempotency_expired. Detection Quality and Security Logging terminal classification must use authenticated saved operation inputs across runtime upgrades and reject tampered saved bindings fail closed. Preview and apply preflight on a genuine hot run journal must preserve database and journal bytes, journal existence, and directory entries, while an ordinary RunStore read may recover it. Terminality alone never permits raw reservation deletion. Detection Quality ready/evaluating and Triad waiting remain resumable; Triad has no cancellation operation. Retention is an operator CLI, not an MCP method. Distinguish merged implementation and exact-head gate evidence from pending capacity correction, documentation delivery, live-deployment qualification, residual disposition, plugin scan closure, and independent threat-model validation.",
   "steps": [
     {
       "action": "Integrate and verify bounded stdio framing and reply encoding on all local MCP surfaces.",
@@ -22,7 +22,7 @@
       }
     },
     {
-      "action": "Integrate and verify the single atomic 64-reservation boundary across every supported lifecycle caller namespace.",
+      "action": "Track and verify the pending production correction for one atomic 64-reservation boundary per authenticated checkout scope across every supported lifecycle caller.",
       "paths": [
         "cops/orchestration_store.py",
         "tests/test_orchestration_store.py",
@@ -32,7 +32,7 @@
       ],
       "verify": {
         "command": "python3.14 -m pytest -q tests/test_orchestration_store.py::test_all_idempotent_callers_share_atomic_reservation_capacity tests/step_defs/test_orchestration_run_store_steps.py::test_idempotent_callers_share_one_atomic_reservation_limit",
-        "expected": "Exactly one final-slot claimant succeeds, the durable index stops at 64 rows across all four namespaces, and existing exact-key retries still replay at capacity."
+        "expected": "These baseline selectors pass for one RunStore and preserve exact-key replay at capacity; they remain insufficient to establish the pending canonical production pool, checkout scoping, or migration behavior."
       }
     },
     {
@@ -70,10 +70,10 @@
   "acceptance": [
     {
       "kind": "success",
-      "entrypoint": "RunStore.create_run_idempotent",
-      "given": "Sixty-three durable reservations distributed across offline, delegation, Detection Quality, and Triad namespaces.",
-      "when": "Two namespaces concurrently claim the final reservation and existing callers retry exact keys at capacity.",
-      "then": "Exactly one new key succeeds, the index stops at 64 rows, and every existing exact key returns its original run before capacity rejection.",
+      "entrypoint": "Single-RunStore capacity baseline, not production-topology acceptance",
+      "given": "One artificial RunStore receives namespace-like identifiers representing multiple callers; production constructors still use separate indexes.",
+      "when": "Two namespace-like identifiers concurrently claim the final reservation and existing callers retry exact keys at capacity.",
+      "then": "Exactly one new key succeeds, that single index stops at 64 rows, and existing exact keys replay before rejection; the pending correction still needs separate production-entrypoint and migration qualification.",
       "paths": [
         "cops/orchestration_store.py",
         "tests/test_orchestration_store.py",
@@ -86,7 +86,7 @@
         "docs/security/SAF_MCP_TRACEABILITY.md"
       ],
       "runner": "pytest",
-      "test": "tests/step_defs/test_orchestration_run_store_steps.py::test_idempotent_callers_share_one_atomic_reservation_limit"
+      "test": "tests/test_orchestration_store.py::test_all_idempotent_callers_share_atomic_reservation_capacity"
     },
     {
       "kind": "success",
@@ -152,7 +152,7 @@
     {
       "kind": "boundary",
       "entrypoint": "The retention surface classifier",
-      "given": "All four callers share durable reservations; Detection Quality completed/cancelled and Triad complete/escalated are terminal, while Detection Quality ready/evaluating and Triad waiting remain nonterminal.",
+      "given": "All four callers have durable reservations in currently separate production indexes; Detection Quality completed/cancelled and Triad complete/escalated are terminal, while Detection Quality ready/evaluating and Triad waiting remain nonterminal.",
       "when": "The verified classifier and exact distribution tests are inspected before documentation closure.",
       "then": "Every surface is explicitly classified, nonterminal records remain guarded, retention is identified at exact reviewed head 16ce1f89805596fa8c14bfe79f1f0cb794e9003e and merge 4436224985df349e83f5e6a4e43f8f15988b7725, and no behavior is described as live-deployment qualified before delivery evidence exists.",
       "paths": [
@@ -169,6 +169,8 @@
     }
   ],
   "pending": [
+    "Merge and qualify the production shared-capacity correction. Record its exact revision and production-entrypoint selectors, existing-index census and migration behavior, old-writer quiescence, historical custom offline-root operator inventory, and exact package/hosted gates; do not treat PR #401's single-store tests as production-topology proof.",
+    "After the source/API tests settle, update specs/orchestration-run-store.spec.md to specify the canonical shared pool, authenticated checkout scope, fail-closed migration and upgrade behavior, operator CLI contract, and exact package evidence; do not claim these semantics before the correction is reviewed and qualified.",
     "Deliver the documentation PR and record its exact revision; do not infer documentation delivery or issue closure from the merged implementation PRs.",
     "Record the final combined-main documentation revision and qualify live-deployment behavior separately; exact-head #402 wheel, standalone-bundle, hosted conformance, and security jobs have passed.",
     "Resolve or explicitly disposition the plugin scan gap separately from the merged retention evidence; implementation gates do not by themselves establish plugin-distribution qualification.",

@@ -67,10 +67,20 @@ The local MCP lifecycle boundary has integrated-source hardening evidence under
 issue #399 at immutable revision `55556c1ccdbd8fc72848c83522623c6a3cb403e3`.
 PR #400 merged bounded stdio transport to main at
 `06a1c15c9a88dc568b9cf6a1e6409f868cd7498d`, and PR #401 merged the shared
-reservation boundary at `5e7c84cdd9451ef357972442960d46b0394eb6f5`.
-Oversized unfinished frames terminate after a bounded prefix, and all four local
-lifecycle namespaces share one atomic checkout-wide limit of 64 request rows,
-with exact-key replay checked before rejection. Exact reviewed-head installed-
+reservation-store behavior at `5e7c84cdd9451ef357972442960d46b0394eb6f5`.
+Oversized unfinished frames terminate after a bounded prefix. Within one
+`RunStore` reservation index, PR #401 enforces an atomic limit of 64 request
+rows and checks exact-key replay before rejection. Its named tests use one store
+with namespace-like ID prefixes; production offline/delegation, operations, and
+Triad callers currently resolve to separate reservation indexes, so they do not
+yet establish one checkout-wide production limit. A source correction and
+production-entrypoint regressions remain pending. The approved target keeps the
+checkout-wide contract: a pool under the canonical operations state home is
+partitioned by authenticated checkout scope; production callers pass the
+physical current checkout, while offline/delegation evidence retains
+`INSTALLATION_ROOT`. Existing-index census and migration, old-writer quiescence,
+and historical custom-root inventory remain unimplemented pending evidence.
+Exact reviewed-head installed-
 wheel, standalone-bundle, and hosted checks passed; documentation merge evidence is tracked in #399, while live-deployment
 qualification remains pending. Operator retention is exposed
 only through `cops state retire --before`; there is no MCP retention method. Its

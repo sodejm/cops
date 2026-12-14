@@ -1074,14 +1074,16 @@ evaluation requires a separately validated adapter and request context.
 
 - Attack path / prerequisite: A caller substitutes runtime configuration or
   stored payload bytes, exploits competing resume/cancel/recover processes,
-  exhausts shared record capacity, replays a delegation response, or presents
+  exhausts one production reservation index or uses the split indexes to exceed
+  the intended checkout-wide capacity, replays a delegation response, or presents
   an untrusted label or peer claim as authenticated execution evidence.
 - Inherent impact: High; likelihood: Medium; priority: P1 before release or
   real-data use.
 - Existing evidence / limitation: PR2 uses one private `RunStore` event model
   for request/result binding, claim, cancellation, and abandoned-claim recovery.
   Owner-only absolute configuration, no-symlink state, content digests, atomic
-  store events, terminal-state fencing, and a shared 64-record bound constrain
+  store events, terminal-state fencing, and a 64-record bound within each
+  `RunStore` index constrain
   tampering, races, and local exhaustion. A bounded snapshot of installed COPS
   Python sources and packaged or declared runtime assets rejects drift before
   handler execution. Recovery and terminal-slot reservation prevent an
@@ -1097,16 +1099,21 @@ evaluation requires a separately validated adapter and request context.
   any external action.
 - Proposed mitigation and validation: Retain all-19 durable wrapper coverage,
   cross-process resume/cancel/recover races, legacy-state rejection, unsafe
-  configuration and symlink tests, capacity checks shared by run and delegation
-  records, strict one-use delegation substitution and replay cases, combined
+  configuration and symlink tests, capacity checks shared by offline run and
+  delegation records, production-entrypoint coverage for the intended shared
+  checkout-wide limit, strict one-use delegation substitution and replay cases, combined
   active-cancellation/worker-crash recovery, interrupted boundary-claim
   recovery, installed-runtime drift rejection before execution, and installed-
   wheel CLI/MCP restart acceptance. Independently review the exact integrated
   revision before release and qualify native/live behavior separately.
 - Residual risk / status: A same-user process or compromised installation can
   still observe or interfere with local state within the host trust boundary.
-  The 64-record bound can reject new work under load and does not provide
-  scheduling fairness. The runtime snapshot excludes the interpreter, standard
+  The current 64-record bound is per production index: offline/delegation,
+  operations, and Triad can collectively exceed the intended checkout-wide
+  limit, while any one index can reject new work under load. It does not provide
+  scheduling fairness. The pending source correction needs production-path
+  regression and package qualification before this capacity claim closes. The
+  runtime snapshot excludes the interpreter, standard
   library, operating system, and undeclared resources, so it is not complete
   installed-environment attestation. Offline and installed-wheel evidence
   establishes no authenticated peer identity, live service behavior, native
@@ -1254,14 +1261,16 @@ controls the launched pipe or same-user state, not claims of remote exploitabili
 
 | Risk | Current evidence and control | Residual action and validation |
 | --- | --- | --- |
-| Shared lifecycle reservation exhaustion (P2 locally; reassess before sharing the pipe) | At integration revision `55556c1`, `RunStore.create_run_idempotent` atomically counts request rows across offline, delegation, Detection Quality, and Triad and stops at 64. `tests/test_orchestration_store.py::test_all_idempotent_callers_share_atomic_reservation_capacity` and `tests/step_defs/test_orchestration_run_store_steps.py::test_idempotent_callers_share_one_atomic_reservation_limit` cover the shared boundary and final-slot race. | Exact-key replay precedes capacity rejection, but the cap is checkout-wide rather than per-principal. An allowed peer can exhaust remaining slots. Restrict pipe access, monitor state, protect backups, and qualify the exact merged/package revisions. |
+| Split production reservation indexes and lifecycle reservation exhaustion (P2 locally; reassess before sharing the pipe) | PR #401 proves that `RunStore.create_run_idempotent` atomically stops at 64 request rows and checks exact-key replay before capacity rejection within one index. `tests/test_orchestration_store.py::test_all_idempotent_callers_share_atomic_reservation_capacity` and `tests/step_defs/test_orchestration_run_store_steps.py::test_idempotent_callers_share_one_atomic_reservation_limit` use one `RunStore` with namespace-like ID prefixes. Production offline/delegation, operations, and Triad callers currently resolve to separate reservation indexes, so those selectors do not prove one checkout-wide production boundary. | A caller can consume the remaining slots in any index, and the split roots permit aggregate reservations above the intended checkout-wide limit. Restrict pipe access, monitor and protect every state root, and retain exact-key replay behavior. A source correction, production-entrypoint regressions, and exact merged/package qualification remain pending. A shared-pool upgrade must census and safely migrate existing local indexes, quiesce old writers, and account for historical custom offline roots through operator inventory; none of that migration behavior is claimed implemented. |
 | Unfinished oversized frame stalls the single stdio reader (P2) | Integration commit `16e5a2a` terminates oversized unterminated frames after a bounded prefix on all three MCP surfaces. `tests/test_mcp_transport.py::test_oversized_unterminated_frame_stops_without_waiting_for_eof`, `::test_final_encoded_jsonrpc_reply_is_limited`, and `tests/step_defs/test_mcp_stdio_transport_steps.py::test_oversized_unterminated_frame_ends_each_stdio_session` cover termination and encoded reply bounds. | The local parser no longer waits for EOF on that frame, but a host still needs process deadlines and bounded output consumption. Qualify the exact merged/package revisions and live host separately. |
 | Large repeated replies and sensitive result retention (P2 locally; P1 for real private data) | Tool results are returned as both `structuredContent` and text, within explicit reply limits; `tests/test_headless_tools_mcp.py` exercises a reply above 17 MiB. Lifecycle requests and results are stored in private files with ownership, link, and symlink checks. | Repeated maximum-size calls can pressure the pipe and host buffers. Successful results and retained records may contain supplied private data. Bound host consumption, restrict logs/backups, set retention and deletion rules, and test repeated large calls. |
 
 Issue [#399](https://github.com/sodejm/cops/issues/399) tracks closure of these
-implementation and evidence gaps. The three controls are implemented in the
-immutable integration snapshot above and have named source regressions. PR #400
-and PR #401 now provide exact merged-main evidence for transport and capacity;
+implementation and evidence gaps. The transport and retention controls are
+implemented and have named source regressions. PR #401 provides merged evidence
+for atomic capacity and replay ordering within one reservation index, but its
+single-store selectors do not establish the intended production topology. A
+source correction and production-entrypoint evidence remain pending;
 PR #402 merged at `4436224985df349e83f5e6a4e43f8f15988b7725`, and documentation merge evidence is tracked in #399. Exact-head installed-wheel and
 standalone-bundle checks passed, as did hosted suite `49395668594` across
 Headless conformance, Linux, macOS, Windows, lab, SBOM, and validate, plus
@@ -1274,14 +1283,17 @@ security/quality `49396709335`, CodeQL `49396709349`, and docs site
 | #399 acceptance gate | Required closure evidence | Status in this assessment |
 | --- | --- | --- |
 | Bounded stdio reads and final responses | All MCP surfaces terminate an oversized unfinished frame promptly while legitimate responses above 17 MiB remain supported. | Implemented at integration commit `16e5a2a` and merged by PR #400 at `06a1c15c9a88dc568b9cf6a1e6409f868cd7498d`; named unit and BDD selectors cover all surfaces. Exact reviewed-head installed-wheel, standalone-bundle, and hosted qualification passed; documentation merge evidence is tracked in #399, and live-host validation remains pending. |
-| One atomic reservation limit | One 64-reservation limit covers offline, delegation, Detection Quality, and Triad regardless of ID prefix; same-key retry remains idempotent and errors are sanitized. | Implemented at integration commit `ca30660` and merged by PR #401 at `5e7c84cdd9451ef357972442960d46b0394eb6f5`; the shared-cap and final-slot race selectors cover the source. Exact reviewed-head installed-wheel, standalone-bundle, and hosted qualification passed; documentation merge evidence is tracked in #399, and deployment-specific validation remains pending. |
+| One atomic reservation limit | One 64-reservation limit covers offline, delegation, Detection Quality, and Triad regardless of ID prefix; same-key retry remains idempotent and errors are sanitized. | **Pending.** PR #401 merged atomic 64-row capacity and replay-before-rejection within one `RunStore`, but its named selectors use one test store with namespace-like prefixes. Production offline/delegation, operations, and Triad currently resolve to separate reservation indexes. The approved target is a pool under the canonical operations state home, with quota per authenticated checkout scope: production callers pass the physical current checkout and offline/delegation evidence retains `INSTALLATION_ROOT`. The source correction, exact revision and production-entrypoint selectors, existing-index census and migration, old-writer quiescence, historical custom-root inventory, and merged/package qualification must be recorded before this gate is met. |
 | Operator retirement and expiry | Operator-only `cops state retire --before <RFC3339>` previews by default; `--apply <PLAN_DIGEST>` binds application to the exact current plan and repeatable `--abandon-run <RUN_ID>` names only classifier-approved inactive records. This is an operator CLI, not an MCP method. Deletion is crash-safe and durable tombstones are capped at 1,024. Retirement refuses before mutation at the limit; retired keys continue to return `idempotency_expired` after restart, with no automatic eviction or key reuse. | Implemented at integration commit `55556c1` and merged by PR #402 at `4436224985df349e83f5e6a4e43f8f15988b7725` from reviewed head `16ce1f89805596fa8c14bfe79f1f0cb794e9003e`. Interim review head `e1b0afc` adds default discovery of all three existing state roots, skips only a valid absent optional XDG parent, creates no state directories for an empty preview, freezes one reservation snapshot against concurrent inserts, applies each reservation through its saved snapshot, classifies public surfaces from persisted evidence, checks persisted delegation versions, converts cutoffs with exact integer nanoseconds, and recovers the evaluation lock after a quarantine rename crash. It also proves mutation-free preview rejection for legacy reservation schema v2 and a hot reservation rollback journal, clean fresh-HOME preview, complete 64-item apply under `RLIMIT_NOFILE=256`, and bundled-schema acceptance of `idempotency_expired`. Saved-binding fix `72b7fb0` (delivery cherry-pick `930b086`) replays authenticated saved admission inputs for terminal Detection Quality and Security Logging records after a runtime snapshot upgrade and rejects tampered bindings as `verification_failed`; exact regressions are `test_terminal_operation_preview_uses_authenticated_saved_runtime_binding` and `test_terminal_operation_preview_rejects_tampered_saved_runtime_binding`. Hot-journal fix `6fbb367` (delivery cherry-pick `16ce1f8`) makes preview and apply preflight preserve genuine hot run database and rollback-journal bytes, existence, and directory entries while ordinary reads retain recovery; exact regressions are `test_retention_preview_preserves_hot_run_database_and_journal`, `test_retention_apply_preflight_preserves_hot_run_database_and_journal`, and `test_ordinary_read_still_recovers_hot_run`. At the exact reviewed head, the 533.8-second local full-profile gate passed, including installed-wheel, standalone-bundle, 80% coverage, Ruff, and pip-audit checks. Hosted suite `49395668594` completed successfully across Headless conformance, Linux, macOS, Windows, lab, SBOM, and validate; current-head CodeQL/security and Snyk also passed. All 11 review threads were resolved before merge, with no current-head Codex review response. The classifier treats Detection Quality `completed`/`cancelled` and Triad `complete`/`escalated` as terminal, guards Detection Quality `ready`/`evaluating` and Triad `waiting` as nonterminal, and permits explicit abandonment only for offline `queued` and delegation `prepared`. Exact additional regressions include `test_legacy_v2_retention_preview_requires_explicit_migration_without_mutation`, `test_hot_journal_preview_fails_sanitized_without_recovery_mutation`, `test_empty_preview_skips_absent_implicit_default_state_parent`, `test_retirement_holds_64_run_locks_under_constrained_descriptor_limit`, and `test_versioned_payloads_match_bundled_schemas`, alongside the previously named source-head selectors. Documentation merge evidence is tracked in #399; live-deployment qualification remains open. Residual-review closure must be recorded in the issue. If the limit is reached, safe compaction requires a separately designed, reviewed, and qualified follow-up. |
 | Exact 76-ID reconciliation | Per-ID disposition, evidence, owner, and residual risk, with local claims separated from host and bridge risks. | The pinned 76-row appendix is preserved with explicit inherited disposition anchors; documentation review and merge evidence are tracked in #399. |
-| Delivery qualification | Exact PR heads, combined main, installed wheel, and standalone bundle, with security review and remaining risks recorded. | The three implementation PRs are merged and exact reviewed-head wheel, bundle, hosted, and security gates passed. Documentation merge and final combined-main evidence are tracked in #399. Live deployment, plugin scanning, and independent human validation remain separate; residual disposition is recorded before #399 closure. |
+| Delivery qualification | Exact PR heads, combined main, installed wheel, and standalone bundle, with security review and remaining risks recorded. | The original three implementation PRs are merged and their recorded reviewed-head wheel, bundle, hosted, and security gates passed. The production reservation-topology finding reopens the capacity slice: its source correction and exact qualification remain pending. Documentation merge and final combined-main evidence are tracked in #399. Live deployment, plugin scanning, and independent human validation remain separate; residual disposition is recorded before #399 closure. |
 
 The four #399 delivery slices are ordered transport, reservation, retention,
-then threat-model documentation. Transport PR #400, reservation PR #401, and
-retention PR #402 have merged. Issue #399 records the documentation merge.
+then threat-model documentation. Transport PR #400, the original reservation
+PR #401, and retention PR #402 have merged. A valid production-topology finding
+reopened the reservation acceptance gate; its source correction and exact
+qualification remain pending. Issue #399 records the eventual correction and
+documentation merge evidence.
 The repository owner has durably authorized that named four-PR batch under the engineering-review policy. Security review
 was recorded before the implementation merges, and residual threat-model findings and their
 disposition must be recorded before issue closure. Independent human validation
