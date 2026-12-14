@@ -1,0 +1,97 @@
+{
+  "stage": "implementation",
+  "request": "Provide an operator-only, digest-bound CLI that safely previews and applies migration of legacy reservations into the checkout-wide shared capacity pool.",
+  "scope": "Add the state migrate-capacity command, secure inventory-file ingestion, explicit apply attestations, sanitized operator output, and focused regressions for non-mutating preview and bounded shared admission.",
+  "setup": "Run commands from the COPS repository root with the project test dependencies installed. Tests use temporary private state roots and do not require network access.",
+  "constraints": "Preview must not create state or recover SQLite journals. Apply must match the current canonical inventory digest and require both quiescence and inventory-completeness attestations. Inventory files and paths fail closed, output omits private exception details, all legacy rows survive migration, and new admission is denied when the imported pool already exceeds the bound.",
+  "steps": [
+    {
+      "action": "Expose an operator-only state migrate-capacity command with explicit inventory, apply digest, quiescence, and completeness arguments while preserving the existing state retirement dispatch.",
+      "paths": [
+        "cops/cli.py"
+      ],
+      "verify": {
+        "command": "PYTHONPATH=. pytest -q -p no:cacheprovider tests/test_orchestration_capacity_migration.py::test_apply_requires_both_explicit_attestations",
+        "expected": "All parameterized invocations pass after rejecting incomplete or misplaced attestations before any store call."
+      }
+    },
+    {
+      "action": "Implement mutation-free canonical preview, private no-follow inventory ingestion, digest-bound apply, actionable next steps, and sanitized structured failures.",
+      "paths": [
+        "cops/orchestration_capacity_migration.py"
+      ],
+      "verify": {
+        "command": "PYTHONPATH=. pytest -q -p no:cacheprovider tests/test_orchestration_capacity_migration.py::test_preview_and_apply_preflight_preserve_hot_legacy_journal",
+        "expected": "The test passes after both commands fail closed while preserving the database, rollback journal, and directory entries byte-for-byte."
+      }
+    },
+    {
+      "action": "Exercise fresh-state, unsafe-input, digest-drift, hot-journal, explicit-attestation, sanitized-error, and oversubscribed legacy-import behavior through the public CLI.",
+      "paths": [
+        "tests/test_orchestration_capacity_migration.py"
+      ],
+      "verify": {
+        "command": "PYTHONPATH=. pytest -q -p no:cacheprovider tests/test_orchestration_capacity_migration.py",
+        "expected": "All 15 focused CLI migration tests pass."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "python3 -m cops state migrate-capacity",
+      "given": "Two attested legacy reservation stores contain 66 total active requests under one checkout-wide capacity scope.",
+      "when": "The operator previews the canonical inventory and applies its exact digest with both required attestations.",
+      "then": "All 66 requests are imported, the pool becomes ready, and a subsequent admission is denied because the shared capacity bound is already exceeded.",
+      "paths": [
+        "cops/cli.py",
+        "cops/orchestration_capacity_migration.py",
+        "tests/test_orchestration_capacity_migration.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_capacity_migration.py::test_apply_imports_oversubscribed_inventory_and_denies_new_admission"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "python3 -m cops state migrate-capacity",
+      "given": "A custom legacy store is inventoried while the default cops-operations shared-capacity root is absent.",
+      "when": "The operator previews and then applies the exact digest with both required attestations.",
+      "then": "Preview leaves the default root absent, apply securely creates the shared pool, and the custom reservation is imported.",
+      "paths": [
+        "cops/cli.py",
+        "cops/orchestration_capacity_migration.py",
+        "tests/test_orchestration_capacity_migration.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_capacity_migration.py::test_custom_only_preview_is_noncreating_and_apply_creates_pool"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "python3 -m cops state migrate-capacity",
+      "given": "A securely inventoried legacy reservation database has a live SQLite rollback journal left by a killed writer.",
+      "when": "The operator attempts both preview and digest-bound apply preflight while that journal remains present.",
+      "then": "Both operations return a sanitized conflict and preserve the database bytes, journal bytes, and directory entries exactly.",
+      "paths": [
+        "cops/orchestration_capacity_migration.py",
+        "tests/test_orchestration_capacity_migration.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_capacity_migration.py::test_preview_and_apply_preflight_preserve_hot_legacy_journal"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "python3 -m cops state migrate-capacity --apply",
+      "given": "An operator supplies an apply digest without one or both required attestations, or supplies attestations without apply.",
+      "when": "The command validates its arguments before inventory census or migration.",
+      "then": "The command returns a sanitized invalid-request error and makes no store API call.",
+      "paths": [
+        "cops/cli.py",
+        "cops/orchestration_capacity_migration.py",
+        "tests/test_orchestration_capacity_migration.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_capacity_migration.py::test_apply_requires_both_explicit_attestations"
+    }
+  ],
+  "pending": []
+}

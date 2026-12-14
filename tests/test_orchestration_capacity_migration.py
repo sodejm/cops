@@ -1,0 +1,462 @@
+from __future__ import annotations
+
+import json
+import os
+import signal
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from cops import cli
+from cops import orchestration_capacity_migration as migration
+from cops.orchestration_store import RunCapacityExceeded, RunStore, RunStoreError
+
+_DIGEST = "a" * 64
+_OTHER_DIGEST = "b" * 64
+_PLAN = "c" * 64
+_SNAPSHOT = "d" * 64
+_SQLITE_JOURNAL_MAGIC = bytes.fromhex("d9d505f920a163d7")
+
+
+def _preview(inventory: list[dict[str, object]] | None = None) -> dict[str, object]:
+    return {
+        "schema_version": "cops.capacity-migration/v1",
+        "state": "migrating",
+        "inventory": [] if inventory is None else inventory,
+        "inventory_digest": _DIGEST,
+        "discovered_legacy_count": len(inventory or []),
+        "imported_requests": 0,
+        "imported_tombstones": 0,
+    }
+
+
+def _tree(root: Path) -> dict[str, tuple[str, bytes | None]]:
+    result: dict[str, tuple[str, bytes | None]] = {}
+    for path in sorted(root.rglob("*")):
+        relative = os.fspath(path.relative_to(root))
+        if path.is_symlink():
+            result[relative] = ("symlink", os.fsencode(os.readlink(path)))
+        elif path.is_dir():
+            result[relative] = ("directory", None)
+        else:
+            result[relative] = ("file", path.read_bytes())
+    return result
+
+
+def _create(store: RunStore, request_id: str) -> dict[str, object]:
+    return store.create_run_idempotent(
+        request_id,
+        _PLAN,
+        b'{"policy":1}',
+        {"handoff_id": "admit", "from_actor": "caller", "to_actor": "runtime"},
+        lambda _run_id: b'{"state":"succeeded"}',
+    )
+
+
+def _write_inventory(path: Path, entries: list[dict[str, object]]) -> None:
+    path.write_text(json.dumps(entries), encoding="utf-8")
+    path.chmod(0o600)
+
+
+def _leave_hot_rollback_journal(registry: Path) -> None:
+    script = """
+import os
+import signal
+import sqlite3
+import sys
+
+db = sqlite3.connect(sys.argv[1], isolation_level=None)
+db.execute("PRAGMA journal_mode = DELETE")
+db.execute("PRAGMA synchronous = FULL")
+db.execute("PRAGMA cache_size = 1")
+db.execute("BEGIN IMMEDIATE")
+for index in range(256):
+    db.execute(
+        "INSERT INTO tombstones VALUES (?, ?, ?, ?)",
+        (f"hot-{index}", f"{index + 1:032x}", index + 1, "e" * 64),
+    )
+os.kill(os.getpid(), signal.SIGKILL)
+"""
+    completed = subprocess.run(
+        [sys.executable, "-c", script, os.fspath(registry)],
+        check=False,
+        capture_output=True,
+        timeout=10,
+    )
+    assert completed.returncode == -signal.SIGKILL
+
+
+def test_preview_is_default_and_does_not_create_fresh_home(monkeypatch, tmp_path, capsys):
+    home = tmp_path / "home"
+    home.mkdir(mode=0o700)
+    marker = home / "marker"
+    marker.write_bytes(b"preserve")
+    monkeypatch.setenv("HOME", os.fspath(home))
+    monkeypatch.delenv("XDG_STATE_HOME", raising=False)
+    observed: dict[str, object] = {}
+
+    def status(capacity_root, default_roots, inventory):
+        observed.update(
+            capacity_root=capacity_root,
+            default_roots=tuple(default_roots),
+            inventory=inventory,
+        )
+        return _preview()
+
+    monkeypatch.setattr(migration.RunStore, "capacity_migration_status", status, raising=False)
+    before = _tree(home)
+
+    assert cli.main(["state", "migrate-capacity"]) == 0
+
+    assert _tree(home) == before
+    result = json.loads(capsys.readouterr().out)["result"]
+    assert result["applied"] is False
+    assert result["inventory_digest"] == _DIGEST
+    assert result["next_action"]["arguments"][-4:] == [
+        "--apply",
+        _DIGEST,
+        "--confirm-quiesced",
+        "--inventory-complete",
+    ]
+    assert observed["inventory"] is None
+    assert observed["capacity_root"] == home / "Library" / "Application Support" / "cops-operations"
+    assert observed["default_roots"] == (
+        home / "Library" / "Application Support" / "cops-operations",
+        home / "Library" / "Application Support" / "cops-operations" / "offline",
+        home / "Library" / "Application Support" / "cops-triad",
+    )
+
+
+def test_real_preview_preserves_fresh_state_tree(monkeypatch, tmp_path, capsys):
+    state_parent = tmp_path / "state"
+    state_parent.mkdir(mode=0o700)
+    marker = state_parent / "marker"
+    marker.write_bytes(b"preserve")
+    monkeypatch.setenv("XDG_STATE_HOME", os.fspath(state_parent))
+    before = _tree(state_parent)
+
+    assert cli.main(["state", "migrate-capacity"]) == 0
+
+    assert _tree(state_parent) == before
+    result = json.loads(capsys.readouterr().out)["result"]
+    assert result["state"] == "absent"
+    assert result["inventory"] == []
+    assert result["inventory_digest"] == "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    assert "arguments" not in result["next_action"]
+    assert "no legacy migration" in result["next_action"]["description"]
+
+
+def test_custom_inventory_is_private_nofollow_and_passed_to_store(monkeypatch, tmp_path, capsys):
+    inventory = [
+        {
+            "state_root": os.fspath(tmp_path / "legacy"),
+            "checkout_root": os.fspath(tmp_path / "checkout"),
+            "snapshot_sha256": "c" * 64,
+            "capacity_scope": os.fspath(tmp_path / "scope"),
+        }
+    ]
+    source = tmp_path / "inventory.json"
+    source.write_text(json.dumps(inventory), encoding="utf-8")
+    source.chmod(0o600)
+    seen: list[object] = []
+
+    def status(_capacity_root, _default_roots, supplied):
+        seen.append(supplied)
+        return _preview(inventory)
+
+    monkeypatch.setattr(migration.RunStore, "capacity_migration_status", status, raising=False)
+
+    assert cli.main(["state", "migrate-capacity", "--inventory-file", os.fspath(source)]) == 0
+    result = json.loads(capsys.readouterr().out)["result"]
+    assert seen == [inventory]
+    assert result["next_action"]["arguments"][5:7] == ["--inventory-file", os.fspath(source)]
+
+    link = tmp_path / "inventory-link.json"
+    link.symlink_to(source)
+    assert cli.main(["state", "migrate-capacity", "--inventory-file", os.fspath(link)]) == 1
+    assert json.loads(capsys.readouterr().out) == {
+        "error": {"code": "invalid_capacity_migration_request"},
+        "ok": False,
+    }
+
+
+def test_incomplete_discovery_has_no_apply_command(monkeypatch, capsys):
+    preview = _preview()
+    preview["inventory_digest"] = None
+    preview["missing_inventory"] = ["/reviewed/operator/path/reservations.sqlite3"]
+    monkeypatch.setattr(
+        migration.RunStore,
+        "capacity_migration_status",
+        lambda *_args: preview,
+        raising=False,
+    )
+
+    assert cli.main(["state", "migrate-capacity"]) == 0
+    result = json.loads(capsys.readouterr().out)["result"]
+    assert result["inventory_digest"] is None
+    assert "arguments" not in result["next_action"]
+    assert "capacity_scope" in result["next_action"]["description"]
+
+
+@pytest.mark.parametrize(
+    ("arguments", "expected_calls"),
+    [
+        (["--apply", _DIGEST], 0),
+        (["--apply", _DIGEST, "--confirm-quiesced"], 0),
+        (["--apply", _DIGEST, "--inventory-complete"], 0),
+        (["--confirm-quiesced"], 0),
+        (["--inventory-complete"], 0),
+    ],
+)
+def test_apply_requires_both_explicit_attestations(monkeypatch, arguments, expected_calls, capsys):
+    calls = 0
+
+    def status(*_args):
+        nonlocal calls
+        calls += 1
+        return _preview()
+
+    monkeypatch.setattr(migration.RunStore, "capacity_migration_status", status, raising=False)
+
+    assert cli.main(["state", "migrate-capacity", *arguments]) == 1
+    assert calls == expected_calls
+    assert json.loads(capsys.readouterr().out)["error"]["code"] == "invalid_capacity_migration_request"
+
+
+def test_apply_rejects_digest_drift_before_mutation(monkeypatch, capsys):
+    applied: list[object] = []
+    monkeypatch.setattr(
+        migration.RunStore,
+        "capacity_migration_status",
+        lambda *_args: _preview(),
+        raising=False,
+    )
+    monkeypatch.setattr(
+        migration.RunStore,
+        "migrate_shared_capacity",
+        lambda *_args, **_kwargs: applied.append(True),
+        raising=False,
+    )
+
+    assert (
+        cli.main(
+            [
+                "state",
+                "migrate-capacity",
+                "--apply",
+                _OTHER_DIGEST,
+                "--confirm-quiesced",
+                "--inventory-complete",
+            ]
+        )
+        == 1
+    )
+    assert applied == []
+    assert json.loads(capsys.readouterr().out)["error"]["code"] == "invalid_capacity_migration_request"
+
+
+def test_apply_passes_canonical_inventory_digest_and_attestations(monkeypatch, capsys):
+    inventory = [{"canonical": "entry"}]
+    calls: list[tuple[object, ...]] = []
+    monkeypatch.setattr(
+        migration.RunStore,
+        "capacity_migration_status",
+        lambda *_args: _preview(inventory),
+        raising=False,
+    )
+
+    def apply(capacity_root, default_roots, supplied, digest, *, quiesced, inventory_complete):
+        calls.append((capacity_root, tuple(default_roots), supplied, digest, quiesced, inventory_complete))
+        return {"schema_version": "cops.capacity-migration/v1", "state": "ready", "imported_requests": 65}
+
+    monkeypatch.setattr(migration.RunStore, "migrate_shared_capacity", apply, raising=False)
+
+    assert (
+        cli.main(
+            [
+                "state",
+                "migrate-capacity",
+                "--apply",
+                _DIGEST,
+                "--confirm-quiesced",
+                "--inventory-complete",
+            ]
+        )
+        == 0
+    )
+    result = json.loads(capsys.readouterr().out)["result"]
+    assert result["applied"] is True
+    assert result["state"] == "ready"
+    assert result["imported_requests"] == 65
+    assert calls[0][2:] == (inventory, _DIGEST, True, True)
+
+
+def test_storage_errors_are_sanitized(monkeypatch, capsys):
+    def status(*_args):
+        raise RunStoreError("private path and database detail")
+
+    monkeypatch.setattr(migration.RunStore, "capacity_migration_status", status, raising=False)
+
+    assert cli.main(["state", "migrate-capacity"]) == 1
+    output = capsys.readouterr().out
+    assert "private path" not in output
+    assert json.loads(output) == {"error": {"code": "storage_unavailable"}, "ok": False}
+
+
+@pytest.mark.skipif(os.name != "posix", reason="RunStore and the crash fixture require POSIX")
+def test_preview_and_apply_preflight_preserve_hot_legacy_journal(monkeypatch, tmp_path, capsys):
+    state_parent = tmp_path / "state"
+    state_parent.mkdir(mode=0o700)
+    monkeypatch.setenv("XDG_STATE_HOME", os.fspath(state_parent))
+    state_root = state_parent / "cops-operations"
+    checkout = tmp_path / "checkout"
+    checkout.mkdir(mode=0o700)
+    store = RunStore(state_root, checkout, _SNAPSHOT)
+    _create(store, "hot-journal")
+    inventory_file = tmp_path / "inventory.json"
+    _write_inventory(
+        inventory_file,
+        [
+            {
+                "state_root": os.fspath(state_root),
+                "checkout_root": os.fspath(checkout),
+                "capacity_scope": os.fspath(checkout),
+            }
+        ],
+    )
+    assert cli.main(["state", "migrate-capacity", "--inventory-file", os.fspath(inventory_file)]) == 0
+    digest = json.loads(capsys.readouterr().out)["result"]["inventory_digest"]
+
+    registry = state_root / store.checkout_key / "reservations.sqlite3"
+    journal = registry.with_name(registry.name + "-journal")
+    _leave_hot_rollback_journal(registry)
+    assert journal.is_file()
+    assert journal.stat().st_size > 512
+    assert journal.read_bytes().startswith(_SQLITE_JOURNAL_MAGIC)
+    before_database = registry.read_bytes()
+    before_journal = journal.read_bytes()
+    before_entries = {path.name for path in registry.parent.iterdir()}
+
+    preview_args = ["state", "migrate-capacity", "--inventory-file", os.fspath(inventory_file)]
+    assert cli.main(preview_args) == 1
+    assert json.loads(capsys.readouterr().out) == {"error": {"code": "conflict"}, "ok": False}
+    assert registry.read_bytes() == before_database
+    assert journal.read_bytes() == before_journal
+    assert {path.name for path in registry.parent.iterdir()} == before_entries
+
+    apply_args = [
+        *preview_args,
+        "--apply",
+        digest,
+        "--confirm-quiesced",
+        "--inventory-complete",
+    ]
+    assert cli.main(apply_args) == 1
+    assert json.loads(capsys.readouterr().out) == {"error": {"code": "conflict"}, "ok": False}
+    assert registry.read_bytes() == before_database
+    assert journal.read_bytes() == before_journal
+    assert {path.name for path in registry.parent.iterdir()} == before_entries
+
+
+def test_apply_imports_oversubscribed_inventory_and_denies_new_admission(monkeypatch, tmp_path, capsys):
+    state_parent = tmp_path / "state"
+    state_parent.mkdir(mode=0o700)
+    monkeypatch.setenv("XDG_STATE_HOME", os.fspath(state_parent))
+    checkout = tmp_path / "checkout"
+    checkout.mkdir(mode=0o700)
+    capacity_root = state_parent / "cops-operations"
+    stores = (
+        RunStore(capacity_root, checkout, _SNAPSHOT),
+        RunStore(state_parent / "custom-legacy", checkout, _SNAPSHOT),
+    )
+    for store_number, store in enumerate(stores):
+        for request_number in range(33):
+            _create(store, f"legacy-{store_number}-{request_number}")
+    inventory_file = tmp_path / "inventory.json"
+    _write_inventory(
+        inventory_file,
+        [
+            {
+                "state_root": os.fspath(store.state_root),
+                "checkout_root": os.fspath(checkout),
+                "capacity_scope": os.fspath(checkout),
+            }
+            for store in stores
+        ],
+    )
+    preview_args = ["state", "migrate-capacity", "--inventory-file", os.fspath(inventory_file)]
+    assert cli.main(preview_args) == 0
+    digest = json.loads(capsys.readouterr().out)["result"]["inventory_digest"]
+
+    assert (
+        cli.main(
+            [
+                *preview_args,
+                "--apply",
+                digest,
+                "--confirm-quiesced",
+                "--inventory-complete",
+            ]
+        )
+        == 0
+    )
+    result = json.loads(capsys.readouterr().out)["result"]
+    assert result["state"] == "ready"
+    assert result["requests"] == 66
+
+    admitted = RunStore(
+        state_parent / "post-migration",
+        checkout,
+        _SNAPSHOT,
+        capacity_root=capacity_root,
+        capacity_scope=checkout,
+    )
+    with pytest.raises(RunCapacityExceeded):
+        _create(admitted, "over-capacity")
+
+
+def test_custom_only_preview_is_noncreating_and_apply_creates_pool(monkeypatch, tmp_path, capsys):
+    state_parent = tmp_path / "state"
+    state_parent.mkdir(mode=0o700)
+    monkeypatch.setenv("XDG_STATE_HOME", os.fspath(state_parent))
+    checkout = tmp_path / "checkout"
+    checkout.mkdir(mode=0o700)
+    capacity_root = state_parent / "cops-operations"
+    legacy = RunStore(state_parent / "custom-legacy", checkout, _SNAPSHOT)
+    _create(legacy, "custom-only")
+    inventory_file = tmp_path / "inventory.json"
+    _write_inventory(
+        inventory_file,
+        [
+            {
+                "state_root": os.fspath(legacy.state_root),
+                "checkout_root": os.fspath(checkout),
+                "capacity_scope": os.fspath(checkout),
+            }
+        ],
+    )
+    preview_args = ["state", "migrate-capacity", "--inventory-file", os.fspath(inventory_file)]
+
+    assert not capacity_root.exists()
+    assert cli.main(preview_args) == 0
+    preview = json.loads(capsys.readouterr().out)["result"]
+    assert not capacity_root.exists()
+
+    assert (
+        cli.main(
+            [
+                *preview_args,
+                "--apply",
+                preview["inventory_digest"],
+                "--confirm-quiesced",
+                "--inventory-complete",
+            ]
+        )
+        == 0
+    )
+    result = json.loads(capsys.readouterr().out)["result"]
+    assert result["state"] == "ready"
+    assert result["requests"] == 1
+    assert capacity_root.is_dir()
