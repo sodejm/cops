@@ -11,8 +11,10 @@ import sqlite3
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from pathlib import Path
+from threading import Barrier
 
 import pytest
 
@@ -423,7 +425,7 @@ def test_configuration_rejects_legacy_dispatch_settings_before_creating_state(
     assert not state.exists()
 
 
-def test_delegation_rejects_substitution_fake_authority_and_accepts_identical_redelivery(
+def test_delegation_accept_is_strictly_one_use_across_cli_mcp_and_competing_writers(
     runtime_operator: dict,
 ) -> None:
     prepared = _succeeded(
@@ -494,13 +496,15 @@ def test_delegation_rejects_substitution_fake_authority_and_accepts_identical_re
     assert accepted["state"] == "accepted"
     assert accepted["execution_authorized"] is False
     assert accepted["verification"] == "untrusted_peer_claims_only"
-    redelivered = _mcp(
-        runtime_operator,
-        "cops.delegate.accept",
-        {"delegation_id": prepared["delegation_id"], "peer_response": peer_response},
-        303,
+    _rejected(
+        _mcp(
+            runtime_operator,
+            "cops.delegate.accept",
+            {"delegation_id": prepared["delegation_id"], "peer_response": peer_response},
+            303,
+        ),
+        "delegation_replayed",
     )
-    assert _succeeded(redelivered) == accepted
 
     conflicting_response = {**peer_response, "notes": ["A substituted replay."]}
     _rejected(
@@ -512,6 +516,86 @@ def test_delegation_rejects_substitution_fake_authority_and_accepts_identical_re
         ),
         "delegation_replayed",
     )
+
+    competing = _succeeded(
+        _cli(
+            runtime_operator,
+            "cops.delegate.prepare",
+            {"task": "Accept exactly one of two competing peer responses"},
+            "competing-delegation-prepare",
+        )
+    )
+    responses = (
+        {
+            "binding_digest": competing["binding_digest"],
+            "scope_ref": None,
+            "notes": ["Competing writer A."],
+        },
+        {
+            "binding_digest": competing["binding_digest"],
+            "scope_ref": None,
+            "notes": ["Competing writer B."],
+        },
+    )
+    barrier = Barrier(3)
+
+    def accept_competing(response: dict, request_id: str) -> dict:
+        barrier.wait(timeout=10)
+        return _cli(
+            runtime_operator,
+            "cops.delegate.accept",
+            {"delegation_id": competing["delegation_id"], "peer_response": response},
+            request_id,
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        futures = (
+            executor.submit(accept_competing, responses[0], "competing-accept-a"),
+            executor.submit(accept_competing, responses[1], "competing-accept-b"),
+        )
+        barrier.wait(timeout=10)
+        outcomes = tuple(future.result(timeout=30) for future in futures)
+
+    winners = [
+        (response, outcome)
+        for response, outcome in zip(responses, outcomes, strict=True)
+        if outcome["status"] == "succeeded"
+    ]
+    losers = [outcome for outcome in outcomes if outcome["status"] in REJECTED]
+    assert len(winners) == len(losers) == 1, outcomes
+    winning_response, winning_envelope = winners[0]
+    winning_receipt = _succeeded(winning_envelope)
+    assert winning_receipt == {
+        **competing,
+        "state": "accepted",
+        "peer_response": winning_response,
+        "verification": "untrusted_peer_claims_only",
+    }
+    _rejected(losers[0], "delegation_replayed")
+
+    store = RunStore(runtime_operator["state"], INSTALLATION_ROOT, _offline_snapshot())
+    run_id = competing["delegation_id"].removeprefix("del-")
+    saved = store.read_run(run_id)
+    saved_response = store.read_payload(run_id, "delegation-response")
+    assert saved["version"] == 2 and len(saved["history"]) == 2
+    evidence = {item["sha256"]: json.loads(item["json"]) for item in saved["evidence"]}
+    assert [evidence[item["evidence_sha256"]]["event"] for item in saved["history"]] == [
+        "prepared",
+        "accepted",
+    ]
+    assert json.loads(saved_response) == winning_response
+
+    _rejected(
+        _mcp(
+            runtime_operator,
+            "cops.delegate.accept",
+            {"delegation_id": competing["delegation_id"], "peer_response": winning_response},
+            307,
+        ),
+        "delegation_replayed",
+    )
+    assert store.read_run(run_id) == saved
+    assert store.read_payload(run_id, "delegation-response") == saved_response
 
 
 def test_delegation_rejects_nested_fake_authority_without_committing(
@@ -605,13 +689,13 @@ def test_delegation_accept_lock_reports_busy_then_commits_once(runtime_operator:
     assert before_accept["version"] == 1
     accepted = _succeeded(_cli(runtime_operator, "cops.delegate.accept", arguments, "locked-delegation-accept"))
     assert accepted["state"] == "accepted"
-    assert _succeeded(_mcp(runtime_operator, "cops.delegate.accept", arguments, 306)) == accepted
+    _rejected(_mcp(runtime_operator, "cops.delegate.accept", arguments, 306), "delegation_replayed")
     after_replay = store.read_run(run_id)
     assert after_replay["version"] == 2
     assert len(after_replay["history"]) == 2
 
 
-def test_near_limit_delegation_accept_is_atomic_and_replayable(runtime_operator: dict) -> None:
+def test_near_limit_delegation_accept_is_atomic_and_one_use(runtime_operator: dict) -> None:
     prepared = _succeeded(
         _cli(
             runtime_operator,
@@ -655,15 +739,17 @@ def test_near_limit_delegation_accept_is_atomic_and_replayable(runtime_operator:
         "near-limit-accept",
     )
     if first["status"] == "succeeded":
-        # A committed response must remain externally receiptable after restart.
-        assert (
+        # The original receipt is externally observable, but the committed
+        # delegation remains strictly one-use across process restarts.
+        assert _succeeded(first)["state"] == "accepted"
+        _rejected(
             _cli(
                 runtime_operator,
                 "cops.delegate.accept",
                 arguments,
                 "near-limit-replay",
-            )["result"]
-            == first["result"]
+            ),
+            "delegation_replayed",
         )
         return
 
@@ -997,6 +1083,94 @@ def test_interrupted_resume_is_recovered_after_claim_without_stale_completion(ru
         evidence = {item["sha256"]: json.loads(item["json"]) for item in saved["evidence"]}
         events = [evidence[item["evidence_sha256"]]["event"] for item in saved["history"]]
         assert events == ["admitted", "claimed", "recovered", "claimed", "completed"]
+    finally:
+        if worker.poll() is None:
+            worker.kill()
+            worker.wait(timeout=5)
+
+
+def test_cancelled_active_evaluation_recovers_terminal_after_worker_crash_without_rerun(
+    runtime_operator: dict,
+) -> None:
+    created = _succeeded(
+        _cli(
+            runtime_operator,
+            "cops.run.create",
+            {"request": _large_soc_request(), "idempotency_key": "cancelled-crash-run"},
+            "cancelled-crash-create",
+        )
+    )
+    run_id = created["run_id"]
+    store = RunStore(runtime_operator["state"], INSTALLATION_ROOT, _offline_snapshot())
+    run_dir = runtime_operator["state"] / store.checkout_key / run_id
+    database = run_dir / "run.sqlite3"
+    journal = run_dir / "run.sqlite3-journal"
+    worker = _start_cli_invoke(
+        runtime_operator,
+        "cops.run.resume",
+        {"run_id": run_id},
+        "cancelled-crash-worker",
+    )
+    try:
+        deadline = time.monotonic() + 15
+        claimed = None
+        while time.monotonic() < deadline and worker.poll() is None:
+            saved = store.read_run(run_id)
+            if saved["version"] >= 2:
+                claimed = saved
+                break
+        assert claimed is not None and claimed["version"] == 2 and worker.poll() is None
+
+        # Pause only after the durable claim has closed and no terminal write
+        # is in progress, proving cancellation is acknowledged during active
+        # evaluation rather than racing a completed result.
+        while True:
+            assert worker.poll() is None, "worker finished before cancellation could be acknowledged"
+            os.kill(worker.pid, signal.SIGSTOP)
+            stopped_pid, stopped_status = os.waitpid(worker.pid, os.WUNTRACED)
+            assert stopped_pid == worker.pid and os.WIFSTOPPED(stopped_status)
+            if not journal.exists():
+                with closing(sqlite3.connect(database, isolation_level=None, timeout=0)) as probe:
+                    try:
+                        probe.execute("BEGIN EXCLUSIVE")
+                    except sqlite3.OperationalError as error:
+                        assert error.sqlite_errorcode == sqlite3.SQLITE_BUSY
+                    else:
+                        probe.rollback()
+                        break
+            assert time.monotonic() < deadline, "worker retained a SQLite lock before cancellation"
+            os.kill(worker.pid, signal.SIGCONT)
+            time.sleep(0.001)
+
+        acknowledged = _succeeded(
+            _mcp(runtime_operator, "cops.run.cancel", {"run_id": run_id}, 853)
+        )
+        assert acknowledged == {
+            **created,
+            "state": "running",
+            "attempt": 1,
+            "cancellation_requested": True,
+        }
+
+        worker.kill()
+        worker.wait(timeout=5)
+        assert worker.returncode == -signal.SIGKILL
+
+        recovered = _succeeded(
+            _cli(runtime_operator, "cops.run.recover", {"run_id": run_id}, "recover-cancelled-crash")
+        )
+        assert recovered == {**acknowledged, "state": "cancelled"}
+
+        terminal = store.read_run(run_id)
+        assert _succeeded(_mcp(runtime_operator, "cops.run.recover", {"run_id": run_id}, 854)) == recovered
+        assert _succeeded(
+            _cli(runtime_operator, "cops.run.recover", {"run_id": run_id}, "recover-cancelled-again")
+        ) == recovered
+        assert store.read_run(run_id) == terminal
+
+        evidence = {item["sha256"]: json.loads(item["json"]) for item in terminal["evidence"]}
+        events = [evidence[item["evidence_sha256"]]["event"] for item in terminal["history"]]
+        assert events == ["admitted", "claimed", "cancellation_requested", "cancelled"]
     finally:
         if worker.poll() is None:
             worker.kill()

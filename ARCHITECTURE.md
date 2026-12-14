@@ -169,10 +169,14 @@ closed. These controls are local same-user integrity boundaries, not a remote
 or multi-user service.
 
 Delegation stores task and optional recipient, operation and scope labels, then
-accepts one exactly bound peer response as untrusted evidence. Exact redelivery
-is idempotent; changed replay, substitution and fake authority are rejected.
-The labels are not authenticated identities, the implementation provides no
-peer transport, and every delegation state keeps `execution_authorized=false`.
+accepts one exactly bound peer response as untrusted evidence. The first valid
+acceptance is the only successful transition; identical or changed redelivery,
+concurrent losers, substitution, and fake authority are rejected without
+altering the stored receipt. The labels are not authenticated identities, the
+implementation provides no peer transport, and every delegation state keeps
+`execution_authorized=false`. This generic one-use contract is separate from
+the PR #394 Detection Quality specialist-return receipt, whose exact return
+redelivery is operation-specifically idempotent.
 
 The combined tools catalog therefore has 26 operations: 19 direct stateless
 operations and seven durable lifecycle operations. PR3 remains responsible for

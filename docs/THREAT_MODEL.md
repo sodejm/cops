@@ -106,9 +106,12 @@ records. Capacity is a denial-of-service bound, not a fairness guarantee.
 Delegation preparation stores task-only binding evidence. Acceptance checks the
 binding digest and scope and records peer-supplied content as
 `untrusted_peer_claims_only`; specialist, skill, operation, scope, and actor
-labels do not authenticate a peer or grant execution authority. Exact accepted
-redelivery is idempotent, while a changed replay, substitution, or attempted
-`execution_authorized` claim is rejected.
+labels do not authenticate a peer or grant execution authority. Generic
+acceptance is strictly one-use: after one valid response commits, an identical
+or changed redelivery, competing writer, substitution, or attempted
+`execution_authorized` claim is rejected as `delegation_replayed` without
+altering the accepted receipt or history. The separate PR #394 Detection
+Quality specialist-return receipt remains idempotent for an exact typed return.
 
 Local source and installed-wheel restart tests can demonstrate the closed
 schemas, private storage, one-RunStore fencing, offline dispatch, and CLI/MCP
@@ -1022,8 +1025,8 @@ evaluation requires a separately validated adapter and request context.
 
 - Attack path / prerequisite: A caller substitutes runtime configuration or
   stored payload bytes, exploits competing resume/cancel/recover processes,
-  exhausts shared record capacity, replays a changed delegation response, or
-  presents an untrusted label or peer claim as authenticated execution evidence.
+  exhausts shared record capacity, replays a delegation response, or presents
+  an untrusted label or peer claim as authenticated execution evidence.
 - Inherent impact: High; likelihood: Medium; priority: P1 before release or
   real-data use.
 - Existing evidence / limitation: PR2 uses one private `RunStore` event model
@@ -1033,21 +1036,24 @@ evaluation requires a separately validated adapter and request context.
   tampering, races, and local exhaustion. A bounded snapshot of installed COPS
   Python sources and packaged or declared runtime assets rejects drift before
   handler execution. Recovery and terminal-slot reservation prevent an
-  interrupted boundary claim from stranding a nonterminal run. Delegation
-  acceptance binds the
-  recorded digest and scope, treats peer content as
-  `untrusted_peer_claims_only`, denies execution authority, returns the same
-  accepted result for exact redelivery, and rejects changed replay. These
-  controls do not authenticate peers, isolate a malicious same-user process,
-  qualify a live provider, or authorize any external action.
+  interrupted boundary claim from stranding a nonterminal run. A cancellation
+  recorded during active evaluation also survives a worker crash: recovery
+  produces a terminal cancelled record without rerunning the handler, and
+  repeated recovery appends no event. Delegation acceptance binds the recorded
+  digest and scope, treats peer content as `untrusted_peer_claims_only`, denies
+  execution authority, permits exactly one successful acceptance, and rejects
+  every identical, changed, or concurrent retry as `delegation_replayed`
+  without changing the receipt. These controls do not authenticate peers,
+  isolate a malicious same-user process, qualify a live provider, or authorize
+  any external action.
 - Proposed mitigation and validation: Retain all-19 durable wrapper coverage,
   cross-process resume/cancel/recover races, legacy-state rejection, unsafe
   configuration and symlink tests, capacity checks shared by run and delegation
-  records, delegation substitution and replay cases, interrupted boundary-claim
-  recovery, installed-runtime drift rejection before execution, and
-  installed-wheel CLI/MCP restart acceptance. Independently review the exact
-  integrated revision before release and qualify native/live behavior
-  separately.
+  records, strict one-use delegation substitution and replay cases, combined
+  active-cancellation/worker-crash recovery, interrupted boundary-claim
+  recovery, installed-runtime drift rejection before execution, and installed-
+  wheel CLI/MCP restart acceptance. Independently review the exact integrated
+  revision before release and qualify native/live behavior separately.
 - Residual risk / status: A same-user process or compromised installation can
   still observe or interfere with local state within the host trust boundary.
   The 64-record bound can reject new work under load and does not provide

@@ -1466,7 +1466,9 @@ class OfflineDelegations:
         state_dir = _offline_config()
         store = self._store(state_dir, _offline_snapshot())
         run_id = match.group(1)
-        public, request, saved_response = _delegation_replay(store, run_id)
+        _, request, saved_response = _delegation_replay(store, run_id)
+        if saved_response is not None:
+            raise OperationsLifecycleError("delegation_replayed")
         binding = request["binding"]
         response_raw = _validated_peer_response(
             peer_response,
@@ -1474,10 +1476,6 @@ class OfflineDelegations:
             code="invalid_peer_response",
             mismatch_code="peer_operation_mismatch",
         )
-        if saved_response is not None:
-            if saved_response != response_raw:
-                raise OperationsLifecycleError("delegation_replayed")
-            return public
         expected_binding = _delegation_binding(
             {
                 "task": request["task"],
@@ -1509,9 +1507,7 @@ class OfflineDelegations:
         except RunStoreBusy as error:
             raise OperationsLifecycleError("run_busy") from error
         except RunConflict:
-            public, _request, saved_response = _delegation_replay(store, run_id)
-            if saved_response == response_raw:
-                return public
+            _delegation_replay(store, run_id)
             raise OperationsLifecycleError("delegation_replayed") from None
         except RunStoreError as error:
             raise _store_error(error) from error

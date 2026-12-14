@@ -63,6 +63,12 @@ result cannot replace it. Recover returns an existing terminal result or
 reclaims only an abandoned nonterminal claim. Competing resume or recover
 attempts fail while a process owns the claim.
 
+If cancellation is recorded while the local evaluator is active and that
+worker then crashes, recovery closes the record as `cancelled` without
+rerunning the handler. It retains the active attempt count and a null operation
+result. Repeating recovery through CLI or MCP returns that same terminal record
+without appending another event.
+
 Public durable states are `queued`, `running`, `succeeded`, `cancelled`,
 `failed`, and `partial`. Most successful nested handlers produce a succeeded
 run. A deliberately blocked direct result, such as `cops.work.escalate`, is
@@ -116,9 +122,18 @@ the task to a peer. A host may later submit peer-supplied evidence:
 Pass that object to `python3 -m cops tools invoke --request -`. Acceptance
 returns `state: "accepted"`, preserves the peer response, sets
 `verification: "untrusted_peer_claims_only"`, and retains
-`execution_authorized: false`. Exact redelivery returns the same accepted
-result. Changed replay, binding or scope substitution, a mismatched declared
-operation result, and a peer-supplied `execution_authorized` field are rejected.
+`execution_authorized: false`. Generic acceptance is strictly one-use. After
+the first successful call, every later call for the same delegation—including
+an identical cross-transport redelivery or a concurrent loser—is rejected with
+`delegation_replayed`. Rejection does not change the saved accepted response or
+append another event. Binding or scope substitution, a mismatched declared
+operation result, and a peer-supplied `execution_authorized` field are also
+rejected.
+
+PR #394's Detection Quality specialist-return flow is a separate typed
+assignment-and-receipt contract. Its exact return redelivery remains
+idempotent; that operation-specific receipt behavior does not apply to
+`cops.delegate.accept`.
 
 Specialist, skill, operation, scope, and actor values are untrusted binding
 labels. Catalog `skill_references` are source-provenance labels and may not be

@@ -22,6 +22,11 @@ Feature: Durable supplied-data runs and bounded delegation evidence
     When separate processes race resume, cancel, and recover
     Then durable events fence late results and competing claims fail closed
 
+  Scenario: Cancellation survives an active evaluator crash without rerun
+    Given an active local evaluation at attempt 1
+    When cancellation is recorded and the paused evaluator process crashes
+    Then recovery returns the same terminal cancelled record without an operation result or another event
+
   Scenario: Interrupted boundary claim preserves terminal capacity
     Given a queued run at version 1021 near the event-history ceiling
     When a claim at 1022 is interrupted and recovery queues version 1023
@@ -37,10 +42,10 @@ Feature: Durable supplied-data runs and bounded delegation evidence
     When a caller attempts to admit another record
     Then the shared store rejects it without evicting or replacing prior evidence
 
-  Scenario: Delegation labels remain untrusted evidence
+  Scenario: Generic delegation acceptance is strictly one-use
     Given a prepared task-only delegation with optional recipient and operation labels
-    When a matching response is accepted, redelivered, changed, or substituted
-    Then exact redelivery is idempotent and changed replay, substitution, and fake authority are rejected
+    When matching, identical, changed, substituted, or competing responses are submitted
+    Then exactly one matching response is accepted and every later submission is rejected as delegation_replayed without changing the receipt
 
   Scenario: Installed transport restart remains offline
     Given a freshly installed wheel outside the source repository

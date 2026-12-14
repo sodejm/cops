@@ -1,9 +1,9 @@
 {
   "stage": "implementation",
-  "request": "Under issue #334, deliver PR2 as five durable run operations and two bounded delegation-evidence operations over the 19 stateless PR1 operations. Keep the merged tools CLI and standard-library stdio MCP as the only public transports, preserve Detection Quality behavior, and do not claim PR2 complete until the executable acceptance below passes.",
+  "request": "Under issue #334, deliver PR2 as five durable run operations and two bounded delegation-evidence operations over the 19 stateless PR1 operations. Correct generic delegation acceptance to be strictly one-use and preserve acknowledged cancellation across an active evaluator crash, subject to the pending repository-owner approval of this Phase A scope amendment. Keep the merged tools CLI and standard-library stdio MCP as the only public transports, preserve Detection Quality behavior, and do not claim PR2 complete or issue #334 closable until the executable acceptance and remaining delivery conditions pass.",
   "scope": "Add cops.run.create, cops.run.status, cops.run.resume, cops.run.cancel, cops.run.recover, cops.delegate.prepare, and cops.delegate.accept to the shared immutable tools registry. A run wraps one closed cops.operation-request/v1 for any of the 19 PR1 IDs and persists verified results across process restart. Delegation prepares a task-only binding and accepts one matching peer response as untrusted evidence. PR3 remains responsible for feature list/info, deterministic standalone export, and final parity across all twelve reconciled scenarios.",
   "setup": "Use Python 3.14 and the repository .venv in the attached codex/issue-334-offline-lifecycle worktree based on PR #395 merge 0be5b8a67561690be31a85c8f0edb32d8f5f8e96. Read docs/AGENT_CONTRACT.md, docs/SESSION_HANDOFF.md, specs/headless-interface.spec.md, docs/issue334-reconciliation.md, cops/headless_operations.py, cops/operations_lifecycle.py, cops/orchestration_store.py, cops/operations_cli.py, and cops/operations_mcp.py. Preserve unrelated changes. Red baseline recorded on 2026-12-13: thirty-seven failures covering the seven absent PR2 IDs, exact CLI/MCP discovery and describe, all nineteen nested PR1 operations, restart, storage, interruption recovery, concurrency, capacity, delegation and installed-wheel behavior.",
-  "constraints": "The public request schemas are closed. run.create requires request and permits only optional idempotency_key; the nested request remains cops.operation-request/v1 for one of the exact 19 PR1 IDs. status, resume, cancel and recover require only run_id. delegate.prepare requires task and permits scope_ref, specialist_id, skill_id and operation_id; specialist_id and skill_id are paired, and operation_id requires a recipient. delegate.accept requires delegation_id and peer_response. The peer response binds binding_digest and scope_ref, may include one strictly validated cops.operation-result/v1 and notes, and cannot assert execution_authorized. Installation configuration owns the absolute state directory and rejects legacy dispatch settings before state creation. One RunStore persists request/result bindings plus claim, cancellation, recovery and delegation events; no separate guard database exists. Offline and delegation records share a maximum capacity of 64. No request selects a path, executable, command, destination, network target, credential, peer transport, model, scheduler or authority. Specialist, skill, operation, scope and actor values are untrusted labels. Preserve existing Detection Quality, Triad, Copilot and PR1 stateless contracts.",
+  "constraints": "The public request schemas are closed. run.create requires request and permits only optional idempotency_key; the nested request remains cops.operation-request/v1 for one of the exact 19 PR1 IDs. status, resume, cancel and recover require only run_id. delegate.prepare requires task and permits scope_ref, specialist_id, skill_id and operation_id; specialist_id and skill_id are paired, and operation_id requires a recipient. delegate.accept requires delegation_id and peer_response. The peer response binds binding_digest and scope_ref, may include one strictly validated cops.operation-result/v1 and notes, and cannot assert execution_authorized. Generic cops.delegate.accept is strictly one-use: after one accepted transition, identical, changed and concurrent later submissions fail as delegation_replayed without changing the stored receipt or history. This does not change PR #394's separate Detection Quality specialist-return receipt, where exact typed return redelivery remains idempotent. Installation configuration owns the absolute state directory and rejects legacy dispatch settings before state creation. One RunStore persists request/result bindings plus claim, cancellation, recovery and delegation events; no separate guard database exists. Offline and delegation records share a maximum capacity of 64. No request selects a path, executable, command, destination, network target, credential, peer transport, model, scheduler or authority. Specialist, skill, operation, scope and actor values are untrusted labels. Preserve existing Detection Quality, Triad, Copilot and PR1 stateless contracts.",
   "steps": [
     {
       "action": "Keep the red public-contract tests for the exact seven IDs, strict schemas, installation-owned configuration, incompatible legacy state and delegation substitution. Record the red baseline before production changes.",
@@ -29,7 +29,7 @@
       }
     },
     {
-      "action": "Extend the shared registry and lifecycle service so create durably queues any one of the 19 PR1 supplied-data operations and resume executes it. Persist the verified request/result binding and claim, cancellation and recovery events in one RunStore, then return restart-safe status with idempotent admission and terminal-state fencing.",
+      "action": "Extend the shared registry and lifecycle service so create durably queues any one of the 19 PR1 supplied-data operations and resume executes it. Persist the verified request/result binding and claim, cancellation and recovery events in one RunStore, then return restart-safe status with idempotent admission and terminal-state fencing. Preserve an acknowledged cancellation when an active evaluator crashes so recovery reaches terminal cancelled without rerunning evaluation.",
       "paths": [
         "cops/headless_operations.py",
         "cops/operations_lifecycle.py",
@@ -38,7 +38,7 @@
       ],
       "verify": {
         "command": ".venv/bin/python -m pytest -q tests/test_headless_lifecycle.py tests/test_headless_tools.py tests/test_headless_tools_mcp.py",
-        "expected": "All 19 PR1 operations queue through create and execute through resume; retries, restart, cancellation and bounded recovery preserve one strictly validated terminal result without changing the stateless operation semantics."
+        "expected": "All 19 PR1 operations queue through create and execute through resume; retries, restart, cancellation and bounded recovery preserve one strictly validated terminal result without changing the stateless operation semantics. If an active evaluator crashes after cancellation is acknowledged, recovery reaches terminal cancelled with no operation result, no reevaluation and no extra event on repeated recovery."
       }
     },
     {
@@ -52,8 +52,8 @@
         "tests/test_headless_lifecycle.py"
       ],
       "verify": {
-        "command": ".venv/bin/python -m pytest -q tests/test_headless_lifecycle.py::test_delegation_rejects_substitution_fake_authority_and_accepts_identical_redelivery",
-        "expected": "A matching response is accepted once, exact redelivery returns the same result, and changed duplicates, substitution or fake execution authority fail closed."
+        "command": ".venv/bin/python -m pytest -q tests/test_headless_lifecycle.py::test_delegation_accept_is_strictly_one_use_across_cli_mcp_and_competing_writers",
+        "expected": "Exactly one matching generic response is accepted. Identical, changed and concurrent later submissions fail as delegation_replayed without changing the accepted receipt or history; substitution and fake execution authority fail closed."
       }
     },
     {
@@ -243,6 +243,20 @@
     },
     {
       "kind": "boundary",
+      "entrypoint": "cops.run.cancel and cops.run.recover across an active evaluator crash",
+      "given": "An attempt-one evaluator is active and cancellation has been acknowledged as cancellation_requested before the worker exits outside a SQLite write",
+      "when": "Another process recovers the interrupted claim and repeats recovery through the other public transport",
+      "then": "Recovery returns terminal cancelled with attempt one and no operation result, does not rerun evaluation, and the repeated recovery returns the identical record without appending an event",
+      "paths": [
+        "cops/operations_lifecycle.py",
+        "cops/orchestration_store.py",
+        "tests/test_headless_lifecycle.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_lifecycle.py::test_cancelled_active_evaluation_recovers_terminal_after_worker_crash_without_rerun"
+    },
+    {
+      "kind": "boundary",
       "entrypoint": "shared offline and delegation admission",
       "given": "The installation already contains 64 offline or delegation records",
       "when": "Another run or delegation is prepared",
@@ -273,8 +287,8 @@
       "kind": "boundary",
       "entrypoint": "cops.delegate.prepare and cops.delegate.accept",
       "given": "A task-only delegation and a peer response whose labels are untrusted",
-      "when": "The response is accepted, redelivered, changed or substituted",
-      "then": "Only the matching binding is accepted, identical redelivery returns the same accepted result, and changed duplicates, substitution and fake authority are rejected",
+      "when": "The response is accepted once and then submitted again identically, changed, concurrently or through the other public transport",
+      "then": "Exactly one matching response is accepted; every later generic submission fails as delegation_replayed without changing the accepted receipt or history, and substitution or fake authority is rejected",
       "paths": [
         "cops/headless_operations.py",
         "cops/operations_lifecycle.py",
@@ -282,7 +296,7 @@
         "tests/test_headless_lifecycle.py"
       ],
       "runner": "pytest",
-      "test": "tests/test_headless_lifecycle.py::test_delegation_rejects_substitution_fake_authority_and_accepts_identical_redelivery"
+      "test": "tests/test_headless_lifecycle.py::test_delegation_accept_is_strictly_one_use_across_cli_mcp_and_competing_writers"
     },
     {
       "kind": "boundary",
@@ -302,13 +316,13 @@
       "entrypoint": "cops.delegate.accept near the public output limit",
       "given": "A valid peer response whose accepted public receipt approaches the output limit",
       "when": "The response is accepted or rejected through the real CLI",
-      "then": "A committed acceptance is externally receiptable on replay, or rejection leaves the delegation prepared for a smaller response",
+      "then": "A committed acceptance remains stored while every replay fails as delegation_replayed without mutation; an oversized pre-commit rejection leaves the delegation prepared for a smaller first response",
       "paths": [
         "cops/operations_lifecycle.py",
         "tests/test_headless_lifecycle.py"
       ],
       "runner": "pytest",
-      "test": "tests/test_headless_lifecycle.py::test_near_limit_delegation_accept_is_atomic_and_replayable"
+      "test": "tests/test_headless_lifecycle.py::test_near_limit_delegation_accept_is_atomic_and_one_use"
     },
     {
       "kind": "boundary",
@@ -353,7 +367,7 @@
       "kind": "boundary",
       "entrypoint": "installed cops executable and standard-library stdio MCP from a foreign working directory",
       "given": "A freshly built wheel with optional MCP dependencies unavailable",
-      "when": "A run survives separate CLI/MCP processes and delegation evidence is replayed",
+      "when": "A run and a first delegation acceptance survive separate CLI/MCP processes and restart",
       "then": "The installed package uses installation-owned durable state and does not treat provenance labels as readable runtime paths",
       "paths": [
         "tests/test_headless_lifecycle.py",
@@ -376,5 +390,7 @@
       "test": "tests/test_makefile_fast_checks.py::test_headless_check_selects_subprocess_acceptance_without_rebuilding_wheel"
     }
   ],
-  "pending": []
+  "pending": [
+    "Repository-owner approval of the Phase A issue #334 scope amendment for strict generic delegation acceptance and combined cancellation/crash recovery; this plan does not assert approval or authorize closing issue #334."
+  ]
 }

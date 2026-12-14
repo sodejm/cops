@@ -143,6 +143,12 @@ Competing resume and recover requests fail while another process owns the
 claim. These controls provide process-safe local lifecycle semantics; they do
 not interrupt arbitrary external work because no external work is launched.
 
+If an active local evaluation is cancelled and its worker then crashes,
+recovery MUST preserve the cancellation instead of rerunning the handler. The
+recovered record remains `state: "cancelled"`, retains its prior attempt count,
+and has `operation_result: null`. Repeated recovery through either transport
+MUST return the same terminal record without appending another event.
+
 Delegation preparation stores one task-only `cops.delegation/v1` binding and
 returns a generated `delegation_id`, `binding_digest`, `state: "prepared"`, and
 `execution_authorized: false`. Specialist, skill, operation and scope fields
@@ -151,8 +157,17 @@ are untrusted labels. Acceptance requires a peer response with the exact
 bounded `notes`. It cannot include `execution_authorized`. A matching response
 returns `state: "accepted"`, the preserved peer response,
 `verification: "untrusted_peer_claims_only"`, and
-`execution_authorized: false`. Exact redelivery returns the same accepted
-result; a changed replay, label substitution or fake authority fails closed.
+`execution_authorized: false`. This is a strict one-use transition. After the
+first acceptance commits, every later `cops.delegate.accept` call for that
+delegation, including a byte-identical redelivery or a competing writer, MUST
+fail with `delegation_replayed` without changing the saved receipt or event
+history. Label substitution, changed content, and fake authority also fail
+closed.
+
+This generic rule does not change the separate Detection Quality specialist-
+return contract added by PR #394. That operation-specific assignment receipt
+is idempotent for an exact return redelivery; it is not the behavior of
+`cops.delegate.accept`.
 
 ### Runtime configuration and storage
 

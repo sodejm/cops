@@ -18,8 +18,12 @@
   execution, and reserve recovery plus terminal capacity at the event-history
   ceiling. Reject unsafe or legacy configuration, symlinked or tampered
   storage, conflicting idempotency, concurrent claims, delegation substitution,
-  changed replay and fake authority. The lifecycle adds no peer transport,
-  agent launch, network access or execution authority. Feature inventory,
+  every second generic delegation acceptance including identical redelivery,
+  and fake authority. Preserve terminal cancellation when an active evaluator
+  crashes, without rerunning the handler. The lifecycle adds no peer transport,
+  agent launch, network access or execution authority. The separate PR #394
+  Detection Quality specialist-return receipt remains idempotent for an exact
+  typed return. Feature inventory,
   deterministic standalone export and final issue #334 scenario parity remain
   PR3 work.
 - Retire the lab engine, worker entry points and live provider dispatch. The

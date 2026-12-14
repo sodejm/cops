@@ -301,9 +301,13 @@ and operation labels. Those values are untrusted binding labels, not
 authenticated identities or resolver output. Acceptance verifies the exact
 binding digest and scope, preserves the peer response as
 `untrusted_peer_claims_only`, and rejects operation substitution, changed
-replay and a peer-supplied authority claim. Exact redelivery is idempotent.
-There is no peer transport, remote authentication, agent launch, model
-selection, target contact, approval consumption or execution authority.
+replay and a peer-supplied authority claim. Generic acceptance is strictly
+one-use: an identical redelivery or concurrent loser is also rejected as
+`delegation_replayed`, without changing the accepted receipt or appending an
+event. This does not change PR #394's separate Detection Quality specialist-
+return receipt, which is idempotent for an exact typed return. There is no peer
+transport, remote authentication, agent launch, model selection, target
+contact, approval consumption or execution authority.
 
 The detailed
 [lifecycle threat model](THREAT_MODEL.md#durable-supplied-data-lifecycle-boundary)
