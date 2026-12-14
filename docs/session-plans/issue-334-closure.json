@@ -439,6 +439,19 @@
       ],
       "runner": "unittest",
       "test": "tests/test_local_push_gate.py::PolicyTests::test_draft_review_workflow_requires_the_offline_pack_and_sbom"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "make check-headless dry run",
+      "given": "The metadata freshness checker and all PR3 subprocess acceptance selectors are registered",
+      "when": "The contributor target is expanded by Make",
+      "then": "The checker runs first and the exact public acceptance selectors run without rebuilding the wheel",
+      "paths": [
+        "Makefile",
+        "tests/test_makefile_fast_checks.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_makefile_fast_checks.py::test_headless_check_selects_subprocess_acceptance_without_rebuilding_wheel"
     }
   ],
   "pending": []

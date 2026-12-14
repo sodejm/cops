@@ -60,6 +60,7 @@ def test_full_check_does_not_depend_on_fast_subset():
 def test_headless_check_selects_subprocess_acceptance_without_rebuilding_wheel():
     commands = dry_run("check-headless")
     assert commands == [
+        ["probe python", "scripts/agent/check_headless_operations.py"],
         [
             "probe python",
             "-m",
@@ -71,7 +72,13 @@ def test_headless_check_selects_subprocess_acceptance_without_rebuilding_wheel()
             "tests/test_headless_tools.py",
             "tests/test_headless_tools_mcp.py",
             "tests/test_headless_lifecycle.py",
+            "tests/test_headless_inventory.py",
+            "tests/test_headless_distribution.py",
+            "tests/step_defs/test_headless_agent_interface.py",
+            "tests/test_local_push_gate.py",
+            "tests/test_copilot_entry.py::CopilotTests::test_one_chat_request",
+            "tests/test_copilot_entry.py::CopilotTests::test_interrupted_chat_resumes",
             "-k",
             "not installed_wheel_cross_transport_workflow and not installed_wheel_lifecycle and not installed_wheel_preserves_cli_mcp_lifecycle_restart",
-        ]
+        ],
     ]
