@@ -26,8 +26,8 @@
         "tests/test_orchestration_retention.py"
       ],
       "verify": {
-        "command": "python -m pytest -q tests/test_orchestration_retention.py::test_dry_run_then_exact_apply_releases_reservation_and_expires_key tests/test_orchestration_retention.py::test_active_guard_only_allows_explicitly_named_abandonable_run tests/test_orchestration_retention.py::test_cutoff_conversion_uses_exact_integer_nanoseconds tests/test_orchestration_retention.py::test_cross_surface_classifiers_only_accept_verified_terminal_states tests/test_orchestration_retention.py::test_security_logging_prefix_cannot_override_authenticated_surface tests/test_orchestration_retention.py::test_default_preview_discovers_public_operation_and_triad_state_roots tests/test_orchestration_retention.py::test_delegation_classifier_uses_authenticated_persisted_version tests/test_orchestration_retention.py::test_retirement_fails_closed_while_evaluation_lock_is_held tests/test_orchestration_retention.py::test_cli_is_dry_run_by_default_and_does_not_change_mcp_catalog",
-        "expected": "Preview, exact cutoff conversion, per-root exact apply, delegation replay, abandonment, authenticated cross-surface classification, prefixed Security Logging budget release, evaluation fencing, and CLI catalog-boundary cases pass."
+        "command": "python -m pytest -q tests/test_orchestration_retention.py::test_dry_run_then_exact_apply_releases_reservation_and_expires_key tests/test_orchestration_retention.py::test_active_guard_only_allows_explicitly_named_abandonable_run tests/test_orchestration_retention.py::test_cutoff_conversion_uses_exact_integer_nanoseconds tests/test_orchestration_retention.py::test_cross_surface_classifiers_only_accept_verified_terminal_states tests/test_orchestration_retention.py::test_terminal_operation_preview_uses_authenticated_saved_runtime_binding tests/test_orchestration_retention.py::test_terminal_operation_preview_rejects_tampered_saved_runtime_binding tests/test_orchestration_retention.py::test_security_logging_prefix_cannot_override_authenticated_surface tests/test_orchestration_retention.py::test_default_preview_discovers_public_operation_and_triad_state_roots tests/test_orchestration_retention.py::test_delegation_classifier_uses_authenticated_persisted_version tests/test_orchestration_retention.py::test_retirement_fails_closed_while_evaluation_lock_is_held tests/test_orchestration_retention.py::test_cli_is_dry_run_by_default_and_does_not_change_mcp_catalog",
+        "expected": "Preview, exact cutoff conversion, per-root exact apply, delegation replay, abandonment, authenticated saved-runtime and cross-surface classification, tamper rejection, prefixed Security Logging budget release, evaluation fencing, and CLI catalog-boundary cases pass."
       }
     },
     {
@@ -272,6 +272,32 @@
       ],
       "runner": "pytest",
       "test": "tests/step_defs/test_orchestration_run_store_steps.py::test_active_retirement_requires_safe_explicit_abandonment"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "Detection Quality and Security Logging retention preview after a runtime upgrade",
+      "given": "A terminal run has an authenticated saved admission binding and the current adapter snapshot has changed since the run was admitted.",
+      "when": "The operator builds a retention preview after the upgrade.",
+      "then": "Classification replays the authenticated saved input binding and retains the terminal run's eligibility without requiring the current runtime snapshot.",
+      "paths": [
+        "cops/orchestration_retention.py",
+        "tests/test_orchestration_retention.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_retention.py::test_terminal_operation_preview_uses_authenticated_saved_runtime_binding"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "Detection Quality and Security Logging retention preview",
+      "given": "A terminal run's saved operation admission input digest no longer matches its authenticated plan binding.",
+      "when": "The operator builds a retention preview.",
+      "then": "Classification fails closed with verification_failed and does not make the reservation eligible.",
+      "paths": [
+        "cops/orchestration_retention.py",
+        "tests/test_orchestration_retention.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_retention.py::test_terminal_operation_preview_rejects_tampered_saved_runtime_binding"
     }
   ],
   "pending": []

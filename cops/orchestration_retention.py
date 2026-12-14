@@ -22,10 +22,10 @@ from cops.operations_lifecycle import (
     _delegation_replay,
     _offline_config,
     _offline_snapshot,
+    _replay,
     _replay_offline_run,
-    _verified_state,
 )
-from cops.orchestration_store import RunStore, RunStoreError
+from cops.orchestration_store import RunIntegrityError, RunStore, RunStoreError
 from cops.triad_workflow import TriadWorkflow
 
 _DIGEST = re.compile(r"[0-9a-f]{64}\Z")
@@ -49,6 +49,20 @@ def _before(value: str) -> tuple[str, int]:
     offset = utc - _EPOCH
     before_ns = ((offset.days * 86_400 + offset.seconds) * 1_000_000_000) + offset.microseconds * 1_000
     return utc.isoformat().replace("+00:00", "Z"), before_ns
+
+
+def _verified_saved_operation_state(
+    adapter: Any,
+    run: dict[str, Any],
+    checkout_root: Path,
+    policy: dict[str, Any],
+) -> dict[str, Any]:
+    """Replay authenticated saved inputs without requiring the live runtime snapshot."""
+
+    input_sha256 = policy.get("input_sha256")
+    if not isinstance(input_sha256, str) or _DIGEST.fullmatch(input_sha256) is None:
+        raise RunIntegrityError("invalid input digest in operation admission")
+    return _replay(adapter, run, input_sha256, checkout_root)
 
 
 def _classify(store: RunStore, reservation: dict[str, Any]) -> tuple[str, bool, bool, int]:
@@ -83,7 +97,7 @@ def _classify(store: RunStore, reservation: dict[str, Any]) -> tuple[str, bool, 
         adapter = _ADAPTER_BY_OPERATION.get(operation) if isinstance(operation, str) else None
         if adapter is None:
             raise OperationsLifecycleError("unsupported_retention_surface")
-        state = _verified_state(adapter, scoped, run, scoped.checkout_dir)
+        state = _verified_saved_operation_state(adapter, run, scoped.checkout_dir, policy)
         name = state["status"]
         return name, name in {"completed", "cancelled", "budget_exhausted"}, False, run["version"]
     if isinstance(first, dict) and first.get("schema_version") == "cops.triad-policy/v1":

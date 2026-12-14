@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import sqlite3
@@ -16,6 +17,7 @@ import pytest
 
 from cops import cli
 from cops import operations as public_operations
+from cops import operations_detection_quality as quality
 from cops import operations_lifecycle as lifecycle_module
 from cops import operations_security_logging as logging_review
 from cops import orchestration_retention as retention
@@ -490,13 +492,14 @@ def test_cross_surface_classifiers_only_accept_verified_terminal_states(store, m
     reservation = store.reservation_records()[0]
     if surface == "dq":
 
-        def verified_state(adapter, scoped, saved_run, checkout_root):
+        def verified_state(adapter, saved_run, checkout_root, policy):
             assert adapter.OPERATION == "detection-quality-review"
-            assert scoped.checkout_dir == checkout_root
+            assert checkout_root == store.checkout_dir
             assert saved_run["run_id"] == run["run_id"]
+            assert policy["operation"] == "detection-quality-review"
             return {"status": status}
 
-        monkeypatch.setattr(retention, "_verified_state", verified_state)
+        monkeypatch.setattr(retention, "_verified_saved_operation_state", verified_state)
     else:
 
         class Workflow:
@@ -510,6 +513,84 @@ def test_cross_surface_classifiers_only_accept_verified_terminal_states(store, m
 
     state, is_terminal, abandonable, version = retention._classify(store, reservation)
     assert (state, is_terminal, abandonable, version) == (status, terminal, False, run["version"])
+
+
+@pytest.mark.parametrize(
+    ("adapter", "request_id", "request_text"),
+    [
+        (
+            quality,
+            "dq-upgrade-retention",
+            "Check the bundled Sentinel and Splunk rules against their labeled fixtures and explain the coverage gaps.",
+        ),
+        (
+            logging_review,
+            "logging-upgrade-retention",
+            "Review both bundled logging examples and recommend what to log in production.",
+        ),
+    ],
+)
+def test_terminal_operation_preview_uses_authenticated_saved_runtime_binding(
+    tmp_path, monkeypatch, adapter, request_id, request_text
+):
+    checkout = tmp_path / "checkout"
+    checkout.mkdir(mode=0o700)
+    state_root = tmp_path / "private"
+    lifecycle = OperationsLifecycle(checkout, state_root)
+    state = lifecycle.start(adapter.OPERATION, request_id, request_text)
+    state = lifecycle.cancel(state["run_id"], state["version"])
+    saved_snapshot = adapter.snapshot_sha256()
+    store = RunStore(state_root, checkout, saved_snapshot)
+
+    monkeypatch.setattr(adapter, "snapshot_sha256", lambda: "f" * 64)
+
+    plan = retention.build_plan(store, BEFORE, [])
+    assert [(item["request_id"], item["state"], item["reason"]) for item in plan["eligible"]] == [
+        (request_id, "cancelled", "terminal")
+    ]
+    assert plan["blocked"] == []
+
+
+def test_terminal_operation_preview_rejects_tampered_saved_runtime_binding(tmp_path, monkeypatch):
+    checkout = tmp_path / "checkout"
+    checkout.mkdir(mode=0o700)
+    state_root = tmp_path / "private"
+    lifecycle = OperationsLifecycle(checkout, state_root)
+    request_id = "logging-tampered-retention"
+    request = "Review both bundled logging examples and recommend what to log in production."
+    state = lifecycle.start(logging_review.OPERATION, request_id, request)
+    state = lifecycle.cancel(state["run_id"], state["version"])
+    saved_snapshot = logging_review.snapshot_sha256()
+    store = RunStore(state_root, checkout, saved_snapshot)
+    db_path = state_root / store.checkout_key / state["run_id"] / "run.sqlite3"
+
+    with sqlite3.connect(db_path) as db:
+        saved_digest, raw = db.execute(
+            "SELECT evidence.sha256, evidence.json_bytes "
+            "FROM history JOIN evidence ON evidence.sha256 = history.evidence_sha256 "
+            "WHERE history.version = 1"
+        ).fetchone()
+        admission = json.loads(raw)
+        admission["policy"]["input_sha256"] = "e" * 64
+        forged_raw = lifecycle_module._encode(admission)
+        forged_digest = hashlib.sha256(forged_raw).hexdigest()
+        db.execute(
+            "UPDATE evidence SET sha256 = ?, json_bytes = ? WHERE sha256 = ?",
+            (forged_digest, forged_raw, saved_digest),
+        )
+        db.execute("UPDATE history SET evidence_sha256 = ? WHERE version = 1", (forged_digest,))
+
+    monkeypatch.setattr(logging_review, "snapshot_sha256", lambda: "f" * 64)
+
+    plan = retention.build_plan(store, BEFORE, [])
+    assert plan["eligible"] == []
+    assert plan["blocked"] == [
+        {
+            "request_id": request_id,
+            "run_id": state["run_id"],
+            "reason": "verification_failed",
+        }
+    ]
 
 
 def test_delegation_classifier_uses_authenticated_persisted_version(tmp_path, monkeypatch):
