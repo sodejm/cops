@@ -11,7 +11,7 @@ import pytest
 
 from cops import cli
 from cops import orchestration_capacity_migration as migration
-from cops.orchestration_store import RunCapacityExceeded, RunStore, RunStoreError
+from cops.orchestration_store import RunCapacityExceeded, RunCapacityPlanChanged, RunStore, RunStoreError
 
 _DIGEST = "a" * 64
 _OTHER_DIGEST = "b" * 64
@@ -29,6 +29,26 @@ def _preview(inventory: list[dict[str, object]] | None = None) -> dict[str, obje
         "discovered_legacy_count": len(inventory or []),
         "imported_requests": 0,
         "imported_tombstones": 0,
+    }
+
+
+def _pending_preview(*, state: str = "actionable", digest: str | None = _DIGEST) -> dict[str, object]:
+    pending: list[dict[str, object]] = []
+    if state == "actionable":
+        pending = [
+            {
+                "request_id_sha256": "e" * 64,
+                "run_id": "f" * 32,
+                "created_at_ns": 1_765_756_800_000_000_000,
+                "classification": "headless",
+            }
+        ]
+    return {
+        "schema_version": "cops.capacity-pending/v1",
+        "state": state,
+        "before_ns": 1_765_756_800_000_000_000,
+        "pending": pending,
+        "plan_digest": digest,
     }
 
 
@@ -114,12 +134,8 @@ def test_preview_is_default_and_does_not_create_fresh_home(monkeypatch, tmp_path
     result = json.loads(capsys.readouterr().out)["result"]
     assert result["applied"] is False
     assert result["inventory_digest"] == _DIGEST
-    assert result["next_action"]["arguments"][-4:] == [
-        "--apply",
-        _DIGEST,
-        "--confirm-quiesced",
-        "--inventory-complete",
-    ]
+    assert "arguments" not in result["next_action"]
+    assert "historical custom roots cannot be discovered" in result["next_action"]["description"]
     assert observed["inventory"] is None
     assert observed["capacity_root"] == home / "Library" / "Application Support" / "cops-operations"
     assert observed["default_roots"] == (
@@ -145,7 +161,71 @@ def test_real_preview_preserves_fresh_state_tree(monkeypatch, tmp_path, capsys):
     assert result["inventory"] == []
     assert result["inventory_digest"] == "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     assert "arguments" not in result["next_action"]
-    assert "no legacy migration" in result["next_action"]["description"]
+    assert "historical custom roots cannot be discovered" in result["next_action"]["description"]
+
+
+def test_explicit_empty_inventory_offers_attested_initialization(monkeypatch, tmp_path, capsys):
+    inventory_file = tmp_path / "inventory.json"
+    _write_inventory(inventory_file, [])
+    preview = _preview()
+    preview["state"] = "absent"
+    seen: list[object] = []
+
+    def status(_capacity_root, _default_roots, supplied):
+        seen.append(supplied)
+        return preview
+
+    monkeypatch.setattr(migration.RunStore, "capacity_migration_status", status, raising=False)
+
+    assert cli.main(["state", "migrate-capacity", "--inventory-file", os.fspath(inventory_file)]) == 0
+
+    result = json.loads(capsys.readouterr().out)["result"]
+    assert seen == [[]]
+    assert result["next_action"]["arguments"] == [
+        "python3",
+        "-m",
+        "cops",
+        "state",
+        "migrate-capacity",
+        "--inventory-file",
+        os.fspath(inventory_file),
+        "--apply",
+        _DIGEST,
+        "--confirm-quiesced",
+        "--inventory-complete",
+    ]
+
+
+def test_real_explicit_empty_inventory_initializes_fresh_capacity_pool(monkeypatch, tmp_path, capsys):
+    state_parent = tmp_path / "state"
+    state_parent.mkdir(mode=0o700)
+    monkeypatch.setenv("XDG_STATE_HOME", os.fspath(state_parent))
+    inventory_file = tmp_path / "inventory.json"
+    _write_inventory(inventory_file, [])
+    preview_args = ["state", "migrate-capacity", "--inventory-file", os.fspath(inventory_file)]
+
+    assert cli.main(preview_args) == 0
+    preview = json.loads(capsys.readouterr().out)["result"]
+    assert preview["state"] == "absent"
+    assert preview["inventory"] == []
+    assert not (state_parent / "cops-operations").exists()
+
+    assert (
+        cli.main(
+            [
+                *preview_args,
+                "--apply",
+                preview["inventory_digest"],
+                "--confirm-quiesced",
+                "--inventory-complete",
+            ]
+        )
+        == 0
+    )
+    result = json.loads(capsys.readouterr().out)["result"]
+    assert result["state"] == "ready"
+    assert result["applied"] is True
+    assert (state_parent / "cops-operations" / "reservation-capacity.sqlite3").is_file()
 
 
 def test_custom_inventory_is_private_nofollow_and_passed_to_store(monkeypatch, tmp_path, capsys):
@@ -176,6 +256,52 @@ def test_custom_inventory_is_private_nofollow_and_passed_to_store(monkeypatch, t
     link = tmp_path / "inventory-link.json"
     link.symlink_to(source)
     assert cli.main(["state", "migrate-capacity", "--inventory-file", os.fspath(link)]) == 1
+    assert json.loads(capsys.readouterr().out) == {
+        "error": {"code": "invalid_capacity_migration_request"},
+        "ok": False,
+    }
+
+
+@pytest.mark.parametrize("mode", [0o400, 0o640, 0o644])
+def test_inventory_requires_owner_only_read_write_mode(monkeypatch, tmp_path, mode, capsys):
+    source = tmp_path / "inventory.json"
+    _write_inventory(source, [])
+    source.chmod(mode)
+    called = False
+
+    def status(*_args):
+        nonlocal called
+        called = True
+        return _preview()
+
+    monkeypatch.setattr(migration.RunStore, "capacity_migration_status", status, raising=False)
+
+    assert cli.main(["state", "migrate-capacity", "--inventory-file", os.fspath(source)]) == 1
+    assert called is False
+    assert json.loads(capsys.readouterr().out) == {
+        "error": {"code": "invalid_capacity_migration_request"},
+        "ok": False,
+    }
+
+
+def test_inventory_rejects_symlinked_ancestor(monkeypatch, tmp_path, capsys):
+    private = tmp_path / "private"
+    private.mkdir(mode=0o700)
+    source = private / "inventory.json"
+    _write_inventory(source, [])
+    alias = tmp_path / "alias"
+    alias.symlink_to(private, target_is_directory=True)
+    called = False
+
+    def status(*_args):
+        nonlocal called
+        called = True
+        return _preview()
+
+    monkeypatch.setattr(migration.RunStore, "capacity_migration_status", status, raising=False)
+
+    assert cli.main(["state", "migrate-capacity", "--inventory-file", os.fspath(alias / source.name)]) == 1
+    assert called is False
     assert json.loads(capsys.readouterr().out) == {
         "error": {"code": "invalid_capacity_migration_request"},
         "ok": False,
@@ -225,8 +351,10 @@ def test_apply_requires_both_explicit_attestations(monkeypatch, arguments, expec
     assert json.loads(capsys.readouterr().out)["error"]["code"] == "invalid_capacity_migration_request"
 
 
-def test_apply_rejects_digest_drift_before_mutation(monkeypatch, capsys):
+def test_apply_digest_drift_requires_fresh_review_before_mutation(monkeypatch, tmp_path, capsys):
     applied: list[object] = []
+    inventory_file = tmp_path / "inventory.json"
+    _write_inventory(inventory_file, [])
     monkeypatch.setattr(
         migration.RunStore,
         "capacity_migration_status",
@@ -245,6 +373,8 @@ def test_apply_rejects_digest_drift_before_mutation(monkeypatch, capsys):
             [
                 "state",
                 "migrate-capacity",
+                "--inventory-file",
+                os.fspath(inventory_file),
                 "--apply",
                 _OTHER_DIGEST,
                 "--confirm-quiesced",
@@ -254,7 +384,23 @@ def test_apply_rejects_digest_drift_before_mutation(monkeypatch, capsys):
         == 1
     )
     assert applied == []
-    assert json.loads(capsys.readouterr().out)["error"]["code"] == "invalid_capacity_migration_request"
+    error = json.loads(capsys.readouterr().out)["error"]
+    assert error == {
+        "code": "inventory_changed",
+        "current_inventory_digest": _DIGEST,
+        "next_action": {
+            "description": "rerun preview and review the current inventory before applying",
+            "arguments": [
+                "python3",
+                "-m",
+                "cops",
+                "state",
+                "migrate-capacity",
+                "--inventory-file",
+                os.fspath(inventory_file),
+            ],
+        },
+    }
 
 
 def test_apply_passes_canonical_inventory_digest_and_attestations(monkeypatch, capsys):
@@ -460,3 +606,317 @@ def test_custom_only_preview_is_noncreating_and_apply_creates_pool(monkeypatch, 
     assert result["state"] == "ready"
     assert result["requests"] == 1
     assert capacity_root.is_dir()
+
+
+@pytest.mark.skipif(os.name != "posix", reason="RunStore and the crash fixture require POSIX")
+def test_real_headless_pending_intent_is_previewed_and_reclaimed(monkeypatch, tmp_path, capsys):
+    state_parent = tmp_path / "state"
+    state_parent.mkdir(mode=0o700)
+    monkeypatch.setenv("XDG_STATE_HOME", os.fspath(state_parent))
+    checkout = tmp_path / "checkout"
+    checkout.mkdir(mode=0o700)
+    inventory_file = tmp_path / "inventory.json"
+    _write_inventory(inventory_file, [])
+    migration_args = ["state", "migrate-capacity", "--inventory-file", os.fspath(inventory_file)]
+
+    assert cli.main(migration_args) == 0
+    migration_preview = json.loads(capsys.readouterr().out)["result"]
+    assert (
+        cli.main(
+            [
+                *migration_args,
+                "--apply",
+                migration_preview["inventory_digest"],
+                "--confirm-quiesced",
+                "--inventory-complete",
+            ]
+        )
+        == 0
+    )
+    assert json.loads(capsys.readouterr().out)["result"]["state"] == "ready"
+
+    store = RunStore(
+        state_parent / "writer",
+        checkout,
+        _SNAPSHOT,
+        capacity_root=state_parent / "cops-operations",
+        capacity_scope=checkout,
+    )
+
+    class SimulatedCapacityCrash(BaseException):
+        pass
+
+    def crash_after_shared_reservation(checkpoint: str, _run_id: str) -> None:
+        if checkpoint == "reserved":
+            raise SimulatedCapacityCrash
+
+    monkeypatch.setattr(store, "_capacity_checkpoint", crash_after_shared_reservation)
+    with pytest.raises(SimulatedCapacityCrash):
+        _create(store, "headless-pending")
+
+    reconcile_args = [
+        "state",
+        "reconcile-capacity",
+        "--capacity-scope",
+        os.fspath(checkout),
+        "--before",
+        "2999-01-01T00:00:00Z",
+    ]
+    assert cli.main(reconcile_args) == 0
+    preview = json.loads(capsys.readouterr().out)["result"]
+    assert preview["state"] == "actionable"
+    assert [item["classification"] for item in preview["pending"]] == ["headless"]
+
+    assert (
+        cli.main(
+            [
+                *reconcile_args,
+                "--apply",
+                preview["plan_digest"],
+                "--confirm-quiesced",
+            ]
+        )
+        == 0
+    )
+    result = json.loads(capsys.readouterr().out)["result"]
+    assert result["state"] == "reconciled"
+    assert result["promoted_count"] == 0
+    assert result["reclaimed_count"] == 1
+
+    assert cli.main(reconcile_args) == 0
+    final_preview = json.loads(capsys.readouterr().out)["result"]
+    assert final_preview["state"] == "empty"
+    assert final_preview["pending"] == []
+
+
+def test_pending_preview_returns_exact_digest_bound_reconciliation_command(monkeypatch, tmp_path, capsys):
+    scope = tmp_path / "checkout"
+    scope.mkdir(mode=0o700)
+    seen: list[tuple[object, ...]] = []
+
+    def status(capacity_root, capacity_scope, *, before_ns):
+        seen.append((capacity_root, capacity_scope, before_ns))
+        return _pending_preview()
+
+    monkeypatch.setattr(migration.RunStore, "capacity_pending_status", status, raising=False)
+
+    assert (
+        cli.main(
+            [
+                "state",
+                "reconcile-capacity",
+                "--capacity-scope",
+                os.fspath(scope),
+                "--before",
+                "2025-12-15T00:00:00+00:00",
+            ]
+        )
+        == 0
+    )
+    result = json.loads(capsys.readouterr().out)["result"]
+    assert result["pending"][0]["classification"] == "headless"
+    assert result["next_action"]["arguments"] == [
+        "python3",
+        "-m",
+        "cops",
+        "state",
+        "reconcile-capacity",
+        "--capacity-scope",
+        os.fspath(scope),
+        "--before",
+        "2025-12-15T00:00:00Z",
+        "--apply",
+        _DIGEST,
+        "--confirm-quiesced",
+    ]
+    assert seen[0][1:] == (scope, 1_765_756_800_000_000_000)
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        ["--apply", _DIGEST],
+        ["--confirm-quiesced"],
+    ],
+)
+def test_pending_apply_requires_explicit_quiescence_before_preview(monkeypatch, tmp_path, arguments, capsys):
+    scope = tmp_path / "checkout"
+    scope.mkdir(mode=0o700)
+    called = False
+
+    def status(*_args, **_kwargs):
+        nonlocal called
+        called = True
+        return _pending_preview()
+
+    monkeypatch.setattr(migration.RunStore, "capacity_pending_status", status, raising=False)
+
+    assert (
+        cli.main(
+            [
+                "state",
+                "reconcile-capacity",
+                "--capacity-scope",
+                os.fspath(scope),
+                "--before",
+                "2025-12-15T00:00:00Z",
+                *arguments,
+            ]
+        )
+        == 1
+    )
+    assert called is False
+    assert json.loads(capsys.readouterr().out)["error"]["code"] == "invalid_capacity_reconciliation_request"
+
+
+def test_pending_digest_drift_requires_fresh_review_before_mutation(monkeypatch, tmp_path, capsys):
+    scope = tmp_path / "checkout"
+    scope.mkdir(mode=0o700)
+    applied = False
+    monkeypatch.setattr(
+        migration.RunStore,
+        "capacity_pending_status",
+        lambda *_args, **_kwargs: _pending_preview(),
+        raising=False,
+    )
+
+    def apply(*_args, **_kwargs):
+        nonlocal applied
+        applied = True
+
+    monkeypatch.setattr(migration.RunStore, "reconcile_shared_capacity_pending", apply, raising=False)
+
+    assert (
+        cli.main(
+            [
+                "state",
+                "reconcile-capacity",
+                "--capacity-scope",
+                os.fspath(scope),
+                "--before",
+                "2025-12-15T00:00:00Z",
+                "--apply",
+                _OTHER_DIGEST,
+                "--confirm-quiesced",
+            ]
+        )
+        == 1
+    )
+    assert applied is False
+    error = json.loads(capsys.readouterr().out)["error"]
+    assert error == {
+        "code": "pending_plan_changed",
+        "current_plan_digest": _DIGEST,
+        "next_action": {
+            "description": "rerun preview and review the current pending-intent plan before applying",
+            "arguments": [
+                "python3",
+                "-m",
+                "cops",
+                "state",
+                "reconcile-capacity",
+                "--capacity-scope",
+                os.fspath(scope),
+                "--before",
+                "2025-12-15T00:00:00Z",
+            ],
+        },
+    }
+
+
+def test_pending_store_race_requires_fresh_preview(monkeypatch, tmp_path, capsys):
+    scope = tmp_path / "checkout"
+    scope.mkdir(mode=0o700)
+    monkeypatch.setattr(
+        migration.RunStore,
+        "capacity_pending_status",
+        lambda *_args, **_kwargs: _pending_preview(),
+        raising=False,
+    )
+
+    def apply(*_args, **_kwargs):
+        raise RunCapacityPlanChanged("pending reservations changed after preview")
+
+    monkeypatch.setattr(migration.RunStore, "reconcile_shared_capacity_pending", apply, raising=False)
+
+    assert (
+        cli.main(
+            [
+                "state",
+                "reconcile-capacity",
+                "--capacity-scope",
+                os.fspath(scope),
+                "--before",
+                "2025-12-14T19:00:00-05:00",
+                "--apply",
+                _DIGEST,
+                "--confirm-quiesced",
+            ]
+        )
+        == 1
+    )
+    assert json.loads(capsys.readouterr().out) == {
+        "error": {
+            "code": "pending_plan_changed",
+            "next_action": {
+                "description": "rerun preview and review the current pending-intent plan before applying",
+                "arguments": [
+                    "python3",
+                    "-m",
+                    "cops",
+                    "state",
+                    "reconcile-capacity",
+                    "--capacity-scope",
+                    os.fspath(scope),
+                    "--before",
+                    "2025-12-15T00:00:00Z",
+                ],
+            },
+        },
+        "ok": False,
+    }
+
+
+def test_pending_apply_passes_exact_scope_cutoff_digest_and_quiescence(monkeypatch, tmp_path, capsys):
+    scope = tmp_path / "checkout"
+    scope.mkdir(mode=0o700)
+    calls: list[tuple[object, ...]] = []
+    monkeypatch.setattr(
+        migration.RunStore,
+        "capacity_pending_status",
+        lambda *_args, **_kwargs: _pending_preview(),
+        raising=False,
+    )
+
+    def apply(capacity_root, capacity_scope, digest, *, before_ns, quiesced):
+        calls.append((capacity_root, capacity_scope, digest, before_ns, quiesced))
+        return {
+            "schema_version": "cops.capacity-pending/v1",
+            "state": "reconciled",
+            "plan_digest": digest,
+            "promoted_count": 1,
+            "reclaimed_count": 1,
+        }
+
+    monkeypatch.setattr(migration.RunStore, "reconcile_shared_capacity_pending", apply, raising=False)
+
+    assert (
+        cli.main(
+            [
+                "state",
+                "reconcile-capacity",
+                "--capacity-scope",
+                os.fspath(scope),
+                "--before",
+                "2025-12-15T00:00:00Z",
+                "--apply",
+                _DIGEST,
+                "--confirm-quiesced",
+            ]
+        )
+        == 0
+    )
+    result = json.loads(capsys.readouterr().out)["result"]
+    assert result["state"] == "reconciled"
+    assert result["applied"] is True
+    assert calls[0][1:] == (scope, _DIGEST, 1_765_756_800_000_000_000, True)
