@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import socket
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -17,22 +18,17 @@ from cops.operations import discovery, execute
 from cops.operations_lifecycle import OperationsLifecycle
 from cops.orchestration_store import RunConflict, RunIntegrityError
 
-REQUEST = "Review security logging for this supplied local repository."
+REQUEST = "Review both bundled logging examples and recommend what to log in production."
 SOURCE = Path(__file__).resolve().parents[1]
+ORACLE = json.loads(
+    (SOURCE / "tests/fixtures/security-logging-expected-reports.json").read_text(encoding="utf-8")
+)
 
 
 @pytest.fixture
 def repository(tmp_path: Path) -> Path:
     root = tmp_path.resolve() / "repository"
     root.mkdir(mode=0o700)
-    (root / "service.py").write_text(
-        "import logging\nfrom flask import Flask\napp = Flask(__name__)\nlogging.info('started')\n",
-        encoding="utf-8",
-    )
-    (root / "main.tf").write_text(
-        'resource "aws_cloudwatch_log_group" "service" { name = "service" }\n', encoding="utf-8"
-    )
-    (root / "requirements.txt").write_text("Flask==3.1.2\n", encoding="utf-8")
     return root
 
 
@@ -43,13 +39,55 @@ def state_dir(tmp_path: Path) -> Path:
     return state
 
 
-def admitted(repository: Path, state_dir: Path, request_id: str = "logging-review") -> tuple[OperationsLifecycle, dict]:
+def admitted(
+    repository: Path, state_dir: Path, request_id: str = "logging-recommendations"
+) -> tuple[OperationsLifecycle, dict]:
     lifecycle = OperationsLifecycle(repository, state_dir)
     state = lifecycle.start(logging_review.OPERATION, request_id, REQUEST)
     assert state["status"] == "ready"
     assert state["next_suite"] == logging_review.STAGES[0]
     assert state["execution_authorized"] is False
     return lifecycle, state
+
+
+def assert_logging_oracle(
+    state: dict,
+    *,
+    claims_used: int = 2,
+    stage_claim_counts: dict[str, int] | None = None,
+) -> None:
+    expected_counts = stage_claim_counts or {stage: 1 for stage in logging_review.STAGES}
+    assert state["status"] == "completed"
+    assert state["receipt_count"] == 2
+    assert state["receipt_set_sha256"] == ORACLE["receipt_set_sha256"]
+    assert state["claims_used"] == claims_used
+    assert state["stage_claim_counts"] == expected_counts
+    assert state["outstanding_reason"] is None
+    assert state["execution_authorized"] is False
+    assert state["evidence_scope"].endswith("network denied")
+
+    coverage_findings = []
+    for receipt, stage in zip(state["receipts"], logging_review.STAGES, strict=True):
+        expected = ORACLE["stages"][stage]
+        report = receipt["report"]
+        recommendations = report["recommendation_report"]["prioritized_logging_recommendations"]
+        assert receipt["rule_id"] == stage
+        assert receipt["report_sha256"] == expected["report_sha256"]
+        assert receipt["receipt_digest"] == expected["receipt_digest"]
+        assert report["context_sha256"] == expected["context_sha256"]
+        assert report["coverage"] == expected["coverage"]
+        assert [item["detail"] for item in report["coverage_findings"]] == expected["coverage_gaps"]
+        assert [item["id"] for item in recommendations] == expected["recommendation_ids"]
+        assert report["recommendation_report"]["status"] == "draft_requires_analyst_review"
+        assert report["production_debugging_enabled"] is False
+        assert report["analyst_review_required"] is True
+        assert report["network_access"] == "denied"
+        assert all(
+            item["example_config"]["debug_enabled_by_default"] is False
+            for item in recommendations
+        )
+        coverage_findings.extend(report["coverage_findings"])
+    assert [finding["finding_id"] for finding in coverage_findings] == ["LOG-COVERAGE-PARTIAL"]
 
 
 def test_public_path_completes_two_deterministic_offline_stages(
@@ -77,29 +115,33 @@ def test_public_path_completes_two_deterministic_offline_stages(
         },
     )
     assert completed["ok"] is True
-    result = completed["result"]
-    assert result["status"] == "completed"
-    assert result["receipt_count"] == 2
-    assert [receipt["rule_id"] for receipt in result["receipts"]] == list(logging_review.STAGES)
-    assert result["receipts"][1]["recommendation_status"] == "not_generated"
-    assert result["evidence_scope"].endswith("network denied")
+    assert_logging_oracle(completed["result"])
 
 
-def test_restart_before_acceptance_recovers_without_repeating_a_receipt(repository: Path, state_dir: Path) -> None:
+def test_restart_before_acceptance_charges_retry_without_repeating_receipt(
+    repository: Path, state_dir: Path
+) -> None:
     lifecycle, state = admitted(repository, state_dir, "restart-before")
     lifecycle.claim(state["run_id"], state["version"])
 
     restarted = OperationsLifecycle(repository, state_dir)
     evaluating = restarted.status(state["run_id"])
     assert evaluating["status"] == "evaluating"
+    assert evaluating["stage_claim_counts"] == {"complete-context": 1, "partial-context": 0}
     recovered = restarted.recover(state["run_id"], evaluating["version"])
     assert recovered["status"] == "ready"
+    assert recovered["outstanding_reason"] == "stage_pending"
     completed = restarted.resume(state["run_id"], recovered["version"])
-    assert completed["status"] == "completed"
-    assert completed["receipt_count"] == 2
+    assert_logging_oracle(
+        completed,
+        claims_used=3,
+        stage_claim_counts={"complete-context": 2, "partial-context": 1},
+    )
 
 
-def test_restart_after_acceptance_resumes_only_the_outstanding_stage(repository: Path, state_dir: Path) -> None:
+def test_restart_after_acceptance_resumes_only_outstanding_stage(
+    repository: Path, state_dir: Path
+) -> None:
     lifecycle, state = admitted(repository, state_dir, "restart-after")
     assignment = lifecycle.claim(state["run_id"], state["version"])
     producer_return = logging_review.execute_assignment(assignment, repository)
@@ -109,9 +151,9 @@ def test_restart_after_acceptance_resumes_only_the_outstanding_stage(repository:
     accepted = restarted.status(state["run_id"])
     assert accepted["receipt_count"] == 1
     assert accepted["next_suite"] == logging_review.STAGES[1]
+    assert accepted["stage_claim_counts"] == {"complete-context": 1, "partial-context": 0}
     completed = restarted.resume(state["run_id"], accepted["version"])
-    assert completed["status"] == "completed"
-    assert completed["receipt_count"] == 2
+    assert_logging_oracle(completed)
     assert len({receipt["assignment_id"] for receipt in completed["receipts"]}) == 2
 
 
@@ -128,32 +170,48 @@ def test_concurrent_resume_has_one_durable_result(repository: Path, state_dir: P
         results = list(pool.map(lambda _item: resume(), range(2)))
 
     final = OperationsLifecycle(repository, state_dir).status(state["run_id"])
-    assert final["status"] == "completed"
-    assert final["receipt_count"] == 2
+    assert_logging_oracle(final)
     assert any(isinstance(result, RunConflict) for result in results)
 
 
-def test_cancellation_fences_a_late_specialist_return(repository: Path, state_dir: Path) -> None:
+def test_cancellation_fences_late_specialist_return(repository: Path, state_dir: Path) -> None:
     lifecycle, state = admitted(repository, state_dir, "cancel-late-return")
     assignment = lifecycle.claim(state["run_id"], state["version"])
     producer_return = logging_review.execute_assignment(assignment, repository)
     evaluating = lifecycle.status(state["run_id"])
     cancelled = lifecycle.cancel(state["run_id"], evaluating["version"])
     assert cancelled["status"] == "cancelled"
+    assert cancelled["claims_used"] == 1
+    assert cancelled["outstanding_reason"] is None
     with pytest.raises(RunConflict, match="not active"):
         lifecycle.accept_return(state["run_id"], producer_return)
     assert lifecycle.status(state["run_id"])["receipt_count"] == 0
 
 
-def test_budget_exhaustion_is_explicit_and_terminal(
+def test_budget_exhaustion_is_explicit_terminal_and_prevents_fourth_evaluation(
     repository: Path, state_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(logging_review, "_MAX_FILES", 1)
-    lifecycle, state = admitted(repository, state_dir, "bounded-scan")
-    completed = lifecycle.resume(state["run_id"], state["version"])
-    assert completed["status"] == "completed"
-    assert completed["receipt_count"] == 2
-    assert all(receipt["coverage"] == "partial" for receipt in completed["receipts"])
+    lifecycle, state = admitted(repository, state_dir, "bounded-retries")
+    for expected_claims in range(1, logging_review.CLAIM_LIMIT + 1):
+        lifecycle.claim(state["run_id"], state["version"])
+        state = lifecycle.status(state["run_id"])
+        assert state["claims_used"] == expected_claims
+        state = lifecycle.recover(state["run_id"], state["version"])
+
+    monkeypatch.setattr(
+        logging_review,
+        "execute_assignment",
+        lambda *_args, **_kwargs: pytest.fail("budget exhaustion must not evaluate"),
+    )
+    exhausted = lifecycle.resume(state["run_id"], state["version"])
+    assert exhausted["status"] == "budget_exhausted"
+    assert exhausted["claims_used"] == logging_review.CLAIM_LIMIT
+    assert exhausted["stage_claim_counts"] == {"complete-context": 3, "partial-context": 0}
+    assert exhausted["receipt_count"] == 0
+    assert exhausted["outstanding_reason"] == "claim_budget_exhausted"
+    with pytest.raises(RunConflict, match="not ready"):
+        lifecycle.claim(state["run_id"], exhausted["version"])
+    assert lifecycle.status(state["run_id"])["version"] == exhausted["version"]
 
 
 def test_receipt_count_and_digest_are_stable_across_run_ids(repository: Path, tmp_path: Path) -> None:
@@ -163,36 +221,62 @@ def test_receipt_count_and_digest_are_stable_across_run_ids(repository: Path, tm
         state_dir.mkdir(mode=0o700)
         lifecycle, state = admitted(repository, state_dir, f"deterministic-{number}")
         completed.append(lifecycle.resume(state["run_id"], state["version"]))
-    assert [state["receipt_count"] for state in completed] == [2, 2]
+    for state in completed:
+        assert_logging_oracle(state)
     assert completed[0]["receipt_set_sha256"] == completed[1]["receipt_set_sha256"]
 
 
-def test_malformed_collector_data_and_stale_repository_fail_closed(
-    repository: Path, state_dir: Path, monkeypatch: pytest.MonkeyPatch
+def test_malformed_or_altered_packaged_context_fails_closed(
+    repository: Path, state_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(logging_review, "_run_offline_script", lambda *_args, **_kwargs: b"{}")
-    with pytest.raises(RunIntegrityError):
+    malformed = tmp_path / "malformed.json"
+    malformed.write_text("{}\n", encoding="utf-8")
+    original_contexts = dict(logging_review._CONTEXTS)
+    monkeypatch.setattr(
+        logging_review,
+        "_CONTEXTS",
+        {**original_contexts, "complete-context": malformed},
+    )
+    with pytest.raises(
+        RunIntegrityError,
+        match="packaged logging context|operation runtime snapshot|workbench",
+    ):
         OperationsLifecycle(repository, state_dir).start(logging_review.OPERATION, "malformed", REQUEST)
 
-    monkeypatch.undo()
-    lifecycle, state = admitted(repository, state_dir, "stale-repository")
-    (repository / "changed.py").write_text("import logging\n", encoding="utf-8")
-    with pytest.raises(RunIntegrityError, match="supported operation snapshot"):
+    monkeypatch.setattr(logging_review, "_CONTEXTS", original_contexts)
+    lifecycle, state = admitted(repository, state_dir, "altered-fixture")
+    altered = tmp_path / "altered.json"
+    altered.write_text(
+        original_contexts["complete-context"].read_text(encoding="utf-8").replace(
+            "synthetic://complete-context", "synthetic://changed-context"
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        logging_review,
+        "_CONTEXTS",
+        {**original_contexts, "complete-context": altered},
+    )
+    with pytest.raises(RunIntegrityError, match="packaged logging context|supported operation snapshot"):
         lifecycle.status(state["run_id"])
 
 
-def test_offline_runner_denies_socket_creation(repository: Path) -> None:
-    script = repository / "network.py"
-    script.write_text("import socket\nsocket.socket()\n", encoding="utf-8")
-    with pytest.raises(logging_review.EvaluationFailed):
-        logging_review._run_offline_script(script, [], repository)
+def test_local_operation_never_creates_network_socket(
+    repository: Path, state_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def denied(*_args: object, **_kwargs: object) -> socket.socket:
+        raise AssertionError("network socket creation is outside the operation boundary")
+
+    monkeypatch.setattr(socket, "socket", denied)
+    lifecycle, state = admitted(repository, state_dir, "network-denied")
+    assert_logging_oracle(lifecycle.resume(state["run_id"], state["version"]))
 
 
 def test_discovery_declares_both_closed_operations() -> None:
     operation_schema = discovery()["cops_start"]["input_schema"]["properties"]["operation"]
     assert operation_schema == {
         "type": "string",
-        "enum": ["detection-quality-review", "security-logging-review"],
+        "enum": ["detection-quality-review", "logging-recommendations"],
     }
 
 
@@ -267,6 +351,4 @@ def test_installed_wheel_completes_security_logging_lifecycle(
             "expected_version": started["version"],
         },
     )
-    assert completed["status"] == "completed"
-    assert completed["receipt_count"] == 2
-    assert [receipt["rule_id"] for receipt in completed["receipts"]] == list(logging_review.STAGES)
+    assert_logging_oracle(completed)

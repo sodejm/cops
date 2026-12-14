@@ -37,7 +37,7 @@ _REQUEST_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\Z")
 _RUN_ID = re.compile(r"[0-9a-f]{32}\Z")
 _DIGEST = re.compile(r"[0-9a-f]{64}\Z")
 _LOCK_NAME = "evaluation.lock"
-_TERMINAL = {"completed", "cancelled"}
+_TERMINAL = {"completed", "cancelled", "budget_exhausted"}
 
 
 class OperationsLifecycleError(Exception):
@@ -241,18 +241,23 @@ def _replay(adapter: Any, run: dict[str, Any], input_sha256: str, checkout_root:
     claim_version = None
     active_assignment = None
     cancelled = False
+    claims_used = 0
+    stage_claim_counts = {stage: 0 for stage in adapter.STAGES}
+    budget_exhausted = False
     for transition, handoff in zip(run["history"], run["handoffs"], strict=True):
         version = transition["version"]
         if handoff != _handoff(adapter, version):
             raise RunIntegrityError("operation handoff changed")
         if version == 1:
             continue
-        if cancelled or len(receipts) == len(adapter.STAGES):
+        if cancelled or budget_exhausted or len(receipts) == len(adapter.STAGES):
             raise RunIntegrityError("operation has a transition after its terminal state")
         stage = adapter.STAGES[len(receipts)]
         event = events[transition["evidence_sha256"]]
         match event.get("event"):
             case "claimed" if claim_version is None:
+                if adapter is logging_review and claims_used >= logging_review.CLAIM_LIMIT:
+                    raise RunIntegrityError("logging claim budget exceeded")
                 assignment = _assignment_for(
                     adapter,
                     run_id,
@@ -267,6 +272,8 @@ def _replay(adapter: Any, run: dict[str, Any], input_sha256: str, checkout_root:
                     raise RunIntegrityError("saved assignment changed")
                 claim_version = version
                 active_assignment = assignment
+                claims_used += 1
+                stage_claim_counts[stage] += 1
             case "recovered" if (
                 claim_version is not None
                 and type(event.get("claim_version")) is int
@@ -276,6 +283,19 @@ def _replay(adapter: Any, run: dict[str, Any], input_sha256: str, checkout_root:
                 active_assignment = None
             case "cancelled" if event == {"event": "cancelled"}:
                 cancelled = True
+            case "budget_exhausted" if (
+                adapter is logging_review
+                and claim_version is None
+                and claims_used == logging_review.CLAIM_LIMIT
+                and event
+                == {
+                    "event": "budget_exhausted",
+                    "claim_limit": logging_review.CLAIM_LIMIT,
+                    "claims_used": claims_used,
+                    "next_suite": stage,
+                }
+            ):
+                budget_exhausted = True
             case "accepted" if claim_version is not None:
                 if (
                     set(event) != {"event", "assignment_id", "producer_return", "receipt_digest"}
@@ -294,6 +314,8 @@ def _replay(adapter: Any, run: dict[str, Any], input_sha256: str, checkout_root:
     status = "ready"
     if cancelled:
         status = "cancelled"
+    elif budget_exhausted:
+        status = "budget_exhausted"
     elif len(receipts) == len(adapter.STAGES):
         status = "completed"
     elif claim_version is not None:
@@ -312,7 +334,23 @@ def _replay(adapter: Any, run: dict[str, Any], input_sha256: str, checkout_root:
         "totals": _totals(adapter, receipts),
     }
     if adapter is logging_review:
-        state.update(adapter.state_summary(receipts))
+        if status in {"completed", "cancelled"}:
+            outstanding_reason = None
+        elif status == "budget_exhausted":
+            outstanding_reason = "claim_budget_exhausted"
+        elif status == "evaluating":
+            outstanding_reason = "specialist_return_pending"
+        else:
+            outstanding_reason = "stage_pending"
+        state.update(
+            {
+                **adapter.state_summary(receipts),
+                "claim_limit": logging_review.CLAIM_LIMIT,
+                "claims_used": claims_used,
+                "stage_claim_counts": stage_claim_counts,
+                "outstanding_reason": outstanding_reason,
+            }
+        )
     return state
 
 
@@ -439,7 +477,10 @@ class OperationsLifecycle:
         with _evaluation_lock(store, run_id) as check_lock:
             state = self._read(adapter, store, run_id, expected_version)
             claimed = self._claim_locked(adapter, store, state, check_lock)
-        return claimed["assignment"]
+        assignment = claimed["assignment"]
+        if assignment is None:
+            raise OperationsLifecycleError("budget_exhausted")
+        return assignment
 
     @staticmethod
     def _accepted_event(run: dict[str, Any], assignment_id: str) -> dict[str, Any] | None:
@@ -509,8 +550,8 @@ class OperationsLifecycle:
     def cancel(self, run_id: str, expected_version: int) -> dict[str, Any]:
         self._validate_mutation(run_id, expected_version)
         adapter, store, state = self._resolve(run_id, expected_version)
-        if state["status"] == "completed":
-            raise RunConflict("completed operation is terminal")
+        if state["status"] in {"completed", "budget_exhausted"}:
+            raise RunConflict(f"{state['status']} operation is terminal")
         if state["status"] == "cancelled":
             return state
         return self._record(adapter, store, state, {"event": "cancelled"})
@@ -535,6 +576,19 @@ class OperationsLifecycle:
         # Reserve room for the claim, its receipt or recovery, and cancellation.
         if state["version"] > _MAX_TRANSITIONS - 3:
             raise RunConflict("operation history limit reached")
+        if adapter is logging_review and state["claims_used"] >= logging_review.CLAIM_LIMIT:
+            check_lock()
+            return self._record(
+                adapter,
+                store,
+                state,
+                {
+                    "event": "budget_exhausted",
+                    "claim_limit": logging_review.CLAIM_LIMIT,
+                    "claims_used": state["claims_used"],
+                    "next_suite": state["next_suite"],
+                },
+            )
         check_lock()
         assignment = _assignment_for(
             adapter,
@@ -565,6 +619,8 @@ class OperationsLifecycle:
         check_lock: Callable[[], None],
     ) -> dict[str, Any]:
         claimed = self._claim_locked(adapter, store, state, check_lock)
+        if claimed["status"] == "budget_exhausted":
+            return claimed
         try:
             producer_return = _execute_assignment(adapter, claimed["assignment"], self._checkout_root)
         except adapter.EvaluationFailed as error:

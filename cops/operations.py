@@ -20,7 +20,7 @@ _MAX_JSON_DEPTH = 16
 _MAX_JSON_ITEMS = 4096
 _REQUEST_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\Z")
 _RUN_ID = re.compile(r"[0-9a-f]{32}\Z")
-_OPERATIONS = ("detection-quality-review", "security-logging-review")
+_OPERATIONS = ("detection-quality-review", "logging-recommendations")
 
 _PUBLIC_MESSAGES = {
     "invalid_request": "The request does not match the closed operations schema.",
@@ -30,6 +30,7 @@ _PUBLIC_MESSAGES = {
     "integrity_error": "The saved run failed integrity checks.",
     "storage_unavailable": "Private run storage is unavailable.",
     "evaluation_failed": "The bundled offline evaluation could not be completed.",
+    "budget_exhausted": "The durable specialist claim budget is exhausted.",
     "result_too_large": "The verified result exceeds the response limit.",
     "internal_error": "The operation could not be completed.",
 }
@@ -51,7 +52,7 @@ _REFERENCES = [
     "specs/headless-interface.spec.md",
     "specs/features/detection_quality_headless.feature",
     "docs/detection-quality-pilot.md",
-    "docs/session-plans/issue-363-security-logging-recovery.json",
+    "docs/session-plans/issue-363-coordinator-recovery.json",
 ]
 
 

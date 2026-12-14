@@ -1,0 +1,25 @@
+{
+  "repository_path": "synthetic://partial-context",
+  "languages": {
+    "HashiCorp Configuration Language (HCL)": 1,
+    "Python": 1
+  },
+  "frameworks_and_libraries": [
+    "Python Framework: Flask"
+  ],
+  "databases": [],
+  "identity_and_auth": [],
+  "iac_and_cloud": [
+    "AWS"
+  ],
+  "cicd": [],
+  "secrets_findings": [],
+  "scanned_files_count": 2,
+  "scanned_directories_count": 2,
+  "coverage": "partial",
+  "incomplete_coverage": true,
+  "partial_scan_notice": "One oversized synthetic source file was excluded by the bounded collector fixture.",
+  "skipped_files": [
+    "synthetic/oversized.py"
+  ]
+}
