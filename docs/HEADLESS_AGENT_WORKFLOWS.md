@@ -190,7 +190,7 @@ The bundle contains `bundle-manifest.json`, `cops_headless.py`, and the exact
 reviewed `cops/**` runtime graph, including generated feature and operation
 catalogs. `--verify` checks a closed, sorted inventory of safe relative regular
 files, sizes, and SHA-256 digests before any COPS import. On POSIX it also checks
-exact file modes. Windows does not expose equivalent POSIX executable bits, so
+exact file modes, including `0600` for the manifest. Windows does not expose equivalent POSIX executable bits, so
 the operator must manage access with the bundle directory's Windows ACL. Normal
 launcher use performs that same verification first:
 

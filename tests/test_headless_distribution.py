@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import stat
 import subprocess
 import sys
 from pathlib import Path, PurePosixPath
@@ -256,6 +257,8 @@ def test_standalone_export_is_deterministic_and_states_consistency_not_authentic
     assert first_manifest == second_manifest
     assert first_manifest["schema_version"] == "cops.headless-bundle/v1"
     assert first_manifest["authenticity"] is False
+    if os.name != "nt":
+        assert stat.S_IMODE((first / "bundle-manifest.json").stat().st_mode) == 0o600
     records = first_manifest["files"]
     assert [record["path"] for record in records] == sorted(record["path"] for record in records)
     for record in records:
@@ -536,7 +539,12 @@ for reader, error in ((read_source, PackageGraphError), (read_wheel, ExportError
 @pytest.mark.skipif(os.name == "nt", reason="POSIX modes are required")
 @pytest.mark.parametrize(
     ("relative", "mode"),
-    (("cops/__init__.py", 0o666), ("cops_headless.py", 0o777), ("bundle-manifest.json", 0o666)),
+    (
+        ("cops/__init__.py", 0o666),
+        ("cops_headless.py", 0o777),
+        ("bundle-manifest.json", 0o644),
+        ("bundle-manifest.json", 0o666),
+    ),
 )
 def test_bundle_verification_rejects_writable_file_modes(tmp_path: Path, relative: str, mode: int) -> None:
     source_operator = _runtime(tmp_path, sys.executable, pythonpath=str(ROOT))

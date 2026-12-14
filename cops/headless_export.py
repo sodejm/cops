@@ -119,7 +119,7 @@ def _canonical(value: object) -> bytes:
 
 def verify(root: Path) -> dict[str, object]:
     data, manifest_mode = _read_regular(root, PurePosixPath(MANIFEST_NAME))
-    if os.name != "nt" and manifest_mode != 0o644:
+    if os.name != "nt" and manifest_mode != 0o600:
         raise VerificationError("bundle manifest mode is invalid")
     try:
         document = json.loads(data)
@@ -462,7 +462,7 @@ def export(destination: Path) -> dict[str, object]:
             stream.write(manifest_bytes)
             stream.flush()
             os.fsync(stream.fileno())
-        os.chmod(manifest_target, 0o644)
+        os.chmod(manifest_target, 0o600)
         if destination.exists() or destination.is_symlink():
             raise ExportError("--output was created concurrently")
         os.rename(temporary, destination)
