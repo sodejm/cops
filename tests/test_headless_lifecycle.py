@@ -1142,9 +1142,7 @@ def test_cancelled_active_evaluation_recovers_terminal_after_worker_crash_withou
             os.kill(worker.pid, signal.SIGCONT)
             time.sleep(0.001)
 
-        acknowledged = _succeeded(
-            _mcp(runtime_operator, "cops.run.cancel", {"run_id": run_id}, 853)
-        )
+        acknowledged = _succeeded(_mcp(runtime_operator, "cops.run.cancel", {"run_id": run_id}, 853))
         assert acknowledged == {
             **created,
             "state": "running",
@@ -1163,9 +1161,10 @@ def test_cancelled_active_evaluation_recovers_terminal_after_worker_crash_withou
 
         terminal = store.read_run(run_id)
         assert _succeeded(_mcp(runtime_operator, "cops.run.recover", {"run_id": run_id}, 854)) == recovered
-        assert _succeeded(
-            _cli(runtime_operator, "cops.run.recover", {"run_id": run_id}, "recover-cancelled-again")
-        ) == recovered
+        assert (
+            _succeeded(_cli(runtime_operator, "cops.run.recover", {"run_id": run_id}, "recover-cancelled-again"))
+            == recovered
+        )
         assert store.read_run(run_id) == terminal
 
         evidence = {item["sha256"]: json.loads(item["json"]) for item in terminal["evidence"]}
