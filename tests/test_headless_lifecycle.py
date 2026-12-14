@@ -1116,8 +1116,6 @@ def _installed_wheel_operator(runtime_operator: dict, tmp_path: Path) -> tuple[d
             uv,
             "build",
             "--wheel",
-            "--offline",
-            "--no-build-isolation",
             "--no-cache",
             "--python",
             runtime_operator["python"],
