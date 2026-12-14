@@ -3,7 +3,7 @@
   "request": "Provide operator-only, digest-bound CLI workflows that safely migrate legacy reservations and reconcile crash-left shared-capacity pending intents.",
   "scope": "Add state migrate-capacity and reconcile-capacity commands, secure inventory-file ingestion, explicit apply attestations, sanitized operator output, and focused regressions for non-mutating preview, bounded shared admission, and exact pending-intent reconciliation.",
   "setup": "Run commands from the COPS repository root with the project test dependencies installed. Tests use temporary private state roots and do not require network access.",
-  "constraints": "Preview must not create state or recover SQLite journals. Empty known defaults do not prove that no historical custom root exists: omitted inventory fails closed, while only an explicit private empty inventory may offer digest-bound initialization. Apply must match the current canonical inventory digest and require both quiescence and inventory-completeness attestations. Inventory files must be owner-only mode 0600 regular files reached without following a symlink in any path component. Pending intents must be listed only for an explicit absolute capacity scope and cutoff, and reconciliation requires the exact current plan digest plus explicit quiescence; no age-based automatic reclaim is permitted. Output omits private exception details, all legacy rows survive migration, and new admission is denied when the imported pool already exceeds the bound.",
+  "constraints": "Preview must not create state or recover SQLite journals. Empty known defaults do not prove that no historical custom root exists: omitted inventory fails closed, while only an explicit private empty inventory may offer digest-bound initialization. Apply must submit the original reviewed inventory and digest directly to the store, require both quiescence and inventory-completeness attestations, and let the durable migration manifest authorize exact retries after an interrupted or committed apply. Inventory files must be owner-only mode 0600 regular files reached without following a symlink in any path component. Pending intents must be listed only for an explicit absolute capacity scope and cutoff; reconciliation submits the reviewed digest directly to the store so a durable receipt can answer an exact lost-ack retry, and requires explicit quiescence with no age-based automatic reclaim. Output omits private exception details, all legacy rows survive migration, and new admission is denied when the imported pool already exceeds the bound.",
   "steps": [
     {
       "action": "Expose operator-only state migrate-capacity and reconcile-capacity commands with explicit inventory or capacity scope, exact apply digests, cutoff, quiescence, and completeness arguments while preserving the existing state retirement dispatch.",
@@ -16,7 +16,7 @@
       }
     },
     {
-      "action": "Implement mutation-free canonical preview, owner-only no-symlink inventory ingestion, explicit empty-inventory initialization, digest-bound migration and pending reconciliation, fresh-review handoff after digest drift, actionable next steps, and sanitized structured failures.",
+      "action": "Implement mutation-free canonical preview, owner-only no-symlink inventory ingestion, explicit empty-inventory initialization, store-authoritative digest-bound migration and pending reconciliation with durable-manifest and receipt retry, actionable fresh-review handoff after store-reported drift, and sanitized structured failures.",
       "paths": [
         "cops/orchestration_capacity_migration.py"
       ],
@@ -32,7 +32,7 @@
       ],
       "verify": {
         "command": "PYTHONPATH=. pytest -q -p no:cacheprovider tests/test_orchestration_capacity_migration.py",
-        "expected": "All 28 focused capacity CLI tests pass."
+        "expected": "All focused capacity CLI tests pass, including real exact-digest retries after each durable migration checkpoint and pending-reconciliation receipt commit."
       }
     }
   ],
@@ -65,17 +65,17 @@
       "test": "tests/test_orchestration_capacity_migration.py::test_real_explicit_empty_inventory_initializes_fresh_capacity_pool"
     },
     {
-      "kind": "boundary",
+      "kind": "success",
       "entrypoint": "python3 -m cops state migrate-capacity --apply",
-      "given": "A prior apply attempt upgraded a legacy store before interruption, changing the canonical inventory digest.",
-      "when": "The operator retries with the previously reviewed digest.",
-      "then": "The CLI rejects the stale digest before migration and returns the current digest with a preview-only command that requires fresh review before apply.",
+      "given": "A prior apply attempt reached the durable local-upgrade, import, or ready checkpoint before its acknowledgement was lost.",
+      "when": "The operator retries with the original reviewed inventory, digest, and attestations.",
+      "then": "The CLI sends the exact reviewed request directly to the store, whose durable manifest resumes or acknowledges it and returns the shared pool ready without requiring a changed byte-level preview digest.",
       "paths": [
         "cops/orchestration_capacity_migration.py",
         "tests/test_orchestration_capacity_migration.py"
       ],
       "runner": "pytest",
-      "test": "tests/test_orchestration_capacity_migration.py::test_apply_digest_drift_requires_fresh_review_before_mutation"
+      "test": "tests/test_orchestration_capacity_migration.py::test_real_migration_apply_retries_exact_digest_after_durable_checkpoint"
     },
     {
       "kind": "success",
@@ -148,9 +148,9 @@
     {
       "kind": "success",
       "entrypoint": "python3 -m cops state reconcile-capacity",
-      "given": "A real writer crashes after committing a shared pending intent but before creating its local reservation.",
-      "when": "The operator previews the bounded plan and applies its exact digest after attesting that writers for the scope are stopped.",
-      "then": "The public CLI classifies the intent as headless, reclaims exactly that intent, and a final preview reports no remaining pending work.",
+      "given": "A real writer crashes after committing a shared pending intent but before creating its local reservation, and the first reconciliation commits before its acknowledgement is lost.",
+      "when": "The operator retries the reviewed plan digest and cutoff after attesting that writers for the scope are stopped.",
+      "then": "The public CLI sends the exact request directly to the store, the durable receipt returns the original promoted and reclaimed counts, and a final preview reports no remaining pending work.",
       "paths": [
         "cops/cli.py",
         "cops/orchestration_capacity_migration.py",
@@ -162,16 +162,16 @@
     {
       "kind": "boundary",
       "entrypoint": "python3 -m cops state reconcile-capacity --apply",
-      "given": "The reviewed pending-intent plan changed before apply or the operator omitted the explicit quiescence attestation.",
+      "given": "The reviewed pending-intent plan changed before first apply or the operator omitted the explicit quiescence attestation.",
       "when": "The operator requests reconciliation.",
-      "then": "The CLI makes no mutation, returns a sanitized stale-plan or invalid-request result, and requires a fresh preview before retry.",
+      "then": "Argument errors stop before the store call; otherwise the CLI delegates digest validation to the store, returns a sanitized pending-plan-changed result, and requires a fresh preview when no matching durable receipt exists.",
       "paths": [
         "cops/cli.py",
         "cops/orchestration_capacity_migration.py",
         "tests/test_orchestration_capacity_migration.py"
       ],
       "runner": "pytest",
-      "test": "tests/test_orchestration_capacity_migration.py::test_pending_digest_drift_requires_fresh_review_before_mutation"
+      "test": "tests/test_orchestration_capacity_migration.py::test_pending_apply_delegates_digest_validation_to_store_without_preview"
     }
   ],
   "pending": []

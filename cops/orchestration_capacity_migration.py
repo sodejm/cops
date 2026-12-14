@@ -21,25 +21,6 @@ _MAX_INVENTORY_ENTRIES = 256
 _EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 
 
-class _InventoryChanged(ValueError):
-    """Signal that an operator must review a newly canonicalized inventory."""
-
-    def __init__(self, current_digest: str | None, inventory_file: Path | None) -> None:
-        super().__init__("the capacity migration inventory changed")
-        self.current_digest = current_digest
-        self.inventory_file = inventory_file
-
-
-class _PendingPlanChanged(ValueError):
-    """Signal that pending intents must be previewed and reviewed again."""
-
-    def __init__(self, current_digest: str | None, capacity_scope: Path, before: str) -> None:
-        super().__init__("the pending-intent reconciliation plan changed")
-        self.current_digest = current_digest
-        self.capacity_scope = capacity_scope
-        self.before = before
-
-
 def _pairs_no_duplicates(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     result: dict[str, Any] = {}
     for key, value in pairs:
@@ -185,9 +166,24 @@ def migrate_capacity(
             raise ValueError("--apply must be a SHA-256 inventory digest")
         if not confirm_quiesced or not inventory_complete:
             raise ValueError("--apply requires both operator attestations")
+        if inventory_file is None:
+            raise ValueError("--apply requires the reviewed --inventory-file")
 
     capacity_root, default_roots = _default_capacity_paths()
     supplied_inventory = _read_inventory(inventory_file)
+    if apply_digest is not None:
+        if supplied_inventory is None:  # Defensive: apply requires an inventory file above.
+            raise ValueError("--apply requires the reviewed --inventory-file")
+        result = RunStore.migrate_shared_capacity(
+            capacity_root,
+            default_roots,
+            supplied_inventory,
+            apply_digest,
+            quiesced=confirm_quiesced,
+            inventory_complete=inventory_complete,
+        )
+        return {**result, "applied": True, "next_action": {"description": "restart normal COPS writers"}}
+
     preview = RunStore.capacity_migration_status(capacity_root, default_roots, supplied_inventory)
     inventory = preview.get("inventory")
     digest = preview.get("inventory_digest")
@@ -245,18 +241,6 @@ def migrate_capacity(
             },
         }
 
-    if digest is None or apply_digest != digest:
-        raise _InventoryChanged(digest, inventory_file)
-    result = RunStore.migrate_shared_capacity(
-        capacity_root,
-        default_roots,
-        inventory,
-        apply_digest,
-        quiesced=confirm_quiesced,
-        inventory_complete=inventory_complete,
-    )
-    return {**result, "applied": True, "next_action": {"description": "restart normal COPS writers"}}
-
 
 def command_migrate_capacity(
     inventory_file: Path | None,
@@ -272,18 +256,6 @@ def command_migrate_capacity(
             confirm_quiesced=confirm_quiesced,
             inventory_complete=inventory_complete,
         )
-    except _InventoryChanged as error:
-        detail: dict[str, Any] = {
-            "code": "inventory_changed",
-            "next_action": {
-                "description": "rerun preview and review the current inventory before applying",
-                "arguments": _preview_arguments(error.inventory_file),
-            },
-        }
-        if error.current_digest is not None:
-            detail["current_inventory_digest"] = error.current_digest
-        print(json.dumps({"ok": False, "error": detail}, sort_keys=True, allow_nan=False))
-        return 1
     except RunConflict:
         code = "conflict"
     except RunIntegrityError:
@@ -317,6 +289,21 @@ def reconcile_capacity(
         raise ValueError("--capacity-scope must be an absolute path without parent traversal")
     canonical_before, before_ns = _before(before)
     capacity_root, _default_roots = _default_capacity_paths()
+    if apply_digest is not None:
+        result = RunStore.reconcile_shared_capacity_pending(
+            capacity_root,
+            capacity_scope,
+            apply_digest,
+            before_ns=before_ns,
+            quiesced=confirm_quiesced,
+        )
+        return {
+            **result,
+            "before": canonical_before,
+            "applied": True,
+            "next_action": {"description": "restart normal COPS writers for this capacity scope"},
+        }
+
     preview = RunStore.capacity_pending_status(capacity_root, capacity_scope, before_ns=before_ns)
     state = preview.get("state")
     pending = preview.get("pending")
@@ -356,22 +343,6 @@ def reconcile_capacity(
             },
         }
 
-    if digest is None or apply_digest != digest:
-        raise _PendingPlanChanged(digest, capacity_scope, canonical_before)
-    result = RunStore.reconcile_shared_capacity_pending(
-        capacity_root,
-        capacity_scope,
-        apply_digest,
-        before_ns=before_ns,
-        quiesced=confirm_quiesced,
-    )
-    return {
-        **result,
-        "before": canonical_before,
-        "applied": True,
-        "next_action": {"description": "restart normal COPS writers for this capacity scope"},
-    }
-
 
 def command_reconcile_capacity(
     capacity_scope: Path,
@@ -387,18 +358,6 @@ def command_reconcile_capacity(
             apply_digest,
             confirm_quiesced=confirm_quiesced,
         )
-    except _PendingPlanChanged as error:
-        detail: dict[str, Any] = {
-            "code": "pending_plan_changed",
-            "next_action": {
-                "description": "rerun preview and review the current pending-intent plan before applying",
-                "arguments": _reconcile_preview_arguments(error.capacity_scope, error.before),
-            },
-        }
-        if error.current_digest is not None:
-            detail["current_plan_digest"] = error.current_digest
-        print(json.dumps({"ok": False, "error": detail}, sort_keys=True, allow_nan=False))
-        return 1
     except RunConflict as error:
         if error.code == "pending_plan_changed":
             canonical_before, _before_ns = _before(before)

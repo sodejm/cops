@@ -11,7 +11,13 @@ import pytest
 
 from cops import cli
 from cops import orchestration_capacity_migration as migration
-from cops.orchestration_store import RunCapacityExceeded, RunCapacityPlanChanged, RunStore, RunStoreError
+from cops.orchestration_store import (
+    RunCapacityExceeded,
+    RunCapacityPlanChanged,
+    RunConflict,
+    RunStore,
+    RunStoreError,
+)
 
 _DIGEST = "a" * 64
 _OTHER_DIGEST = "b" * 64
@@ -332,6 +338,7 @@ def test_incomplete_discovery_has_no_apply_command(monkeypatch, capsys):
         (["--apply", _DIGEST], 0),
         (["--apply", _DIGEST, "--confirm-quiesced"], 0),
         (["--apply", _DIGEST, "--inventory-complete"], 0),
+        (["--apply", _DIGEST, "--confirm-quiesced", "--inventory-complete"], 0),
         (["--confirm-quiesced"], 0),
         (["--inventory-complete"], 0),
     ],
@@ -351,22 +358,20 @@ def test_apply_requires_both_explicit_attestations(monkeypatch, arguments, expec
     assert json.loads(capsys.readouterr().out)["error"]["code"] == "invalid_capacity_migration_request"
 
 
-def test_apply_digest_drift_requires_fresh_review_before_mutation(monkeypatch, tmp_path, capsys):
-    applied: list[object] = []
+def test_apply_delegates_digest_validation_to_store_without_preview(monkeypatch, tmp_path, capsys):
+    calls: list[tuple[object, ...]] = []
     inventory_file = tmp_path / "inventory.json"
     _write_inventory(inventory_file, [])
-    monkeypatch.setattr(
-        migration.RunStore,
-        "capacity_migration_status",
-        lambda *_args: _preview(),
-        raising=False,
-    )
-    monkeypatch.setattr(
-        migration.RunStore,
-        "migrate_shared_capacity",
-        lambda *_args, **_kwargs: applied.append(True),
-        raising=False,
-    )
+
+    def status(*_args):
+        raise AssertionError("apply must not recanonicalize the reviewed inventory")
+
+    def apply(capacity_root, default_roots, supplied, digest, *, quiesced, inventory_complete):
+        calls.append((capacity_root, tuple(default_roots), supplied, digest, quiesced, inventory_complete))
+        raise RunConflict("capacity inventory changed")
+
+    monkeypatch.setattr(migration.RunStore, "capacity_migration_status", status, raising=False)
+    monkeypatch.setattr(migration.RunStore, "migrate_shared_capacity", apply, raising=False)
 
     assert (
         cli.main(
@@ -383,35 +388,20 @@ def test_apply_digest_drift_requires_fresh_review_before_mutation(monkeypatch, t
         )
         == 1
     )
-    assert applied == []
-    error = json.loads(capsys.readouterr().out)["error"]
-    assert error == {
-        "code": "inventory_changed",
-        "current_inventory_digest": _DIGEST,
-        "next_action": {
-            "description": "rerun preview and review the current inventory before applying",
-            "arguments": [
-                "python3",
-                "-m",
-                "cops",
-                "state",
-                "migrate-capacity",
-                "--inventory-file",
-                os.fspath(inventory_file),
-            ],
-        },
-    }
+    assert calls[0][2:] == ([], _OTHER_DIGEST, True, True)
+    assert json.loads(capsys.readouterr().out) == {"error": {"code": "conflict"}, "ok": False}
 
 
-def test_apply_passes_canonical_inventory_digest_and_attestations(monkeypatch, capsys):
-    inventory = [{"canonical": "entry"}]
+def test_apply_passes_reviewed_inventory_digest_and_attestations(monkeypatch, tmp_path, capsys):
+    inventory = [{"reviewed": "entry"}]
+    inventory_file = tmp_path / "inventory.json"
+    _write_inventory(inventory_file, inventory)
     calls: list[tuple[object, ...]] = []
-    monkeypatch.setattr(
-        migration.RunStore,
-        "capacity_migration_status",
-        lambda *_args: _preview(inventory),
-        raising=False,
-    )
+
+    def status(*_args):
+        raise AssertionError("apply must not preview after a durable migration checkpoint")
+
+    monkeypatch.setattr(migration.RunStore, "capacity_migration_status", status, raising=False)
 
     def apply(capacity_root, default_roots, supplied, digest, *, quiesced, inventory_complete):
         calls.append((capacity_root, tuple(default_roots), supplied, digest, quiesced, inventory_complete))
@@ -424,6 +414,8 @@ def test_apply_passes_canonical_inventory_digest_and_attestations(monkeypatch, c
             [
                 "state",
                 "migrate-capacity",
+                "--inventory-file",
+                os.fspath(inventory_file),
                 "--apply",
                 _DIGEST,
                 "--confirm-quiesced",
@@ -437,6 +429,67 @@ def test_apply_passes_canonical_inventory_digest_and_attestations(monkeypatch, c
     assert result["state"] == "ready"
     assert result["imported_requests"] == 65
     assert calls[0][2:] == (inventory, _DIGEST, True, True)
+
+
+@pytest.mark.skipif(os.name != "posix", reason="RunStore and migration checkpoints require POSIX")
+@pytest.mark.parametrize("checkpoint", ["local_upgrade", "import", "ready"])
+def test_real_migration_apply_retries_exact_digest_after_durable_checkpoint(
+    monkeypatch,
+    tmp_path,
+    checkpoint,
+    capsys,
+):
+    state_parent = tmp_path / "state"
+    state_parent.mkdir(mode=0o700)
+    monkeypatch.setenv("XDG_STATE_HOME", os.fspath(state_parent))
+    checkout = tmp_path / "checkout"
+    checkout.mkdir(mode=0o700)
+    legacy = RunStore(state_parent / "custom-legacy", checkout, _SNAPSHOT)
+    _create(legacy, f"lost-ack-{checkpoint}")
+    inventory_file = tmp_path / "inventory.json"
+    _write_inventory(
+        inventory_file,
+        [
+            {
+                "state_root": os.fspath(legacy.state_root),
+                "checkout_root": os.fspath(checkout),
+                "capacity_scope": os.fspath(checkout),
+            }
+        ],
+    )
+    preview_args = ["state", "migrate-capacity", "--inventory-file", os.fspath(inventory_file)]
+    assert cli.main(preview_args) == 0
+    digest = json.loads(capsys.readouterr().out)["result"]["inventory_digest"]
+    apply_args = [
+        *preview_args,
+        "--apply",
+        digest,
+        "--confirm-quiesced",
+        "--inventory-complete",
+    ]
+
+    class SimulatedLostAcknowledgement(BaseException):
+        pass
+
+    def lose_acknowledgement(_cls, observed: str, _store_key: str | None) -> None:
+        if observed == checkpoint:
+            raise SimulatedLostAcknowledgement
+
+    with monkeypatch.context() as interrupted:
+        interrupted.setattr(
+            RunStore,
+            "_capacity_migration_checkpoint",
+            classmethod(lose_acknowledgement),
+        )
+        with pytest.raises(SimulatedLostAcknowledgement):
+            cli.main(apply_args)
+    capsys.readouterr()
+
+    assert cli.main(apply_args) == 0
+    result = json.loads(capsys.readouterr().out)["result"]
+    assert result["state"] == "ready"
+    assert result["inventory_digest"] == digest
+    assert result["requests"] == 1
 
 
 def test_storage_errors_are_sanitized(monkeypatch, capsys):
@@ -667,17 +720,46 @@ def test_real_headless_pending_intent_is_previewed_and_reclaimed(monkeypatch, tm
     assert preview["state"] == "actionable"
     assert [item["classification"] for item in preview["pending"]] == ["headless"]
 
-    assert (
-        cli.main(
-            [
-                *reconcile_args,
-                "--apply",
-                preview["plan_digest"],
-                "--confirm-quiesced",
-            ]
+    apply_args = [
+        *reconcile_args,
+        "--apply",
+        preview["plan_digest"],
+        "--confirm-quiesced",
+    ]
+    original_reconcile = RunStore.reconcile_shared_capacity_pending
+
+    class SimulatedLostAcknowledgement(BaseException):
+        pass
+
+    def commit_then_lose_ack(
+        _cls,
+        capacity_root,
+        capacity_scope,
+        plan_digest,
+        *,
+        before_ns,
+        quiesced,
+    ):
+        original_reconcile(
+            capacity_root,
+            capacity_scope,
+            plan_digest,
+            before_ns=before_ns,
+            quiesced=quiesced,
         )
-        == 0
-    )
+        raise SimulatedLostAcknowledgement
+
+    with monkeypatch.context() as interrupted:
+        interrupted.setattr(
+            RunStore,
+            "reconcile_shared_capacity_pending",
+            classmethod(commit_then_lose_ack),
+        )
+        with pytest.raises(SimulatedLostAcknowledgement):
+            cli.main(apply_args)
+    capsys.readouterr()
+
+    assert cli.main(apply_args) == 0
     result = json.loads(capsys.readouterr().out)["result"]
     assert result["state"] == "reconciled"
     assert result["promoted_count"] == 0
@@ -769,20 +851,20 @@ def test_pending_apply_requires_explicit_quiescence_before_preview(monkeypatch, 
     assert json.loads(capsys.readouterr().out)["error"]["code"] == "invalid_capacity_reconciliation_request"
 
 
-def test_pending_digest_drift_requires_fresh_review_before_mutation(monkeypatch, tmp_path, capsys):
+def test_pending_apply_delegates_digest_validation_to_store_without_preview(monkeypatch, tmp_path, capsys):
     scope = tmp_path / "checkout"
     scope.mkdir(mode=0o700)
     applied = False
-    monkeypatch.setattr(
-        migration.RunStore,
-        "capacity_pending_status",
-        lambda *_args, **_kwargs: _pending_preview(),
-        raising=False,
-    )
+
+    def status(*_args, **_kwargs):
+        raise AssertionError("apply must not recalculate a plan after a durable receipt")
+
+    monkeypatch.setattr(migration.RunStore, "capacity_pending_status", status, raising=False)
 
     def apply(*_args, **_kwargs):
         nonlocal applied
         applied = True
+        raise RunCapacityPlanChanged("pending reservations changed after preview")
 
     monkeypatch.setattr(migration.RunStore, "reconcile_shared_capacity_pending", apply, raising=False)
 
@@ -802,11 +884,10 @@ def test_pending_digest_drift_requires_fresh_review_before_mutation(monkeypatch,
         )
         == 1
     )
-    assert applied is False
+    assert applied is True
     error = json.loads(capsys.readouterr().out)["error"]
     assert error == {
         "code": "pending_plan_changed",
-        "current_plan_digest": _DIGEST,
         "next_action": {
             "description": "rerun preview and review the current pending-intent plan before applying",
             "arguments": [
@@ -827,12 +908,10 @@ def test_pending_digest_drift_requires_fresh_review_before_mutation(monkeypatch,
 def test_pending_store_race_requires_fresh_preview(monkeypatch, tmp_path, capsys):
     scope = tmp_path / "checkout"
     scope.mkdir(mode=0o700)
-    monkeypatch.setattr(
-        migration.RunStore,
-        "capacity_pending_status",
-        lambda *_args, **_kwargs: _pending_preview(),
-        raising=False,
-    )
+    def status(*_args, **_kwargs):
+        raise AssertionError("apply must defer durable-plan validation to the store")
+
+    monkeypatch.setattr(migration.RunStore, "capacity_pending_status", status, raising=False)
 
     def apply(*_args, **_kwargs):
         raise RunCapacityPlanChanged("pending reservations changed after preview")
@@ -881,12 +960,10 @@ def test_pending_apply_passes_exact_scope_cutoff_digest_and_quiescence(monkeypat
     scope = tmp_path / "checkout"
     scope.mkdir(mode=0o700)
     calls: list[tuple[object, ...]] = []
-    monkeypatch.setattr(
-        migration.RunStore,
-        "capacity_pending_status",
-        lambda *_args, **_kwargs: _pending_preview(),
-        raising=False,
-    )
+    def status(*_args, **_kwargs):
+        raise AssertionError("apply must not recalculate a plan after a durable receipt")
+
+    monkeypatch.setattr(migration.RunStore, "capacity_pending_status", status, raising=False)
 
     def apply(capacity_root, capacity_scope, digest, *, before_ns, quiesced):
         calls.append((capacity_root, capacity_scope, digest, before_ns, quiesced))
