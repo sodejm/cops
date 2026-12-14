@@ -1,0 +1,74 @@
+{
+  "stage": "implementation",
+  "request": "Keep legacy reservation-schema v2 retention previews read-only while preserving explicit migration through ordinary writable admission.",
+  "scope": "Change the run-store reservation schema admission mode, add focused store regressions for legacy v2 preview and writable migration, and record executable acceptance for the exact changed behavior.",
+  "setup": "Run from the isolated codex/retention-v2-readonly worktree based on retention PR head 7d23eb67, using Python 3.14 and the dependencies in requirements.txt.",
+  "constraints": "Retention preview must not change database bytes, user_version, schema, or directory sidecars. Unsupported schema versions must retain the incompatible-schema error. A normal writable admission remains the explicit path that migrates v2 reservations to v3 and assigns migration-time creation metadata.",
+  "steps": [
+    {
+      "action": "Separate read-only schema validation from writable reservation migration and fail legacy preview with a sanitized migration-required integrity error.",
+      "paths": [
+        "cops/orchestration_store.py",
+        "tests/test_orchestration_store_readonly_retention.py"
+      ],
+      "verify": {
+        "command": "python -m pytest -q tests/test_orchestration_store_readonly_retention.py::test_legacy_v2_retention_preview_requires_explicit_migration_without_mutation",
+        "expected": "The legacy v2 preview and CLI path reject the required migration without changing database bytes, user_version, schema, or directory entries, and the CLI emits only the sanitized integrity error code."
+      }
+    },
+    {
+      "action": "Preserve the existing writable admission path as the explicit legacy v2 to v3 migration boundary.",
+      "paths": [
+        "cops/orchestration_store.py",
+        "tests/test_orchestration_store_readonly_retention.py",
+        "docs/session-plans/retention-v2-readonly.json"
+      ],
+      "verify": {
+        "command": "python -m pytest -q tests/test_orchestration_store_readonly_retention.py::test_writable_admission_migrates_legacy_v2_reservations",
+        "expected": "An ordinary writable admission upgrades the legacy reservation registry to schema v3 and assigns a positive created_at_ns value to the preexisting reservation."
+      }
+    },
+    {
+      "action": "Run focused store coverage and static checks for the changed source and regression file.",
+      "paths": [
+        "cops/orchestration_store.py",
+        "tests/test_orchestration_store.py",
+        "tests/test_orchestration_store_retirement_review.py",
+        "tests/test_orchestration_store_readonly_retention.py"
+      ],
+      "verify": {
+        "command": "python -m pytest -q tests/test_orchestration_store.py tests/test_orchestration_store_retirement_review.py tests/test_orchestration_store_readonly_retention.py && ruff check --no-cache cops/orchestration_store.py tests/test_orchestration_store_readonly_retention.py",
+        "expected": "All focused run-store tests, including installed-wheel schema checks, and Ruff pass."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "boundary",
+      "entrypoint": "cops state retire --before <timestamp> and RunStore.reservation_records",
+      "given": "A valid reservation registry using legacy schema v2 with known database bytes, user_version, table columns, and directory entries.",
+      "when": "Retention preview reads the registry directly and through the public operator command without any writable admission.",
+      "then": "Both paths fail with a sanitized migration-required integrity error while database bytes, user_version, schema, and sidecar entries remain unchanged.",
+      "paths": [
+        "cops/orchestration_store.py",
+        "tests/test_orchestration_store_readonly_retention.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_store_readonly_retention.py::test_legacy_v2_retention_preview_requires_explicit_migration_without_mutation"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "RunStore.create_run_idempotent",
+      "given": "A valid reservation registry using legacy schema v2 with one preexisting reservation.",
+      "when": "A normal writable admission creates another reservation.",
+      "then": "The registry migrates to schema v3 and the preexisting reservation receives a positive migration-time created_at_ns value.",
+      "paths": [
+        "cops/orchestration_store.py",
+        "tests/test_orchestration_store_readonly_retention.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_store_readonly_retention.py::test_writable_admission_migrates_legacy_v2_reservations"
+    }
+  ],
+  "pending": []
+}

@@ -622,12 +622,14 @@ class RunStore:
                 if fd >= 0:
                     os.close(fd)
 
-    def _reservation_schema(self, db: sqlite3.Connection) -> None:
+    def _reservation_schema(self, db: sqlite3.Connection, *, allow_migration: bool = True) -> None:
         """Bind the index to this checkout and each reservation to its snapshot."""
 
-        db.execute("BEGIN IMMEDIATE")
+        db.execute("BEGIN IMMEDIATE" if allow_migration else "BEGIN")
         try:
             version = db.execute("PRAGMA user_version").fetchone()[0]
+            if not allow_migration and version in (0, 1, 2):
+                raise RunIntegrityError("reservation schema migration required")
             if version == 0:
                 if db.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone() is not None:
                     raise RunIntegrityError("incomplete reservation schema")
@@ -878,7 +880,7 @@ class RunStore:
 
         try:
             with self._reservation_connection() as db:
-                self._reservation_schema(db)
+                self._reservation_schema(db, allow_migration=False)
                 rows = db.execute(
                     """SELECT request_id, run_id, plan_sha256, policy_sha256, snapshot_sha256,
                               created_at_ns, retention_state, retention_digest
