@@ -360,6 +360,7 @@ def test_legacy_reservation_index_migrates_without_rebinding_old_request(store):
         db.execute("INSERT INTO requests_v1 SELECT request_id, run_id, plan_sha256, policy_sha256 FROM requests")
         db.execute("DROP TABLE requests")
         db.execute("ALTER TABLE requests_v1 RENAME TO requests")
+        db.execute("DROP TABLE tombstones")
         db.execute("PRAGMA user_version = 1")
         db.commit()
     updated = RunStore(store.state_root, store.checkout_dir, "c" * 64)

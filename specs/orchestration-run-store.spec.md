@@ -81,3 +81,23 @@ SQLite controls. A separate isolated wheel check verifies installed API and
 schema contents. Synthetic evidence proves local consistency, not source
 authenticity or execution authority. Platform qualification is reported
 separately for each host.
+
+## Operator retention
+
+The local operator may preview eligible reservations with `cops state retire
+--before <RFC3339>`. Preview is the default and does not mutate state. Applying
+requires `--apply <plan-digest>` matching the exact current preview, including
+the authenticated run version. Apply rechecks the saved reservation and run
+version while holding write locks. Terminal offline, delegation, Detection
+Quality, and Triad runs may be retired. Only queued offline runs and prepared
+delegations support explicit `--abandon-run`; active Detection Quality and Triad
+runs cannot be abandoned by retention.
+
+Retirement first marks the reservation as deleting, removes its private run
+database, then atomically replaces the reservation with a durable tombstone.
+Retries carrying the original digest recover those boundaries. Same-key start
+or transition attempts fail closed once the mark commits. Tombstones never
+evict: the bounded table holds at most 1,024 entries and fails closed when full,
+so an expired idempotency key cannot silently execute again. Retired entries do
+not consume the active reservation limit. A bounded legacy reservation listing
+permits recovery of stores that predate the shared 64-reservation limit.

@@ -23,6 +23,7 @@ from cops.orchestration_store import (
     _MAX_TRANSITIONS,
     RunCapacityExceeded,
     RunConflict,
+    RunIdempotencyExpired,
     RunIntegrityError,
     RunNotFound,
     RunStore,
@@ -940,6 +941,8 @@ def _run_id(value: Any) -> str:
 
 
 def _store_error(error: RunStoreError) -> OperationsLifecycleError:
+    if isinstance(error, RunIdempotencyExpired):
+        return OperationsLifecycleError("idempotency_expired")
     if isinstance(error, RunCapacityExceeded):
         return OperationsLifecycleError("state_capacity_exhausted")
     if isinstance(error, RunNotFound):
@@ -1285,6 +1288,8 @@ class OfflineOperationsLifecycle:
                 lambda run_id: _encode({"event": "admitted", "run_id": run_id, "policy": policy}),
                 initial_payloads={"request": request_raw},
             )
+        except RunIdempotencyExpired as error:
+            raise OperationsLifecycleError("idempotency_expired") from error
         except RunCapacityExceeded as error:
             raise OperationsLifecycleError("state_capacity_exhausted") from error
         except RunStoreBusy as error:

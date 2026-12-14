@@ -1,0 +1,157 @@
+{
+  "stage": "implementation",
+  "request": "Implement issue #399 bounded operator-only retirement for durable orchestration reservations and idempotency keys.",
+  "scope": "Add digest-bound preview/apply retention across offline, delegation, Detection Quality, and Triad reservations without adding MCP operations.",
+  "setup": "Run from the COPS repository root with Python 3.14 and the dependencies in requirements.txt.",
+  "constraints": "Preview is non-mutating. Apply must revalidate exact authenticated run versions under write locks. Preserve same-key replay protection with non-evicting bounded tombstones and recover every durable deletion boundary. Keep the MCP catalog at 28 operations.",
+  "steps": [
+    {
+      "action": "Extend the reservation schema and store with deleting markers, durable tombstones, locked version revalidation, bounded legacy enumeration, crash recovery, and stable idempotency-expired errors.",
+      "paths": [
+        "cops/orchestration_store.py",
+        "cops/operations_lifecycle.py",
+        "tests/test_orchestration_retention.py"
+      ],
+      "verify": {
+        "command": "python -m pytest -q tests/test_orchestration_retention.py::test_retirement_recovers_each_durable_crash_point tests/test_orchestration_retention.py::test_same_key_retry_during_deleting_state_fails_closed tests/test_orchestration_retention.py::test_deleting_row_reserves_last_tombstone_slot_across_crash tests/test_orchestration_retention.py::test_high_level_apply_recovers_all_finalized_batch_after_lost_ack tests/test_orchestration_retention.py::test_transition_and_retirement_serialize_to_one_coherent_winner",
+        "expected": "All crash-point, same-key retry, bounded tombstone, lost-ack recovery, and concurrent transition cases pass."
+      }
+    },
+    {
+      "action": "Add operator-only dry-run and exact-digest apply with verified lifecycle classification and guarded abandonment.",
+      "paths": [
+        "cops/orchestration_retention.py",
+        "cops/cli.py",
+        "tests/test_orchestration_retention.py"
+      ],
+      "verify": {
+        "command": "python -m pytest -q tests/test_orchestration_retention.py::test_dry_run_then_exact_apply_releases_reservation_and_expires_key tests/test_orchestration_retention.py::test_active_guard_only_allows_explicitly_named_abandonable_run tests/test_orchestration_retention.py::test_cross_surface_classifiers_only_accept_verified_terminal_states tests/test_orchestration_retention.py::test_cli_is_dry_run_by_default_and_does_not_change_mcp_catalog",
+        "expected": "Preview, apply, abandonment, verified cross-surface classification, and CLI catalog-boundary cases pass."
+      }
+    },
+    {
+      "action": "Specify and bind executable retention behavior for exact apply, expired retry, and active-run protection.",
+      "paths": [
+        "specs/orchestration-run-store.spec.md",
+        "specs/features/orchestration_run_store.feature",
+        "tests/step_defs/test_orchestration_run_store_steps.py"
+      ],
+      "verify": {
+        "command": "python -m pytest -q tests/step_defs/test_orchestration_run_store_steps.py",
+        "expected": "All orchestration store scenarios, including both retention scenarios, pass."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "cops state retire --before <timestamp> followed by --apply <plan-digest>",
+      "given": "A verified terminal reservation older than the cutoff.",
+      "when": "The operator reviews the preview and applies its exact digest.",
+      "then": "The active reservation is released, its run state is removed, and same-key retries return idempotency_expired.",
+      "paths": [
+        "cops/cli.py",
+        "cops/orchestration_retention.py",
+        "cops/orchestration_store.py",
+        "specs/features/orchestration_run_store.feature",
+        "tests/test_orchestration_retention.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_retention.py::test_dry_run_then_exact_apply_releases_reservation_and_expires_key"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "RunStore.retire_reservations",
+      "given": "A reviewed reservation whose authenticated run version changes before apply.",
+      "when": "Apply attempts to claim the stale candidate.",
+      "then": "Apply fails before the deleting marker commits and the advanced run remains active.",
+      "paths": [
+        "cops/orchestration_store.py",
+        "tests/test_orchestration_retention.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_retention.py::test_apply_revalidates_authenticated_version_while_locked"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "RunStore.create_run_idempotent",
+      "given": "A retirement operation has committed its deleting marker but has not finalized its tombstone.",
+      "when": "The original request key retries during deletion and the operator resumes the original digest.",
+      "then": "The retry fails closed and retirement completes without recreating run state.",
+      "paths": [
+        "cops/orchestration_store.py",
+        "tests/test_orchestration_retention.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_retention.py::test_same_key_retry_during_deleting_state_fails_closed"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "RunStore.retire_reservations",
+      "given": "The tombstone table has 1,023 entries and one crash-marked deletion reserves the last durable slot.",
+      "when": "Another reservation attempts retirement before the marked deletion resumes.",
+      "then": "The new retirement fails before mutation and the original digest can finalize its already-reserved tombstone.",
+      "paths": [
+        "cops/orchestration_store.py",
+        "tests/test_orchestration_retention.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_retention.py::test_deleting_row_reserves_last_tombstone_slot_across_crash"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops state retire --before <timestamp> --apply <plan-digest>",
+      "given": "The exact digest-bound batch finalized durably but the caller lost the success acknowledgement.",
+      "when": "The caller retries the same apply digest after every candidate is already tombstoned.",
+      "then": "The command returns the prior successful retired count without rebuilding or reapplying a different plan.",
+      "paths": [
+        "cops/orchestration_retention.py",
+        "cops/orchestration_store.py",
+        "tests/test_orchestration_retention.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_retention.py::test_high_level_apply_recovers_all_finalized_batch_after_lost_ack"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "orchestration lifecycle public error mapping",
+      "given": "A same-key retry reaches a durable retirement marker or tombstone.",
+      "when": "The lifecycle adapter converts the store exception to a public result.",
+      "then": "The public code remains idempotency_expired rather than the generic conflict code.",
+      "paths": [
+        "cops/operations_lifecycle.py",
+        "tests/test_orchestration_retention.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_retention.py::test_public_error_mapping_preserves_idempotency_expired"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "RunStore reservation schema migration",
+      "given": "A legacy reservation index predates retention markers and tombstones.",
+      "when": "The current store migrates and reopens the index.",
+      "then": "The old request binding remains protected and the migrated schema can admit a new request.",
+      "paths": [
+        "cops/orchestration_store.py",
+        "tests/test_orchestration_store.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_store.py::test_legacy_reservation_index_migrates_without_rebinding_old_request"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops state retire --before <timestamp>",
+      "given": "An active reservation not safely terminal or explicitly abandonable.",
+      "when": "The operator previews retirement without a safe explicit abandonment.",
+      "then": "The plan reports active_run and leaves the reservation unchanged.",
+      "paths": [
+        "cops/orchestration_retention.py",
+        "specs/features/orchestration_run_store.feature",
+        "tests/step_defs/test_orchestration_run_store_steps.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/step_defs/test_orchestration_run_store_steps.py::test_active_retirement_requires_safe_explicit_abandonment"
+    }
+  ],
+  "pending": []
+}

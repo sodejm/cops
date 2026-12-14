@@ -1,0 +1,367 @@
+"""Focused acceptance tests for bounded operator-only state retirement."""
+
+from __future__ import annotations
+
+import sqlite3
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+
+import pytest
+
+from cops import cli
+from cops import orchestration_retention as retention
+from cops.operations_lifecycle import _store_error
+from cops.orchestration_store import (
+    RunCapacityExceeded,
+    RunConflict,
+    RunIdempotencyExpired,
+    RunIntegrityError,
+    RunStore,
+)
+
+
+PLAN = "a" * 64
+SNAPSHOT = "b" * 64
+BEFORE = "2999-01-01T00:00:00Z"
+
+
+@pytest.fixture
+def store(tmp_path):
+    checkout = tmp_path / "checkout"
+    checkout.mkdir(mode=0o700)
+    return RunStore(tmp_path / "private", checkout, SNAPSHOT)
+
+
+def _create(store: RunStore, request_id: str = "offline:retention") -> dict:
+    return store.create_run_idempotent(
+        request_id,
+        PLAN,
+        b'{"policy":1}',
+        {"handoff_id": "admit", "from_actor": "caller", "to_actor": "runtime"},
+        lambda _run_id: b'{"state":"queued"}',
+    )
+
+
+def _plan(store: RunStore, *, state="succeeded", terminal=True, abandonable=False):
+    return retention.build_plan(
+        store,
+        BEFORE,
+        [],
+        classifier=lambda _store, reservation: (state, terminal, abandonable, 1),
+    )
+
+
+def test_dry_run_then_exact_apply_releases_reservation_and_expires_key(store):
+    run = _create(store)
+    plan = _plan(store)
+
+    assert plan["eligible"][0]["version"] == 1
+    applied = store.retire_reservations(plan["plan_digest"], plan["eligible"])
+
+    assert applied == {"retired": 1, "retirement_digest": plan["plan_digest"]}
+    assert store.reservation_records() == []
+    with pytest.raises(RunIdempotencyExpired):
+        _create(store)
+    assert not (store.state_root / store.checkout_key / run["run_id"]).exists()
+    # Retrying the identical durable operation is stable and does not recreate state.
+    assert store.retire_reservations(plan["plan_digest"], plan["eligible"])["retired"] == 1
+
+
+def test_active_guard_only_allows_explicitly_named_abandonable_run(store):
+    run = _create(store)
+    blocked = retention.build_plan(
+        store,
+        BEFORE,
+        [],
+        classifier=lambda _store, _reservation: ("queued", False, True, 1),
+    )
+    assert blocked["eligible"] == []
+    assert blocked["blocked"][0]["reason"] == "active_run"
+
+    allowed = retention.build_plan(
+        store,
+        BEFORE,
+        [run["run_id"]],
+        classifier=lambda _store, _reservation: ("queued", False, True, 1),
+    )
+    assert allowed["eligible"][0]["reason"] == "guarded_abandonment"
+
+    unsafe = retention.build_plan(
+        store,
+        BEFORE,
+        [run["run_id"]],
+        classifier=lambda _store, _reservation: ("running", False, False, 1),
+    )
+    assert unsafe["eligible"] == []
+
+
+def test_apply_revalidates_authenticated_version_while_locked(store):
+    run = _create(store)
+    plan = _plan(store)
+    store.append_transition(
+        run["run_id"],
+        1,
+        {"handoff_id": "advance", "from_actor": "runtime", "to_actor": "caller"},
+        b'{"state":"succeeded"}',
+    )
+
+    with pytest.raises(RunConflict):
+        store.retire_reservations(plan["plan_digest"], plan["eligible"])
+    assert store.reservation_records()[0]["retention_state"] == "active"
+    assert store.read_run(run["run_id"])["version"] == 2
+
+
+def test_legacy_reservations_are_dated_at_migration_not_the_epoch(store):
+    _create(store)
+    registry = store.state_root / store.checkout_key / "reservations.sqlite3"
+    with sqlite3.connect(registry) as db:
+        db.execute("""CREATE TABLE requests_v2 (
+            request_id TEXT PRIMARY KEY, run_id TEXT NOT NULL UNIQUE,
+            plan_sha256 TEXT NOT NULL, policy_sha256 TEXT NOT NULL,
+            snapshot_sha256 TEXT NOT NULL
+        )""")
+        db.execute(
+            """INSERT INTO requests_v2
+               SELECT request_id, run_id, plan_sha256, policy_sha256, snapshot_sha256 FROM requests"""
+        )
+        db.execute("DROP TABLE requests")
+        db.execute("ALTER TABLE requests_v2 RENAME TO requests")
+        db.execute("DROP TABLE tombstones")
+        db.execute("PRAGMA user_version = 2")
+        db.commit()
+
+    cutoff = datetime.now(timezone.utc).isoformat()
+    plan = retention.build_plan(
+        store,
+        cutoff,
+        [],
+        classifier=lambda _store, _reservation: ("succeeded", True, False, 1),
+    )
+
+    assert plan["eligible"] == []
+    assert plan["blocked"][0]["created_at_ns"] > 0
+    assert plan["blocked"][0]["reason"] == "newer_than_cutoff"
+
+
+def test_quarantine_rejects_state_root_replacement_before_mutation(store, monkeypatch):
+    run = _create(store)
+    plan = _plan(store)
+    displaced = store.state_root.with_name("displaced-private")
+
+    def replace_root(checkpoint, _run_id):
+        if checkpoint == "marked":
+            store.state_root.rename(displaced)
+            store.state_root.mkdir(mode=0o700)
+
+    monkeypatch.setattr(store, "_retention_checkpoint", replace_root)
+    with pytest.raises(RunIntegrityError, match="state root changed"):
+        store.retire_reservations(plan["plan_digest"], plan["eligible"])
+
+    assert (displaced / store.checkout_key / run["run_id"]).is_dir()
+    assert not (store.state_root / store.checkout_key).exists()
+
+
+def test_exact_tombstone_limit_rejects_before_mutation_and_preserves_expired_keys(store):
+    run = _create(store)
+    plan = _plan(store)
+    registry = store.state_root / store.checkout_key / "reservations.sqlite3"
+    expired_request = "expired-0000"
+    with sqlite3.connect(registry) as db:
+        db.executemany(
+            "INSERT INTO tombstones VALUES (?, ?, ?, ?)",
+            [
+                (f"expired-{index:04d}", f"{index + 1:032x}", 1, "c" * 64)
+                for index in range(1024)
+            ],
+        )
+        db.commit()
+
+    with pytest.raises(RunCapacityExceeded, match="tombstone capacity exhausted"):
+        store.retire_reservations(plan["plan_digest"], plan["eligible"])
+
+    assert store.reservation_records()[0]["retention_state"] == "active"
+    assert (store.state_root / store.checkout_key / run["run_id"]).is_dir()
+    with pytest.raises(RunIdempotencyExpired):
+        _create(store, expired_request)
+
+
+def test_deleting_row_reserves_last_tombstone_slot_across_crash(store, monkeypatch):
+    _create(store, "offline:a")
+    _create(store, "offline:b")
+    records = {record["request_id"]: record for record in store.reservation_records()}
+    candidate_a = {**records["offline:a"], "version": 1}
+    candidate_b = {**records["offline:b"], "version": 1}
+    registry = store.state_root / store.checkout_key / "reservations.sqlite3"
+    with sqlite3.connect(registry) as db:
+        db.executemany(
+            "INSERT INTO tombstones VALUES (?, ?, ?, ?)",
+            [
+                (f"expired-{index:04d}", f"{index + 1:032x}", 1, "c" * 64)
+                for index in range(1023)
+            ],
+        )
+        db.commit()
+
+    def crash_after_mark(checkpoint, _run_id):
+        if checkpoint == "marked":
+            raise RuntimeError("simulated process loss")
+
+    monkeypatch.setattr(store, "_retention_checkpoint", crash_after_mark)
+    with pytest.raises(RuntimeError, match="process loss"):
+        store.retire_reservations("d" * 64, [candidate_a])
+
+    monkeypatch.setattr(store, "_retention_checkpoint", lambda *_args: None)
+    with pytest.raises(RunCapacityExceeded, match="tombstone capacity exhausted"):
+        store.retire_reservations("e" * 64, [candidate_b])
+
+    states = {record["request_id"]: record["retention_state"] for record in store.reservation_records()}
+    assert states == {"offline:a": "deleting", "offline:b": "active"}
+    assert store.retire_reservations("d" * 64, [candidate_a])["retired"] == 1
+    with sqlite3.connect(registry) as db:
+        assert db.execute("SELECT COUNT(*) FROM tombstones").fetchone()[0] == 1024
+    with pytest.raises(RunIdempotencyExpired):
+        _create(store, "offline:a")
+
+
+def test_high_level_apply_recovers_all_finalized_batch_after_lost_ack(store, monkeypatch):
+    _create(store)
+    plan = _plan(store)
+
+    def lose_ack(checkpoint, _run_id):
+        if checkpoint == "finalized":
+            raise RuntimeError("simulated lost acknowledgement")
+
+    monkeypatch.setattr(store, "_retention_checkpoint", lose_ack)
+    with pytest.raises(RuntimeError, match="lost acknowledgement"):
+        store.retire_reservations(plan["plan_digest"], plan["eligible"])
+
+    monkeypatch.setattr(retention, "_offline_snapshot", lambda: SNAPSHOT)
+    monkeypatch.setattr(retention, "_offline_config", lambda: store.state_root)
+    monkeypatch.setattr(retention, "INSTALLATION_ROOT", store.checkout_dir)
+    recovered = retention.retire(BEFORE, plan["plan_digest"], [])
+
+    assert recovered == {
+        "schema_version": "cops.retention-recovery/v1",
+        "plan_digest": plan["plan_digest"],
+        "applied": True,
+        "recovered": True,
+        "retired": 1,
+        "retirement_digest": plan["plan_digest"],
+    }
+    with pytest.raises(RunIdempotencyExpired):
+        _create(store)
+
+
+@pytest.mark.parametrize("checkpoint", ["marked", "quarantined", "finalized"])
+def test_retirement_recovers_each_durable_crash_point(store, monkeypatch, checkpoint):
+    _create(store)
+    plan = _plan(store)
+    raised = False
+
+    def fail_once(name, _run_id):
+        nonlocal raised
+        if name == checkpoint and not raised:
+            raised = True
+            raise RuntimeError("simulated process loss")
+
+    monkeypatch.setattr(store, "_retention_checkpoint", fail_once)
+    with pytest.raises(RuntimeError, match="process loss"):
+        store.retire_reservations(plan["plan_digest"], plan["eligible"])
+
+    monkeypatch.setattr(store, "_retention_checkpoint", lambda *_args: None)
+    store.retire_reservations(plan["plan_digest"], plan["eligible"])
+    with pytest.raises(RunIdempotencyExpired):
+        _create(store)
+
+
+def test_same_key_retry_during_deleting_state_fails_closed(store, monkeypatch):
+    _create(store)
+    plan = _plan(store)
+    observed = []
+
+    def retry_at_mark(name, _run_id):
+        if name == "marked" and not observed:
+            with pytest.raises(RunIdempotencyExpired):
+                _create(store)
+            observed.append(name)
+
+    monkeypatch.setattr(store, "_retention_checkpoint", retry_at_mark)
+    store.retire_reservations(plan["plan_digest"], plan["eligible"])
+    assert observed == ["marked"]
+
+
+def test_transition_and_retirement_serialize_to_one_coherent_winner(store):
+    run = _create(store)
+    plan = _plan(store)
+
+    def transition():
+        return store.append_transition(
+            run["run_id"],
+            1,
+            {"handoff_id": "race", "from_actor": "runtime", "to_actor": "caller"},
+            b'{"state":"succeeded"}',
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [
+            pool.submit(transition),
+            pool.submit(store.retire_reservations, plan["plan_digest"], plan["eligible"]),
+        ]
+    outcomes = []
+    for future in futures:
+        try:
+            outcomes.append(("ok", future.result()))
+        except (RunConflict, RunIdempotencyExpired) as error:
+            outcomes.append(("blocked", type(error)))
+    assert sorted(kind for kind, _value in outcomes) == ["blocked", "ok"]
+    records = store.reservation_records()
+    if records:
+        assert records[0]["retention_state"] == "active"
+        assert store.read_run(run["run_id"])["version"] == 2
+    else:
+        with pytest.raises(RunIdempotencyExpired):
+            _create(store)
+
+
+@pytest.mark.parametrize(
+    ("surface", "status", "terminal"),
+    [("dq", "completed", True), ("dq", "evaluating", False), ("triad", "escalated", True), ("triad", "waiting", False)],
+)
+def test_cross_surface_classifiers_only_accept_verified_terminal_states(store, monkeypatch, surface, status, terminal):
+    first = b'{"event":"admitted"}' if surface == "dq" else b'{"schema_version":"cops.triad-policy/v1"}'
+    run = store.create_run_idempotent(
+        f"surface-{surface}-{status}",
+        PLAN,
+        b'{"policy":1}',
+        {"handoff_id": "admit", "from_actor": "caller", "to_actor": "runtime"},
+        lambda _run_id: first,
+    )
+    reservation = store.reservation_records()[0]
+    if surface == "dq":
+        monkeypatch.setattr(retention, "_verified_state", lambda *_args: {"status": status})
+    else:
+        class Workflow:
+            def __init__(self, _store):
+                pass
+
+            def resume(self, _run_id):
+                return {"status": status}
+
+        monkeypatch.setattr(retention, "TriadWorkflow", Workflow)
+
+    state, is_terminal, abandonable, version = retention._classify(store, reservation)
+    assert (state, is_terminal, abandonable, version) == (status, terminal, False, run["version"])
+
+
+def test_cli_is_dry_run_by_default_and_does_not_change_mcp_catalog(monkeypatch):
+    captured = []
+    monkeypatch.setattr(retention, "command_retire", lambda before, apply, abandon: captured.append((before, apply, abandon)) or 0)
+
+    assert cli.main(["state", "retire", "--before", BEFORE]) == 0
+    assert captured == [(BEFORE, None, [])]
+    parser = cli.build_parser()
+    assert parser.parse_args(["mcp"]).command == "mcp"
+
+
+def test_public_error_mapping_preserves_idempotency_expired():
+    assert _store_error(RunIdempotencyExpired("private detail")).code == "idempotency_expired"

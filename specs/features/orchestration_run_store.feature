@@ -24,3 +24,13 @@ Feature: Persist local orchestration handoffs without granting execution
     Given a private store with sixty-three reservations across all idempotent callers
     When Detection Quality and Triad race to claim the final reservation
     Then exactly one new request wins and same-key retries still replay at capacity
+
+  Scenario: Exact reviewed retirement expires an idempotency key
+    Given a private store with one terminal reserved run
+    When the operator previews and applies the exact retention digest
+    Then the reservation is released and its request key remains expired
+
+  Scenario: Active retirement requires safe explicit abandonment
+    Given a private store with one active reserved run
+    When the operator previews retirement without naming that run
+    Then the active reservation remains blocked and unchanged
