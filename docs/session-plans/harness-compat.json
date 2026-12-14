@@ -191,7 +191,11 @@
         "Makefile",
         "scripts/agent/check.py",
         ".agents/workflows/check.md",
-        "docs/skill-installation.md"
+        "docs/skill-installation.md",
+        ".github/workflows/repository-contract.yml",
+        "docs/contributing.md",
+        "docs/LOCAL_PUSH_GATE.md",
+        "docs/index.md"
       ],
       "runner": "unittest",
       "test": "tests/test_harness.py::HarnessTests::test_sync"
