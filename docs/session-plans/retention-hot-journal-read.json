@@ -1,0 +1,99 @@
+{
+  "stage": "implementation",
+  "request": "Keep retention preview reads from recovering or mutating hot run rollback journals while preserving ordinary runtime recovery.",
+  "scope": "Add an opt-in nonrecovering run-read mode, use it for every retention classifier read, add a real-process regression and runtime recovery control, and record executable acceptance.",
+  "setup": "Run from the isolated codex/retention-hot-journal worktree based on exact retention PR head e1b0afcc1fee7efd6ee240e59167143d9e96c08b, using Python 3.14 and the dependencies in requirements.txt.",
+  "constraints": "Retention preview must preserve run.sqlite3 and run.sqlite3-journal bytes, existence, and directory entries. Offline, delegation, Detection Quality, Security Logging, and Triad classification must share the same nonrecovering scoped store. Ordinary runtime reads and all writes remain recovery-capable. Preview failures must remain sanitized as verification_failed.",
+  "steps": [
+    {
+      "action": "Open retention classifier reads in SQLite read-only mode so a hot rollback journal is observed without recovery.",
+      "paths": [
+        "cops/orchestration_store.py",
+        "cops/orchestration_retention.py",
+        "tests/test_orchestration_retention_hot_journal.py"
+      ],
+      "verify": {
+        "command": "python -m pytest -q tests/test_orchestration_retention_hot_journal.py::test_retention_preview_preserves_hot_run_database_and_journal",
+        "expected": "A real hot rollback journal causes a sanitized verification_failed classification while the database, journal, and directory entries remain byte-for-byte unchanged."
+      }
+    },
+    {
+      "action": "Preserve SQLite recovery for ordinary runtime reads.",
+      "paths": [
+        "cops/orchestration_store.py",
+        "tests/test_orchestration_retention_hot_journal.py"
+      ],
+      "verify": {
+        "command": "python -m pytest -q tests/test_orchestration_retention_hot_journal.py::test_ordinary_read_still_recovers_hot_run",
+        "expected": "The default RunStore read recovers the interrupted transaction, removes the journal, and returns the last committed run version."
+      }
+    },
+    {
+      "action": "Re-run apply preflight through the nonrecovering classifier and reject a stale digest without altering a newly hot journal.",
+      "paths": [
+        "cops/orchestration_retention.py",
+        "tests/test_orchestration_retention_hot_journal.py"
+      ],
+      "verify": {
+        "command": "python -m pytest -q tests/test_orchestration_retention_hot_journal.py::test_retention_apply_preflight_preserves_hot_run_database_and_journal",
+        "expected": "Apply rejects the prior preview digest after the run becomes unverifiable and preserves the hot database, rollback journal, and directory entries byte-for-byte."
+      }
+    },
+    {
+      "action": "Run cross-surface retention classifiers and focused store checks to verify every nested read reuses the nonrecovering scoped store without changing clean-run behavior.",
+      "paths": [
+        "cops/orchestration_retention.py",
+        "tests/test_orchestration_retention.py",
+        "tests/test_orchestration_store.py",
+        "tests/test_orchestration_store_retirement_review.py"
+      ],
+      "verify": {
+        "command": "python -m pytest -q tests/test_orchestration_retention.py tests/test_orchestration_retention_hot_journal.py tests/test_orchestration_store_readonly_retention.py tests/test_orchestration_store.py tests/test_orchestration_store_retirement_review.py -k 'not installed_wheel' && ruff check --no-cache cops/orchestration_store.py cops/orchestration_retention.py tests/test_orchestration_retention_hot_journal.py",
+        "expected": "All focused clean-run classifiers, store regressions, hot-journal boundaries, and static checks pass."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "boundary",
+      "entrypoint": "retention.build_plan",
+      "given": "An admitted Triad run whose process exited during an uncommitted SQLite transaction and left a real hot rollback journal.",
+      "when": "Retention preview classifies the reservation through its scoped run store.",
+      "then": "The reservation is blocked with verification_failed and the database bytes, journal bytes and existence, and directory entries are unchanged.",
+      "paths": [
+        "cops/orchestration_store.py",
+        "cops/orchestration_retention.py",
+        "tests/test_orchestration_retention_hot_journal.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_retention_hot_journal.py::test_retention_preview_preserves_hot_run_database_and_journal"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "RunStore.read_run",
+      "given": "An ordinary runtime RunStore and an admitted run with a real hot rollback journal.",
+      "when": "The runtime reads the run with the default recovery behavior.",
+      "then": "SQLite recovers the journal, removes it, and the API returns the last committed run version.",
+      "paths": [
+        "cops/orchestration_store.py",
+        "tests/test_orchestration_retention_hot_journal.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_retention_hot_journal.py::test_ordinary_read_still_recovers_hot_run"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "retention.retire --apply preflight",
+      "given": "A clean preview digest followed by an interrupted uncommitted SQLite transaction that leaves the run journal hot.",
+      "when": "Apply reclassifies the reservation before matching and executing the supplied digest.",
+      "then": "Apply rejects the stale digest and preserves the database bytes, journal bytes and existence, and directory entries.",
+      "paths": [
+        "cops/orchestration_retention.py",
+        "tests/test_orchestration_retention_hot_journal.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_retention_hot_journal.py::test_retention_apply_preflight_preserves_hot_run_database_and_journal"
+    }
+  ],
+  "pending": []
+}

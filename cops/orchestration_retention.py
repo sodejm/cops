@@ -68,7 +68,12 @@ def _verified_saved_operation_state(
 def _classify(store: RunStore, reservation: dict[str, Any]) -> tuple[str, bool, bool, int]:
     request = reservation["request_id"]
     run_id = reservation["run_id"]
-    scoped = RunStore(store.state_root, store.checkout_dir, reservation["snapshot_sha256"])
+    scoped = RunStore(
+        store.state_root,
+        store.checkout_dir,
+        reservation["snapshot_sha256"],
+        recover_reads=False,
+    )
     run = scoped.read_run(run_id)
     try:
         first_sha256 = run["history"][0]["evidence_sha256"]

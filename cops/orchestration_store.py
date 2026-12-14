@@ -277,12 +277,22 @@ def _payloads(value: dict[str, bytes] | None) -> dict[str, tuple[str, bytes]]:
 class RunStore:
     """Record immutable plan bindings and atomic, versioned local handoffs."""
 
-    def __init__(self, state_root: Path | str, checkout_dir: Path | str, snapshot_sha256: str) -> None:
+    def __init__(
+        self,
+        state_root: Path | str,
+        checkout_dir: Path | str,
+        snapshot_sha256: str,
+        *,
+        recover_reads: bool = True,
+    ) -> None:
         if os.name != "posix" or not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY"):
             raise RunStoreError("safe POSIX directory access is unavailable")
+        if type(recover_reads) is not bool:
+            raise ValueError("recover_reads must be a boolean")
         self.state_root = _absolute_path(state_root, "state_root")
         self.checkout_dir = _absolute_path(checkout_dir, "checkout_dir")
         self.snapshot_sha256 = _digest(snapshot_sha256, "snapshot_sha256")
+        self._recover_reads = recover_reads
         self.checkout_key = hashlib.sha256(os.fsencode(self.checkout_dir)).hexdigest()
         try:
             checkout_fd = open_directory_no_symlinks(self.checkout_dir)
@@ -433,7 +443,9 @@ class RunStore:
                 original = os.fstat(db_fd)
                 _file_metadata(original)
                 db_path = self.state_root / self.checkout_key / run_id / _DB_NAME
-                uri = db_path.as_uri() + "?mode=rw&nofollow=1"
+                recovering = write or self._recover_reads
+                mode = "rw" if recovering else "ro"
+                uri = db_path.as_uri() + f"?mode={mode}&nofollow=1"
                 db = sqlite3.connect(uri, uri=True, isolation_level=None, timeout=5.0)
                 try:
                     self._check_run_path(run_id, run_fd)
@@ -442,7 +454,10 @@ class RunStore:
                     db.execute("PRAGMA trusted_schema = OFF")
                     db.execute("PRAGMA foreign_keys = ON")
                     db.execute("PRAGMA busy_timeout = 5000")
-                    db.execute("PRAGMA synchronous = FULL")
+                    if not recovering:
+                        db.execute("PRAGMA query_only = ON")
+                    else:
+                        db.execute("PRAGMA synchronous = FULL")
                     if db.execute("PRAGMA journal_mode").fetchone()[0] != "delete":
                         raise RunIntegrityError("unsupported SQLite journal mode")
                     if (
