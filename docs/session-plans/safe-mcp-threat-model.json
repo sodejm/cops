@@ -1,0 +1,100 @@
+{
+  "stage": "implementation",
+  "request": "Close issue #399 only after the owner-authorized ordered MCP transport, shared reservation-capacity, retirement/expiry, and documentation slices are merged, their exact acceptance selectors pass on the same snapshot, required security-review findings are recorded before each merge, and residual threat-model findings are dispositioned.",
+  "scope": "Reconcile .specify/project-context.md, docs/MCP.md, docs/THREAT_MODEL.md, docs/security/REVIEW_COVERAGE.md, and docs/security/SAF_MCP_TRACEABILITY.md against immutable integrated-source revision 55556c1ccdbd8fc72848c83522623c6a3cb403e3, predecessor retention review head e1b0afcc1fee7efd6ee240e59167143d9e96c08b, saved-runtime-binding source fix 72b7fb05da407b5ff4b70188f247dd7ba9a31dd4 (delivery cherry-pick 930b086), and hot run-journal source fix 6fbb367cc6ff8d87f5db5fdca39b77b5c17da79f at exact reviewed #402 head 16ce1f89805596fa8c14bfe79f1f0cb794e9003e. Transport PR #400 merged at 06a1c15c9a88dc568b9cf6a1e6409f868cd7498d, capacity PR #401 merged at 5e7c84cdd9451ef357972442960d46b0394eb6f5, and retention PR #402 merged at 4436224985df349e83f5e6a4e43f8f15988b7725. At the exact reviewed #402 head, the 533.8-second local full-profile gate passed, including installed-wheel, standalone-bundle, 80% coverage, Ruff, and pip-audit checks. Hosted suite 49395668594 passed Headless conformance, Linux, macOS, Windows, lab, SBOM, and validate; current-head CodeQL/security and Snyk also passed. All 11 review threads were resolved before merge, with no current-head Codex review response. Post-merge main workflows passed at 4436224: repository checks 49396709302, security/quality 49396709335, CodeQL 49396709349, and docs site 49396709425. The documentation PR, live-deployment qualification, residual disposition, plugin scan gap, and independent human threat-model validation remain pending. Documentation-only commits do not close #399 or establish live-deployment evidence. Independent human threat-model validation remains a separate ongoing review item, not an additional #399 gate absent a known blocking risk.",
+  "setup": "Use the ordered issue #399 integration branch after the transport, capacity, and retention commits are present. Use Python 3.14 with repository development dependencies and only synthetic local stdio processes and temporary SQLite stores. Reconcile live main changes before delivery; do not infer coverage from documentation or a different commit.",
+  "constraints": "Preserve bounded framing and final encoded reply ceilings; one atomic checkout-wide limit of 64 durable reservations across offline, delegation, Detection Quality, and Triad; exact-key retry before capacity rejection; and fail-closed retirement with at most 1,024 durable tombstones. At the tombstone limit, retirement refuses before mutation, a deleting row reserves the last slot, retired keys keep returning idempotency_expired, and automatic eviction and key reuse remain forbidden. Safe compaction is a separately reviewed follow-up. Default preview must discover existing offline, public-operations, and public-Triad roots without creating state; an absent optional XDG parent may be skipped only when its configured path is syntactically valid; an empty preview and a clean fresh HOME must remain untouched; one frozen reservation snapshot must prevent concurrent inserts from desynchronizing the plan; plan and apply must use each reservation's persisted snapshot; public surface classification must come from authenticated persisted evidence rather than an ID prefix; delegation must use the persisted version; cutoff conversion must use integer nanoseconds; and recovery after a quarantine rename crash must reacquire the evaluation lock. Sanitized preview rejection must leave legacy reservation schema v2 and a hot reservation rollback journal unchanged. Exact 64-item apply must succeed under RLIMIT_NOFILE=256, and the bundled public response schema must accept idempotency_expired. Detection Quality and Security Logging terminal classification must use authenticated saved operation inputs across runtime upgrades and reject tampered saved bindings fail closed. Preview and apply preflight on a genuine hot run journal must preserve database and journal bytes, journal existence, and directory entries, while an ordinary RunStore read may recover it. Terminality alone never permits raw reservation deletion. Detection Quality ready/evaluating and Triad waiting remain resumable; Triad has no cancellation operation. Retention is an operator CLI, not an MCP method. Distinguish merged implementation and exact-head gate evidence from pending documentation delivery, live-deployment qualification, residual disposition, plugin scan closure, and independent threat-model validation.",
+  "steps": [
+    {
+      "action": "Integrate and verify bounded stdio framing and reply encoding on all local MCP surfaces.",
+      "paths": ["cops/operations_mcp.py", "cops/triad_mcp.py", "tests/test_mcp_transport.py", "tests/test_headless_tools_mcp.py", "specs/mcp-stdio-transport.spec.md", "specs/features/mcp_stdio_transport.feature", "tests/step_defs/test_mcp_stdio_transport_steps.py"],
+      "verify": {
+        "command": "python3.14 -m pytest -q tests/test_mcp_transport.py::test_oversized_unterminated_frame_stops_without_waiting_for_eof tests/test_mcp_transport.py::test_final_encoded_jsonrpc_reply_is_limited tests/test_headless_tools_mcp.py::test_stdio_mcp_preserves_valid_escape_heavy_result_below_operation_limit tests/step_defs/test_mcp_stdio_transport_steps.py::test_oversized_unterminated_frame_ends_each_stdio_session",
+        "expected": "Every oversized unterminated frame receives one bounded parse error and terminates promptly, final encoded replies obey their surface limits, and a valid escape-heavy headless result larger than 17 MiB remains intact."
+      }
+    },
+    {
+      "action": "Integrate and verify the single atomic 64-reservation boundary across every supported lifecycle caller namespace.",
+      "paths": ["cops/orchestration_store.py", "tests/test_orchestration_store.py", "specs/orchestration-run-store.spec.md", "specs/features/orchestration_run_store.feature", "tests/step_defs/test_orchestration_run_store_steps.py"],
+      "verify": {
+        "command": "python3.14 -m pytest -q tests/test_orchestration_store.py::test_all_idempotent_callers_share_atomic_reservation_capacity tests/step_defs/test_orchestration_run_store_steps.py::test_idempotent_callers_share_one_atomic_reservation_limit",
+        "expected": "Exactly one final-slot claimant succeeds, the durable index stops at 64 rows across all four namespaces, and existing exact-key retries still replay at capacity."
+      }
+    },
+    {
+      "action": "Integrate and verify operator-visible retirement and expiry, including fail-closed behavior at the durable tombstone limit and explicit classification of every lifecycle surface.",
+      "paths": ["cops/cli.py", "cops/operations_lifecycle.py", "cops/orchestration_retention.py", "cops/orchestration_store.py", "tests/test_orchestration_retention.py", "tests/test_orchestration_store.py", "tests/test_orchestration_store_retirement_review.py"],
+      "verify": {
+        "command": "python3.14 -m pytest -q tests/test_orchestration_retention.py::test_dry_run_then_exact_apply_releases_reservation_and_expires_key tests/test_orchestration_retention.py::test_same_key_retry_during_deleting_state_fails_closed tests/test_orchestration_retention.py::test_cross_surface_classifiers_only_accept_verified_terminal_states tests/test_orchestration_retention.py::test_exact_tombstone_limit_rejects_before_mutation_and_preserves_expired_keys tests/test_orchestration_retention.py::test_deleting_row_reserves_last_tombstone_slot_across_crash tests/test_orchestration_retention.py::test_cutoff_conversion_uses_exact_integer_nanoseconds tests/test_orchestration_retention.py::test_security_logging_prefix_cannot_override_authenticated_surface tests/test_orchestration_retention.py::test_delegation_classifier_uses_authenticated_persisted_version tests/test_orchestration_retention.py::test_default_preview_discovers_public_operation_and_triad_state_roots tests/test_orchestration_retention.py::test_scoped_preview_uses_one_reservation_snapshot_during_insert tests/test_orchestration_retention.py::test_default_preview_skips_absent_optional_xdg_parent_with_runtime_config tests/test_orchestration_retention.py::test_empty_preview_does_not_create_default_or_configured_state_roots tests/test_orchestration_retention.py::test_empty_preview_skips_absent_implicit_default_state_parent tests/test_orchestration_retention.py::test_retirement_holds_64_run_locks_under_constrained_descriptor_limit tests/test_orchestration_retention.py::test_terminal_operation_preview_uses_authenticated_saved_runtime_binding tests/test_orchestration_retention.py::test_terminal_operation_preview_rejects_tampered_saved_runtime_binding tests/test_orchestration_retention_hot_journal.py::test_retention_preview_preserves_hot_run_database_and_journal tests/test_orchestration_retention_hot_journal.py::test_retention_apply_preflight_preserves_hot_run_database_and_journal tests/test_orchestration_retention_hot_journal.py::test_ordinary_read_still_recovers_hot_run tests/test_orchestration_store_readonly_retention.py::test_legacy_v2_retention_preview_requires_explicit_migration_without_mutation tests/test_orchestration_store_readonly_retention.py::test_hot_journal_preview_fails_sanitized_without_recovery_mutation tests/test_orchestration_store.py::test_versioned_payloads_match_bundled_schemas tests/test_orchestration_store_retirement_review.py::test_retirement_uses_each_reservations_saved_operation_snapshot tests/test_orchestration_store_retirement_review.py::test_retirement_recovers_evaluation_lock_from_quarantine_after_rename_crash",
+        "expected": "Dry-run and digest-bound apply report deterministic decisions, default discovery covers all existing roots, valid absent optional XDG parents are skipped while invalid storage fails closed, empty previews and a clean fresh HOME create no state roots, concurrent inserts cannot desynchronize the frozen reservation snapshot, each candidate remains bound to its saved snapshot, legacy schema v2 and hot reservation rollback journals remain unchanged during sanitized preview rejection, public and delegation classification uses authenticated persisted state, integer cutoff conversion is exact, quarantine recovery reacquires the evaluation lock, a 64-item apply succeeds under RLIMIT_NOFILE=256, bundled schemas accept idempotency_expired, deleting and retired keys fail closed, saved runtime bindings classify Detection Quality and Security Logging terminal records across upgrades while tampering fails closed, genuine hot run-journal preview and apply preflight preserve database and journal bytes and directory entries while ordinary reads recover, verified terminal states are covered across all four lifecycle surfaces while nonterminal states remain guarded, and the required 1,024-tombstone regression proves refusal before mutation without eviction."
+      }
+    },
+    {
+      "action": "Reconcile the architecture, operator, threat-model, review-coverage, and per-SAF-ID documents against the exact merged implementation and reviewed source head; distinguish passed source, package, bundle, and hosted gates from pending documentation delivery, live-deployment, residual, plugin-scan, and human-validation evidence.",
+      "paths": [".specify/project-context.md", "docs/MCP.md", "docs/THREAT_MODEL.md", "docs/security/REVIEW_COVERAGE.md", "docs/security/SAF_MCP_TRACEABILITY.md", "docs/session-plans/safe-mcp-threat-model.json"],
+      "verify": {
+        "command": "make check-docs && python3 tools/push_gate/session_delivery.py plan docs/session-plans/safe-mcp-threat-model.json && git diff --check",
+        "expected": "Documentation links and indexes pass, the handoff is valid, transport, capacity, and retention are identified at their exact merged-main revisions, and retention evidence is pinned to predecessor head e1b0afc plus saved-binding fix 72b7fb0/930b086 and hot run-journal fix 6fbb367 at reviewed #402 head 16ce1f89805596fa8c14bfe79f1f0cb794e9003e, merged as 4436224985df349e83f5e6a4e43f8f15988b7725. The exact-head 533.8-second local full-profile gate, including installed-wheel, standalone-bundle, 80% coverage, Ruff, and pip-audit checks, hosted suite 49395668594 across Headless, Linux, macOS, Windows, lab, SBOM, and validate, and current-head CodeQL/security and Snyk are recorded as passed. Documentation delivery and live deployment are not claimed complete."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "RunStore.create_run_idempotent",
+      "given": "Sixty-three durable reservations distributed across offline, delegation, Detection Quality, and Triad namespaces.",
+      "when": "Two namespaces concurrently claim the final reservation and existing callers retry exact keys at capacity.",
+      "then": "Exactly one new key succeeds, the index stops at 64 rows, and every existing exact key returns its original run before capacity rejection.",
+      "paths": ["cops/orchestration_store.py", "tests/test_orchestration_store.py", "specs/features/orchestration_run_store.feature", "tests/step_defs/test_orchestration_run_store_steps.py", ".specify/project-context.md", "docs/MCP.md", "docs/THREAT_MODEL.md", "docs/security/REVIEW_COVERAGE.md", "docs/security/SAF_MCP_TRACEABILITY.md"],
+      "runner": "pytest",
+      "test": "tests/step_defs/test_orchestration_run_store_steps.py::test_idempotent_callers_share_one_atomic_reservation_limit"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "The operator retention dry-run and apply entrypoints",
+      "given": "Synthetic completed lifecycle records for every surface recognized by the final classifier and a durable request key eligible for retirement.",
+      "when": "The operator previews retention, applies the same plan, and retries the retired key.",
+      "then": "Preview and apply are deterministic and auditable, only explicitly classified records retire, and the key returns idempotency_expired without re-execution or reuse.",
+      "paths": ["cops/cli.py", "cops/operations_lifecycle.py", "cops/orchestration_retention.py", "cops/orchestration_store.py", "tests/test_orchestration_retention.py", "docs/MCP.md", "docs/THREAT_MODEL.md", "docs/security/REVIEW_COVERAGE.md", "docs/security/SAF_MCP_TRACEABILITY.md"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_retention.py::test_dry_run_then_exact_apply_releases_reservation_and_expires_key"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "The local MCP stdio loops",
+      "given": "An attacker-controlled frame exceeds the selected surface request limit without a newline while the writer keeps stdin open.",
+      "when": "Operations, Triad, and headless-tools MCP processes read the bounded prefix.",
+      "then": "Each emits exactly one bounded parse error and terminates promptly without draining to EOF or searching an unbounded suffix.",
+      "paths": ["cops/operations_mcp.py", "cops/triad_mcp.py", "tests/test_mcp_transport.py", "specs/mcp-stdio-transport.spec.md", "specs/features/mcp_stdio_transport.feature", "tests/step_defs/test_mcp_stdio_transport_steps.py", ".specify/project-context.md", "docs/MCP.md", "docs/THREAT_MODEL.md", "docs/security/REVIEW_COVERAGE.md", "docs/security/SAF_MCP_TRACEABILITY.md"],
+      "runner": "pytest",
+      "test": "tests/test_mcp_transport.py::test_oversized_unterminated_frame_stops_without_waiting_for_eof"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "RunStore retirement",
+      "given": "The checkout has 1,024 durable retired-key tombstones and one additional eligible live reservation.",
+      "when": "The operator attempts to retire that reservation.",
+      "then": "Retirement refuses before mutation, prior tombstones remain durable, no key is evicted or reusable, and safe compaction remains a separately reviewed follow-up.",
+      "paths": ["cops/orchestration_store.py", "cops/orchestration_retention.py", "tests/test_orchestration_retention.py", ".specify/project-context.md", "docs/MCP.md", "docs/THREAT_MODEL.md", "docs/security/REVIEW_COVERAGE.md", "docs/security/SAF_MCP_TRACEABILITY.md"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_retention.py::test_exact_tombstone_limit_rejects_before_mutation_and_preserves_expired_keys"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "The retention surface classifier",
+      "given": "All four callers share durable reservations; Detection Quality completed/cancelled and Triad complete/escalated are terminal, while Detection Quality ready/evaluating and Triad waiting remain nonterminal.",
+      "when": "The verified classifier and exact distribution tests are inspected before documentation closure.",
+      "then": "Every surface is explicitly classified, nonterminal records remain guarded, retention is identified at exact reviewed head 16ce1f89805596fa8c14bfe79f1f0cb794e9003e and merge 4436224985df349e83f5e6a4e43f8f15988b7725, and no behavior is described as live-deployment qualified before delivery evidence exists.",
+      "paths": ["cops/orchestration_retention.py", "tests/test_orchestration_retention.py", ".specify/project-context.md", "docs/MCP.md", "docs/THREAT_MODEL.md", "docs/security/REVIEW_COVERAGE.md", "docs/security/SAF_MCP_TRACEABILITY.md"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_retention.py::test_cross_surface_classifiers_only_accept_verified_terminal_states"
+    }
+  ],
+  "pending": [
+    "Deliver the documentation PR and record its exact revision; do not infer documentation delivery or issue closure from the merged implementation PRs.",
+    "Record the final combined-main documentation revision and qualify live-deployment behavior separately; exact-head #402 wheel, standalone-bundle, hosted conformance, and security jobs have passed.",
+    "Resolve or explicitly disposition the plugin scan gap separately from the merged retention evidence; implementation gates do not by themselves establish plugin-distribution qualification.",
+    "Record the residual threat-model disposition before issue closure; implementation security review was recorded before the three implementation merges.",
+    "Track independent human threat-model validation separately; require human acceptance as a #399 blocker only if review identifies a blocking risk."
+  ]
+}

@@ -63,6 +63,76 @@ scenarios and repository-owner approval of the proposed retired-execution scope
 amendment, or implementation of the original execution scope. No amendment has
 been approved.
 
+The local MCP lifecycle boundary has integrated-source hardening evidence under
+issue #399 at immutable revision `55556c1ccdbd8fc72848c83522623c6a3cb403e3`.
+PR #400 merged bounded stdio transport to main at
+`06a1c15c9a88dc568b9cf6a1e6409f868cd7498d`, and PR #401 merged the shared
+reservation boundary at `5e7c84cdd9451ef357972442960d46b0394eb6f5`.
+Oversized unfinished frames terminate after a bounded prefix, and all four local
+lifecycle namespaces share one atomic checkout-wide limit of 64 request rows,
+with exact-key replay checked before rejection. Installed-wheel, standalone-
+bundle, and hosted qualification remains pending. Operator retention is exposed
+only through `cops state retire --before`; there is no MCP retention method. Its
+dry-run, digest-bound apply, and explicit-abandon contract preserves retired-key
+replay with at most 1,024 durable tombstones: retirement refuses before
+mutation at the limit, a crash-state `deleting` row reserves the last slot,
+retired keys continue to return `idempotency_expired`, and automatic eviction or
+key reuse is forbidden. Capacity exhaustion requires a separately designed and
+reviewed safe-compaction follow-up. Retention PR #402 merged at
+`4436224985df349e83f5e6a4e43f8f15988b7725` from reviewed head
+`16ce1f89805596fa8c14bfe79f1f0cb794e9003e`; the documentation PR remains
+pending. This documentation distinguishes merged source from final
+documentation delivery and live-deployment qualification and does not close
+#399. Independent human threat-model validation
+remains a separate ongoing review item, not an additional #399 gate absent a
+blocking risk. Interim retention review head
+`e1b0afcc1fee7efd6ee240e59167143d9e96c08b`, saved-runtime-binding fix
+`72b7fb05da407b5ff4b70188f247dd7ba9a31dd4` (delivery cherry-pick
+`930b086`), and hot-run-journal fix
+`6fbb367cc6ff8d87f5db5fdca39b77b5c17da79f` (delivery cherry-pick in reviewed
+#402 head `16ce1f89805596fa8c14bfe79f1f0cb794e9003e`) discover the existing offline,
+public-operations, and public-Triad state roots by default without creating
+missing state; skips an absent optional XDG parent only when its configured path
+is syntactically valid; leaves an empty default dry-run without new state
+directories; freezes one reservation-record snapshot so a concurrent insert
+cannot desynchronize plan construction; partitions plans by each reservation's
+persisted runtime snapshot;
+uses authenticated persisted evidence rather than a caller-controlled public ID
+prefix to select the lifecycle surface; and checks delegation against its
+persisted version. Its cutoff conversion uses integer nanoseconds. Retirement
+reopens each run through its saved snapshot and reacquires the evaluation lock
+from a quarantined run after a rename crash. It also keeps legacy reservation
+schema v2 and a hot reservation rollback journal unchanged during preview,
+leaves a clean fresh HOME untouched, retires all 64 candidates with
+`RLIMIT_NOFILE=256`, and validates the public `idempotency_expired` response
+against the bundled schema. Authenticated saved admission inputs preserve
+terminal Detection Quality and Security Logging classification across runtime
+snapshot upgrades and reject tampered bindings as `verification_failed`.
+Nonrecovering retention preview and apply preflight preserve genuine hot run
+database and journal bytes, existence, and directory entries, while ordinary
+`RunStore` reads retain recovery behavior. At exact reviewed #402 head
+`16ce1f89805596fa8c14bfe79f1f0cb794e9003e`, the 533.8-second local full-profile
+gate passed, including installed-wheel, standalone-bundle, coverage, Ruff, and
+pip-audit checks, with 80% coverage. Hosted suite `49395668594` completed
+successfully across Headless conformance, Linux, macOS, Windows, lab, SBOM, and
+validate; current-head CodeQL/security and Snyk checks also passed. All 11 review
+threads were resolved before merge, with no current-head Codex review response.
+Post-merge main workflows also passed at `4436224`: repository checks
+`49396709302`, security/quality `49396709335`, CodeQL `49396709349`, and docs
+site `49396709425`. These results establish merged source, merged-main CI, and exact-head package/bundle evidence,
+but not documentation delivery or live-deployment qualification. The
+classifier treats verified Detection Quality `completed`/`cancelled` and Triad
+`complete`/`escalated`
+records as terminal, while guarding Detection Quality `ready`/`evaluating` and
+Triad `waiting` as nonterminal. It permits explicit abandonment only for the
+offline `queued` and delegation `prepared` states. Triad has no cancellation
+operation. Even terminal records cannot
+lose their request-key binding merely to recover reservation capacity because
+the public start contracts require an identical-key retry to recover the
+original run and changed input to conflict. Any final expiry design therefore
+needs a durable non-cap-counting tombstone or an equally explicit expiry
+contract rather than raw reservation deletion.
+
 PARK-derived contributor workflows live under `.agents/`, with generated
 `.claude/skills/` copies. Root `AGENTS.md` is canonical across environments.
 `make check` combines repository and package contracts, adapter drift checks,

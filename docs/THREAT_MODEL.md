@@ -1149,6 +1149,175 @@ evaluation requires a separately validated adapter and request context.
   pending; issue #334 also remains open pending owner approval of the proposed
   retired-execution scope amendment or implementation of the original scope.
 
+## SAFE MCP framework assessment (2026-12-14)
+
+This source-based assessment covers the local stdio MCP entry points initially
+assessed at COPS revision `0045a67b6450a6662d65f89a49462c36d1118e70`: the 28-operation
+`tools mcp` catalog, the separate `operations mcp` and `triad mcp` lifecycle
+transports, and the local agent/MCP fixtures where they inform a boundary. Issue
+#399 implementation evidence was subsequently reconciled at immutable integration
+revision `55556c1ccdbd8fc72848c83522623c6a3cb403e3`, comprising transport commit
+`16e5a2a`, reservation commit `ca30660`, and retention commit `55556c1`.
+Transport PR #400 merged to main at
+`06a1c15c9a88dc568b9cf6a1e6409f868cd7498d`, and capacity PR #401 merged at
+`5e7c84cdd9451ef357972442960d46b0394eb6f5`. Retention PR #402 merged at
+`4436224985df349e83f5e6a4e43f8f15988b7725` from reviewed head
+`16ce1f89805596fa8c14bfe79f1f0cb794e9003e`; the documentation PR is pending.
+These revisions and gates do not establish live-host behavior. Interim retention review head
+`e1b0afcc1fee7efd6ee240e59167143d9e96c08b`, saved-runtime-binding fix
+`72b7fb05da407b5ff4b70188f247dd7ba9a31dd4` (delivery cherry-pick
+`930b086`), and hot-run-journal fix
+`6fbb367cc6ff8d87f5db5fdca39b77b5c17da79f` (delivery cherry-pick in reviewed
+#402 head `16ce1f89805596fa8c14bfe79f1f0cb794e9003e`) provide the final merged source evidence:
+it adds default discovery of existing offline, public-operations, and public-Triad
+state roots, skips only a valid absent optional XDG parent, creates no state
+directories for an empty preview, freezes one reservation snapshot against
+concurrent inserts, adds saved-snapshot partitioning and apply, persisted-evidence surface
+classification, persisted delegation-version checks, exact integer-nanosecond
+cutoffs, evaluation-lock recovery from quarantine after a rename crash,
+mutation-free rejection of legacy reservation schema v2 and a hot reservation
+rollback journal during preview, a clean fresh-HOME preview, a complete 64-item
+apply with `RLIMIT_NOFILE=256`, and bundled-schema validation of the public
+`idempotency_expired` response. Authenticated saved admission inputs preserve
+terminal Detection Quality and Security Logging classification after a runtime
+snapshot upgrade and reject tampered bindings as `verification_failed`.
+Nonrecovering retention preview and apply preflight preserve genuine hot run
+database and rollback-journal bytes, existence, and directory entries, while an
+ordinary `RunStore` read still performs recovery. The saved-binding handoff
+reports eight focused cases passing plus Ruff and plan validation; the hot-
+journal handoff reports 35 retention, 17 store, and seven BDD tests passing. At
+exact reviewed #402 head `16ce1f89805596fa8c14bfe79f1f0cb794e9003e`, the
+533.8-second local full-profile gate passed, including installed-wheel,
+standalone-bundle, 80% coverage, Ruff, and pip-audit checks. Hosted suite
+`49395668594` completed successfully across Headless conformance, Linux, macOS,
+Windows, lab, SBOM, and validate; current-head CodeQL/security and Snyk checks
+also passed. All 11 review threads were resolved before merge, with no
+current-head Codex review response. Post-merge main workflows also passed at
+`4436224`: repository checks `49396709302`, security/quality `49396709335`,
+CodeQL `49396709349`, and docs site `49396709425`. These results establish
+merged source, merged-main CI, and exact-head package/bundle evidence, but not documentation delivery or
+live-deployment qualification.
+Independent human validation of the threat model remains an
+ongoing review item, separate from the owner-authorized #399 batch and not an additional
+merge or issue-closure blocker unless review identifies a blocking risk that
+requires human acceptance. The [SAFE MCP website](https://www.safemcp.org/) uses
+older `SAFE-*` examples. The current [SAF-MCP registry](https://github.com/secure-agentic-framework/saf-mcp/blob/d3d40297c478d2680d315399b6aaf317e5aa15b8/research/framework-model.yml)
+uses `SAF-*` identifiers and version 2. Its MCP Profile contains 76 active
+techniques at the pinned upstream revision, retrieved 2026-12-14. No official
+identifier crosswalk was found; a website `SAFE-*` ID is not assumed to mean
+the same thing as a registry `SAF-*` ID. The groups below are COPS trust-boundary
+categories, not SAF-MCP tactics. Each listed ID has the `SAF-T` prefix.
+
+The pinned registry classifies technique documentation as 28 `stable`, 35
+`under_review`, and 13 `draft`, and its evidence as 43 `demonstrated`, 24
+`research-derived`, and 9 `observed`. Those are upstream maturity labels, not
+COPS validation results. In particular, a `stable` or `demonstrated` technique
+does not establish that COPS is safe, and a `draft` or `under_review` technique
+is retained in the assessment rather than treated as settled taxonomy. The
+[76-item traceability appendix](security/SAF_MCP_TRACEABILITY.md) records every
+current `SAF-T` identifier, name, upstream maturity, COPS boundary disposition,
+evidence pointer, owner, and residual closure condition.
+
+The initial documentation assessment was introduced by COPS commit
+`e54a6a9b6e9290f989f7b9a1fbdfdae69b949bba` against source baseline
+`0045a67b6450a6662d65f89a49462c36d1118e70`. The exact revision containing this
+follow-up must be recorded in delivery evidence; a documentation commit cannot
+self-identify its final Git object ID. Framework evidence is pinned separately
+to SAF-MCP commit `d3d40297c478d2680d315399b6aaf317e5aa15b8`, registry version 2.
+
+| COPS boundary | MCP Profile technique numbers (`SAF-T` prefix) | Source-based disposition |
+| --- | --- | --- |
+| Supply, installation, server identity | 1002, 1003, 1004, 1006, 1203, 1207, 1405, 1406 | Installed COPS code, host, OS identity, and same-user processes remain trusted. Runtime snapshots and bundle hashes detect bounded changes but do not authenticate origin or the complete environment; see T40-T41. |
+| Discovery metadata and content entering host/model planning | 1001, 1008, 1102, 1110, 1401, 1402, 1501 | `tools/list` is inert and generated from a fixed registry. Descriptions, labels, supplied evidence, and successful result text are still data that a host/model could misinterpret as instructions; see T39 and T25. |
+| Network, browser, OAuth, and transport identity | 1005, 1007, 1009, 1202, 1304, 1308, 1407, 1408, 1507, 1706, 1707 | The supported servers use a host-launched local stdio pipe, with no listener, OAuth flow, browser flow, or authenticated remote peer. A host bridge or future remote adapter needs its own identity, endpoint, and authorization assessment. |
+| Caller request becoming delegated tool authority | 1103, 1106, 1112, 1302, 1307, 1403 | Closed schemas and fixed dispatch constrain requests. Work proposals and delegation receipts deny execution authority; peer claims are untrusted and replay is rejected. The stdio peer and its authority remain host-controlled; see T39-T40 and T27. |
+| Untrusted input reaching process, files, or secrets | 1101, 1105, 1206, 1303, 1305, 1502, 1503, 1505, 1506, 1606 | Direct tools have no command, credential, output-destination, or caller-selected host-path fields. Bounded parsing and private state constrain misuse, but malicious installed code and same-user interference are outside this process boundary. |
+| Responses, peer content, and context entering a consumer | 1404, 1504, 1603, 1701, 1703, 1704, 1705, 1902 | Results are bounded and protocol errors sanitized. Successful results can repeat sensitive or adversarial supplied content; evidence hashes and peer labels do not authenticate truth or confer authority; see T39-T40. |
+| Enumeration and collection | 1601, 1602, 1604, 1605, 1801, 1802, 1803, 1804, 1805 | The supported headless operations transform caller-supplied data and expose a finite catalog; they do not discover live hosts, services, credentials, or external resources. Inventory output itself reveals declared local capabilities to the controlling peer. |
+| Outbound action, exfiltration, and impact | 1901, 1903, 1904, 1910, 1911, 1913, 1914, 2101, 2102, 2103, 2104, 2105 | The 19 direct operations do not contact external services, execute samples, or write durable state. Lifecycle operations do write local private state; stdout and host logging can carry sensitive supplied data. A compromised installation is not network-isolated by stdio. |
+| Persistent metadata, memory, and model corpus | 1201, 1204, 2106, 2107, 3001 | Lifecycle records persist requests, results, and delegation evidence in bounded local storage. They are not agent memory or a model corpus. Storage access and retention remain operator responsibilities; see T40. |
+
+The highest-priority *integration* risks are tool/result prompt injection and
+false-evidence promotion, unauthorized authority through a host bridge, and
+installation or tool-catalog substitution. The fixed catalog, closed requests,
+untrusted-peer labels, and no-execution declarations reduce these paths inside
+COPS; they cannot make an external model ignore hostile text, authenticate the
+installed package, or authorize a remote caller. Before any remote bridge,
+live-provider connection, or real private-data use, the host owner must verify
+the exact installed source and catalog, isolate the server identity, enforce
+caller/action authorization, protect output and state, and review the new data
+flow. The deployment-specific named human owner and evidence remain unassigned.
+
+The current local implementation also has these bounded availability and
+retention exposures. They are source-observed risk hypotheses under a peer that
+controls the launched pipe or same-user state, not claims of remote exploitability:
+
+| Risk | Current evidence and control | Residual action and validation |
+| --- | --- | --- |
+| Shared lifecycle reservation exhaustion (P2 locally; reassess before sharing the pipe) | At integration revision `55556c1`, `RunStore.create_run_idempotent` atomically counts request rows across offline, delegation, Detection Quality, and Triad and stops at 64. `tests/test_orchestration_store.py::test_all_idempotent_callers_share_atomic_reservation_capacity` and `tests/step_defs/test_orchestration_run_store_steps.py::test_idempotent_callers_share_one_atomic_reservation_limit` cover the shared boundary and final-slot race. | Exact-key replay precedes capacity rejection, but the cap is checkout-wide rather than per-principal. An allowed peer can exhaust remaining slots. Restrict pipe access, monitor state, protect backups, and qualify the exact merged/package revisions. |
+| Unfinished oversized frame stalls the single stdio reader (P2) | Integration commit `16e5a2a` terminates oversized unterminated frames after a bounded prefix on all three MCP surfaces. `tests/test_mcp_transport.py::test_oversized_unterminated_frame_stops_without_waiting_for_eof`, `::test_final_encoded_jsonrpc_reply_is_limited`, and `tests/step_defs/test_mcp_stdio_transport_steps.py::test_oversized_unterminated_frame_ends_each_stdio_session` cover termination and encoded reply bounds. | The local parser no longer waits for EOF on that frame, but a host still needs process deadlines and bounded output consumption. Qualify the exact merged/package revisions and live host separately. |
+| Large repeated replies and sensitive result retention (P2 locally; P1 for real private data) | Tool results are returned as both `structuredContent` and text, within explicit reply limits; `tests/test_headless_tools_mcp.py` exercises a reply above 17 MiB. Lifecycle requests and results are stored in private files with ownership, link, and symlink checks. | Repeated maximum-size calls can pressure the pipe and host buffers. Successful results and retained records may contain supplied private data. Bound host consumption, restrict logs/backups, set retention and deletion rules, and test repeated large calls. |
+
+Issue [#399](https://github.com/sodejm/cops/issues/399) tracks closure of these
+implementation and evidence gaps. The three controls are implemented in the
+immutable integration snapshot above and have named source regressions. PR #400
+and PR #401 now provide exact merged-main evidence for transport and capacity;
+PR #402 merged at `4436224985df349e83f5e6a4e43f8f15988b7725`, and the
+documentation PR remains pending. Exact-head installed-wheel and
+standalone-bundle checks passed, as did hosted suite `49395668594` across
+Headless conformance, Linux, macOS, Windows, lab, SBOM, and validate, plus
+current-head CodeQL/security and Snyk. This document does not prove
+documentation delivery or live hosted behavior and does not close the issue.
+Post-merge main workflows passed at `4436224`: repository checks `49396709302`,
+security/quality `49396709335`, CodeQL `49396709349`, and docs site
+`49396709425`.
+
+| #399 acceptance gate | Required closure evidence | Status in this assessment |
+| --- | --- | --- |
+| Bounded stdio reads and final responses | All MCP surfaces terminate an oversized unfinished frame promptly while legitimate responses above 17 MiB remain supported. | Implemented at integration commit `16e5a2a` and merged by PR #400 at `06a1c15c9a88dc568b9cf6a1e6409f868cd7498d`; named unit and BDD selectors cover all surfaces. Exact reviewed-head installed-wheel, standalone-bundle, and hosted qualification passed; documentation delivery and live-host validation remain pending. |
+| One atomic reservation limit | One 64-reservation limit covers offline, delegation, Detection Quality, and Triad regardless of ID prefix; same-key retry remains idempotent and errors are sanitized. | Implemented at integration commit `ca30660` and merged by PR #401 at `5e7c84cdd9451ef357972442960d46b0394eb6f5`; the shared-cap and final-slot race selectors cover the source. Exact reviewed-head installed-wheel, standalone-bundle, and hosted qualification passed; documentation delivery and deployment-specific validation remain pending. |
+| Operator retirement and expiry | Operator-only `cops state retire --before <RFC3339>` previews by default; `--apply <PLAN_DIGEST>` binds application to the exact current plan and repeatable `--abandon-run <RUN_ID>` names only classifier-approved inactive records. This is an operator CLI, not an MCP method. Deletion is crash-safe and durable tombstones are capped at 1,024. Retirement refuses before mutation at the limit; retired keys continue to return `idempotency_expired` after restart, with no automatic eviction or key reuse. | Implemented at integration commit `55556c1` and merged by PR #402 at `4436224985df349e83f5e6a4e43f8f15988b7725` from reviewed head `16ce1f89805596fa8c14bfe79f1f0cb794e9003e`. Interim review head `e1b0afc` adds default discovery of all three existing state roots, skips only a valid absent optional XDG parent, creates no state directories for an empty preview, freezes one reservation snapshot against concurrent inserts, applies each reservation through its saved snapshot, classifies public surfaces from persisted evidence, checks persisted delegation versions, converts cutoffs with exact integer nanoseconds, and recovers the evaluation lock after a quarantine rename crash. It also proves mutation-free preview rejection for legacy reservation schema v2 and a hot reservation rollback journal, clean fresh-HOME preview, complete 64-item apply under `RLIMIT_NOFILE=256`, and bundled-schema acceptance of `idempotency_expired`. Saved-binding fix `72b7fb0` (delivery cherry-pick `930b086`) replays authenticated saved admission inputs for terminal Detection Quality and Security Logging records after a runtime snapshot upgrade and rejects tampered bindings as `verification_failed`; exact regressions are `test_terminal_operation_preview_uses_authenticated_saved_runtime_binding` and `test_terminal_operation_preview_rejects_tampered_saved_runtime_binding`. Hot-journal fix `6fbb367` (delivery cherry-pick `16ce1f8`) makes preview and apply preflight preserve genuine hot run database and rollback-journal bytes, existence, and directory entries while ordinary reads retain recovery; exact regressions are `test_retention_preview_preserves_hot_run_database_and_journal`, `test_retention_apply_preflight_preserves_hot_run_database_and_journal`, and `test_ordinary_read_still_recovers_hot_run`. At the exact reviewed head, the 533.8-second local full-profile gate passed, including installed-wheel, standalone-bundle, 80% coverage, Ruff, and pip-audit checks. Hosted suite `49395668594` completed successfully across Headless conformance, Linux, macOS, Windows, lab, SBOM, and validate; current-head CodeQL/security and Snyk also passed. All 11 review threads were resolved before merge, with no current-head Codex review response. The classifier treats Detection Quality `completed`/`cancelled` and Triad `complete`/`escalated` as terminal, guards Detection Quality `ready`/`evaluating` and Triad `waiting` as nonterminal, and permits explicit abandonment only for offline `queued` and delegation `prepared`. Exact additional regressions include `test_legacy_v2_retention_preview_requires_explicit_migration_without_mutation`, `test_hot_journal_preview_fails_sanitized_without_recovery_mutation`, `test_empty_preview_skips_absent_implicit_default_state_parent`, `test_retirement_holds_64_run_locks_under_constrained_descriptor_limit`, and `test_versioned_payloads_match_bundled_schemas`, alongside the previously named source-head selectors. Documentation delivery, live-deployment qualification, and residual-review closure remain pending. If the limit is reached, safe compaction requires a separately designed, reviewed, and qualified follow-up. |
+| Exact 76-ID reconciliation | Per-ID disposition, evidence, owner, and residual risk, with local claims separated from host and bridge risks. | The pinned 76-row appendix is preserved with explicit inherited disposition anchors; documentation-PR review and delivery remain pending. |
+| Delivery qualification | Exact PR heads, combined main, installed wheel, and standalone bundle, with security review and remaining risks recorded. | The three implementation PRs are merged and exact reviewed-head wheel, bundle, hosted, and security gates passed. Documentation delivery, final combined-main documentation evidence, live deployment, plugin scanning, residual disposition, and independent human threat-model validation remain open. |
+
+The four #399 delivery slices are ordered transport, reservation, retention,
+then threat-model documentation. Transport PR #400, reservation PR #401, and
+retention PR #402 have merged; the documentation PR is pending. The repository owner has durably authorized
+that named four-PR batch under the engineering-review policy. Security review
+was recorded before the implementation merges, and residual threat-model findings and their
+disposition must be recorded before issue closure. Independent human validation
+of the threat model remains pending as a separate review item; it is not an
+additional #399 merge or closure gate absent a known blocking risk requiring
+human acceptance. The issue remains open until the remaining slices are merged
+and their evidence is recorded. Issue #334 has separate acceptance, scenario,
+distribution, and review obligations; documentation here does not close them.
+
+The 1,024-tombstone ceiling is an intentional availability-versus-replay-safety
+tradeoff implemented at integration revision `55556c1` and retained at interim
+review head `e1b0afc`, saved-binding fix `72b7fb0`, and reviewed #402 head
+`16ce1f89805596fa8c14bfe79f1f0cb794e9003e` containing hot-journal fix
+`6fbb367`, merged as `4436224985df349e83f5e6a4e43f8f15988b7725`.
+The implementation checks capacity before adding
+new deleting markers, and the two exact-limit regressions named above cover
+pre-mutation refusal and crash-state slot accounting.
+Fail-closed refusal preserves retired-key replay safety
+when the ceiling is reached. Operators must not delete or evict tombstones to
+restore capacity; a safe-compaction design must define retained replay evidence,
+migration and crash behavior, and exact-revision tests before it can be adopted.
+
+The separate MCP configuration validator and approved worker/laboratory fixtures
+have different trust and authorization boundaries. `cops/mcp_validation.py`
+accepts bare PATH-resolved stdio commands and HTTPS destinations after basic
+scheme/hostname checks; it does not pin executable provenance or constrain
+resolved private/link-local destinations. It is configuration validation, not
+runtime enforcement. The planned Linux worker is contract and fixture evidence
+in this checkout, not an implemented Python sandbox. Those local synthetic
+tests do not establish remote OAuth, browser, DNS, redirect, TLS, live provider,
+or independent host-isolation guarantees. Re-evaluate the SAF-MCP crosswalk
+when one of those capabilities becomes supported. Current source and tests
+establish the specific controls above; they do not complete the separate
+independent human threat-model validation item.
+
 ## STRIDE and privacy coverage
 
 | Category | Review obligation |

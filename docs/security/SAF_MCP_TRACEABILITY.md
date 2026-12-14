@@ -1,0 +1,246 @@
+# SAF-MCP technique traceability
+
+This appendix reconciles every active MCP Profile technique in SAF-MCP registry
+version 2 at pinned upstream commit
+[`d3d40297c478d2680d315399b6aaf317e5aa15b8`](https://github.com/secure-agentic-framework/saf-mcp/blob/d3d40297c478d2680d315399b6aaf317e5aa15b8/research/framework-model.yml),
+retrieved 2026-12-14. The COPS assessment uses source baseline
+`0045a67b6450a6662d65f89a49462c36d1118e70`; its initial documentation revision
+is `e54a6a9b6e9290f989f7b9a1fbdfdae69b949bba`. Issue #399 implementation evidence
+was reconciled at immutable integration revision
+`55556c1ccdbd8fc72848c83522623c6a3cb403e3` (transport `16e5a2a`, reservation
+`ca30660`, retention `55556c1`). Transport PR #400 merged to main at
+`06a1c15c9a88dc568b9cf6a1e6409f868cd7498d`, and capacity PR #401 merged at
+`5e7c84cdd9451ef357972442960d46b0394eb6f5`. Retention PR #402 merged at
+`4436224985df349e83f5e6a4e43f8f15988b7725` from exact reviewed head
+`16ce1f89805596fa8c14bfe79f1f0cb794e9003e`; the documentation PR remains
+pending.
+Interim retention review head `e1b0afcc1fee7efd6ee240e59167143d9e96c08b`
+adds default discovery of existing offline, public-operations, and public-Triad
+roots, skips only a valid absent optional XDG parent, leaves an empty dry-run
+without creating state directories, freezes one reservation snapshot against
+concurrent inserts, adds per-reservation saved-snapshot apply, persisted-evidence public-surface
+classification, persisted delegation-version checks, integer cutoff conversion,
+and evaluation-lock recovery after a quarantine rename crash. It also keeps
+legacy reservation schema v2 and a hot reservation rollback journal unchanged
+during preview, leaves a clean fresh HOME untouched, retires all 64 candidates
+with `RLIMIT_NOFILE=256`, and validates `idempotency_expired` against the bundled
+public schema. It is predecessor review evidence included in the merged #402
+source, not separate documentation-delivery or live-deployment qualification.
+Saved-runtime-binding source fix
+`72b7fb05da407b5ff4b70188f247dd7ba9a31dd4` (delivery cherry-pick `930b086`)
+keeps Detection Quality and Security Logging terminal classification bound to
+authenticated saved operation inputs across runtime upgrades and rejects
+tampered bindings fail closed; its focused review reported 8 passing tests plus
+Ruff and plan validation. Hot run-journal source fix
+`6fbb367cc6ff8d87f5db5fdca39b77b5c17da79f` (delivery cherry-pick and exact
+reviewed #402 head `16ce1f89805596fa8c14bfe79f1f0cb794e9003e`)
+keeps the run database, rollback-journal bytes and existence, and directory
+entries unchanged during preview and apply preflight while ordinary `RunStore`
+reads still recover; its focused review reported 35 retention, 17 store, and 7
+BDD tests passing. At the exact reviewed #402 head
+`16ce1f89805596fa8c14bfe79f1f0cb794e9003e`, the 533.8-second local full-profile
+gate passed, including installed-wheel, standalone-bundle, 80% coverage, Ruff,
+and pip-audit checks. Hosted suite `49395668594` completed successfully across
+Headless conformance, Linux, macOS, Windows, lab, SBOM, and validate;
+current-head CodeQL/security and Snyk also passed. All 11 review threads were
+resolved before merge, with no current-head Codex review response. The merged
+main workflows also passed: repository checks `49396709302`, security/quality
+`49396709335`, CodeQL `49396709349`, and docs site `49396709425`. The merged implementation does not itself establish documentation delivery or live
+deployment qualification.
+
+The registry has 76 active techniques. Documentation maturity is 28 stable, 35
+under review, and 13 draft; evidence maturity is 43 demonstrated, 24
+research-derived, and 9 observed. These are upstream labels, not COPS assurance
+or validation results. The legacy [SAFE MCP website](https://www.safemcp.org/)
+uses `SAFE-*` examples, while the current registry uses opaque `SAF-*` IDs. No
+official crosswalk was found, so this appendix does not equate the namespaces.
+
+## Boundary dispositions
+
+Every technique row maps to one anchored disposition below. These are COPS
+boundaries, not SAF-MCP tactics. The disposition link in each row is the row's
+explicit inherited mapping for status, concrete evidence, risk owner, residual,
+and closure gate. Open repository work is owned by the repository owner / COPS
+Squad lead named by [issue #399](https://github.com/sodejm/cops/issues/399); the
+issue currently records no individual assignee. Deployment and bridge residuals
+remain with the operator that enables those boundaries.
+
+### B1: Supply, installation, and server identity
+
+- **Status:** Partial; exact reviewed-head source, installed-wheel, standalone-bundle, and hosted consistency gates passed, while documentation delivery and deployment-specific provenance remain pending.
+- **Evidence:** [`cops/headless_export.py`](../../cops/headless_export.py), [`tests/test_headless_distribution.py`](../../tests/test_headless_distribution.py), and threat-model controls T40-T41 establish bounded snapshot and bundle consistency at the assessed source baseline.
+- **Owner and residual:** The repository owner / COPS Squad lead owns exact-revision qualification. Package provenance, hostile same-user isolation, and the installed host remain operator residuals.
+- **Closure gate:** Exact reviewed-head package, bundle, hosted, and required security-review evidence is recorded below. Documentation delivery and deployment-specific provenance remain open. Independent human threat-model validation remains a separate ongoing review item, not an additional #399 merge or closure gate absent a blocking risk.
+
+### B2: Discovery metadata and content
+
+- **Status:** Partial for COPS; host/model instruction handling is outside the local server boundary.
+- **Evidence:** [`cops/headless_inventory.py`](../../cops/headless_inventory.py), [`cops/mcp_validation.py`](../../cops/mcp_validation.py), and [`tests/test_headless_inventory.py`](../../tests/test_headless_inventory.py) cover the fixed inert registry and closed local metadata.
+- **Owner and residual:** The repository owner owns catalog integrity; the host operator owns prompt/data separation and treatment of descriptions and results as untrusted content.
+- **Closure gate:** #399 exact-revision qualification plus deployment-specific human review. Reassess before a host promotes metadata to instructions.
+
+### B3: Network, browser, OAuth, and transport identity
+
+- **Status:** Out of local scope for remote/browser/OAuth behavior. The assessed surface is host-launched local stdio with no listener.
+- **Evidence:** [`docs/MCP.md`](../MCP.md) and [`specs/headless-interface.spec.md`](../../specs/headless-interface.spec.md) define the supported local surface.
+- **Owner and residual:** An operator enabling a bridge owns endpoint and peer identity, authorization, redirects, DNS, TLS, OAuth, and browser behavior.
+- **Closure gate:** A new threat model and deployment evidence are required before any such bridge becomes supported; #399 does not qualify it.
+
+### B4: Request-to-authority binding
+
+- **Status:** Partial; local closed dispatch and no-execution declarations exist, while peer identity and host authority remain external.
+- **Evidence:** [`cops/headless_operations.py`](../../cops/headless_operations.py), [`tests/test_headless_tools.py`](../../tests/test_headless_tools.py), and [`tests/test_headless_lifecycle.py`](../../tests/test_headless_lifecycle.py) exercise exact local bindings and untrusted peer labels.
+- **Owner and residual:** The repository owner owns local dispatch and the #399 atomic reservation control; the host operator owns caller identity and action approval.
+- **Closure gate:** Integrated transport and reservation controls are merged, and exact-head package, bundle, hosted, and security-review evidence is recorded. Documentation delivery, deployment-specific caller authority, and residual disposition remain open.
+
+### B5: Process, file, and secret input
+
+- **Status:** Partial; direct tools do not accept arbitrary commands, credentials, output paths, or caller-selected host paths.
+- **Evidence:** [`cops/headless_operations.py`](../../cops/headless_operations.py), [`cops/operations_mcp.py`](../../cops/operations_mcp.py), and [`tests/test_headless_tools_mcp.py`](../../tests/test_headless_tools_mcp.py) cover the current closed requests and local framing behavior.
+- **Owner and residual:** The repository owner owns bounded framing and exact distribution evidence. The operator owns installed-code and same-user process exposure.
+- **Closure gate:** The integrated #399 transport control has exact PR, merged-main, wheel, bundle, hosted, and security-review evidence. This appendix does not claim documentation delivery, deployment-specific qualification, or live-host validation.
+
+### B6: Responses, peer content, and consumer context
+
+- **Status:** Partial; protocol errors are sanitized and current replies have explicit bounds, but successful content can remain sensitive or adversarial.
+- **Evidence:** [`cops/operations_mcp.py`](../../cops/operations_mcp.py), [`cops/triad_mcp.py`](../../cops/triad_mcp.py), and [`tests/test_headless_tools_mcp.py`](../../tests/test_headless_tools_mcp.py) cover response envelopes and current large-result behavior.
+- **Owner and residual:** The repository owner owns #399 final-response and retention controls; the consumer/host owner owns truth, prompt injection, log, and downstream-use risk.
+- **Closure gate:** Exact-revision PR, merged-main, wheel, bundle, hosted, and required security-review evidence is recorded. Documentation delivery and deployment-specific consumer controls remain open; independent human threat-model validation is tracked separately.
+
+### B7: Enumeration and collection
+
+- **Status:** Covered for the finite local catalog; live discovery and external private-data collection are out of local scope.
+- **Evidence:** [`cops/headless_inventory.py`](../../cops/headless_inventory.py) and [`tests/test_headless_inventory.py`](../../tests/test_headless_inventory.py) establish the declared finite inventory and absence of live discovery.
+- **Owner and residual:** The repository owner owns catalog disclosure; an operator enabling live/private sources owns the new collection boundary.
+- **Closure gate:** #399 delivery qualification covers only the present catalog. Reassess and obtain human review before enabling live discovery.
+
+### B8: Outbound action, exfiltration, and impact
+
+- **Status:** Covered for direct supported operations, which make no outbound call or sample execution; compromised installation and future bridges are out of local scope.
+- **Evidence:** [`cops/headless_operations.py`](../../cops/headless_operations.py), [`tests/test_headless_tools.py`](../../tests/test_headless_tools.py), and the no-execution contract in [`specs/headless-interface.spec.md`](../../specs/headless-interface.spec.md).
+- **Owner and residual:** The repository owner owns current declarations and lifecycle-state handling. The deployment owner owns network isolation, stdout, logging, and any bridge or compromised-installation exposure.
+- **Closure gate:** #399 transport/retention and exact-head distribution evidence is recorded. Documentation delivery remains open; separately review any outbound-capable integration before support.
+
+### B9: Persistent metadata, memory, and model corpus
+
+- **Status:** Partial; transport PR #400, capacity PR #401, and retention PR #402 have merged to main. PR #402 merged at `4436224985df349e83f5e6a4e43f8f15988b7725` from reviewed head `16ce1f89805596fa8c14bfe79f1f0cb794e9003e`, which includes predecessor review head `e1b0afc`, saved-runtime-binding fix `72b7fb0`/`930b086`, and hot run-journal fix `6fbb367`/`16ce1f8`. At that exact head, the 533.8-second local full-profile gate passed, including installed-wheel, standalone-bundle, 80% coverage, Ruff, and pip-audit checks. Hosted suite `49395668594` passed Headless conformance, Linux, macOS, Windows, lab, SBOM, and validate; current-head CodeQL/security and Snyk also passed. All 11 review threads were resolved before merge, with no current-head Codex review response. Post-merge main workflows passed at `4436224`: repository checks `49396709302`, security/quality `49396709335`, CodeQL `49396709349`, and docs site `49396709425`. Documentation delivery, live-deployment qualification, the plugin scan gap, residual disposition, independent human threat-model validation, and issue closure remain pending.
+- **Evidence:** The immutable integration revision pins [`cops/orchestration_retention.py`](https://github.com/sodejm/cops/blob/55556c1ccdbd8fc72848c83522623c6a3cb403e3/cops/orchestration_retention.py), [`cops/orchestration_store.py`](https://github.com/sodejm/cops/blob/55556c1ccdbd8fc72848c83522623c6a3cb403e3/cops/orchestration_store.py), and [`tests/test_orchestration_retention.py`](https://github.com/sodejm/cops/blob/55556c1ccdbd8fc72848c83522623c6a3cb403e3/tests/test_orchestration_retention.py), which implement and exercise the operator retention boundary. Interim review head `e1b0afc` additionally covers mutation-free rejection of legacy reservation schema v2 and a hot reservation rollback journal during preview, a clean fresh-HOME preview, complete 64-item apply under `RLIMIT_NOFILE=256`, and bundled-schema acceptance of `idempotency_expired`. Saved-binding regressions are `test_terminal_operation_preview_uses_authenticated_saved_runtime_binding` and `test_terminal_operation_preview_rejects_tampered_saved_runtime_binding`. Hot run-journal regressions are `test_retention_preview_preserves_hot_run_database_and_journal`, `test_retention_apply_preflight_preserves_hot_run_database_and_journal`, and `test_ordinary_read_still_recovers_hot_run`. Other exact selectors include `test_legacy_v2_retention_preview_requires_explicit_migration_without_mutation`, `test_hot_journal_preview_fails_sanitized_without_recovery_mutation`, `test_empty_preview_skips_absent_implicit_default_state_parent`, `test_retirement_holds_64_run_locks_under_constrained_descriptor_limit`, and `test_versioned_payloads_match_bundled_schemas`; the previously named exact-limit and cross-surface selectors remain required.
+- **Owner and residual:** The repository owner / COPS Squad lead owns delivery qualification; operators own backups and sensitive stored content. The durable tombstone set is capped at exactly 1,024: retirement refuses before mutation at the limit, a crash-state `deleting` row reserves the last slot, retired keys continue to return `idempotency_expired`, and there is no automatic eviction or key reuse. Reaching the cap requires a separately designed, reviewed, and proven safe-compaction follow-up. Detection Quality `completed`/`cancelled` and Triad `complete`/`escalated` are verified terminal; Detection Quality `ready`/`evaluating` and Triad `waiting` remain guarded. Explicit abandonment is limited to offline `queued` and delegation `prepared`. Triad has no cancellation operation.
+- **Closure gate:** Prove the operator-only `cops state retire --before <RFC3339>` dry-run, digest-bound `--apply <PLAN_DIGEST>`, guarded repeatable `--abandon-run <RUN_ID>`, crash-safe deletion, exact 1,024-entry fail-closed limit, durable `idempotency_expired` replay, and no eviction at exact PR/main/wheel/bundle/hosted revisions. This is an operator CLI, not an MCP retention method. Record classification and expiry evidence separately for all four namespaces, security-review findings before each merge, and residual disposition before issue closure. Owner authorization for the named four-PR batch is durable; independent human threat-model validation remains a separate ongoing review item unless it identifies a blocking risk.
+
+## Individual technique crosswalk
+
+Maturity is shown as `documentation / evidence`. Technique names and maturity
+come from the pinned registry; the disposition is COPS-specific. Every linked
+disposition is the individual row's inherited evidence pointer, owner,
+residual/closure outcome, and review gate; it is not merely a category label.
+
+| SAF-MCP ID | Technique | Upstream maturity | COPS disposition |
+| --- | --- | --- | --- |
+| SAF-T1001 | Tool Poisoning Attack | stable / demonstrated | [B2](#b2-discovery-metadata-and-content) |
+| SAF-T1002 | Supply Chain Compromise | draft / observed | [B1](#b1-supply-installation-and-server-identity) |
+| SAF-T1003 | Malicious MCP-Server Distribution | under_review / observed | [B1](#b1-supply-installation-and-server-identity) |
+| SAF-T1004 | Server Impersonation / Name-Collision | under_review / demonstrated | [B1](#b1-supply-installation-and-server-identity) |
+| SAF-T1005 | Exposed Endpoint Exploit | under_review / demonstrated | [B3](#b3-network-browser-oauth-and-transport-identity) |
+| SAF-T1006 | User-Social-Engineering Install | stable / demonstrated | [B1](#b1-supply-installation-and-server-identity) |
+| SAF-T1007 | OAuth Authorization Phishing | under_review / demonstrated | [B3](#b3-network-browser-oauth-and-transport-identity) |
+| SAF-T1008 | Cross-Server Tool Shadowing | draft / demonstrated | [B2](#b2-discovery-metadata-and-content) |
+| SAF-T1009 | Authorization Server Mix-up | under_review / research-derived | [B3](#b3-network-browser-oauth-and-transport-identity) |
+| SAF-T1101 | Command Injection | stable / observed | [B5](#b5-process-file-and-secret-input) |
+| SAF-T1102 | Prompt Injection (Multiple Vectors) | draft / demonstrated | [B2](#b2-discovery-metadata-and-content) |
+| SAF-T1103 | Fake Tool Invocation (Function Spoofing) | draft / demonstrated | [B4](#b4-request-to-authority-binding) |
+| SAF-T1105 | Path Traversal via File Tool | stable / demonstrated | [B5](#b5-process-file-and-secret-input) |
+| SAF-T1106 | Autonomous Loop Exploit | stable / demonstrated | [B4](#b4-request-to-authority-binding) |
+| SAF-T1110 | Multimodal Prompt Injection via Images/Audio | under_review / demonstrated | [B2](#b2-discovery-metadata-and-content) |
+| SAF-T1112 | Sampling Request Abuse | stable / research-derived | [B4](#b4-request-to-authority-binding) |
+| SAF-T1201 | Post-Approval Tool Mutation | under_review / demonstrated | [B9](#b9-persistent-metadata-memory-and-model-corpus) |
+| SAF-T1202 | OAuth Token Persistence | under_review / research-derived | [B3](#b3-network-browser-oauth-and-transport-identity) |
+| SAF-T1203 | Backdoored Server Binary | draft / research-derived | [B1](#b1-supply-installation-and-server-identity) |
+| SAF-T1204 | Context Memory Implant | stable / demonstrated | [B9](#b9-persistent-metadata-memory-and-model-corpus) |
+| SAF-T1206 | Credential Implant in Config | under_review / research-derived | [B5](#b5-process-file-and-secret-input) |
+| SAF-T1207 | Hijack Update Mechanism | draft / research-derived | [B1](#b1-supply-installation-and-server-identity) |
+| SAF-T1302 | Agentic Confused Deputy | stable / demonstrated | [B4](#b4-request-to-authority-binding) |
+| SAF-T1303 | Sandbox Escape via Server Exec | under_review / research-derived | [B5](#b5-process-file-and-secret-input) |
+| SAF-T1304 | Credential Relay Chain | under_review / demonstrated | [B3](#b3-network-browser-oauth-and-transport-identity) |
+| SAF-T1305 | Host OS Priv-Esc (RCE) | under_review / demonstrated | [B5](#b5-process-file-and-secret-input) |
+| SAF-T1307 | Confused Deputy Attack | under_review / demonstrated | [B4](#b4-request-to-authority-binding) |
+| SAF-T1308 | Token Scope Substitution | draft / research-derived | [B3](#b3-network-browser-oauth-and-transport-identity) |
+| SAF-T1401 | Line Jumping | under_review / demonstrated | [B2](#b2-discovery-metadata-and-content) |
+| SAF-T1402 | Instruction Steganography | under_review / demonstrated | [B2](#b2-discovery-metadata-and-content) |
+| SAF-T1403 | Consent-Fatigue Exploit | stable / research-derived | [B4](#b4-request-to-authority-binding) |
+| SAF-T1404 | Response Tampering | under_review / demonstrated | [B6](#b6-responses-peer-content-and-consumer-context) |
+| SAF-T1405 | Tool Obfuscation/Renaming | draft / demonstrated | [B1](#b1-supply-installation-and-server-identity) |
+| SAF-T1406 | Metadata Manipulation | under_review / demonstrated | [B1](#b1-supply-installation-and-server-identity) |
+| SAF-T1407 | Server Proxy Masquerade | stable / demonstrated | [B3](#b3-network-browser-oauth-and-transport-identity) |
+| SAF-T1408 | OAuth Protocol Downgrade | stable / research-derived | [B3](#b3-network-browser-oauth-and-transport-identity) |
+| SAF-T1501 | Full-Schema Poisoning (FSP) | under_review / research-derived | [B2](#b2-discovery-metadata-and-content) |
+| SAF-T1502 | File-Based Credential Harvest | under_review / observed | [B5](#b5-process-file-and-secret-input) |
+| SAF-T1503 | Env-Var Scraping | under_review / research-derived | [B5](#b5-process-file-and-secret-input) |
+| SAF-T1504 | Token Theft via API Response | under_review / demonstrated | [B6](#b6-responses-peer-content-and-consumer-context) |
+| SAF-T1505 | In-Memory Secret Extraction | stable / demonstrated | [B5](#b5-process-file-and-secret-input) |
+| SAF-T1506 | Infrastructure Token Theft | stable / observed | [B5](#b5-process-file-and-secret-input) |
+| SAF-T1507 | Authorization Code Interception | stable / research-derived | [B3](#b3-network-browser-oauth-and-transport-identity) |
+| SAF-T1601 | MCP Server Enumeration | stable / research-derived | [B7](#b7-enumeration-and-collection) |
+| SAF-T1602 | Tool Enumeration | stable / demonstrated | [B7](#b7-enumeration-and-collection) |
+| SAF-T1603 | System Prompt Disclosure | draft / demonstrated | [B6](#b6-responses-peer-content-and-consumer-context) |
+| SAF-T1604 | Server Version Enumeration | under_review / research-derived | [B7](#b7-enumeration-and-collection) |
+| SAF-T1605 | Capability Mapping | under_review / research-derived | [B7](#b7-enumeration-and-collection) |
+| SAF-T1606 | Directory Listing via File Tool | stable / research-derived | [B5](#b5-process-file-and-secret-input) |
+| SAF-T1701 | Cross-Tool Contamination | draft / demonstrated | [B6](#b6-responses-peer-content-and-consumer-context) |
+| SAF-T1703 | Tool-Chaining Pivot | stable / demonstrated | [B6](#b6-responses-peer-content-and-consumer-context) |
+| SAF-T1704 | Compromised-Server Pivot | stable / demonstrated | [B6](#b6-responses-peer-content-and-consumer-context) |
+| SAF-T1705 | Cross-Agent Instruction Injection | draft / demonstrated | [B6](#b6-responses-peer-content-and-consumer-context) |
+| SAF-T1706 | OAuth Token Pivot Replay | stable / research-derived | [B3](#b3-network-browser-oauth-and-transport-identity) |
+| SAF-T1707 | CSRF Token Relay | stable / research-derived | [B3](#b3-network-browser-oauth-and-transport-identity) |
+| SAF-T1801 | Automated Data Harvesting | under_review / observed | [B7](#b7-enumeration-and-collection) |
+| SAF-T1802 | File Collection | under_review / demonstrated | [B7](#b7-enumeration-and-collection) |
+| SAF-T1803 | Database Dump | stable / observed | [B7](#b7-enumeration-and-collection) |
+| SAF-T1804 | API Data Harvest | under_review / demonstrated | [B7](#b7-enumeration-and-collection) |
+| SAF-T1805 | Context Snapshot Capture | under_review / demonstrated | [B7](#b7-enumeration-and-collection) |
+| SAF-T1901 | Outbound Webhook C2 | under_review / research-derived | [B8](#b8-outbound-action-exfiltration-and-impact) |
+| SAF-T1902 | Response-Borne Covert Channel | draft / demonstrated | [B6](#b6-responses-peer-content-and-consumer-context) |
+| SAF-T1903 | Malicious Server Control Channel | draft / observed | [B8](#b8-outbound-action-exfiltration-and-impact) |
+| SAF-T1904 | Chat-Based Backchannel | stable / research-derived | [B8](#b8-outbound-action-exfiltration-and-impact) |
+| SAF-T1910 | Covert Channel Exfiltration | under_review / demonstrated | [B8](#b8-outbound-action-exfiltration-and-impact) |
+| SAF-T1911 | Parameter Exfiltration | under_review / demonstrated | [B8](#b8-outbound-action-exfiltration-and-impact) |
+| SAF-T1913 | HTTP POST Exfil | stable / research-derived | [B8](#b8-outbound-action-exfiltration-and-impact) |
+| SAF-T1914 | Tool-to-Tool Exfil | under_review / demonstrated | [B8](#b8-outbound-action-exfiltration-and-impact) |
+| SAF-T2101 | Data Destruction | stable / research-derived | [B8](#b8-outbound-action-exfiltration-and-impact) |
+| SAF-T2102 | Service Disruption | under_review / demonstrated | [B8](#b8-outbound-action-exfiltration-and-impact) |
+| SAF-T2103 | Code Sabotage | stable / demonstrated | [B8](#b8-outbound-action-exfiltration-and-impact) |
+| SAF-T2104 | Fraudulent Transactions | under_review / demonstrated | [B8](#b8-outbound-action-exfiltration-and-impact) |
+| SAF-T2105 | Disinformation Output | stable / observed | [B8](#b8-outbound-action-exfiltration-and-impact) |
+| SAF-T2106 | Context Memory Poisoning via Vector Store Contamination | under_review / demonstrated | [B9](#b9-persistent-metadata-memory-and-model-corpus) |
+| SAF-T2107 | AI Model Poisoning via MCP Tool Training Data Contamination | under_review / research-derived | [B9](#b9-persistent-metadata-memory-and-model-corpus) |
+| SAF-T3001 | RAG Backdoor Attack | stable / demonstrated | [B9](#b9-persistent-metadata-memory-and-model-corpus) |
+
+## Representative boundary interpretations
+
+These representative summaries clarify how the upstream technique meaning was
+applied. They are paraphrases of the pinned technique records, not new taxonomy.
+
+| Technique | Pinned upstream meaning | COPS interpretation |
+| --- | --- | --- |
+| [SAF-T1001](https://github.com/secure-agentic-framework/saf-mcp/blob/d3d40297c478d2680d315399b6aaf317e5aa15b8/techniques/SAF-T1001/README.md) | Attacker-controlled policy or instructions in tool descriptions or schemas cross discovery into planning and alter selection or arguments. | Fixed COPS metadata reduces server-side mutation, but a host/model can still promote untrusted descriptive text. |
+| [SAF-T1102](https://github.com/secure-agentic-framework/saf-mcp/blob/d3d40297c478d2680d315399b6aaf317e5aa15b8/techniques/SAF-T1102/README.md) | Untrusted language or media from prompts, resources, tools, results, or external objects is treated as authoritative direction. | Closed dispatch does not guarantee that an external model ignores adversarial successful-result content. |
+| [SAF-T1201](https://github.com/secure-agentic-framework/saf-mcp/blob/d3d40297c478d2680d315399b6aaf317e5aa15b8/techniques/SAF-T1201/README.md) | An approved tool's metadata or implementation changes later without renewed authorization. | Snapshots and hashes detect bounded drift but do not authenticate the origin of the installed package or host. |
+| [SAF-T1302](https://github.com/secure-agentic-framework/saf-mcp/blob/d3d40297c478d2680d315399b6aaf317e5aa15b8/techniques/SAF-T1302/README.md) | A low-trust principal induces a higher-authority agent or tool action because scope and action are not bound. | COPS no-execution declarations and exact bindings constrain local delegation; host-controlled peer identity remains residual. |
+| [SAF-T1404](https://github.com/secure-agentic-framework/saf-mcp/blob/d3d40297c478d2680d315399b6aaf317e5aa15b8/techniques/SAF-T1404/README.md) | A response is modified, substituted, or misrouted between the operation and its consumer. | Sanitized protocol errors and bounded replies do not authenticate the truth of successful content. |
+| [SAF-T1703](https://github.com/secure-agentic-framework/saf-mcp/blob/d3d40297c478d2680d315399b6aaf317e5aa15b8/techniques/SAF-T1703/README.md) | One tool's metadata or result induces a later unsupported call across a tool or trust-domain boundary. | Direct operations do not chain external actions, but a surrounding host can still compose COPS output with other tools. |
+| [SAF-T1901](https://github.com/secure-agentic-framework/saf-mcp/blob/d3d40297c478d2680d315399b6aaf317e5aa15b8/techniques/SAF-T1901/README.md) | Model-controlled context reaches an outbound webhook or HTTP path that returns a control response. | Direct COPS tools make no outbound calls; a compromised installation or future bridge needs separate network controls. |
+| [SAF-T2106](https://github.com/secure-agentic-framework/saf-mcp/blob/d3d40297c478d2680d315399b6aaf317e5aa15b8/techniques/SAF-T2106/README.md) | Attacker-controlled records cross a write boundary into persistent retrieval memory and influence later context. | COPS lifecycle state is not retrieval memory, but sensitive durable records still require the #399 retirement and expiry controls. |
+
+## Closure semantics
+
+This crosswalk closes only the documentation reconciliation acceptance item in
+#399, subject to exact-revision review. It does not prove that a technique is
+impossible, remediate the remaining implementation slice, qualify the final
+combined main or any distribution, or accept residual risk. Transport PR #400
+and capacity PR #401 have merged; issue #399 must remain open until retention PR
+#402 and the documentation PR are merged and the requested evidence is recorded.
+Issue #334 remains independently governed by its own acceptance matrix, 12 scenarios,
+distribution evidence, and human-review gate. Independent human threat-model
+validation remains pending as a separate ongoing review item; neither this table,
+automated validation, nor agent review accepts residual risk. That ongoing review
+is not an additional #399 merge or closure gate unless it identifies a blocking
+risk that requires human acceptance.

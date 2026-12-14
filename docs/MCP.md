@@ -13,8 +13,9 @@ stores configuration differently.
 - Use least-privileged tools with descriptive names and strict input schemas.
 - Separate read-only tools from mutating tools and make external effects explicit.
 - Treat tool output as untrusted data and bound result sizes.
-- Test authentication failures, authorization, malformed input, timeouts, and
-  partial external failures.
+- Test malformed input, timeouts, and partial external failures. Test
+  authentication and authorization failures where a host or remote connector
+  supplies those boundaries.
 
 ## Client adapters
 
@@ -22,6 +23,111 @@ Copy the example into the client-supported location and adjust it locally. Do no
 assume Codex, Claude, Copilot, Antigravity, and ChatGPT use the same file or support
 the same transports and authentication flows. Link current official client docs
 from project-specific setup documentation.
+
+## Supplied-data tools transport
+
+`python3 -m cops tools mcp` (or installed `cops tools mcp`) serves the same
+fixed 28-operation catalog as `tools list` and `tools invoke` over local
+newline-delimited JSON-RPC 2.0 on stdio. `tools/list` is inert. The tool names
+are the registered operation IDs with dots replaced by underscores. Nineteen
+direct operations assess or transform caller-supplied data without network
+access, durable writes, sample execution, or execution authority. Seven
+lifecycle operations create and manage private local run/delegation records;
+two feature-inventory queries are inert. The
+[headless interface contract](../specs/headless-interface.spec.md) gives the
+closed request schemas, limits, and exact operation IDs.
+
+The host controls who launches the process and who can write to its pipe. The
+stdio transport has no listener and no per-caller authentication; it does not
+isolate COPS from other processes with the same operating-system identity.
+Treat catalog descriptions, successful results, and delegation peer content as
+untrusted data when passing them to a model or another tool. Results can repeat
+sensitive caller input. A delegation receipt binds a peer response to a request
+but does not authenticate the peer, validate the truth of its claims, or grant
+execution authority.
+
+For an agent-facing installation, pin and review the installed package and
+tool catalog, restrict the launching identity and pipe, enforce any separate
+caller/action approval in the host, bound input and output handling, and protect
+logs and lifecycle-state backups. PR #400 merged bounded stdio transport to main
+at `06a1c15c9a88dc568b9cf6a1e6409f868cd7498d`, and PR #401 merged the shared
+reservation boundary at `5e7c84cdd9451ef357972442960d46b0394eb6f5`. At that
+main revision, all four lifecycle namespaces share one atomic 64-reservation
+limit, and oversized unfinished frames terminate each local MCP reader after a
+bounded prefix. Hosts should still enforce process
+deadlines and output-consumption limits for a misbehaving peer. A remote bridge or
+live provider requires its own identity, authorization, endpoint, and data-flow
+review. See the [SAFE MCP framework assessment](THREAT_MODEL.md#safe-mcp-framework-assessment-2026-12-14)
+for the current source-based risk mapping and remaining validation.
+
+The two review transports below use the same checkout-wide 64-row reservation
+boundary as offline and delegation callers. Exact-key replay is checked before
+capacity rejection. The limit is shared rather than per-principal, so an allowed
+peer can still consume the remaining slots; restrict callers and monitor state.
+
+Issue [#399](https://github.com/sodejm/cops/issues/399) tracks ordered transport,
+atomic-reservation, retention, and documentation changes for these gaps. The
+integrated retention contract adds the operator-only
+`cops state retire --before <RFC3339>` command. It is a dry-run by default;
+`--apply <PLAN_DIGEST>` applies only the exact current preview, and repeatable
+`--abandon-run <RUN_ID>` may name only a classifier-approved inactive record.
+This command is not an MCP operation; there is no MCP retention method. The
+implementation uses crash-safe deletion and durable replay tombstones. Tombstones are
+capped at 1,024; retirement refuses before mutation at that limit, retired keys
+remain `idempotency_expired` after restart, and there is no automatic eviction or
+key reuse. If capacity is reached, operators must not delete tombstones to make
+room: safe compaction is a separate design, security-review, migration, and
+qualification follow-up. These retention controls are implemented and tested at
+integration revision `55556c1ccdbd8fc72848c83522623c6a3cb403e3`.
+Interim retention review head `e1b0afcc1fee7efd6ee240e59167143d9e96c08b`,
+saved-runtime-binding fix `72b7fb05da407b5ff4b70188f247dd7ba9a31dd4`
+(delivery cherry-pick `930b086`), and hot-run-journal fix
+`6fbb367cc6ff8d87f5db5fdca39b77b5c17da79f` (delivery cherry-pick in reviewed
+#402 head `16ce1f89805596fa8c14bfe79f1f0cb794e9003e`) add default discovery of existing offline, public-operations, and public-Triad
+state roots; skips an absent optional XDG parent only when the configured path is
+valid while continuing to fail closed on invalid storage; creates no default or
+configured state directories for an empty dry-run; freezes one reservation
+snapshot so a concurrent insert cannot desynchronize planning; scopes each
+reservation to its saved runtime snapshot; derives the
+public lifecycle surface from persisted evidence instead of a caller-controlled
+ID prefix; checks delegation using the persisted run version; and converts the
+RFC3339 cutoff to exact integer nanoseconds. Apply reopens each candidate through
+that saved snapshot, and crash recovery reacquires the evaluation lock from the
+quarantined run after a rename interruption. Preview leaves legacy reservation
+schema v2 and a hot reservation rollback journal unchanged and reports a
+sanitized integrity error; a clean fresh HOME remains untouched. Apply retires
+the full 64-item batch with `RLIMIT_NOFILE=256`, and the bundled public response
+schema accepts `idempotency_expired`. Terminal Detection Quality and Security
+Logging records remain classifiable after a runtime snapshot upgrade by replaying
+authenticated saved admission inputs; tampered bindings fail closed as
+`verification_failed`. Nonrecovering retention preview and apply preflight
+preserve genuine hot run database and rollback-journal bytes, existence, and
+directory entries, while ordinary `RunStore` reads still recover the journal.
+The saved-binding handoff reports eight focused cases passing plus Ruff and plan
+validation; the hot-journal handoff reports 35 retention, 17 store, and seven BDD
+tests passing. At exact reviewed #402 head
+`16ce1f89805596fa8c14bfe79f1f0cb794e9003e`, the 533.8-second local full-profile
+gate passed, including installed-wheel, standalone-bundle, coverage, Ruff, and
+pip-audit checks, with 80% coverage. Hosted suite `49395668594` completed
+successfully across Headless conformance, Linux, macOS, Windows, lab, SBOM, and
+validate; current-head CodeQL/security and Snyk checks also passed. All 11 review
+threads were resolved before PR #402 merged at
+`4436224985df349e83f5e6a4e43f8f15988b7725`, with no current-head Codex review
+response. Post-merge main workflows also passed at `4436224`: repository checks
+`49396709302`, security/quality `49396709335`, CodeQL `49396709349`, and docs
+site `49396709425`. This establishes merged source, merged-main CI, and exact-head package/bundle evidence,
+but not documentation delivery or live-deployment qualification.
+Transport PR #400 and capacity PR #401 have merged to main at the exact revisions
+above; retention PR #402 is also merged, while the documentation PR remains
+pending. Exact-head wheel and standalone-bundle checks passed as described
+above, but live hosted deployment remains unqualified. The classifier
+verifies Detection Quality `completed`/`cancelled` and Triad
+`complete`/`escalated` as terminal, and refuses their nonterminal
+`ready`/`evaluating` and `waiting` states. Only offline `queued` and delegation
+`prepared` records are explicitly abandonable. Do not claim this expiry
+coverage as documentation-delivered until the documentation PR merges. Exact-limit regressions cover
+refusal before mutation and a crash-state `deleting` row reserving the last
+tombstone slot.
 
 ## General operations transport
 
