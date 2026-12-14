@@ -127,7 +127,7 @@
       "action": "#412 validator — Qualify six offline layouts and security boundaries. After #408, #409, #410.",
       "paths": [
         "tools/check_offline_wheel.py",
-        "tests/step_defs/test_harness.py"
+        "tests/step_defs/test_harness_steps.py"
       ],
       "verify": {
         "command": "make check-offline-wheel",
@@ -187,9 +187,11 @@
         "docs/harness-compat.md",
         "README.md",
         "tools/check_offline_wheel.py",
-        "tests/step_defs/test_harness.py",
+        "tests/step_defs/test_harness_steps.py",
         "Makefile",
-        "scripts/agent/check.py"
+        "scripts/agent/check.py",
+        ".agents/workflows/check.md",
+        "docs/skill-installation.md"
       ],
       "runner": "unittest",
       "test": "tests/test_harness.py::HarnessTests::test_sync"
@@ -221,7 +223,7 @@
         "docs/harness-compat.md",
         "README.md",
         "tools/check_offline_wheel.py",
-        "tests/step_defs/test_harness.py",
+        "tests/step_defs/test_harness_steps.py",
         "Makefile",
         "scripts/agent/check.py"
       ],

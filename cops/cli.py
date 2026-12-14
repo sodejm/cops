@@ -14,6 +14,8 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+from . import harness
+
 from .catalog import ROOT, CatalogError, PluginRecord, find_plugin, plugin_records, validate_declared_command
 from .coverage import (
     CoverageError,
@@ -509,11 +511,12 @@ def build_parser() -> argparse.ArgumentParser:
     resume = subparsers.add_parser("resume", help="resume a saved offline review by its opaque run ID")
     resume.add_argument("run_id")
     resume.add_argument("--json", action="store_true")
+    harness.register(subparsers)
     install = subparsers.add_parser("install-skills", help="install the curated offline native skill pack")
     install.add_argument(
         "--client",
         "--target",
-        choices=("codex", "claude", "copilot", "opencode", "cursor", "kiro", "antigravity"),
+        choices=harness.CLIENT_PATHS,
         required=True,
     )
     install.add_argument("--root", type=Path, required=True, help="explicit project or temporary installation root")
@@ -874,6 +877,8 @@ def main(argv: list[str] | None = None, *, root: Path = ROOT) -> int:
         from .defensive import command
 
         return command(args, root)
+    if args.command == "harness":
+        return harness.command(args, root)
     if args.command == "install-skills":
         from .skill_install import SkillInstallError, install_skills
 

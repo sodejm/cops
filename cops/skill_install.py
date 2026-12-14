@@ -7,25 +7,17 @@ import json
 import os
 import shutil
 import tempfile
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from cops.catalog import ROOT
+from cops.harness import CLIENT_PATHS
 from cops.pack_artifacts import SPECS as ARTIFACT_SPECS
 from cops.pack_inventory import SPECS as INVENTORY_SPECS
 from cops.pack_logging import SPECS as LOGGING_SPECS
 from cops.pack_soc import SPECS as SOC_SPECS
 from cops.sentinel_skill_pack import SENTINEL_ASSETS, SENTINEL_FACETS, sentinel_instructions
-
-CLIENT_PATHS = {
-    "codex": ".agents/skills",
-    "claude": ".claude/skills",
-    "copilot": ".github/skills",
-    "opencode": ".opencode/skills",
-    "cursor": ".cursor/skills",
-    "kiro": ".kiro/skills",
-    "antigravity": ".agent/skills",
-}
 
 
 class SkillInstallError(ValueError):
@@ -310,70 +302,96 @@ def _rollback(target: Path, payload: dict[str, bytes], identities: dict[str, tup
             continue
 
 
-def install_skills(client: str, destination_root: Path, *, root: Path = ROOT) -> dict:
-    """Install into an explicit project root; existing unequal skills are never replaced."""
-    if client not in CLIENT_PATHS:
-        raise SkillInstallError("Unsupported client")
+def project_path(destination_root: Path) -> Path:
     destination_root = Path(os.path.abspath(destination_root))
     if destination_root.is_symlink():
         raise SkillInstallError("Destination project must not be a symbolic link")
     # Resolve system path aliases (for example macOS /var -> /private/var).
     # The project and all directories inside it remain guarded below.
-    destination_root = destination_root.resolve()
-    skills_root = destination_root / CLIENT_PATHS[client]
-    for item in (skills_root, skills_root.parent, destination_root):
-        if item.is_symlink():
-            raise SkillInstallError("Destination path must not traverse symbolic links")
-        if item.exists() and not item.is_dir():
-            raise SkillInstallError("Destination path is not a directory")
+    return destination_root.resolve()
+
+
+def install_layouts(
+    clients: Iterable[str], destination_root: Path, *, root: Path = ROOT, dry_run: bool = False
+) -> list[dict]:
+    """Preflight all unique layouts before publishing, with a single rollback journal."""
+    groups: dict[str, list[str]] = {}
+    for client in clients:
+        if client not in CLIENT_PATHS:
+            raise SkillInstallError("Unsupported client")
+        groups.setdefault(CLIENT_PATHS[client], []).append(client)
+    if not groups:
+        raise SkillInstallError("Select at least one client")
+    destination_root = project_path(destination_root)
     payloads = {spec.name: _render(spec, root) for spec in SKILLS}
     if len(payloads) != len(SKILLS):
         raise SkillInstallError("Duplicate installed skill name")
-    installed, unchanged = [], []
-    for name, payload in payloads.items():
-        target = skills_root / name
-        if target.exists() or target.is_symlink():
-            if _files(target) != payload:
-                raise SkillInstallError(f"Existing skill conflicts: {name}; choose a clean root")
-            unchanged.append(name)
-        else:
-            installed.append(name)
-    skills_root.mkdir(parents=True, exist_ok=True)
-    # Stage every payload before publishing any. Preflight prevents ordinary
-    # conflicts; exclusive directory creation also refuses a concurrent creator.
+    reports = []
+    for relative_path, members in groups.items():
+        skills_root = destination_root / relative_path
+        for item in (skills_root, skills_root.parent, destination_root):
+            if item.is_symlink():
+                raise SkillInstallError("Destination path must not traverse symbolic links")
+            if item.exists() and not item.is_dir():
+                raise SkillInstallError("Destination path is not a directory")
+        installed, unchanged = [], []
+        for name, payload in payloads.items():
+            target = skills_root / name
+            if target.exists() or target.is_symlink():
+                if _files(target) != payload:
+                    raise SkillInstallError(f"Existing skill conflicts: {name}; choose a clean root")
+                unchanged.append(name)
+            else:
+                installed.append(name)
+        reports.append({
+            "clients": members,
+            "root": str(destination_root),
+            "skills_root": str(skills_root),
+            "installed": installed,
+            "unchanged": unchanged,
+            "skills": list(payloads),
+        })
+    if dry_run:
+        return reports
     published = []
     try:
-        with tempfile.TemporaryDirectory(prefix=".cops-stage-", dir=skills_root) as temporary:
-            staging = Path(temporary)
-            for name in installed:
-                for relative, data in payloads[name].items():
-                    output = staging / name / relative
-                    output.parent.mkdir(parents=True, exist_ok=True)
-                    output.write_bytes(data)
-            for name in installed:
-                target = skills_root / name
-                identities = {
-                    path.relative_to(staging / name).as_posix(): _identity(path) for path in (staging / name).rglob("*")
-                }
-                target.mkdir()
-                identities["."] = _identity(target)
-                published.append((target, payloads[name], identities))
-                for child in (staging / name).iterdir():
-                    shutil.move(str(child), target / child.name)
+        for report in reports:
+            installed = report["installed"]
+            if not installed:
+                continue
+            skills_root = Path(report["skills_root"])
+            skills_root.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(prefix=".cops-stage-", dir=skills_root) as temporary:
+                staging = Path(temporary)
+                for name in installed:
+                    for relative, data in payloads[name].items():
+                        output = staging / name / relative
+                        output.parent.mkdir(parents=True, exist_ok=True)
+                        output.write_bytes(data)
+                for name in installed:
+                    target = skills_root / name
+                    identities = {
+                        path.relative_to(staging / name).as_posix(): _identity(path) for path in (staging / name).rglob("*")
+                    }
+                    target.mkdir()
+                    identities["."] = _identity(target)
+                    published.append((target, payloads[name], identities))
+                    for child in (staging / name).iterdir():
+                        shutil.move(str(child), target / child.name)
     except OSError as exc:
         for target, payload, identities in reversed(published):
             _rollback(target, payload, identities)
         raise SkillInstallError(
             "Installation failed; unchanged installer files were rolled back; inspect retained paths"
         ) from exc
-    return {
-        "client": client,
-        "root": str(destination_root),
-        "skills_root": str(skills_root),
-        "installed": installed,
-        "unchanged": unchanged,
-        "skills": list(payloads),
-    }
+    return reports
+
+
+def install_skills(client: str, destination_root: Path, *, root: Path = ROOT) -> dict:
+    """Prepare a single project layout using the same safety checks as batch sync."""
+    report, = install_layouts([client], destination_root, root=root)
+    report.pop("clients")
+    return {"client": client, **report}
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -1,7 +1,16 @@
 # Install the offline defensive skill pack
 
-Install the 38 offline defensive skills into a project directory. Choose `codex` or
-`opencode` for a client with native discovery and execution checks.
+Install the 38 offline defensive skills into a project directory. Prepare the
+project before opening a client. See [Harness compatibility](harness-compat.md)
+for scope, migration, native evidence and recovery.
+
+```sh
+cops harness diff --all --root /absolute/path/to/project
+cops harness sync --all --root /absolute/path/to/project
+cops harness check --all --root /absolute/path/to/project
+```
+
+For one client, the existing installer also works.
 
 ```sh
 python3.14 -m cops install-skills --client codex --root /absolute/path/to/project --json
@@ -35,20 +44,15 @@ clients, unsafe paths, missing assets, and conflicts.
 
 ## Client directories
 
-| `--client` | Directory below the project root | Validation on December 4, 2026 |
+| Project clients | Destination | Qualification scope |
 | --- | --- | --- |
-| `codex` | `.agents/skills` | Native discovery and execution with Codex CLI 0.172.0 |
-| `opencode` | `.opencode/skills` | Native discovery and execution with OpenCode 2.4.1 |
-| `claude` | `.claude/skills` | File layout and repeat installation |
-| `copilot` | `.github/skills` | File layout and repeat installation |
-| `cursor` | `.cursor/skills` | File layout and repeat installation |
-| `kiro` | `.kiro/skills` | File layout and repeat installation |
-| `antigravity` | `.agent/skills` | File layout and repeat installation |
+| `copilot`, `cursor`, `antigravity`, `opencode`, `devin` | `.agents/skills` | Shared project skills |
+| `claude` | `.claude/skills` | Claude Code project skills |
+| `codex`, `kiro` | `.agents/skills`, `.kiro/skills` respectively | Additional installer targets outside the six-client gate |
 
-These are project directories, including when `--root` happens to name a home
-directory. The installer does not infer global installation locations. Native
-discovery evidence applies only to the two tested client versions; the remaining
-five layouts have no native acceptance claim.
+The installer always uses project paths. It never infers user-wide locations.
+December 4 OpenCode 2.4.1 evidence used a different destination and does
+not qualify shared discovery.
 
 ## Original 17 skills
 
