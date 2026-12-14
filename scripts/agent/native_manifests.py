@@ -11,6 +11,17 @@ OVERRIDES = Path(__file__).with_name("native_overrides.json")
 COMMON = ("name", "version", "license", "description")
 
 
+def parse_json(source: str):
+    """Reject repeated fields at any depth before comparing host configuration."""
+    def unique_object(pairs):
+        result = dict(pairs)
+        if len(result) != len(pairs):
+            raise ValueError("duplicate JSON field")
+        return result
+
+    return json.loads(source, object_pairs_hook=unique_object)
+
+
 def render(source: dict, metadata: dict) -> dict:
     common = {key: source[key] for key in COMMON}
     claude = {**common, "author": {"name": source["author"]["name"]}}
@@ -44,12 +55,12 @@ def guard(root: Path, path: Path) -> None:
 
 
 def changes(root: Path) -> list[tuple[Path, str]]:
-    metadata = json.loads(OVERRIDES.read_text(encoding="utf-8"))
+    metadata = parse_json(OVERRIDES.read_text(encoding="utf-8"))
     pending = []
     seen = set()
     for path in sorted(root.glob("plugins/*/*/plugin.json")):
         guard(root, path)
-        source = json.loads(path.read_text(encoding="utf-8"))
+        source = parse_json(path.read_text(encoding="utf-8"))
         name = source["name"]
         if name != path.parent.name or name in seen or name not in metadata:
             raise ValueError(f"Unregistered or duplicate package: {path}")
@@ -57,7 +68,7 @@ def changes(root: Path) -> list[tuple[Path, str]]:
         for client, expected in render(source, metadata[name]).items():
             target = path.parent / f".{client}-plugin" / "plugin.json"
             guard(root, target)
-            if not target.exists() or json.loads(target.read_text(encoding="utf-8")) != expected:
+            if not target.exists() or parse_json(target.read_text(encoding="utf-8")) != expected:
                 pending.append((target, json.dumps(expected, indent=2, ensure_ascii=False) + "\n"))
     if seen != set(metadata) or len(seen) != 23:
         raise ValueError("Expected one native metadata entry per portable plugin")

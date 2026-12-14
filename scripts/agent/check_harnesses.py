@@ -5,7 +5,7 @@ import tomllib
 from pathlib import Path
 
 from cops.orchestration_adapters import OPERATOR_PATHS, TOOL_ALLOWLIST, plan_orchestration_adapters
-from scripts.agent.native_manifests import changes
+from scripts.agent.native_manifests import changes, parse_json
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -34,7 +34,7 @@ def check_mcp(root: Path) -> None:
     }
     for relative, projection in expected.items():
         source = (root / relative).read_text(encoding="utf-8")
-        actual = tomllib.loads(source) if relative.endswith(".toml") else json.loads(source)
+        actual = tomllib.loads(source) if relative.endswith(".toml") else parse_json(source)
         if json.dumps(actual, sort_keys=True) != json.dumps(projection, sort_keys=True):
             raise ValueError(f"Review MCP server and trust changes in {relative}")
 

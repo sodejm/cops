@@ -10,6 +10,12 @@ project once before opening a client. Five targets share one copy of the
 38-skill pack. Claude Code uses its own directory. No launch hook changes the
 checkout and there are no empty files to shadow fallback instructions.
 
+Before syncing the shared pack, check for old COPS skill directories under
+`.github/skills`, `.opencode/skills`, `.cursor/skills` and `.agent/skills`.
+Both installers and read-only checks reject matching IDs there. Use a clean
+project or review and move only the conflicting directories to a backup
+outside the project. Preserve unrelated skills. No automatic migration runs.
+
 ## Install and verify
 
 With the COPS wheel installed and Python 3.14 available, try a clean project.
