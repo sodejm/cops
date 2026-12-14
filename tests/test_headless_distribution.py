@@ -222,9 +222,7 @@ def test_source_export_preserves_index_mode_when_checkout_mode_is_unreliable(
 
 
 @pytest.mark.skipif(os.name == "nt", reason="requires POSIX executable mode changes")
-def test_package_graph_handles_index_executable_on_windows(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_package_graph_handles_index_executable_on_windows(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     import cops.package_graph as graph
 
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
