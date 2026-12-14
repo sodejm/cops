@@ -96,6 +96,29 @@ _PUBLIC_MESSAGES = {
 }
 
 
+def _validate_reservation_replay(
+    *,
+    saved_plan: str,
+    saved_policy: str,
+    saved_snapshot: str,
+    retention_state: str,
+    plan: str,
+    policy: str,
+    snapshot: str,
+) -> None:
+    """Classify an existing idempotency key before replaying its run."""
+
+    if retention_state != "active":
+        raise RunIdempotencyExpired("request_id belongs to a retiring run")
+    # The request key binds the caller's operation policy. Operation adapters
+    # can legitimately have different runtime snapshots, so report a changed
+    # binding before comparing the operation-specific snapshot.
+    if saved_plan != plan or saved_policy != policy:
+        raise RunConflict("request_id already binds another policy")
+    if saved_snapshot != snapshot:
+        raise RunIntegrityError("reservation runtime snapshot changed")
+
+
 def run_response(run: dict[str, Any]) -> dict[str, Any]:
     """Wrap a run snapshot in the versioned application response."""
 
@@ -772,12 +795,15 @@ class RunStore:
                             or _DIGEST.fullmatch(saved_snapshot) is None
                         ):
                             raise RunIntegrityError("invalid saved reservation")
-                        if saved_snapshot != self.snapshot_sha256:
-                            raise RunIntegrityError("reservation runtime snapshot changed")
-                        if retention_state != "active":
-                            raise RunIdempotencyExpired("request_id belongs to a retiring run")
-                        if saved_plan != plan or saved_policy != policy_digest:
-                            raise RunConflict("request_id already binds another policy")
+                        _validate_reservation_replay(
+                            saved_plan=saved_plan,
+                            saved_policy=saved_policy,
+                            saved_snapshot=saved_snapshot,
+                            retention_state=retention_state,
+                            plan=plan,
+                            policy=policy_digest,
+                            snapshot=self.snapshot_sha256,
+                        )
                     db.commit()  # The reservation must outlive any interrupted run creation.
                 except BaseException:
                     db.rollback()

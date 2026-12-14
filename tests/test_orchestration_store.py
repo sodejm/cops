@@ -89,6 +89,27 @@ def test_idempotent_run_payloads_are_atomic_and_survive_reopen(store):
     assert reopened.read_run(admitted["run_id"]) == completed
 
 
+def test_changed_binding_precedes_operation_snapshot_integrity(store):
+    handoff = {"handoff_id": "admit", "from_actor": "caller", "to_actor": "runtime"}
+
+    def create(target, plan, policy):
+        return target.create_run_idempotent(
+            "shared-request",
+            plan,
+            policy,
+            handoff,
+            lambda _run_id: b'{"state":"queued"}',
+        )
+
+    create(store, PLAN, b'{"operation":"first"}')
+    other_operation = RunStore(store.state_root, store.checkout_dir, "c" * 64)
+
+    with pytest.raises(RunConflict, match="already binds another policy"):
+        create(other_operation, "d" * 64, b'{"operation":"second"}')
+    with pytest.raises(RunIntegrityError, match="reservation runtime snapshot changed"):
+        create(other_operation, PLAN, b'{"operation":"first"}')
+
+
 def test_run_payload_tampering_fails_closed(store):
     payload = b'{"task":"verify"}'
     run = store.create_run_idempotent(
