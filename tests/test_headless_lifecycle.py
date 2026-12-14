@@ -935,16 +935,47 @@ def test_interrupted_resume_is_recovered_after_claim_without_stale_completion(ru
         )
     )
     run_id = created["run_id"]
+    store = RunStore(runtime_operator["state"], INSTALLATION_ROOT, _offline_snapshot())
+    run_dir = runtime_operator["state"] / store.checkout_key / run_id
+    database = run_dir / "run.sqlite3"
+    journal = run_dir / "run.sqlite3-journal"
     worker = _start_cli_invoke(runtime_operator, "cops.run.resume", {"run_id": run_id}, "interrupted-worker")
     try:
         deadline = time.monotonic() + 15
-        running = None
+        claimed = None
         while time.monotonic() < deadline and worker.poll() is None:
-            status = _succeeded(_mcp(runtime_operator, "cops.run.status", {"run_id": run_id}, 851))
-            if status["state"] == "running":
-                running = status
+            saved = store.read_run(run_id)
+            if saved["version"] >= 2:
+                claimed = saved
                 break
-        assert running is not None and running["attempt"] == 1
+        assert claimed is not None and claimed["version"] == 2 and worker.poll() is None
+
+        # Seeing the durable claim does not prove the worker is still evaluating:
+        # it may already be opening the terminal SQLite transaction. Suspend it
+        # only after both the rollback journal and an exclusive-lock probe show
+        # that no write is in progress. This keeps the interruption deterministic
+        # even when the full protected gate is competing for CPU.
+        while True:
+            assert worker.poll() is None, "worker finished before the interruption point"
+            os.kill(worker.pid, signal.SIGSTOP)
+            stopped_pid, stopped_status = os.waitpid(worker.pid, os.WUNTRACED)
+            assert stopped_pid == worker.pid and os.WIFSTOPPED(stopped_status)
+            if not journal.exists():
+                with closing(sqlite3.connect(database, isolation_level=None, timeout=0)) as probe:
+                    try:
+                        probe.execute("BEGIN EXCLUSIVE")
+                    except sqlite3.OperationalError as error:
+                        assert error.sqlite_errorcode == sqlite3.SQLITE_BUSY
+                    else:
+                        probe.rollback()
+                        break
+            assert time.monotonic() < deadline, "worker retained a SQLite lock before interruption"
+            os.kill(worker.pid, signal.SIGCONT)
+            time.sleep(0.001)
+
+        assert not journal.exists(), "worker must be stopped during evaluation, outside a SQLite write"
+        running = _succeeded(_mcp(runtime_operator, "cops.run.status", {"run_id": run_id}, 851))
+        assert running["state"] == "running" and running["attempt"] == 1
 
         worker.kill()
         worker.wait(timeout=5)
@@ -961,6 +992,11 @@ def test_interrupted_resume_is_recovered_after_claim_without_stale_completion(ru
         assert completed["state"] == "succeeded"
         assert completed["attempt"] == 2
         assert completed["operation_result"]["operation_id"] == "cops.soc.import"
+
+        saved = store.read_run(run_id)
+        evidence = {item["sha256"]: json.loads(item["json"]) for item in saved["evidence"]}
+        events = [evidence[item["evidence_sha256"]]["event"] for item in saved["history"]]
+        assert events == ["admitted", "claimed", "recovered", "claimed", "completed"]
     finally:
         if worker.poll() is None:
             worker.kill()
