@@ -960,6 +960,33 @@ class RunStore:
     def _retention_checkpoint(self, checkpoint: str, run_id: str) -> None:
         """Test hook for simulating process loss at durable retention boundaries."""
 
+    @staticmethod
+    def _acquire_evaluation_lock(directory_fd: int) -> int:
+        try:
+            lock_fd = os.open(
+                _EVALUATION_LOCK_NAME,
+                os.O_RDWR | os.O_NONBLOCK | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0),
+                dir_fd=directory_fd,
+            )
+        except FileNotFoundError:
+            return -1
+        try:
+            _file_metadata(os.fstat(lock_fd))
+            try:
+                import fcntl
+
+                fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError as error:
+                raise RunConflict("evaluation claim is still active") from error
+            lock_metadata = os.stat(_EVALUATION_LOCK_NAME, dir_fd=directory_fd, follow_symlinks=False)
+            _file_metadata(lock_metadata)
+            if _identity(lock_metadata) != _identity(os.fstat(lock_fd)):
+                raise RunIntegrityError("evaluation lock changed")
+            return lock_fd
+        except BaseException:
+            os.close(lock_fd)
+            raise
+
     def _quarantine_run(self, run_id: str) -> None:
         self._check_checkout()
         root_fd = namespace_fd = run_fd = evaluation_lock_fd = -1
@@ -978,26 +1005,7 @@ class RunStore:
             if run_fd >= 0:
                 _private_dir(run_fd)
                 self._check_run_path(run_id, run_fd)
-                try:
-                    evaluation_lock_fd = os.open(
-                        _EVALUATION_LOCK_NAME,
-                        os.O_RDWR | os.O_NONBLOCK | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0),
-                        dir_fd=run_fd,
-                    )
-                except FileNotFoundError:
-                    evaluation_lock_fd = -1
-                if evaluation_lock_fd >= 0:
-                    _file_metadata(os.fstat(evaluation_lock_fd))
-                    try:
-                        import fcntl
-
-                        fcntl.flock(evaluation_lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                    except BlockingIOError as error:
-                        raise RunConflict("evaluation claim is still active") from error
-                    lock_metadata = os.stat(_EVALUATION_LOCK_NAME, dir_fd=run_fd, follow_symlinks=False)
-                    _file_metadata(lock_metadata)
-                    if _identity(lock_metadata) != _identity(os.fstat(evaluation_lock_fd)):
-                        raise RunIntegrityError("evaluation lock changed")
+                evaluation_lock_fd = self._acquire_evaluation_lock(run_fd)
                 try:
                     existing = os.open(quarantine, _DIR_FLAGS, dir_fd=namespace_fd)
                 except FileNotFoundError:
@@ -1022,6 +1030,8 @@ class RunStore:
                 finally:
                     os.close(reopened)
                 self._check_checkout()
+                if evaluation_lock_fd < 0:
+                    evaluation_lock_fd = self._acquire_evaluation_lock(retired_fd)
                 names = os.listdir(retired_fd)
                 allowed = (_DB_NAME, _DB_NAME + "-journal", _EVALUATION_LOCK_NAME)
                 if any(name not in allowed for name in names):
@@ -1070,9 +1080,10 @@ class RunStore:
                 with self._reservation_connection() as probe:
                     self._reservation_schema(probe)
                     saved = {
-                        row[0]: (row[1], row[2], row[3], row[4])
+                        row[0]: (row[1], row[2], row[3], row[4], row[5])
                         for row in probe.execute(
-                            """SELECT request_id, run_id, created_at_ns, retention_state, retention_digest
+                            """SELECT request_id, run_id, created_at_ns, snapshot_sha256,
+                                      retention_state, retention_digest
                                FROM requests"""
                         ).fetchall()
                     }
@@ -1082,17 +1093,30 @@ class RunStore:
                             "SELECT request_id, run_id, retirement_digest FROM tombstones"
                         ).fetchall()
                     }
+                candidate_stores: dict[str, RunStore] = {}
                 for request, (run_id, created, version) in expected.items():
                     if retired.get(request) == (run_id, digest):
                         continue
                     row = saved.get(request)
-                    if row == (run_id, created, "deleting", digest):
-                        continue
-                    if row != (run_id, created, "active", None) or version is None:
+                    if row is None:
                         raise RunConflict("retention plan no longer matches saved reservations")
-                    run_db = run_locks.enter_context(self._connection(run_id, write=True))
+                    saved_run_id, saved_created, saved_snapshot, retention_state, retention_digest = row
+                    if not isinstance(saved_snapshot, str) or _DIGEST.fullmatch(saved_snapshot) is None:
+                        raise RunIntegrityError("invalid saved reservation")
+                    candidate_store = RunStore(self.state_root, self.checkout_dir, saved_snapshot)
+                    candidate_stores[request] = candidate_store
+                    if row == (run_id, created, saved_snapshot, "deleting", digest):
+                        continue
+                    if (saved_run_id, saved_created, retention_state, retention_digest) != (
+                        run_id,
+                        created,
+                        "active",
+                        None,
+                    ) or version is None:
+                        raise RunConflict("retention plan no longer matches saved reservations")
+                    run_db = run_locks.enter_context(candidate_store._connection(run_id, write=True))
                     run_db.execute("BEGIN IMMEDIATE")
-                    current = self._load(run_db, run_id)
+                    current = candidate_store._load(run_db, run_id)
                     if current["version"] != version:
                         raise RunConflict("retention plan no longer matches saved run version")
 
@@ -1116,14 +1140,16 @@ class RunStore:
                                 candidate_states[request] = "retired"
                                 continue
                             row = db.execute(
-                                """SELECT run_id, created_at_ns, retention_state, retention_digest
+                                """SELECT run_id, created_at_ns, snapshot_sha256,
+                                          retention_state, retention_digest
                                    FROM requests WHERE request_id = ?""",
                                 (request,),
                             ).fetchone()
-                            if row == (run_id, created, "active", None):
+                            saved_snapshot = saved[request][2]
+                            if row == (run_id, created, saved_snapshot, "active", None):
                                 candidate_states[request] = "active"
                                 new_count += 1
-                            elif row == (run_id, created, "deleting", digest):
+                            elif row == (run_id, created, saved_snapshot, "deleting", digest):
                                 candidate_states[request] = "deleting"
                             else:
                                 raise RunConflict("retention plan no longer matches saved reservations")
@@ -1144,7 +1170,7 @@ class RunStore:
                         raise
             for request, (run_id, _created, _version) in expected.items():
                 self._retention_checkpoint("marked", run_id)
-                self._quarantine_run(run_id)
+                candidate_stores.get(request, self)._quarantine_run(run_id)
                 self._retention_checkpoint("quarantined", run_id)
                 with self._reservation_connection() as db:
                     self._reservation_schema(db)

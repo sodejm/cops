@@ -10,11 +10,12 @@
       "paths": [
         "cops/orchestration_store.py",
         "cops/operations_lifecycle.py",
-        "tests/test_orchestration_retention.py"
+        "tests/test_orchestration_retention.py",
+        "tests/test_orchestration_store_retirement_review.py"
       ],
       "verify": {
-        "command": "python -m pytest -q tests/test_orchestration_retention.py::test_retirement_recovers_each_durable_crash_point tests/test_orchestration_retention.py::test_same_key_retry_during_deleting_state_fails_closed tests/test_orchestration_retention.py::test_deleting_row_reserves_last_tombstone_slot_across_crash tests/test_orchestration_retention.py::test_high_level_apply_recovers_all_finalized_batch_after_lost_ack tests/test_orchestration_retention.py::test_transition_and_retirement_serialize_to_one_coherent_winner",
-        "expected": "All crash-point, same-key retry, bounded tombstone, lost-ack recovery, and concurrent transition cases pass."
+        "command": "python -m pytest -q tests/test_orchestration_retention.py::test_retirement_recovers_each_durable_crash_point tests/test_orchestration_retention.py::test_same_key_retry_during_deleting_state_fails_closed tests/test_orchestration_retention.py::test_deleting_row_reserves_last_tombstone_slot_across_crash tests/test_orchestration_retention.py::test_high_level_apply_recovers_all_finalized_batch_after_lost_ack tests/test_orchestration_retention.py::test_transition_and_retirement_serialize_to_one_coherent_winner tests/test_orchestration_store_retirement_review.py::test_retirement_uses_each_reservations_saved_operation_snapshot tests/test_orchestration_store_retirement_review.py::test_retirement_rejects_inconsistent_saved_operation_snapshot tests/test_orchestration_store_retirement_review.py::test_retirement_recovers_evaluation_lock_from_quarantine_after_rename_crash",
+        "expected": "All crash-point, same-key retry, bounded tombstone, lost-ack recovery, concurrent transition, saved-snapshot validation, and quarantine-lock recovery cases pass."
       }
     },
     {
@@ -126,6 +127,32 @@
       ],
       "runner": "pytest",
       "test": "tests/test_orchestration_retention.py::test_apply_revalidates_authenticated_version_while_locked"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "RunStore.retire_reservations",
+      "given": "A reviewed reservation is bound to an operation-specific saved snapshot that differs from the operator store snapshot.",
+      "when": "Apply acquires and validates the candidate before marking it for deletion.",
+      "then": "Apply uses the authenticated saved snapshot to validate, lock, and retire the run without substituting the operator store snapshot.",
+      "paths": [
+        "cops/orchestration_store.py",
+        "tests/test_orchestration_store_retirement_review.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_store_retirement_review.py::test_retirement_uses_each_reservations_saved_operation_snapshot"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "RunStore.retire_reservations",
+      "given": "A crash occurs after a run with an evaluation lock is renamed into its private quarantine path.",
+      "when": "The same digest-bound retirement retries after the original run path is gone.",
+      "then": "Recovery securely reopens and locks the quarantined evaluation lock before removing state and finalizing the tombstone.",
+      "paths": [
+        "cops/orchestration_store.py",
+        "tests/test_orchestration_store_retirement_review.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_store_retirement_review.py::test_retirement_recovers_evaluation_lock_from_quarantine_after_rename_crash"
     },
     {
       "kind": "boundary",
