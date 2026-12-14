@@ -16,8 +16,8 @@
         "tests/step_defs/test_mcp_stdio_transport_steps.py"
       ],
       "verify": {
-        "command": "python -m pytest -q tests/test_mcp_transport.py::test_oversized_unterminated_frame_stops_without_waiting_for_eof",
-        "expected": "Operations, triad, and headless-tools processes each emit one parse error and exit while the writer keeps stdin open."
+        "command": "python -m pytest -q tests/test_mcp_transport.py::test_oversized_unterminated_frame_stops_without_waiting_for_eof tests/test_mcp_transport.py::test_exact_maximum_newline_terminated_frame_is_accepted",
+        "expected": "Operations, triad, and headless-tools processes each emit one parse error and exit on the minimal oversized prefix while the writer keeps stdin open, and accept a newline-terminated frame exactly at the surface limit."
       }
     },
     {
@@ -84,6 +84,21 @@
       ],
       "runner": "pytest",
       "test": "tests/step_defs/test_mcp_stdio_transport_steps.py::test_oversized_unterminated_frame_ends_each_stdio_session"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops operations mcp, cops triad mcp, and cops tools mcp over stdio",
+      "given": "A valid JSON-RPC ping frame whose encoded payload is exactly the selected surface message limit and is followed by a newline.",
+      "when": "Each real stdio MCP process reads and parses the maximum valid frame.",
+      "then": "Each process returns the successful ping response rather than rejecting the transport delimiter as part of the payload limit.",
+      "paths": [
+        "cops/operations_mcp.py",
+        "cops/triad_mcp.py",
+        "tests/test_mcp_transport.py",
+        "specs/mcp-stdio-transport.spec.md"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_mcp_transport.py::test_exact_maximum_newline_terminated_frame_is_accepted"
     },
     {
       "kind": "boundary",

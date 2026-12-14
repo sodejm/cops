@@ -32,7 +32,7 @@ def assert_oversized_unterminated_frame_stops(command: tuple[str, ...], message_
     )
     try:
         assert process.stdin is not None
-        process.stdin.write(b"x" * (message_limit + 2))
+        process.stdin.write(b"x" * (message_limit + 1))
         process.stdin.flush()
 
         assert process.wait(timeout=5) == 0
@@ -64,6 +64,36 @@ def test_oversized_unterminated_frame_stops_without_waiting_for_eof(
     command: tuple[str, ...], message_limit: int
 ) -> None:
     assert_oversized_unterminated_frame_stops(command, message_limit)
+
+
+@pytest.mark.parametrize(
+    ("command", "message_limit"),
+    [
+        (("operations", "mcp"), 512 * 1024),
+        (("triad", "mcp"), 512 * 1024),
+        (("tools", "mcp"), HEADLESS_MESSAGE_BYTES),
+    ],
+    ids=("operations", "triad", "headless-tools"),
+)
+def test_exact_maximum_newline_terminated_frame_is_accepted(command: tuple[str, ...], message_limit: int) -> None:
+    prefix = b'{"jsonrpc":"2.0","id":1,"method":"ping","padding":"'
+    suffix = b'"}'
+    payload = prefix + (b"x" * (message_limit - len(prefix) - len(suffix))) + suffix
+    assert len(payload) == message_limit
+
+    completed = subprocess.run(
+        [sys.executable, "-B", "-m", "cops", *command],
+        input=payload + b"\n",
+        capture_output=True,
+        cwd=ROOT,
+        env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
+        timeout=10,
+        check=False,
+    )
+
+    assert completed.returncode == 0
+    assert json.loads(completed.stdout) == {"jsonrpc": "2.0", "id": 1, "result": {}}
+    assert completed.stderr == b""
 
 
 @pytest.mark.parametrize("surface", ("operations", "triad", "headless-tools"))

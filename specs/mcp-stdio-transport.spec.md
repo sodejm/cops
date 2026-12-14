@@ -13,7 +13,7 @@ request boundary. A frame ends at a newline. Valid UTF-8 JSON and schema errors
 within those limits return the existing bounded JSON-RPC error and leave the
 session available for the next frame.
 
-Once a read reaches the surface limit without a newline, the server cannot find
+Once a read exceeds the surface limit without a newline, the server cannot find
 the frame boundary without consuming an attacker-controlled amount of input.
 It MUST emit one JSON-RPC parse error and terminate the stdio session promptly.
 It MUST NOT wait for EOF or drain input until a delimiter. The client can start
@@ -40,4 +40,5 @@ payload size.
 frames to the three public subprocess entry points while deliberately retaining
 the client input pipe. The scenario passes only when each process emits one
 parse error and exits without waiting for EOF. Focused unit acceptance also
-checks every final encoded reply ceiling and the valid large headless response.
+checks that a newline-terminated frame exactly at each surface limit remains
+valid, every final encoded reply ceiling, and the valid large headless response.

@@ -83,15 +83,17 @@ def _write(message: dict[str, Any]) -> None:
 def main() -> int:
     source = sys.stdin.buffer
     while True:
-        raw = source.readline(_MAX_MESSAGE_BYTES + 2)
+        raw = source.readline(_MAX_MESSAGE_BYTES + 1)
         if not raw:
             return 0
-        if len(raw) > _MAX_MESSAGE_BYTES + 1 or (not raw.endswith(b"\n") and len(raw) > _MAX_MESSAGE_BYTES):
+        terminated = raw.endswith(b"\n")
+        payload = raw[:-1] if terminated else raw
+        if len(payload) > _MAX_MESSAGE_BYTES:
             # No bounded resynchronization point exists inside an attacker-controlled frame.
             _write(_error(None, -32700, "Parse error"))
             return 0
         try:
-            message = parse_json_object(raw)
+            message = parse_json_object(payload)
         except OperationError:
             _write(_error(None, -32700, "Parse error"))
             continue
