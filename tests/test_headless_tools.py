@@ -259,9 +259,7 @@ def test_cli_describe_round_trips_each_exact_pr2_id(operator: dict, operation_id
 
 
 @pytest.mark.parametrize("operation_id", FEATURE_IDS, ids=FEATURE_IDS)
-def test_cli_describe_round_trips_each_exact_inventory_id(
-    operator: dict, operation_id: str
-) -> None:
+def test_cli_describe_round_trips_each_exact_inventory_id(operator: dict, operation_id: str) -> None:
     process = subprocess.run(
         [
             operator["python"],

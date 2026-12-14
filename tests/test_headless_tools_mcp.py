@@ -35,10 +35,7 @@ ASSESSMENT_IDS = tuple(
 SOC_IDS = tuple("cops.soc." + action for action in ("validate", "next", "handoff", "import", "revise", "report"))
 WORK_IDS = tuple("cops.work." + action for action in ("request", "note", "escalate"))
 PR1_IDS = (*ASSESSMENT_IDS, *SOC_IDS, *WORK_IDS)
-RUN_IDS = tuple(
-    "cops.run." + action
-    for action in ("create", "status", "resume", "cancel", "recover")
-)
+RUN_IDS = tuple("cops.run." + action for action in ("create", "status", "resume", "cancel", "recover"))
 DELEGATION_IDS = ("cops.delegate.prepare", "cops.delegate.accept")
 FEATURE_IDS = ("cops.features.list", "cops.features.info")
 ALL_OPERATION_IDS = (*PR1_IDS, *RUN_IDS, *DELEGATION_IDS, *FEATURE_IDS)
@@ -189,9 +186,7 @@ def test_stdio_mcp_catalog_matches_exactly_all_28_cli_operations(
     )
     response = rpc(operator, "tools/list")
     tools = {tool["name"]: tool for tool in response["result"]["tools"]}
-    assert tuple(tools) == tuple(
-        operation_id.replace(".", "_") for operation_id in ALL_OPERATION_IDS
-    )
+    assert tuple(tools) == tuple(operation_id.replace(".", "_") for operation_id in ALL_OPERATION_IDS)
     assert len(tools) == 28
 
     process = subprocess.run(
@@ -204,16 +199,10 @@ def test_stdio_mcp_catalog_matches_exactly_all_28_cli_operations(
         check=False,
     )
     assert process.returncode == 0, process.stderr
-    declarations = {
-        item["operation_id"]: item
-        for item in json.loads(process.stdout)["operations"]
-    }
+    declarations = {item["operation_id"]: item for item in json.loads(process.stdout)["operations"]}
     assert tuple(declarations) == ALL_OPERATION_IDS
     for operation_id in ALL_OPERATION_IDS:
-        assert (
-            tools[operation_id.replace(".", "_")]["inputSchema"]
-            == declarations[operation_id]["input_schema"]
-        )
+        assert tools[operation_id.replace(".", "_")]["inputSchema"] == declarations[operation_id]["input_schema"]
     after = (
         operator["sentinel"].read_text(encoding="utf-8"),
         list(operator["state"].rglob("*")),
@@ -235,9 +224,7 @@ def test_stdio_mcp_feature_inventory_matches_cli_without_execution_authority(
     assert len(listing["features"]) == 2
 
     feature_id = listing["features"][0]["feature_id"]
-    detail = mcp_call(
-        operator, "cops.features.info", {"feature_id": feature_id}
-    )
+    detail = mcp_call(operator, "cops.features.info", {"feature_id": feature_id})
     assert detail["status"] == "succeeded"
     assert detail["result"]["feature"]["feature_id"] == feature_id
     assert detail["result"]["execution_authorized"] is False
