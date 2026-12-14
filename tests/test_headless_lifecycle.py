@@ -11,6 +11,7 @@ import sqlite3
 import subprocess
 import sys
 import time
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -816,10 +817,29 @@ def test_competing_resume_cancel_and_recover_are_fenced_across_processes(runtime
                 break
         assert claimed is not None and claimed["version"] == 2 and worker.poll() is None
 
-        os.kill(worker.pid, signal.SIGSTOP)
-        stopped_pid, stopped_status = os.waitpid(worker.pid, os.WUNTRACED)
-        assert stopped_pid == worker.pid and os.WIFSTOPPED(stopped_status)
         journal = run_dir / "run.sqlite3-journal"
+        database = run_dir / "run.sqlite3"
+        # A version-2 claim becomes visible before append_transition closes its
+        # SQLite connection. Stop only after that transaction and any read have
+        # released their locks, so the test actually pauses evaluation.
+        while True:
+            assert worker.poll() is None, "worker finished before the evaluation pause"
+            os.kill(worker.pid, signal.SIGSTOP)
+            stopped_pid, stopped_status = os.waitpid(worker.pid, os.WUNTRACED)
+            assert stopped_pid == worker.pid and os.WIFSTOPPED(stopped_status)
+            if not journal.exists():
+                with closing(sqlite3.connect(database, isolation_level=None, timeout=0)) as probe:
+                    try:
+                        probe.execute("BEGIN EXCLUSIVE")
+                    except sqlite3.OperationalError as error:
+                        assert error.sqlite_errorcode == sqlite3.SQLITE_BUSY
+                    else:
+                        probe.rollback()
+                        break
+            assert time.monotonic() < deadline, "worker retained a SQLite lock during evaluation"
+            os.kill(worker.pid, signal.SIGCONT)
+            time.sleep(0.001)
+
         assert not journal.exists(), "worker must be stopped during evaluation, outside a SQLite write"
 
         running = _succeeded(_mcp(runtime_operator, "cops.run.status", {"run_id": run_id}, 801))
