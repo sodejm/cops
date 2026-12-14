@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 import json
+import os
+import signal
 import sqlite3
+import subprocess
+import sys
 from datetime import UTC, datetime
 
 import pytest
@@ -13,6 +17,7 @@ from cops.orchestration_store import RunIntegrityError, RunStore
 
 PLAN = "a" * 64
 SNAPSHOT = "b" * 64
+SQLITE_JOURNAL_MAGIC = bytes.fromhex("d9d505f920a163d7")
 
 
 def _store(tmp_path) -> RunStore:
@@ -47,6 +52,34 @@ def _downgrade_reservations_to_v2(registry) -> None:
         db.execute("DROP TABLE tombstones")
         db.execute("PRAGMA user_version = 2")
         db.commit()
+
+
+def _leave_hot_rollback_journal(registry) -> None:
+    script = """
+import os
+import signal
+import sqlite3
+import sys
+
+db = sqlite3.connect(sys.argv[1], isolation_level=None)
+db.execute("PRAGMA journal_mode = DELETE")
+db.execute("PRAGMA synchronous = FULL")
+db.execute("PRAGMA cache_size = 1")
+db.execute("BEGIN IMMEDIATE")
+for index in range(256):
+    db.execute(
+        "INSERT INTO tombstones VALUES (?, ?, ?, ?)",
+        (f"hot-{index}", f"{index + 1:032x}", index + 1, "c" * 64),
+    )
+os.kill(os.getpid(), signal.SIGKILL)
+"""
+    completed = subprocess.run(
+        [sys.executable, "-c", script, os.fspath(registry)],
+        check=False,
+        capture_output=True,
+        timeout=10,
+    )
+    assert completed.returncode == -signal.SIGKILL
 
 
 def test_legacy_v2_retention_preview_requires_explicit_migration_without_mutation(tmp_path, monkeypatch, capsys):
@@ -91,3 +124,29 @@ def test_writable_admission_migrates_legacy_v2_reservations(tmp_path):
     with sqlite3.connect(registry) as db:
         assert db.execute("PRAGMA user_version").fetchone() == (3,)
         assert db.execute("SELECT created_at_ns > 0 FROM requests WHERE request_id = 'legacy-v2'").fetchone() == (1,)
+
+
+@pytest.mark.skipif(os.name != "posix", reason="RunStore and the crash fixture require POSIX")
+def test_hot_journal_preview_fails_sanitized_without_recovery_mutation(tmp_path, monkeypatch, capsys):
+    store = _store(tmp_path)
+    _create(store, "hot-journal")
+    registry = store.state_root / store.checkout_key / "reservations.sqlite3"
+    journal = registry.with_name(registry.name + "-journal")
+    _leave_hot_rollback_journal(registry)
+    assert journal.is_file()
+    assert journal.stat().st_size > 512
+    assert journal.read_bytes().startswith(SQLITE_JOURNAL_MAGIC)
+    before_database = registry.read_bytes()
+    before_journal = journal.read_bytes()
+    before_entries = {path.name for path in registry.parent.iterdir()}
+
+    monkeypatch.setattr(retention, "_retention_stores", lambda: [("offline", store)])
+    assert retention.command_retire(datetime.now(UTC).isoformat(), None, []) == 1
+    assert json.loads(capsys.readouterr().out) == {
+        "error": {"code": "integrity_error"},
+        "ok": False,
+    }
+    assert registry.read_bytes() == before_database
+    assert journal.is_file()
+    assert journal.read_bytes() == before_journal
+    assert {path.name for path in registry.parent.iterdir()} == before_entries

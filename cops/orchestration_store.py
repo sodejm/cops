@@ -545,7 +545,7 @@ class RunStore:
             raise RunIntegrityError("database initialization failed") from error
 
     @contextmanager
-    def _reservation_connection(self) -> Iterator[sqlite3.Connection]:
+    def _reservation_connection(self, *, read_only: bool = False) -> Iterator[sqlite3.Connection]:
         """Open the private checkout reservation index with the run-store safeguards."""
 
         self._check_checkout()
@@ -555,10 +555,11 @@ class RunStore:
             _private_dir(root_fd)
             if _identity(os.fstat(root_fd)) != self._root_identity:
                 raise RunIntegrityError("private state root changed")
-            try:
-                os.mkdir(self.checkout_key, mode=0o700, dir_fd=root_fd)
-            except FileExistsError:
-                pass
+            if not read_only:
+                try:
+                    os.mkdir(self.checkout_key, mode=0o700, dir_fd=root_fd)
+                except FileExistsError:
+                    pass
             namespace_fd = os.open(self.checkout_key, _DIR_FLAGS, dir_fd=root_fd)
             _private_dir(namespace_fd)
             namespace_path = self.state_root / self.checkout_key
@@ -573,19 +574,23 @@ class RunStore:
                     os.close(reopened)
 
             check_namespace()
-            try:
-                file_fd = os.open(
-                    _RESERVATIONS_NAME,
-                    os.O_CREAT | os.O_EXCL | os.O_RDWR | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0),
-                    0o600,
-                    dir_fd=namespace_fd,
-                )
-            except FileExistsError:
+            if read_only:
                 file_fd = os.open(_RESERVATIONS_NAME, _OPEN_FLAGS, dir_fd=namespace_fd)
+            else:
+                try:
+                    file_fd = os.open(
+                        _RESERVATIONS_NAME,
+                        os.O_CREAT | os.O_EXCL | os.O_RDWR | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0),
+                        0o600,
+                        dir_fd=namespace_fd,
+                    )
+                except FileExistsError:
+                    file_fd = os.open(_RESERVATIONS_NAME, _OPEN_FLAGS, dir_fd=namespace_fd)
             original = os.fstat(file_fd)
             _file_metadata(original)
             self._check_sidecars(namespace_fd, _RESERVATIONS_NAME)
-            uri = (namespace_path / _RESERVATIONS_NAME).as_uri() + "?mode=rw&nofollow=1"
+            mode = "ro" if read_only else "rw"
+            uri = (namespace_path / _RESERVATIONS_NAME).as_uri() + f"?mode={mode}&nofollow=1"
             db = sqlite3.connect(uri, uri=True, isolation_level=None, timeout=5.0)
             try:
                 check_namespace()
@@ -596,13 +601,17 @@ class RunStore:
                 db.execute("PRAGMA trusted_schema = OFF")
                 db.execute("PRAGMA foreign_keys = ON")
                 db.execute("PRAGMA busy_timeout = 5000")
-                db.execute("PRAGMA synchronous = FULL")
+                if read_only:
+                    db.execute("PRAGMA query_only = ON")
+                else:
+                    db.execute("PRAGMA synchronous = FULL")
                 if db.execute("PRAGMA journal_mode").fetchone()[0] != "delete":
                     raise RunIntegrityError("unsupported reservation journal mode")
                 if (
                     db.execute("PRAGMA trusted_schema").fetchone()[0] != 0
                     or db.execute("PRAGMA foreign_keys").fetchone()[0] != 1
-                    or db.execute("PRAGMA synchronous").fetchone()[0] != 2
+                    or (read_only and db.execute("PRAGMA query_only").fetchone()[0] != 1)
+                    or (not read_only and db.execute("PRAGMA synchronous").fetchone()[0] != 2)
                 ):
                     raise RunStoreError("SQLite reservation integrity controls unavailable")
                 yield db
@@ -879,7 +888,7 @@ class RunStore:
         """Return the bounded reservation metadata used to build a retention plan."""
 
         try:
-            with self._reservation_connection() as db:
+            with self._reservation_connection(read_only=True) as db:
                 self._reservation_schema(db, allow_migration=False)
                 rows = db.execute(
                     """SELECT request_id, run_id, plan_sha256, policy_sha256, snapshot_sha256,
