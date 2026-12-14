@@ -20,7 +20,6 @@ from cops.catalog import ROOT as INSTALLATION_ROOT
 from cops.operations_lifecycle import _encode, _offline_handoff, _offline_snapshot
 from cops.orchestration_store import RunStore
 
-
 ROOT = Path(__file__).resolve().parents[1]
 ASSESSMENT_FIXTURE = json.loads((ROOT / "tests/fixtures/artifact_assessment_cases_v1.json").read_text(encoding="utf-8"))
 SOC_CASE = json.loads(
