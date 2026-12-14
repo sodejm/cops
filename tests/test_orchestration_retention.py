@@ -5,8 +5,12 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
+import subprocess
+import sys
+import textwrap
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 
@@ -332,6 +336,76 @@ def test_transition_and_retirement_serialize_to_one_coherent_winner(store):
     else:
         with pytest.raises(RunIdempotencyExpired):
             _create(store)
+
+
+@pytest.mark.skipif(os.name != "posix", reason="RLIMIT_NOFILE is a POSIX-only regression boundary")
+def test_retirement_holds_64_run_locks_under_constrained_descriptor_limit(tmp_path):
+    try:
+        import resource
+    except ImportError:
+        pytest.skip("the resource module is unavailable")
+    _soft_limit, hard_limit = resource.getrlimit(resource.RLIMIT_NOFILE)
+    if hard_limit != resource.RLIM_INFINITY and hard_limit < 256:
+        pytest.skip("the process hard descriptor limit is below the regression boundary")
+
+    child = textwrap.dedent(
+        """
+        import json
+        import resource
+        import sys
+        from pathlib import Path
+
+        from cops.orchestration_store import RunIdempotencyExpired, RunStore
+
+        target_limit = 256
+        _soft_limit, hard_limit = resource.getrlimit(resource.RLIMIT_NOFILE)
+        resource.setrlimit(resource.RLIMIT_NOFILE, (target_limit, hard_limit))
+        applied_limit = resource.getrlimit(resource.RLIMIT_NOFILE)[0]
+        if applied_limit != target_limit:
+            raise AssertionError(f"descriptor limit was {applied_limit}, expected {target_limit}")
+
+        checkout = Path(sys.argv[1])
+        state_root = Path(sys.argv[2])
+        checkout.mkdir(mode=0o700)
+        store = RunStore(state_root, checkout, "b" * 64)
+        for index in range(64):
+            store.create_run_idempotent(
+                f"offline:descriptor-{index:02d}",
+                "a" * 64,
+                b'{"policy":1}',
+                {"handoff_id": "admit", "from_actor": "caller", "to_actor": "runtime"},
+                lambda _run_id: b'{"state":"queued"}',
+            )
+        candidates = [{**record, "version": 1} for record in store.reservation_records()]
+        result = store.retire_reservations("d" * 64, candidates)
+        if result["retired"] != 64 or store.reservation_records():
+            raise AssertionError("the exact 64-candidate retirement did not complete")
+        try:
+            store.create_run_idempotent(
+                "offline:descriptor-00",
+                "a" * 64,
+                b'{"policy":1}',
+                {"handoff_id": "admit", "from_actor": "caller", "to_actor": "runtime"},
+                lambda _run_id: b'{"state":"queued"}',
+            )
+        except RunIdempotencyExpired:
+            pass
+        else:
+            raise AssertionError("retired request key did not remain expired")
+        print(json.dumps({"retired": result["retired"], "soft_limit": applied_limit}))
+        """
+    )
+    completed = subprocess.run(
+        [sys.executable, "-c", child, str(tmp_path / "checkout"), str(tmp_path / "private")],
+        cwd=Path(__file__).resolve().parents[1],
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    assert json.loads(completed.stdout) == {"retired": 64, "soft_limit": 256}
 
 
 def test_security_logging_prefix_cannot_override_authenticated_surface(tmp_path):

@@ -131,6 +131,19 @@
     {
       "kind": "boundary",
       "entrypoint": "RunStore.retire_reservations",
+      "given": "The maximum 64-candidate retirement batch must retain every authenticated run lock while the process soft descriptor limit is 256.",
+      "when": "Apply revalidates the full plan and marks the exact batch in one reservation transaction.",
+      "then": "Traversal-only descriptors are released after secure run acquisition, all 64 locks remain held through the atomic mark, and retirement completes without exhausting descriptors.",
+      "paths": [
+        "cops/orchestration_store.py",
+        "tests/test_orchestration_retention.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_retention.py::test_retirement_holds_64_run_locks_under_constrained_descriptor_limit"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "RunStore.retire_reservations",
       "given": "A reviewed reservation is bound to an operation-specific saved snapshot that differs from the operator store snapshot.",
       "when": "Apply acquires and validates the candidate before marking it for deletion.",
       "then": "Apply uses the authenticated saved snapshot to validate, lock, and retire the run without substituting the operator store snapshot.",

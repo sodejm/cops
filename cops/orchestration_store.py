@@ -339,6 +339,15 @@ class RunStore:
                 raise RunNotFound("run not found") from error
             _private_dir(run_fd)
             self._check_run_path(run_id, run_fd)
+            # The root and namespace descriptors are needed only for the
+            # no-symlink traversal above.  Keeping them open for every locked
+            # run multiplies descriptor use across a bounded retirement batch;
+            # the verified run descriptor and end-of-context path check retain
+            # the identity guarantee after traversal is complete.
+            os.close(namespace_fd)
+            namespace_fd = -1
+            os.close(root_fd)
+            root_fd = -1
             yield run_fd
             self._check_checkout()
             self._check_run_path(run_id, run_fd)
