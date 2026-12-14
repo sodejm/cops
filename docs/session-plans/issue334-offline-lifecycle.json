@@ -331,7 +331,6 @@
       "then": "Resume rejects the changed snapshot before executing the preserved direct handler",
       "paths": [
         "cops/operations_lifecycle.py",
-        "tools/push_gate/requirements.txt",
         "tests/test_headless_lifecycle.py"
       ],
       "runner": "pytest",
