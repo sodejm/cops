@@ -43,8 +43,10 @@ def new_run(state):
 def one_handoff(state):
     bound_store(state)
     state["run"] = state["store"].append_transition(
-        state["run"]["run_id"], 0,
-        {"handoff_id": "first", "from_actor": "planner", "to_actor": "reviewer"}, EVIDENCE,
+        state["run"]["run_id"],
+        0,
+        {"handoff_id": "first", "from_actor": "planner", "to_actor": "reviewer"},
+        EVIDENCE,
     )
 
 
@@ -54,8 +56,10 @@ def restart(state):
     run_id = state["run"]["run_id"]
     for version, handoff_id in enumerate(("first", "second")):
         store.append_transition(
-            run_id, version,
-            {"handoff_id": handoff_id, "from_actor": "planner", "to_actor": "reviewer"}, EVIDENCE,
+            run_id,
+            version,
+            {"handoff_id": handoff_id, "from_actor": "planner", "to_actor": "reviewer"},
+            EVIDENCE,
         )
     script = """
 import json, sys
@@ -64,7 +68,9 @@ print(json.dumps(RunStore(sys.argv[1], sys.argv[2], sys.argv[3]).read_run(sys.ar
 """
     result = subprocess.run(
         [sys.executable, "-c", script, str(state["root"]), str(state["checkout"]), SNAPSHOT, run_id],
-        check=True, capture_output=True, text=True,
+        check=True,
+        capture_output=True,
+        text=True,
     )
     state["reopened"] = json.loads(result.stdout)
 
@@ -107,9 +113,20 @@ else:
 """
     processes = [
         subprocess.Popen(
-            [sys.executable, "-c", script, str(state["root"]), str(state["checkout"]), SNAPSHOT,
-             run_id, str(marker), writer],
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            [
+                sys.executable,
+                "-c",
+                script,
+                str(state["root"]),
+                str(state["checkout"]),
+                SNAPSHOT,
+                run_id,
+                str(marker),
+                writer,
+            ],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
         )
         for writer in ("one", "two")
     ]
@@ -159,7 +176,10 @@ os._exit(0)
     subprocess.run([sys.executable, "-c", script, str(db_path)], check=True)
     state["after_crash"] = state["store"].read_run(run_id)
     state["retried"] = state["store"].append_transition(
-        run_id, 1, {"handoff_id": "retry", "from_actor": "a", "to_actor": "b"}, EVIDENCE,
+        run_id,
+        1,
+        {"handoff_id": "retry", "from_actor": "a", "to_actor": "b"},
+        EVIDENCE,
     )
 
 
@@ -231,9 +251,7 @@ def final_reservation_race(state):
 @then("exactly one new request wins and same-key retries still replay at capacity")
 def bounded_reservations_replay(state):
     winners = [
-        (request_id, result)
-        for request_id, result in zip(state["contenders"], state["results"])
-        if result is not None
+        (request_id, result) for request_id, result in zip(state["contenders"], state["results"]) if result is not None
     ]
     assert len(winners) == 1
     registry = state["store"].state_root / state["store"].checkout_key / "reservations.sqlite3"
