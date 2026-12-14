@@ -20,9 +20,7 @@ from cops.orchestration_store import RunConflict, RunIntegrityError
 
 REQUEST = "Review both bundled logging examples and recommend what to log in production."
 SOURCE = Path(__file__).resolve().parents[1]
-ORACLE = json.loads(
-    (SOURCE / "tests/fixtures/security-logging-expected-reports.json").read_text(encoding="utf-8")
-)
+ORACLE = json.loads((SOURCE / "tests/fixtures/security-logging-expected-reports.json").read_text(encoding="utf-8"))
 
 
 @pytest.fixture
@@ -83,10 +81,7 @@ def assert_logging_oracle(
         assert report["production_debugging_enabled"] is False
         assert report["analyst_review_required"] is True
         assert report["network_access"] == "denied"
-        assert all(
-            item["example_config"]["debug_enabled_by_default"] is False
-            for item in recommendations
-        )
+        assert all(item["example_config"]["debug_enabled_by_default"] is False for item in recommendations)
         coverage_findings.extend(report["coverage_findings"])
     assert [finding["finding_id"] for finding in coverage_findings] == ["LOG-COVERAGE-PARTIAL"]
 
@@ -119,9 +114,7 @@ def test_public_path_completes_two_deterministic_offline_stages(
     assert_logging_oracle(completed["result"])
 
 
-def test_restart_before_acceptance_charges_retry_without_repeating_receipt(
-    repository: Path, state_dir: Path
-) -> None:
+def test_restart_before_acceptance_charges_retry_without_repeating_receipt(repository: Path, state_dir: Path) -> None:
     lifecycle, state = admitted(repository, state_dir, "restart-before")
     lifecycle.claim(state["run_id"], state["version"])
 
@@ -144,9 +137,7 @@ def test_restart_before_acceptance_charges_retry_without_repeating_receipt(
     )
 
 
-def test_restart_after_acceptance_resumes_only_outstanding_stage(
-    repository: Path, state_dir: Path
-) -> None:
+def test_restart_after_acceptance_resumes_only_outstanding_stage(repository: Path, state_dir: Path) -> None:
     lifecycle, state = admitted(repository, state_dir, "restart-after")
     assignment = lifecycle.claim(state["run_id"], state["version"])
     producer_return = logging_review.execute_assignment(assignment, repository)
@@ -259,9 +250,9 @@ def test_malformed_or_altered_packaged_context_fails_closed(
     lifecycle, state = admitted(repository, state_dir, "altered-fixture")
     altered = tmp_path / "altered.json"
     altered.write_text(
-        original_contexts["complete-context"].read_text(encoding="utf-8").replace(
-            "synthetic://complete-context", "synthetic://changed-context"
-        ),
+        original_contexts["complete-context"]
+        .read_text(encoding="utf-8")
+        .replace("synthetic://complete-context", "synthetic://changed-context"),
         encoding="utf-8",
     )
     monkeypatch.setattr(

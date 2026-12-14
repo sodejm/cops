@@ -66,14 +66,17 @@ def cli(operator: dict, action: str, request: dict | None = None) -> dict:
 
 
 def mcp(operator: dict, action: str, request: dict | None = None) -> dict:
-    line = json.dumps(
-        {
-            "jsonrpc": "2.0",
-            "id": 363,
-            "method": "tools/call",
-            "params": {"name": f"cops_{action}", "arguments": request},
-        }
-    ) + "\n"
+    line = (
+        json.dumps(
+            {
+                "jsonrpc": "2.0",
+                "id": 363,
+                "method": "tools/call",
+                "params": {"name": f"cops_{action}", "arguments": request},
+            }
+        )
+        + "\n"
+    )
     proc = run(operator, [operator["python"], "-m", "cops", "operations", "mcp"], line)
     assert proc.returncode == 0, (proc.stdout, proc.stderr)
     response = json_line(proc.stdout, proc.stderr)
@@ -132,9 +135,7 @@ def assert_completed(
     assert state["status"] == "completed"
     assert state["receipt_count"] == len(state["receipts"]) == 2
     assert state["claims_used"] == claims_used
-    assert state["stage_claim_counts"] == (
-        stage_claim_counts or {"complete-context": 1, "partial-context": 1}
-    )
+    assert state["stage_claim_counts"] == (stage_claim_counts or {"complete-context": 1, "partial-context": 1})
     assert [receipt["rule_id"] for receipt in state["receipts"]] == [
         "complete-context",
         "partial-context",

@@ -342,9 +342,7 @@ def _replay(adapter: Any, run: dict[str, Any], input_sha256: str, checkout_root:
         elif status == "budget_exhausted":
             stage_reasons = ["claim_budget_exhausted"] * len(remaining_stages)
         elif status == "evaluating":
-            stage_reasons = ["specialist_return_pending"] + ["waiting_for_prior_stage"] * (
-                len(remaining_stages) - 1
-            )
+            stage_reasons = ["specialist_return_pending"] + ["waiting_for_prior_stage"] * (len(remaining_stages) - 1)
         else:
             stage_reasons = (
                 ["stage_pending"] + ["waiting_for_prior_stage"] * (len(remaining_stages) - 1)
@@ -352,8 +350,7 @@ def _replay(adapter: Any, run: dict[str, Any], input_sha256: str, checkout_root:
                 else []
             )
         outstanding_stages = [
-            {"stage": stage, "reason": reason}
-            for stage, reason in zip(remaining_stages, stage_reasons, strict=True)
+            {"stage": stage, "reason": reason} for stage, reason in zip(remaining_stages, stage_reasons, strict=True)
         ]
         if status in {"completed", "cancelled"}:
             outstanding_reason = None

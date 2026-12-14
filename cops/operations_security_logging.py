@@ -280,8 +280,13 @@ def execute_assignment(assignment: dict[str, Any], checkout_root: Path) -> dict[
     """Revalidate and return deterministic packaged recommendation evidence."""
     try:
         expected = assignment_for(
-            assignment["run_id"], assignment["policy_sha256"], assignment["claim_version"],
-            assignment["stage"], assignment["input_sha256"], assignment["snapshot_sha256"], checkout_root,
+            assignment["run_id"],
+            assignment["policy_sha256"],
+            assignment["claim_version"],
+            assignment["stage"],
+            assignment["input_sha256"],
+            assignment["snapshot_sha256"],
+            checkout_root,
         )
         if canonical(assignment) != canonical(expected) or snapshot_sha256() != assignment["snapshot_sha256"]:
             raise RunIntegrityError("assignment binding changed")
@@ -309,10 +314,14 @@ def verified_receipt(assignment: dict[str, Any], producer_return: dict[str, Any]
         report = _stage_report(assignment)
         expected = {
             "schema_version": "cops.security-logging-return/v1",
-            "assignment_id": assignment["assignment_id"], "run_id": assignment["run_id"],
-            "stage": assignment["stage"], "claim_version": assignment["claim_version"],
-            "policy_sha256": assignment["policy_sha256"], "binding": assignment["target"],
-            "report": report, "report_sha256": digest(report),
+            "assignment_id": assignment["assignment_id"],
+            "run_id": assignment["run_id"],
+            "stage": assignment["stage"],
+            "claim_version": assignment["claim_version"],
+            "policy_sha256": assignment["policy_sha256"],
+            "binding": assignment["target"],
+            "report": report,
+            "report_sha256": digest(report),
         }
         if canonical(producer_return, max_bytes=65536, max_depth=16) != canonical(
             expected, max_bytes=65536, max_depth=16
@@ -324,8 +333,11 @@ def verified_receipt(assignment: dict[str, Any], producer_return: dict[str, Any]
         )
         context = assignment["repository_context"]
         return {
-            "rule_id": assignment["stage"], "assignment_id": assignment["assignment_id"],
-            "report_sha256": expected["report_sha256"], "receipt_digest": receipt_digest, "report": report,
+            "rule_id": assignment["stage"],
+            "assignment_id": assignment["assignment_id"],
+            "report_sha256": expected["report_sha256"],
+            "receipt_digest": receipt_digest,
+            "report": report,
             "metrics": {
                 "scanned_files_count": context["scanned_files_count"],
                 "scanned_directories_count": context["scanned_directories_count"],
