@@ -1,16 +1,16 @@
 {
   "stage": "implementation",
   "request": "Correct issue #399 by enforcing one crash-safe checkout-wide reservation pool across every production orchestration state root, with explicit legacy migration and guarded pending-intent recovery.",
-  "scope": "Introduce a shared checkout-scoped capacity registry, bind each local reservation index to it, require digest-bound operator attestation before legacy import, preserve idempotent retries at the 64-slot boundary, reconcile crash-left pending intents, and wire offline, delegation, operations, Triad, and retention to the same authenticated physical checkout scope.",
+  "scope": "Introduce a shared checkout-scoped capacity registry, bind each local reservation index to it, require digest-bound operator attestation before legacy import, preserve idempotent retries at the 64-slot boundary, reconcile crash-left pending intents, reserve tombstone headroom before local retirement, and wire offline, delegation, operations, Triad, and retention to the same authenticated physical checkout scope.",
   "setup": "Run from the isolated codex/safe-mcp-capacity-correction worktree with repository test dependencies installed. Tests use private temporary state and checkout roots and require no network access.",
-  "constraints": "Migration preview is non-mutating and does not recover SQLite journals. Apply requires exact inventory, quiescence, and completeness attestations. Admission never holds local and pool write transactions simultaneously. Pending intents count against capacity until same-key repair or digest-bound operator reconciliation. Existing reservations are never truncated; an oversubscribed legacy inventory is rejected before pool or local mutation so the operator can retire legacy rows and submit a new reviewed inventory.",
+  "constraints": "Migration preview is non-mutating and does not recover SQLite journals. Apply requires exact inventory, quiescence, and completeness attestations. Direct Python entrypoints enforce the same finite inventory and root bounds as the CLI before path access. Admission never holds local and pool write transactions simultaneously. Pending and retiring intents count against capacity until same-key repair or digest-bound operator reconciliation. Retirement requires an authenticated ready-pool store binding and active reservation, and reserves tombstone headroom for the entire batch before any local mutation. Existing reservations are never truncated; an oversubscribed legacy inventory is rejected before pool or local mutation so the operator can retire legacy rows and submit a new reviewed inventory.",
   "steps": [
     {
-      "action": "Implement the shared registry, local binding, bounded synchronization, durable migration manifest, pending-intent recovery, and retention release ordering.",
+      "action": "Implement the shared registry, local binding, bounded synchronization, durable migration manifest, pending-intent recovery, and retiring-intent protocol that reserves tombstone headroom before local retirement and releases capacity only after durable completion.",
       "paths": ["cops/orchestration_store.py", "cops/orchestration_retention.py"],
       "verify": {
         "command": "PYTHONPATH=. pytest -q -p no:cacheprovider tests/test_orchestration_capacity_crash_recovery.py tests/test_orchestration_shared_capacity.py",
-        "expected": "Crash retries are exact-once, shared admission is bounded, pending intents are recoverable, and retirement cannot free a slot before local durable completion."
+        "expected": "Crash retries are exact-once, shared admission and migration input are bounded, pending intents are recoverable, and retirement cannot mutate a local store without ready-pool authorization or free a slot before local durable completion."
       }
     },
     {
@@ -22,10 +22,10 @@
       }
     },
     {
-      "action": "Run the focused source, crash-recovery, operator-CLI, style, and session-plan checks before committing the scoped correction.",
-      "paths": ["tests/test_orchestration_shared_capacity.py", "tests/test_orchestration_capacity_crash_recovery.py", "docs/session-plans/safe-mcp-capacity-correction.json"],
+      "action": "Run the focused source, crash-recovery, operator-CLI, public-retention, style, and session-plan checks before committing the scoped correction.",
+      "paths": ["tests/test_orchestration_shared_capacity.py", "tests/test_orchestration_capacity_crash_recovery.py", "tests/test_orchestration_capacity_migration.py", "tests/test_orchestration_retention_capacity.py", "tests/test_orchestration_retention.py", "docs/session-plans/safe-mcp-capacity-correction.json"],
       "verify": {
-        "command": "python3 tools/push_gate/session_delivery.py plan docs/session-plans/safe-mcp-capacity-correction.json && PYTHONPATH=. pytest -q -p no:cacheprovider tests/test_orchestration_shared_capacity.py tests/test_orchestration_capacity_crash_recovery.py tests/test_orchestration_capacity_migration.py && ruff check cops/orchestration_store.py cops/orchestration_retention.py cops/operations_lifecycle.py cops/operations.py cops/triad_operations.py tests/test_orchestration_shared_capacity.py tests/test_orchestration_capacity_crash_recovery.py && git diff --check",
+        "command": "python3 tools/push_gate/session_delivery.py plan docs/session-plans/safe-mcp-capacity-correction.json && PYTHONPATH=. pytest -q -p no:cacheprovider tests/test_orchestration_shared_capacity.py tests/test_orchestration_capacity_crash_recovery.py tests/test_orchestration_capacity_migration.py tests/test_orchestration_retention_capacity.py tests/test_orchestration_retention.py && ruff check cops/orchestration_store.py cops/orchestration_retention.py cops/operations_lifecycle.py cops/operations.py cops/triad_operations.py tests/test_orchestration_shared_capacity.py tests/test_orchestration_capacity_crash_recovery.py tests/test_orchestration_capacity_migration.py tests/test_orchestration_retention_capacity.py tests/test_orchestration_retention.py && git diff --check",
         "expected": "The implementation handoff validates, all focused regressions pass, Ruff is clean, and the diff has no whitespace errors."
       }
     }
@@ -90,6 +90,46 @@
       "paths": ["cops/orchestration_store.py", "tests/test_orchestration_capacity_crash_recovery.py"],
       "runner": "pytest",
       "test": "tests/test_orchestration_capacity_crash_recovery.py::test_pending_reconciliation_refuses_tombstone_overflow_without_mutation"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "RunStore.retire_reservations",
+      "given": "A ready checkout pool has 1,024 tombstones, or a two-run batch would exceed its remaining tombstone headroom.",
+      "when": "The operator requests retirement.",
+      "then": "The entire batch is rejected before local tombstone, quarantine, deletion, or capacity release; existing requests and run directories remain intact.",
+      "paths": ["cops/orchestration_store.py", "tests/test_orchestration_capacity_crash_recovery.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_capacity_crash_recovery.py::test_retirement_refuses_shared_tombstone_overflow_before_local_mutation"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "RunStore.retire_reservations",
+      "given": "A local legacy store was omitted from a previously attested empty checkout inventory.",
+      "when": "That store tries to retire an old reservation into the ready pool.",
+      "then": "Retirement rejects the unknown store before any local schema upgrade, tombstone, or shared import.",
+      "paths": ["cops/orchestration_store.py", "tests/test_orchestration_capacity_crash_recovery.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_capacity_crash_recovery.py::test_retirement_refuses_store_omitted_from_ready_migration_inventory"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "RunStore capacity migration and reconciliation APIs",
+      "given": "A direct Python caller supplies more than the documented maximum of inventory or default-root entries.",
+      "when": "The caller invokes preview, status, migration, or reconciliation without using the CLI.",
+      "then": "The API rejects the input before accessing any supplied path or allocating unbounded inventory work.",
+      "paths": ["cops/orchestration_store.py", "tests/test_orchestration_capacity_crash_recovery.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_capacity_crash_recovery.py::test_capacity_public_apis_reject_oversized_inputs_before_path_access"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "orchestration_retention.run_cli",
+      "given": "One checkout-wide pool is full across production state roots and the offline caller is bound to the authenticated checkout.",
+      "when": "The public retention command retires one completed reservation.",
+      "then": "The correct store is discovered, one slot is released only after local durable retirement, and exactly one new reservation can be admitted.",
+      "paths": ["cops/orchestration_retention.py", "tests/test_orchestration_retention_capacity.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_retention_capacity.py::test_public_retention_releases_one_full_shared_capacity_slot"
     }
   ],
   "pending": []
