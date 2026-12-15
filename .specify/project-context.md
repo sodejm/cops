@@ -63,6 +63,97 @@ scenarios and repository-owner approval of the proposed retired-execution scope
 amendment, or implementation of the original execution scope. No amendment has
 been approved.
 
+The local MCP lifecycle boundary has initial integrated-source hardening
+evidence under issue #399 at immutable revision `55556c1ccdbd8fc72848c83522623c6a3cb403e3`.
+The local stdio transports bound reads and encoded replies. Offline operations,
+delegation, public Detection Quality and Security Logging, and public Triad
+share one 64-slot admission pool per authenticated physical Git checkout.
+POSIX outside Git uses physical cwd. Native Windows shared-capacity paths fail
+closed. Migration requires a reviewed inventory digest, completeness, and
+quiescence. New migrations persist authenticated v5 progress and support exact
+retry. Ready v4 pools retain their schema during routine writes. Reconciliation
+uses an authenticated digest and operator quiescence. Pending intents require
+explicit recovery. Public lifecycle writes and retention preflight reject
+known omitted stores before local reservation access. See the [MCP operator
+commands](../docs/MCP.md#shared-lifecycle-capacity) and [#399 evidence
+ledger](../docs/security/SAF_MCP_TRACEABILITY.md#correction-delivery-evidence-ledger).
+
+Operator retention is exposed
+only through `cops state retire --before`; there is no MCP retention method. Its
+dry-run, digest-bound apply, and explicit-abandon contract preserves retired-key
+replay with at most 1,024 durable tombstones: retirement refuses before
+mutation at the limit, a crash-state `deleting` row reserves the last slot,
+retired keys continue to return `idempotency_expired`, and automatic eviction or
+key reuse is forbidden. Capacity exhaustion requires a separately designed and
+reviewed safe-compaction follow-up. Retention PR #402 merged at
+`4436224985df349e83f5e6a4e43f8f15988b7725` from reviewed head
+`16ce1f89805596fa8c14bfe79f1f0cb794e9003e`; issue #399 must record the documentation merge and final closure evidence.
+This documentation distinguishes merged source from live-deployment
+qualification. Independent human threat-model validation does not block an
+already authorized implementation merge, but it is a hard issue #399 closure
+gate: the issue must remain open until the user records the independent
+reviewer, date, accepted final integrated revision, and disposition of every
+finding. Interim retention review head
+`e1b0afcc1fee7efd6ee240e59167143d9e96c08b`, saved-runtime-binding fix
+`72b7fb05da407b5ff4b70188f247dd7ba9a31dd4` (delivery cherry-pick
+`930b086`), and hot-run-journal fix
+`6fbb367cc6ff8d87f5db5fdca39b77b5c17da79f` (delivery cherry-pick in reviewed
+#402 head `16ce1f89805596fa8c14bfe79f1f0cb794e9003e`) discover the existing offline,
+public-operations, and public-Triad state roots by default without creating
+missing state; skips an absent optional XDG parent only when its configured path
+is syntactically valid; leaves an empty default dry-run without new state
+directories; freezes one reservation-record snapshot so a concurrent insert
+cannot desynchronize plan construction; partitions plans by each reservation's
+persisted runtime snapshot;
+uses authenticated persisted evidence rather than a caller-controlled public ID
+prefix to select the lifecycle surface; and checks delegation against its
+persisted version. Its cutoff conversion uses integer nanoseconds. Retirement
+reopens each run through its saved snapshot and reacquires the evaluation lock
+from a quarantined run after a rename crash. It also keeps legacy reservation
+schema v2 and a hot reservation rollback journal unchanged during preview,
+leaves a clean fresh HOME untouched, retires all 64 candidates with
+`RLIMIT_NOFILE=256`, and validates the public `idempotency_expired` response
+against the bundled schema. Authenticated saved admission inputs preserve
+terminal Detection Quality and Security Logging classification across runtime
+snapshot upgrades and reject tampered bindings as `verification_failed`.
+Nonrecovering retention preview and apply preflight preserve genuine hot run
+database and journal bytes, existence, and directory entries, while ordinary
+`RunStore` reads retain recovery behavior. At exact reviewed #402 head
+`16ce1f89805596fa8c14bfe79f1f0cb794e9003e`, the 533.8-second local full-profile
+gate passed, including installed-wheel, standalone-bundle, coverage, Ruff, and
+pip-audit checks, with 80% coverage. Hosted suite `49395668594` completed
+successfully across Headless conformance, Linux, macOS, Windows, lab, SBOM, and
+validate; current-head CodeQL/security and Snyk checks also passed. All 11 review
+threads were resolved before merge, with no current-head Codex review response.
+Post-merge main workflows also passed at `4436224`: repository checks
+`49396709302`, security/quality `49396709335`, CodeQL `49396709349`, and docs
+site `49396709425`. These results establish merged source, merged-main CI, and exact-head package/bundle evidence. Documentation merge evidence is tracked in #399; live-deployment
+qualification for any future provider or bridge requires a separate review before
+that deployment and does not block the local source, stdio, and package assessment
+or issue #399 closure. The
+classifier treats verified Detection Quality `completed`/`cancelled` and Triad
+`complete`/`escalated`
+records as terminal, while guarding Detection Quality `ready`/`evaluating` and
+Triad `waiting` as nonterminal. It permits explicit abandonment only for the
+offline `queued` and delegation `prepared` states. Triad has no cancellation
+operation. Even terminal records cannot
+lose their request-key binding merely to recover reservation capacity because
+the public start contracts require an identical-key retry to recover the
+original run and changed input to conflict. The implemented expiry path
+preserves that contract with a durable tombstone and explicit
+`idempotency_expired` response rather than raw reservation deletion. The
+1,024-tombstone limit fails
+closed; restoring capacity requires a separately reviewed safe-compaction design.
+The required shared-pool correction requires preflight of an existing ready pool
+before public retirement opens a local store through migration or recovery. It
+must reserve whole-batch tombstone headroom, persist crash-recoverable retiring
+intent, write each local tombstone before releasing its matching same-scope slot,
+and fail closed with pool and local bytes unchanged when the pool is missing,
+unmigrated, inconsistent, or known incomplete because an attested inventory
+omitted a legacy store. Quiescence is an operator
+stop-the-world attestation rather than a same-user writer fence; historical
+custom roots and writers that violate it remain deployment residuals.
+
 PARK-derived contributor workflows live under `.agents/`, with generated
 `.claude/skills/` copies. Root `AGENTS.md` is canonical across environments.
 `make check` combines repository and package contracts, adapter drift checks,

@@ -30,13 +30,27 @@ these subsystem entries are prioritization, not proof of exhaustive review.
 | R236 | Foundry Agent Harness signed MCP authorization batch, peer/target fixtures, bounded JSON, canary evidence, portable integration, contracts and tests for issue #236 | Pending independent human security review of the exact revision before delivery, as required by issue #236; batch merge authorization does not waive this gate | Maintainer assignment pending | Before affected release; triage within 30 days, first pass within 90 days |
 | R-EXPANSION | Routing features/classifier and context/preview, workflow contracts/runtime and purple-team rules, artifact assessors, raw forensic import/shared descriptor file boundaries, and API replay, report exporters, service laboratories, playbook generation and portable runtime vendoring, with associated schemas, catalog, fixtures and tests | Pending independent human security review of the exact integrated revision | Maintainer assignment pending | Before affected release; triage within 30 days, first pass within 90 days |
 | R-WEBSOCKET | `cops/web_api/websocket.py`, shared pinned TCP/TLS/deadline and approval integration in `replay.py`, budget/metrics models, vendored equivalents, offline/acceptance gate separation and WebSocket fixtures/regressions | Pending independent human security review of the exact integrated revision | Maintainer assignment pending | Before affected release; triage within 30 days, first pass within 90 days |
+| R-SAFE-MCP | Local COPS stdio transport, shared lifecycle capacity and retirement, and the pinned 76-technique assessment. [Delivery evidence](SAF_MCP_TRACEABILITY.md#correction-delivery-evidence-ledger) | Independent human code review remains pending wherever an owner-authorized merge has no recorded human review. Automated evidence is recorded by exact revision. | Repository owner | Record findings and disposition by reviewed SHA. |
+| R-SAFE-MCP-RESIDUAL | Final integrated SAFE/SAF-MCP residual threat model in `docs/THREAT_MODEL.md` and the 76-item worksheet in `docs/security/SAF_MCP_TRACEABILITY.md`, pinned to the combined implementation-and-documentation revision after both deliveries merge | **Pending** the user's independent human validation. Automated security review, CodeQL, scanners, tests and hosted checks are supporting evidence but do not satisfy this review. This pending validation does not block the already authorized implementation or documentation merges; it is the remaining issue #399 closure gate. | User / repository owner; personal review is confirmed but not yet performed | After implementation and documentation merge, and before issue #399 closure. Record reviewer, date, exact combined-main revision, residual dispositions and any blocking findings. |
 
-For each reviewed row add exact paths, reviewed SHA, reviewer identity/date,
-checks/evidence, findings, disposition, residual risk acceptance/expiry and next
-review trigger. Record third-party provenance and review separately. Changed
-behavior invalidates prior scope approval. Follow the
-[engineering review policy](../ENGINEERING_REVIEW.md). No automated result or
-threat-model entry closes this human-review backlog.
+PRs [#400](https://github.com/sodejm/cops/pull/400),
+[#401](https://github.com/sodejm/cops/pull/401), and
+[#402](https://github.com/sodejm/cops/pull/402) delivered the initial transport,
+per-store reservation cap, and retirement controls. The [shared-capacity
+correction](https://github.com/sodejm/cops/pull/417) resolves the production
+topology finding. See its exact revision, selectors, distribution gates, and
+Codex Security scan record in the [delivery
+ledger](SAF_MCP_TRACEABILITY.md#correction-delivery-evidence-ledger).
+The user will independently review the final integrated residual model for
+[#399](https://github.com/sodejm/cops/issues/399). The [review
+worksheet](../THREAT_MODEL.md#final-399-human-review-packet) gives the boundaries,
+residuals, and dispositions to record. Any outstanding independent human code
+review for owner-authorized delivery remains a separate review item.
+
+For each reviewed row, record exact paths, reviewed SHA, reviewer identity and
+date, checks and evidence, findings, disposition, residual acceptance and expiry,
+and the next review trigger. Record third-party provenance and review separately.
+Review changed behavior under the [engineering review policy](../ENGINEERING_REVIEW.md).
 
 ## Squad tooling inventory
 

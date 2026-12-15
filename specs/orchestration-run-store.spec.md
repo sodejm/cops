@@ -44,6 +44,11 @@ database. At capacity, an exact request-key retry with the same plan, policy,
 snapshot, and initial payload binding returns the previously reserved run; a new
 request key raises `RunCapacityExceeded`.
 
+`create_run` supports direct starts on an unbound legacy store. It rejects
+explicit capacity configuration, a persisted capacity binding on an ordinary
+reopen, or an unreadable reservation index before creating a run. Capacity-bound
+callers use `create_run_idempotent`.
+
 ## Storage and limits
 
 Storage is `<state-root>/<checkout-key>/<run-id>/run.sqlite3`, with a local
@@ -75,20 +80,52 @@ validates reservation and tombstone identifiers, digests, timestamps, and
 retirement state. Within a saved namespace, a request key or run ID can
 identify only one reservation or tombstone, even across identifier columns.
 A durable manifest and receipt let an exact-digest retry resume safely after
-an uncertain acknowledgement. A different digest fails closed.
+an uncertain acknowledgement. A different digest fails closed. On a fresh
+POSIX installation, the operator apply can create the
+default private state path after validating the inventory digest and both
+attestations. Preview and rejected digests leave that path absent.
+
+For an existing v4 local index, capture verifies the saved shared pool, scope,
+and store key against current physical identities before any write. A verified
+empty version-zero pool left by an interrupted initial write can be initialized
+only by exact attested apply. A nonempty or malformed version-zero pool and
+SQLite sidecars fail closed.
 
 The shared pool uses schema v5 to retain one migration-progress record per
 ordered inventory entry. The record binds the original database identity and
 SHA-256, a stable timestamp for legacy row upgrades, the expected v4 content,
 and the upgraded database identity and SHA-256 after import. An exact-digest
 retry authenticates every pending and imported local index and compares each
-imported pool row with its local source before it writes. Apply repeats that
+imported pool row with its local source before it writes. A local deleting
+row imports as retiring with its original retirement digest. The inventory
+counts committed tombstones and in-progress deletions together against the
+replay tombstone bound before apply. Apply repeats the authentication
 check under the final pool transaction before marking the migration ready. A
 partially imported v4 pool without those progress records fails closed; it
 requires operator recovery from a verified pre-migration state.
 An already-ready v4 pool keeps its v4 schema during routine writes because its
 legacy manifest cannot be backfilled with authenticated progress. Its exact
 saved-inventory retry remains a read-only success after those writes.
+
+A historical offline or delegation reservation can reside in the
+installation-root namespace. Continuation requires a ready pool, the import
+receipt for its recorded inventory, and the exact local store identity bound to
+the current physical checkout. An exact request or run selector uses the saved
+snapshot and checks the local reservation and journal. A changed runtime cannot
+resume a historical evaluation. A terminal result can be replayed, and status,
+cancel, and recovery remain available. An existing delegation still requires
+its reviewed request binding when accepting a response. Authenticated historical
+stores participate in operator retention and replay tombstones continue to
+expire their original keys. Runtime reads honor SQLite locks and can recover
+an interrupted transaction in the shared pool. Operator preview uses immutable
+reads and refuses a rollback journal.
+
+Legacy public Operations and Triad records used the exact physical working
+directory as their namespace. From that directory, an authenticated import
+can route the exact saved request or run in the current checkout. The current
+runtime must match the saved snapshot for public lifecycle actions. Operator
+retention can authenticate a terminal historical record using its saved snapshot
+and expire its original key. New requests use the checkout root namespace.
 
 Admission first records a shared `pending` intent that counts toward the 64-slot
 scope, then materializes the local reservation and promotes the shared row to
@@ -133,9 +170,7 @@ separately for each host.
 The local operator may preview eligible reservations with `cops state retire
 --before <RFC3339>`. Preview is the default and does not mutate state. Applying
 requires `--apply <plan-digest>` matching the exact current preview, including
-the authenticated run version. Runtime Triad lookups can recover an
-interrupted shared-capacity write. Retirement classification preserves the
-capacity database and its sidecars. Apply rechecks the saved reservation and run
+the authenticated run version. Apply rechecks the saved reservation and run
 version while holding write locks. Terminal offline, delegation, Detection
 Quality, Triad, and Security Logging runs may be retired; Security Logging's
 fenced `budget_exhausted` state is terminal. Only queued offline runs and
@@ -156,6 +191,14 @@ applying one reviewed digest cannot partially retire another state root or a
 run written by a different runtime snapshot. Missing namespaces are ignored
 without being created; malformed existing namespaces fail closed.
 
+Public continuation of an authenticated imported run can recover valid rollback
+journals in the shared capacity database and the existing local reservation
+index. Canonical Triad status and advance recover an interrupted shared-pool
+write through the same runtime read mode. Continuation lookup does not create
+a missing local index. Retirement
+preview leaves databases and sidecars unchanged when recovery is pending. During
+candidate classification, it marks the affected reservation as `verification_failed`.
+
 For a capacity-bound store, retirement first verifies the ready pool and claims a
 shared `retiring` intent for every candidate while reserving the entire batch's
 tombstone headroom. Those checks precede any local schema upgrade, deletion, or
@@ -164,7 +207,13 @@ private run database, atomically creates the local tombstone, and finally replac
 the shared request with a shared tombstone. A shared retiring intent continues to
 consume its active slot until durable local retirement can be published. Retries
 carrying the original digest recover those boundaries; another digest fails
-closed. Same-key start or transition attempts fail closed once retirement starts.
+closed. Same-key start and run transitions fail closed after the shared
+retiring intent commits, including before the local deleting marker. Exact
+operator retry authenticates each committed local tombstone against its shared
+intent or matching published tombstone before reporting success. A matching
+durable shared intent can resume an interrupted retirement even if separate
+reservations have changed the current preview. Recovery revalidates the intent
+under the shared transaction before deletion.
 Local and shared tombstones never evict: each bounded table holds at most 1,024
 entries and rejects the whole retirement or headless-reconciliation batch before
 mutation when insufficient headroom remains, so an expired idempotency key cannot

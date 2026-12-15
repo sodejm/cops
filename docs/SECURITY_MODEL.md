@@ -274,9 +274,11 @@ record; it does not execute the request. `cops.run.resume` claims and executes
 the preserved direct request. Status verifies the saved record, cancellation
 remains terminal even if a late result arrives, and recovery can reclaim only
 an abandoned claim. A single RunStore event model supplies atomic payload
-binding, cross-process locking and a shared limit of 64 run and delegation
-records. This is lifecycle durability, not an execution scheduler or an
-authorization service.
+binding and cross-process locking. Offline and delegation requests share 64
+active-or-pending slots per authenticated checkout with public Detection
+Quality, Security Logging, and Triad. The [shared lifecycle capacity
+guide](MCP.md#shared-lifecycle-capacity) describes scope and replay. Authorization
+remains with the host, and contention for the shared slots can reject new work.
 
 Creation binds a bounded runtime snapshot of installed `cops` Python sources
 and packaged or declared runtime asset roots. Every later lifecycle action

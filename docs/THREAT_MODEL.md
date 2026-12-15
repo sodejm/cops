@@ -78,10 +78,10 @@ The seven PR2 lifecycle operations wrap the same 19 supplied-data operations in
 one installation-owned `RunStore`. `cops.run.create` validates and queues a
 closed request; `cops.run.resume` claims it through a durable store event,
 executes the existing offline handler, and commits one verified result. Status,
-cancellation, and abandoned-claim recovery read or mutate the same event model.
-There is no second guard database or caller-selected state path. Cancellation
-can fence a late result, while competing resume and recovery claims fail closed
-rather than establishing two winners.
+cancellation, and abandoned-claim recovery use the same local event model.
+A separate checkout-scoped pool governs shared admission and retirement.
+The host selects the state path. Cancellation can fence a late result, and
+competing resume and recovery claims fail closed.
 
 Creation binds a bounded runtime snapshot of installed `cops` Python sources
 and packaged or declared runtime asset roots. Each later lifecycle operation
@@ -102,8 +102,10 @@ local operating-system identity, installation, and same-user processes remain
 trusted; file permissions and integrity digests are not multi-user isolation
 or author authentication.
 
-Run and delegation records share a maximum of 64 `offline:` and `delegation:`
-records. Capacity is a denial-of-service bound, not a fairness guarantee.
+Offline run and delegation requests use the same 64 active-or-pending slots
+per authenticated checkout as public Detection Quality, Security Logging,
+and Triad. The [shared lifecycle capacity guide](MCP.md#shared-lifecycle-capacity)
+describes scope and replay. A busy surface can consume the available slots.
 Delegation preparation stores task-only binding evidence. Acceptance checks the
 binding digest and scope and records peer-supplied content as
 `untrusted_peer_claims_only`; specialist, skill, operation, scope, and actor
@@ -165,7 +167,10 @@ The host controls peer launch, conversation content, models and any separately
 authorized execution. No Triad state grants execution authority.
 
 The host-selected checkout and deterministic runtime snapshot bind the private
-run store and idempotency reservation. A request cannot choose the state path,
+run store and idempotency reservation. Historical subdirectory runs require an
+authenticated import for the exact selector, the original physical working
+directory, and a matching current runtime snapshot. Operator retirement can
+verify terminal history with the saved snapshot. A request cannot choose the state path,
 command, destination, credential or signing material. Atomic version checks
 prevent two competing advances from both committing, and verified replay
 detects changed evidence and binding metadata. Private file permissions and
@@ -1074,18 +1079,25 @@ evaluation requires a separately validated adapter and request context.
 
 - Attack path / prerequisite: A caller substitutes runtime configuration or
   stored payload bytes, exploits competing resume/cancel/recover processes,
-  exhausts shared record capacity, replays a delegation response, or presents
-  an untrusted label or peer claim as authenticated execution evidence.
+  occupies all available reservations in a checkout, replays a delegation
+  response, or presents an untrusted label or peer claim as authenticated
+  execution evidence.
 - Inherent impact: High; likelihood: Medium; priority: P1 before release or
   real-data use.
 - Existing evidence / limitation: PR2 uses one private `RunStore` event model
   for request/result binding, claim, cancellation, and abandoned-claim recovery.
   Owner-only absolute configuration, no-symlink state, content digests, atomic
-  store events, terminal-state fencing, and a shared 64-record bound constrain
-  tampering, races, and local exhaustion. A bounded snapshot of installed COPS
+  store events, and terminal-state fencing constrain tampering and races.
+  [#417](https://github.com/sodejm/cops/pull/417) replaced the separate
+  production quotas with one atomic 64-reservation limit shared by offline,
+  delegation, Detection Quality, Security Logging, and Triad. The production
+  factories use the same canonical capacity database and key the quota by the
+  authenticated physical Git checkout. Offline and delegation runtime evidence
+  remains bound to `INSTALLATION_ROOT`. A bounded snapshot of installed COPS
   Python sources and packaged or declared runtime assets rejects drift before
-  handler execution. Recovery and terminal-slot reservation prevent an
-  interrupted boundary claim from stranding a nonterminal run. A cancellation
+  handler execution.
+  Recovery and terminal-slot reservation prevent an interrupted boundary
+  claim from stranding a nonterminal run. A cancellation
   recorded during active evaluation also survives a worker crash: recovery
   produces a terminal cancelled record without rerunning the handler, and
   repeated recovery appends no event. Delegation acceptance binds the recorded
@@ -1097,22 +1109,33 @@ evaluation requires a separately validated adapter and request context.
   any external action.
 - Proposed mitigation and validation: Retain all-19 durable wrapper coverage,
   cross-process resume/cancel/recover races, legacy-state rejection, unsafe
-  configuration and symlink tests, capacity checks shared by run and delegation
-  records, strict one-use delegation substitution and replay cases, combined
-  active-cancellation/worker-crash recovery, interrupted boundary-claim
-  recovery, installed-runtime drift rejection before execution, and installed-
-  wheel CLI/MCP restart acceptance. Independently review the exact integrated
-  revision before release and qualify native/live behavior separately.
+  configuration and symlink tests, production-entrypoint coverage for the
+  shared checkout-wide limit and slot release after retirement, strict one-use
+  delegation substitution and replay cases, combined active-cancellation and
+  worker-crash recovery, interrupted boundary-claim recovery, installed-runtime
+  drift rejection before execution, and installed-wheel CLI/MCP restart
+  acceptance. Independently review the exact integrated revision before
+  release and qualify native and live behavior separately.
 - Residual risk / status: A same-user process or compromised installation can
   still observe or interfere with local state within the host trust boundary.
-  The 64-record bound can reject new work under load and does not provide
-  scheduling fairness. The runtime snapshot excludes the interpreter, standard
+  A busy surface can consume the shared capacity and cause new requests on
+  other surfaces in the same checkout to be rejected. Scheduling fairness
+  remains outside the capacity control. On POSIX, outside a Git worktree, an
+  installed wheel may scope by physical current directory. Root/subdirectory
+  equivalence requires a Git marker or explicit root. Native Windows fails
+  closed on this shared-capacity path because its private-state and Git-scope
+  trust checks do not yet provide a DACL-backed equivalent to the POSIX
+  owner/mode boundary.
+  [The correction delivery evidence](security/SAF_MCP_TRACEABILITY.md#correction-delivery-evidence-ledger)
+  records the source qualification. [Issue #399](https://github.com/sodejm/cops/issues/399)
+  records combined-main validation and the independent human review. The
+  runtime snapshot excludes the interpreter, standard
   library, operating system, and undeclared resources, so it is not complete
   installed-environment attestation. Offline and installed-wheel evidence
   establishes no authenticated peer identity, live service behavior, native
   integration, or independent human review. The separate generated inventory
-  and standalone bundle do not widen lifecycle authority; final scenario parity
-  remains pending.
+  and standalone bundle do not widen lifecycle authority. Final scenario
+  parity remains pending.
 
 ### T41: Generated inventory omission or standalone-bundle authenticity overclaim
 
@@ -1148,6 +1171,205 @@ evaluation requires a separately validated adapter and request context.
   execution, peer identity, or independent human review. Final PR3 acceptance is
   pending; issue #334 also remains open pending owner approval of the proposed
   retired-execution scope amendment or implementation of the original scope.
+
+## SAFE MCP framework assessment (2026-12-14)
+
+This source-based assessment covers the local stdio MCP entry points initially
+assessed at COPS revision `0045a67b6450a6662d65f89a49462c36d1118e70`: the 28-operation
+`tools mcp` catalog, the separate `operations mcp` and `triad mcp` lifecycle
+transports, and the local agent/MCP fixtures where they inform a boundary. Issue
+#399 implementation evidence was subsequently reconciled at immutable integration
+revision `55556c1ccdbd8fc72848c83522623c6a3cb403e3`, comprising transport commit
+`16e5a2a`, reservation commit `ca30660`, and retention commit `55556c1`.
+Transport PR #400 merged to main at
+`06a1c15c9a88dc568b9cf6a1e6409f868cd7498d`, and capacity PR #401 merged at
+`5e7c84cdd9451ef357972442960d46b0394eb6f5`. Retention PR #402 merged at
+`4436224985df349e83f5e6a4e43f8f15988b7725` from reviewed head
+`16ce1f89805596fa8c14bfe79f1f0cb794e9003e`; documentation merge evidence is tracked in #399.
+These revisions and gates do not establish live-host behavior. Interim retention review head
+`e1b0afcc1fee7efd6ee240e59167143d9e96c08b`, saved-runtime-binding fix
+`72b7fb05da407b5ff4b70188f247dd7ba9a31dd4` (delivery cherry-pick
+`930b086`), and hot-run-journal fix
+`6fbb367cc6ff8d87f5db5fdca39b77b5c17da79f` (delivery cherry-pick in reviewed
+#402 head `16ce1f89805596fa8c14bfe79f1f0cb794e9003e`) provide the final merged source evidence:
+it adds default discovery of existing offline, public-operations, and public-Triad
+state roots, skips only a valid absent optional XDG parent, creates no state
+directories for an empty preview, freezes one reservation snapshot against
+concurrent inserts, adds saved-snapshot partitioning and apply, persisted-evidence surface
+classification, persisted delegation-version checks, exact integer-nanosecond
+cutoffs, evaluation-lock recovery from quarantine after a rename crash,
+mutation-free rejection of legacy reservation schema v2 and a hot reservation
+rollback journal during preview, a clean fresh-HOME preview, a complete 64-item
+apply with `RLIMIT_NOFILE=256`, and bundled-schema validation of the public
+`idempotency_expired` response. Authenticated saved admission inputs preserve
+terminal Detection Quality and Security Logging classification after a runtime
+snapshot upgrade and reject tampered bindings as `verification_failed`.
+Nonrecovering retention preview and apply preflight preserve genuine hot run
+database and rollback-journal bytes, existence, and directory entries, while an
+ordinary `RunStore` read still performs recovery. The saved-binding handoff
+reports eight focused cases passing plus Ruff and plan validation; the hot-
+journal handoff reports 35 retention, 17 store, and seven BDD tests passing. At
+exact reviewed #402 head `16ce1f89805596fa8c14bfe79f1f0cb794e9003e`, the
+533.8-second local full-profile gate passed, including installed-wheel,
+standalone-bundle, 80% coverage, Ruff, and pip-audit checks. Hosted suite
+`49395668594` completed successfully across Headless conformance, Linux, macOS,
+Windows, lab, SBOM, and validate; current-head CodeQL/security and Snyk checks
+also passed. All 11 review threads were resolved before merge, with no
+current-head Codex review response. Post-merge main workflows also passed at
+`4436224`: repository checks `49396709302`, security/quality `49396709335`,
+CodeQL `49396709349`, and docs site `49396709425`. These results establish
+merged source, merged-main CI, and exact-head package/bundle evidence.
+Documentation merge evidence is tracked in #399. Future live provider or bridge
+qualification is separate deployment scope and does not block this local
+source, stdio, and package assessment.
+Independent human validation of the threat model remains separate from the
+owner-authorized implementation-merge batch and does not block an already
+authorized implementation merge. It is nevertheless a hard issue #399 closure
+gate: the issue must remain open until the user records the independent reviewer,
+date, accepted final integrated revision, and disposition of every finding. The
+[SAFE MCP website](https://www.safemcp.org/) uses
+older `SAFE-*` examples. The current [SAF-MCP registry](https://github.com/secure-agentic-framework/saf-mcp/blob/d3d40297c478d2680d315399b6aaf317e5aa15b8/research/framework-model.yml)
+uses `SAF-*` identifiers and version 2. Its MCP Profile contains 76 active
+techniques at the pinned upstream revision, retrieved 2026-12-14. No official
+identifier crosswalk was found; a website `SAFE-*` ID is not assumed to mean
+the same thing as a registry `SAF-*` ID. The groups below are COPS trust-boundary
+categories, not SAF-MCP tactics. Each listed ID has the `SAF-T` prefix.
+
+The pinned registry contains 86 unique `SAF-T` identifiers across all profiles;
+the 76-row assessment is specifically the active MCP Profile subset. The live
+homepage advertised “80+ Techniques” when checked on 2026-12-15, but that
+framework-wide headline does not establish a newer MCP Profile count or replace
+the immutable registry snapshot. A future upstream taxonomy change requires a
+new registry diff and assessment update rather than an inferred row expansion.
+
+The pinned registry classifies technique documentation as 28 `stable`, 35
+`under_review`, and 13 `draft`, and its evidence as 43 `demonstrated`, 24
+`research-derived`, and 9 `observed`. Those are upstream maturity labels, not
+COPS validation results. In particular, a `stable` or `demonstrated` technique
+does not establish that COPS is safe, and a `draft` or `under_review` technique
+is retained in the assessment rather than treated as settled taxonomy. The
+[76-item traceability appendix](security/SAF_MCP_TRACEABILITY.md) records every
+current `SAF-T` identifier, name, upstream maturity, COPS boundary disposition,
+evidence pointer, owner, and residual closure condition.
+
+The initial documentation assessment was introduced by COPS commit
+`e54a6a9b6e9290f989f7b9a1fbdfdae69b949bba` against source baseline
+`0045a67b6450a6662d65f89a49462c36d1118e70`. The exact revision containing this
+follow-up must be recorded in delivery evidence; a documentation commit cannot
+self-identify its final Git object ID. Framework evidence is pinned separately
+to SAF-MCP commit `d3d40297c478d2680d315399b6aaf317e5aa15b8`, registry version 2.
+
+| COPS boundary | MCP Profile technique numbers (`SAF-T` prefix) | Source-based disposition |
+| --- | --- | --- |
+| Supply, installation, server identity | 1002, 1003, 1004, 1006, 1203, 1207, 1405, 1406 | Installed COPS code, host, OS identity, and same-user processes remain trusted. Runtime snapshots and bundle hashes detect bounded changes but do not authenticate origin or the complete environment; see T40-T41. |
+| Discovery metadata and content entering host/model planning | 1001, 1008, 1102, 1110, 1401, 1402, 1501 | `tools/list` is inert and generated from a fixed registry. Descriptions, labels, supplied evidence, and successful result text are still data that a host/model could misinterpret as instructions; see T39 and T25. |
+| Network, browser, OAuth, and transport identity | 1005, 1007, 1009, 1202, 1304, 1308, 1407, 1408, 1507, 1706, 1707 | The supported servers use a host-launched local stdio pipe, with no listener, OAuth flow, browser flow, or authenticated remote peer. A host bridge or future remote adapter needs its own identity, endpoint, and authorization assessment. |
+| Caller request becoming delegated tool authority | 1103, 1106, 1112, 1302, 1307, 1403 | Closed schemas and fixed dispatch constrain requests. Work proposals and delegation receipts deny execution authority; peer claims are untrusted and replay is rejected. The stdio peer and its authority remain host-controlled; see T39-T40 and T27. |
+| Untrusted input reaching process, files, or secrets | 1101, 1105, 1206, 1303, 1305, 1502, 1503, 1505, 1506, 1606 | Direct tools have no command, credential, output-destination, or caller-selected host-path fields. Bounded parsing and private state constrain misuse, but malicious installed code and same-user interference are outside this process boundary. |
+| Responses, peer content, and context entering a consumer | 1404, 1504, 1603, 1701, 1703, 1704, 1705, 1902 | Results are bounded and protocol errors sanitized. Successful results can repeat sensitive or adversarial supplied content; evidence hashes and peer labels do not authenticate truth or confer authority; see T39-T40. |
+| Enumeration and collection | 1601, 1602, 1604, 1605, 1801, 1802, 1803, 1804, 1805 | The supported headless operations transform caller-supplied data and expose a finite catalog; they do not discover live hosts, services, credentials, or external resources. Inventory output itself reveals declared local capabilities to the controlling peer. |
+| Outbound action, exfiltration, and impact | 1901, 1903, 1904, 1910, 1911, 1913, 1914, 2101, 2102, 2103, 2104, 2105 | The 19 direct operations do not contact external services, execute samples, or write durable state. Lifecycle operations do write local private state; stdout and host logging can carry sensitive supplied data. A compromised installation is not network-isolated by stdio. |
+| Persistent metadata, memory, and model corpus | 1201, 1204, 2106, 2107, 3001 | Lifecycle records persist requests, results, and delegation evidence in bounded local storage. They are not agent memory or a model corpus. Storage access and retention remain operator responsibilities; see T40. |
+
+The highest-priority *integration* risks are tool/result prompt injection and
+false-evidence promotion, unauthorized authority through a host bridge, and
+installation or tool-catalog substitution. The fixed catalog, closed requests,
+untrusted-peer labels, and no-execution declarations reduce these paths inside
+COPS; they cannot make an external model ignore hostile text, authenticate the
+installed package, or authorize a remote caller. Before any remote bridge,
+live-provider connection, or real private-data use, the host owner must verify
+the exact installed source and catalog, isolate the server identity, enforce
+caller/action authorization, protect output and state, and review the new data
+flow. The deployment-specific named human owner and evidence remain unassigned.
+
+The control evidence below is scoped to local COPS source, stdio, and installed
+distribution. The [delivery ledger](security/SAF_MCP_TRACEABILITY.md#correction-delivery-evidence-ledger)
+links immutable revisions, the regression selectors, distribution checks, and
+the focused Codex Security result. [#399](https://github.com/sodejm/cops/issues/399)
+records the merge and combined-main evidence for the three initial implementation
+slices, the shared-capacity correction, and this documentation.
+
+| #399 acceptance gate | Current evidence |
+| --- | --- |
+| Bounded stdio | #400 bounds incomplete oversized frames and final encoded replies on all three stdio transports. The legitimate large-response regression covers a result above 17 MiB. A slow peer within framing limits remains subject to host timeouts. |
+| Shared reservations | #417 authenticates the physical checkout and applies one atomic 64-slot limit across independent public state roots. Offline, delegation, public Detection Quality and Security Logging, and public Triad share the scope. Exact request replay remains available at capacity. |
+| Migration and retry | New migrations use v5 progress to bind each captured image, upgraded identity and content, and imported pool rows. Exact-inventory retry reauthenticates pending and imported stores. First-time POSIX apply can create the default private state path after checking the reviewed digest and attestations. Import preserves in-progress retirement digests and accounts for them against tombstone headroom. A ready v4 pool remains writable at v4 with its original receipt. V4 local indexes must match the physical pool and checkout scope before mutation. A partially imported migrating v4 pool without authenticated progress fails closed. An empty interrupted initial pool can be initialized by exact attested apply. |
+| Public mutation and retirement | Mutation and retirement apply require a ready, complete pool before touching omitted legacy storage. Operator-only retirement previews by default. Apply binds the plan digest, reserves whole-batch tombstone headroom, records retryable intents, and persists local replay tombstones before releasing shared slots. Shared retirement intents fence transitions immediately, including after a store reopens and rediscovers its saved capacity binding. Exact retry authenticates and publishes durable local tombstones before reporting success. |
+| Reconciliation and bounds | Operators preview and explicitly apply a cutoff-bound plan while writers are quiesced. Age alone never expires an intent. Shared scope retains at most 1,024 replay tombstones. The ledger names image, schema, material, and public API bounds with regression pointers. |
+| Technique traceability | Each of the 76 pinned active MCP Profile techniques has a boundary, upstream maturity, evidence, owner, and residual decision. Use the worksheet below and the [technique crosswalk](security/SAF_MCP_TRACEABILITY.md#individual-technique-crosswalk). |
+
+### Final #399 human review packet
+
+Verify the exact correction head, source and documentation squash commits, and
+the combined-main revision recorded in [#399](https://github.com/sodejm/cops/issues/399).
+Use the [correction delivery evidence ledger](security/SAF_MCP_TRACEABILITY.md#correction-delivery-evidence-ledger)
+to trace named regressions, local package and bundle checks, hosted qualification,
+and the sealed Standard Codex Security scan. The scan completed with zero
+reportable findings across four surfaces on its identified predecessor snapshot.
+Review the installed server's interaction with its host before enabling a new
+provider, remote bridge, OAuth/browser flow, or private-data deployment.
+
+#### B1-B9 disposition worksheet for all 76 pinned techniques
+
+Review every technique with its linked boundary. The boundary supplies the
+status, evidence, owner, and decision for each inherited row.
+
+| Boundary | Status and evidence | Owner and residual decision |
+| --- | --- | --- |
+| [B1](security/SAF_MCP_TRACEABILITY.md#b1-supply-installation-and-server-identity) Supply and identity | Partial. Local package and bundle consistency have exact-head evidence. | Package and deployment owner. Decide whether installation provenance and same-user trust are acceptable for this deployment. |
+| [B2](security/SAF_MCP_TRACEABILITY.md#b2-discovery-metadata-and-content) Metadata | Partial. Fixed catalog, inventory, and inert discovery have source and test evidence. | Host/model owner. Decide how metadata and evidence remain data during planning. |
+| [B3](security/SAF_MCP_TRACEABILITY.md#b3-network-browser-oauth-and-transport-identity) Network and transport | Local stdio framing is qualified. Remote endpoints, browser flows and OAuth require deployment review. | Deployment owner. Review peer identity, authorization, redirects, DNS and TLS before enabling a bridge or remote transport. |
+| [B4](security/SAF_MCP_TRACEABILITY.md#b4-request-to-authority-binding) Request authority | Partial. Closed dispatch, exact delegation bindings, and shared checkout admission have source and regression evidence. | Repository and host owners. Review authority of the host-launched peer and application of lifecycle quotas. |
+| [B5](security/SAF_MCP_TRACEABILITY.md#b5-process-file-and-secret-input) Process, files and secrets | Partial. Closed input schemas and private-state preflight are covered. | Host and storage owners. Decide whether same-user process access, private inventory custody, and secret isolation are acceptable. |
+| [B6](security/SAF_MCP_TRACEABILITY.md#b6-responses-peer-content-and-consumer-context) Responses and context | Partial. Bounded envelopes and sanitized errors are qualified. Successful results can contain adverse or sensitive text. | Host and consumer owners. Decide on downstream disclosure, logging, and avoidance of result-driven authority. |
+| [B7](security/SAF_MCP_TRACEABILITY.md#b7-enumeration-and-collection) Enumeration | Covered for the finite local catalog. Live collection requires its own assessment. | Repository and deployment owners. Decide whether declared catalog disclosure is acceptable. |
+| [B8](security/SAF_MCP_TRACEABILITY.md#b8-outbound-action-exfiltration-and-impact) Outbound action | Partial. Supplied-data operations have no-execution and no-outbound declarations with local tests. | Deployment owner. Review stdout, network policy and new provider actions before enabling live use. |
+| [B9](security/SAF_MCP_TRACEABILITY.md#b9-persistent-metadata-memory-and-model-corpus) Persistent metadata | Partial. Tests cover shared admission, retry, retirement and replay. | Operator and storage owner. Decide on quiescence, inventory completeness, finite tombstones, backup custody, and sensitive retained state. |
+
+#### Prioritized residual-risk disposition
+
+Record an individual disposition or group rows only where rationale, owner,
+evidence, and next-review trigger all match.
+
+| Priority | Decision or residual | Exact evidence and next-review trigger |
+| --- | --- | --- |
+| P2 corrected | Authentication across upgrade and import checkpoints, including same-path replacement, changed content, unsupported schema expressions, physical database aliases, ambiguous saved request and run identifiers, and SQLite sidecars. | [Crash recovery tests](../tests/test_orchestration_capacity_crash_recovery.py). Storage owner re-reviews on changes to captured-image handling, migration schema, or SQLite open behavior. |
+| P2 corrected | Authorization order for public mutation and retirement, and fail-closed capacity-bound Triad admission, including ordinary reopen with a persisted binding. | [Public preflight tests](../tests/test_orchestration_public_capacity_preflight.py) and [Triad workflow regressions](../tests/test_triad_workflow.py). Repository owner re-reviews new lifecycle call paths and changed mutation or retirement guards. |
+| P1 corrected | Imported offline keys and run IDs retain checkout-bound exact replay, lifecycle access, reviewed delegation acceptance, and retirement. New requests use the physical checkout namespace. A changed runtime cannot resume an unevaluated historical run. | [Public preflight regressions](../tests/test_orchestration_public_capacity_preflight.py). Storage and lifecycle owners re-review changes to import receipts, scope identity, or runtime provenance. |
+| P2 corrected | Saved public Operations and Triad records from a physical checkout subdirectory require an authenticated exact import, the original physical working directory, and a matching runtime snapshot for public continuation. Operator retention verifies the terminal record using its saved snapshot. | [Public preflight regressions](../tests/test_orchestration_public_capacity_preflight.py). Lifecycle and storage owners re-review scope and runtime-binding changes. |
+| P2 corrected | Run transitions honor a committed shared retirement intent before the local deleting marker, including after reopening with a saved capacity binding. Exact retirement retry can resume a matching shared intent before the local marker even after unrelated reservations change the preview, and publishes an already-committed local tombstone. An empty, unregistered index left by a denied first admission still permits authenticated historical retirement. | [Run transition regression](../tests/test_orchestration_store_retirement_review.py) and [operator recovery regression](../tests/test_orchestration_retention_capacity.py). Storage owner re-reviews changes to transaction ordering or retirement publication. |
+| P2 corrected | Authenticated public continuation recovers pending rollback in an existing imported index. Canonical Triad status and advance also recover a pending shared-pool rollback. Delegation and other retirement previews preserve pending recovery state. | [Public preflight regressions](../tests/test_orchestration_public_capacity_preflight.py) and [retirement regressions](../tests/test_orchestration_retention.py). Storage owner re-reviews changes to SQLite open modes and operator preview. |
+| P3 | Operator-attested quiescence and inventory completeness rely on custody of state and knowledge of historical custom roots. Same-user writes and races remain possible. | [Store contract](../specs/orchestration-run-store.spec.md). Operator and storage owner re-review on changes to writer topology, locking, or root custody. |
+| P3 | POSIX uses authenticated physical Git scope. Non-Git POSIX uses physical cwd. Native Windows shared-capacity paths fail closed. | [MCP guide](MCP.md#shared-lifecycle-capacity) and [Windows guard](../tests/test_orchestration_capacity_scope_windows.py). Platform owner re-reviews explicit-root or DACL-backed support. |
+| P3 | The 1,024-tombstone ceiling trades availability for retained replay safety. | [Store contract](../specs/orchestration-run-store.spec.md). Store owner and operator review before foreseeable exhaustion or any compaction design. |
+| P3 | Host prompt injection, package provenance, secrets, log custody, backup restore and remote integrations remain deployment decisions. | B1, B2, B3, B5, B6, B8 and B9 above. Deployment owner re-reviews before enabling a new integration, changing distributor, or handling real private data. |
+| P3 | Codex Security evidence is bounded to the identified Standard local snapshot and four surfaces. | [Delivery ledger](security/SAF_MCP_TRACEABILITY.md#correction-delivery-evidence-ledger). Repository owner reviews scanner scope for materially changed surfaces and records the resulting findings. |
+| Process | Independent human code review and independent human residual threat-model review are separate records. | [Review coverage](security/REVIEW_COVERAGE.md). Repository owner records code review by exact revision. The user records residual review in #399. |
+
+#### User review and disposition record
+
+The user will independently review the integrated revision. In
+[#399](https://github.com/sodejm/cops/issues/399), record the reviewer, date,
+accepted full revision, immutable evidence links, and overall decision. Use
+the table below for each finding and residual. Close the issue only after the
+independent review is recorded and every blocking finding is resolved.
+
+| Finding or residual | Decision (fix, accept, defer, or out of scope) | Rationale | Owner | Expiry or next-review trigger | Exact evidence |
+| --- | --- | --- | --- | --- | --- |
+| Reviewer entry | | | | | |
+
+The separate MCP configuration validator and approved worker/laboratory fixtures
+have different trust and authorization boundaries. `cops/mcp_validation.py`
+accepts bare PATH-resolved stdio commands and HTTPS destinations after basic
+scheme/hostname checks; it does not pin executable provenance or constrain
+resolved private/link-local destinations. It is configuration validation, not
+runtime enforcement. The planned Linux worker is contract and fixture evidence
+in this checkout, not an implemented Python sandbox. Those local synthetic
+tests do not establish remote OAuth, browser, DNS, redirect, TLS, live provider,
+or independent host-isolation guarantees. Re-evaluate the SAF-MCP crosswalk
+when one of those capabilities becomes supported. Current source and tests
+establish the specific controls above; they do not complete the separate
+independent human threat-model validation item.
 
 ## STRIDE and privacy coverage
 

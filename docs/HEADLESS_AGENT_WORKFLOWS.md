@@ -29,8 +29,10 @@ export COPS_RUNTIME_CONFIG=/private/path/runtime.json
 The environment variable selects the installation configuration; operation
 requests cannot override the state directory. World-readable configuration,
 relative state paths, symlinked state, legacy dispatch settings, incompatible
-legacy records, and tampered payloads fail closed. Run and delegation records
-share a maximum of 64 `offline:` and `delegation:` records.
+legacy records, and tampered payloads fail closed. Offline run and delegation
+requests share 64 active-or-pending slots per authenticated checkout with
+public Detection Quality, Security Logging, and Triad. See [shared lifecycle
+capacity](MCP.md#shared-lifecycle-capacity).
 
 ## Queue and resume one offline operation
 
