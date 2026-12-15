@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import textwrap
@@ -23,6 +24,38 @@ def _store(tmp_path: Path) -> RunStore:
     checkout = tmp_path / "checkout"
     checkout.mkdir(mode=0o700)
     return RunStore(tmp_path / "private", checkout, SNAPSHOT)
+
+
+def _migrate_legacy_store(store: RunStore) -> RunStore:
+    inventory = [
+        {
+            "state_root": os.fspath(store.state_root),
+            "checkout_root": os.fspath(store.checkout_dir),
+            "capacity_scope": os.fspath(store.checkout_dir),
+        }
+    ]
+    roots = (store.state_root,)
+    preview = RunStore.capacity_migration_status(store.state_root, roots, inventory)
+    digest = preview["inventory_digest"]
+    assert isinstance(digest, str)
+    assert (
+        RunStore.migrate_shared_capacity(
+            store.state_root,
+            roots,
+            inventory,
+            digest,
+            quiesced=True,
+            inventory_complete=True,
+        )["state"]
+        == "ready"
+    )
+    return RunStore(
+        store.state_root,
+        store.checkout_dir,
+        SNAPSHOT,
+        capacity_root=store.state_root,
+        capacity_scope=store.checkout_dir,
+    )
 
 
 def _leave_hot_journal(store: RunStore, run_id: str) -> tuple[Path, Path]:
@@ -65,6 +98,7 @@ def _leave_hot_journal(store: RunStore, run_id: str) -> tuple[Path, Path]:
 def test_retention_preview_preserves_hot_run_database_and_journal(tmp_path):
     store = _store(tmp_path)
     run = TriadWorkflow(store).start_idempotent("triad-hot-preview", PLAN, critical=False)
+    store = _migrate_legacy_store(store)
     database, journal = _leave_hot_journal(store, run["run_id"])
     run_directory = database.parent
     entries_before = sorted(path.name for path in run_directory.iterdir())
@@ -85,6 +119,7 @@ def test_retention_preview_preserves_hot_run_database_and_journal(tmp_path):
 def test_retention_apply_preflight_preserves_hot_run_database_and_journal(tmp_path, monkeypatch):
     store = _store(tmp_path)
     run = TriadWorkflow(store).start_idempotent("triad-hot-apply", PLAN, critical=False)
+    store = _migrate_legacy_store(store)
     preview = retention._scoped_plans("triad", store, BEFORE, [])[0][1]
     database, journal = _leave_hot_journal(store, run["run_id"])
     run_directory = database.parent

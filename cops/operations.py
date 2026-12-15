@@ -286,16 +286,30 @@ def execute(operation: str, request: Any = None) -> dict[str, Any]:
         if name not in _DEFINITIONS:
             raise OperationError("invalid_request")
         validated = _validate(name, request)
-        from cops.operations_lifecycle import OperationsLifecycle, OperationsLifecycleError
+        from cops.operations_lifecycle import (
+            OperationsLifecycle,
+            OperationsLifecycleError,
+            _capacity_scope_root,
+            _ensure_default_state_dir,
+        )
 
-        lifecycle = OperationsLifecycle(Path(os.getcwd()), _state_dir())
+        capacity_scope = _capacity_scope_root()
+        lifecycle = OperationsLifecycle(
+            capacity_scope,
+            _state_dir(),
+            capacity_root=_ensure_default_state_dir(),
+            capacity_scope=capacity_scope,
+        )
         if name == "cops_start":
+            lifecycle = lifecycle._for_imported_checkout(Path.cwd(), request_id=validated["request_id"])
             state = lifecycle.start(validated["operation"], validated["request_id"], validated["request_text"])
-        elif name == "cops_status":
-            state = lifecycle.status(validated["run_id"])
         else:
-            method = getattr(lifecycle, name.removeprefix("cops_"))
-            state = method(validated["run_id"], validated["expected_version"])
+            lifecycle = lifecycle._for_imported_checkout(Path.cwd(), run_id=validated["run_id"])
+            if name == "cops_status":
+                state = lifecycle.status(validated["run_id"])
+            else:
+                method = getattr(lifecycle, name.removeprefix("cops_"))
+                state = method(validated["run_id"], validated["expected_version"])
         if (
             not isinstance(state, dict)
             or state.get("schema_version") != "cops.operation-state/v1"

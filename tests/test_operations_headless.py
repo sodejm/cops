@@ -20,6 +20,7 @@ import pytest
 from pytest_bdd import given, scenario, then, when
 
 from cops.evidence.canonical import canonical, digest
+from cops.orchestration_store import RunStore
 
 SOURCE = Path(__file__).resolve().parents[1]
 QUERY = "Check the bundled Sentinel and Splunk rules against their labeled fixtures and explain the coverage gaps."
@@ -143,6 +144,7 @@ def rejected(envelope, *, code=None):
 
 
 def start(operator, request_id="quality", *, via=cli):
+    enable_empty_shared_capacity(operator)
     return good(via(operator, "start", start_request(request_id)))
 
 
@@ -178,6 +180,27 @@ def assert_oracle(state):
 
 def run_files(operator):
     return list(operator["state"].rglob("run.sqlite3"))
+
+
+def enable_empty_shared_capacity(operator):
+    capacity_root = Path(operator["env"]["XDG_STATE_HOME"]) / "cops-operations"
+    capacity_root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    capacity_root.chmod(0o700)
+    roots = (capacity_root, capacity_root / "offline", capacity_root.parent / "cops-triad")
+    status = RunStore.capacity_migration_status(capacity_root, roots, ())
+    if status["state"] == "ready":
+        return
+    assert status["state"] == "absent"
+    assert status["missing_inventory"] == []
+    receipt = RunStore.migrate_shared_capacity(
+        capacity_root,
+        roots,
+        (),
+        str(status["inventory_digest"]),
+        quiesced=True,
+        inventory_complete=True,
+    )
+    assert receipt["state"] == "ready"
 
 
 # Only the child boundaries are instrumented. The public CLI and the evaluator
@@ -271,6 +294,7 @@ def test_discovery_equivalent_and_inert(operator):
 
 
 def test_duplicate_admission_one_run(operator):
+    enable_empty_shared_capacity(operator)
     request = start_request("four-concurrent-clients")
     barrier = threading.Barrier(4, timeout=10)
 
@@ -305,6 +329,7 @@ def test_conflicting_admission(operator):
 
 def test_interrupted_admission_recovers(operator):
     cli(operator, "list")
+    enable_empty_shared_capacity(operator)
     crash = """
 import os
 from cops.cli import main

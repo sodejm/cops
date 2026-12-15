@@ -14,6 +14,7 @@ from contextlib import closing
 from pathlib import Path
 
 import pytest
+from test_operations_headless import enable_empty_shared_capacity
 
 OPERATION = "logging-recommendations"
 REQUEST = "Review both bundled logging examples and recommend what to log in production."
@@ -32,7 +33,9 @@ def operator(tmp_path: Path) -> dict:
         "PYTHONPATH": str(SOURCE),
         "PYTHONDONTWRITEBYTECODE": "1",
     }
-    return {"checkout": checkout, "state": state, "env": env, "python": sys.executable}
+    prepared = {"checkout": checkout, "state": state, "env": env, "python": sys.executable}
+    enable_empty_shared_capacity(prepared)
+    return prepared
 
 
 def run(operator: dict, argv: list[str], payload: str | None = None, *, timeout: int = 20):

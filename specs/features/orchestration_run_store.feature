@@ -20,10 +20,20 @@ Feature: Persist local orchestration handoffs without granting execution
     When the snapshot or physical checkout directory changes
     Then the saved run cannot be resumed through the changed binding
 
-  Scenario: Idempotent callers share one atomic reservation limit
-    Given a private store with sixty-three reservations across all idempotent callers
-    When Detection Quality and Triad race to claim the final reservation
-    Then exactly one new request wins and same-key retries still replay at capacity
+  Scenario: Physical checkout scopes share and isolate reservation capacity
+    Given four surface stores with sixty-three reservations in one physical checkout
+    When two surfaces race for its final slot and another checkout admits a request
+    Then the first checkout has exactly sixty-four active requests and the other checkout is independent
+
+  Scenario: First use requires an exact reviewed capacity migration
+    Given capacity-bound stores with no shared migration receipt
+    When admission is attempted before and after applying the exact empty-inventory digest
+    Then first use fails closed without a pool and the reviewed migration enables admission
+
+  Scenario: A headless pending intent is explicitly reconciled
+    Given a ready shared pool and a writer that crashes after reserving shared capacity
+    When the operator previews and applies the exact pending reconciliation digest
+    Then the headless intent is durably reclaimed and its request key remains expired
 
   Scenario: Exact reviewed retirement expires an idempotency key
     Given a private store with one terminal reserved run
@@ -34,3 +44,8 @@ Feature: Persist local orchestration handoffs without granting execution
     Given a private store with one active reserved run
     When the operator previews retirement without naming that run
     Then the active reservation remains blocked and unchanged
+
+  Scenario: Retirement reserves shared tombstone headroom before local mutation
+    Given a ready shared pool with a terminal reservation and one thousand twenty-four tombstones
+    When the operator applies an exact retirement that has no tombstone headroom
+    Then retirement fails before releasing capacity or deleting the local run

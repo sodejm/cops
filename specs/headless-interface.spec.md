@@ -446,15 +446,21 @@ remain evidence states, never execution grants.
 ## Storage and transport boundaries
 
 The host process, rather than the request, selects a physical working
-directory. Its absolute symlink-free directory is the checkout binding. The
-state root is the private `cops-triad` child of the existing absolute
+directory. New runs bind to the authenticated physical Git checkout root,
+or the physical working directory outside a checkout. An authenticated
+capacity import preserves a historical subdirectory binding for its existing
+run IDs and request keys, including retired keys, only from the exact
+original working directory. Those runs share the canonical checkout quota.
+The state root is the private `cops-triad` child of the existing absolute
 `XDG_STATE_HOME` (or the platform's local user-state directory when unset).
 The runtime snapshot is a deterministic SHA-256 over the installed or source
 Triad service, transport, workflow, store, and storage-security helper bytes.
 Reopening with a different checkout identity,
 snapshot, unsafe storage, incompatible history, or tampered evidence fails
-closed. The API accepts no storage path, command, destination, executable plan,
-credential, signing material, or authorization claim.
+closed. Operator retention verifies an imported terminal run using its saved
+snapshot from that original working directory. The API accepts no storage path,
+command, destination, executable plan, credential, signing material, or
+authorization claim.
 
 `triad mcp` speaks newline-delimited JSON-RPC 2.0 on local stdio. It supports
 MCP `initialize`, `notifications/initialized`, `ping`, `tools/list`, and

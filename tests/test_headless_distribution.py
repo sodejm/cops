@@ -24,10 +24,16 @@ def _runtime(tmp_path: Path, python: Path | str, *, pythonpath: str | None) -> d
     cwd = tmp_path / "foreign-caller"
     state = tmp_path / "state"
     cwd.mkdir(parents=True, mode=0o700)
+    (tmp_path / "xdg-state").mkdir(mode=0o700)
     config = tmp_path / "runtime.json"
     config.write_text(json.dumps({"schema_version": "cops.operation-runtime/v1", "state_directory": str(state)}))
     config.chmod(0o600)
-    env = {**os.environ, "COPS_RUNTIME_CONFIG": str(config), "PYTHONDONTWRITEBYTECODE": "1"}
+    env = {
+        **os.environ,
+        "COPS_RUNTIME_CONFIG": str(config),
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "XDG_STATE_HOME": str(tmp_path / "xdg-state"),
+    }
     if pythonpath is None:
         env.pop("PYTHONPATH", None)
     else:
@@ -62,6 +68,39 @@ def _standalone_operator(operator: dict) -> dict:
     isolated = {**operator, "env": dict(operator["env"])}
     isolated["env"].pop("PYTHONPATH", None)
     return isolated
+
+
+def _initialize_empty_capacity(bundle: Path, operator: dict) -> None:
+    """Attest the fixture's private empty inventory through the exported CLI."""
+
+    inventory_file = operator["cwd"].parent / "empty-capacity-inventory.json"
+    inventory_file.write_text("[]", encoding="utf-8")
+    inventory_file.chmod(0o600)
+    command = [
+        operator["python"],
+        "-I",
+        "-B",
+        str(bundle / "cops_headless.py"),
+        "state",
+        "migrate-capacity",
+        "--inventory-file",
+        str(inventory_file),
+    ]
+    preview = _run(command, operator)
+    assert preview.returncode == 0, (preview.stdout, preview.stderr)
+    reviewed = json.loads(preview.stdout)["result"]
+    assert reviewed["state"] == "absent"
+    assert reviewed["inventory"] == []
+    assert reviewed["missing_inventory"] == []
+    applied = _run(
+        [*command, "--apply", reviewed["inventory_digest"], "--confirm-quiesced", "--inventory-complete"],
+        operator,
+    )
+    assert applied.returncode == 0, (applied.stdout, applied.stderr)
+    receipt = json.loads(applied.stdout)["result"]
+    assert receipt["state"] == "ready"
+    assert receipt["applied"] is True
+    assert receipt["inventory_digest"] == reviewed["inventory_digest"]
 
 
 def _request(operation_id: str, arguments: dict, request_id: str) -> dict:
@@ -307,6 +346,7 @@ def test_bundle_runs_real_soc_and_assessment_outside_repository(tmp_path: Path) 
 
 
 def _exercise_work_run_delegation(bundle: Path, operator: dict) -> None:
+    _initialize_empty_capacity(bundle, operator)
     assert (
         _success(_cli(bundle, operator, "cops.work.request", {"task": "Inspect supplied evidence"}, "work"))[
             "execution_authorized"
