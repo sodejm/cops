@@ -912,11 +912,17 @@ class RunStore:
                 if fd >= 0:
                     os.close(fd)
 
+    @staticmethod
+    def _check_empty_capacity_schema(db: sqlite3.Connection) -> None:
+        if db.execute("SELECT 1 FROM sqlite_schema LIMIT 1").fetchone() is not None or db.execute(
+            "PRAGMA quick_check(1)"
+        ).fetchone() != ("ok",):
+            raise RunIntegrityError("incomplete capacity schema")
+
     def _capacity_schema(self, db: sqlite3.Connection) -> None:
         version = db.execute("PRAGMA user_version").fetchone()[0]
         if version == 0:
-            if db.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone() is not None:
-                raise RunIntegrityError("incomplete capacity schema")
+            self._check_empty_capacity_schema(db)
             db.execute("""CREATE TABLE binding (
                 singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
                 root_dev TEXT NOT NULL, root_ino TEXT NOT NULL
@@ -1624,12 +1630,16 @@ class RunStore:
                     or _DIGEST.fullmatch(binding[0][4]) is None
                 ):
                     raise RunIntegrityError("reservation checkout binding changed")
-                if version >= 4:
-                    capacity_binding_singletons = db.execute(
-                        "SELECT singleton FROM capacity_binding LIMIT 2"
+                capacity_binding = None
+                if version == 4:
+                    saved_bindings = db.execute(
+                        """SELECT singleton, root_path, root_dev, root_ino,
+                                  scope_path, scope_dev, scope_ino, store_key
+                           FROM capacity_binding LIMIT 2"""
                     ).fetchall()
-                    if capacity_binding_singletons != [(1,)]:
+                    if len(saved_bindings) != 1 or saved_bindings[0][0] != 1:
                         raise RunIntegrityError("capacity inventory binding changed")
+                    capacity_binding = saved_bindings[0][1:]
                 tables: list[tuple[str, list[tuple[tuple[str, object], ...]]]] = []
                 counts: dict[str, int] = {}
                 deleting_count = 0
@@ -1695,6 +1705,7 @@ class RunStore:
             db.close()
         return {
             "version": version,
+            "capacity_binding": capacity_binding,
             "snapshot_sha256": binding[0][4],
             "semantic_sha256": semantic_sha256,
             "request_count": request_count,
@@ -1709,7 +1720,9 @@ class RunStore:
         return tuple({key: value for key, value in item.items() if not key.startswith("_")} for item in canonical)
 
     @classmethod
-    def _canonical_capacity_inventory(cls, inventory: Sequence[Mapping[str, object]]) -> tuple[dict[str, object], ...]:
+    def _canonical_capacity_inventory(
+        cls, capacity_root: Path, inventory: Sequence[Mapping[str, object]]
+    ) -> tuple[dict[str, object], ...]:
         if len(inventory) > 256:
             raise RunCapacityExceeded("capacity inventory exceeds 256 stores")
         canonical: list[dict[str, object]] = []
@@ -1747,6 +1760,27 @@ class RunStore:
                 checkout_key=checkout_key,
                 checkout_identity=identities[1],
             )
+            if inspected["version"] == 4:
+                # An existing shared store cannot be rebound by migration.
+                try:
+                    fd = open_directory_no_symlinks(capacity_root)
+                    try:
+                        _private_dir(fd)
+                        capacity_identity = _identity(os.fstat(fd))
+                    finally:
+                        os.close(fd)
+                except (OSError, SecureDirectoryError) as error:
+                    raise RunIntegrityError("capacity inventory binding changed") from error
+                if inspected["capacity_binding"] != (
+                    os.fspath(capacity_root),
+                    str(capacity_identity[0]),
+                    str(capacity_identity[1]),
+                    os.fspath(capacity_scope),
+                    str(identities[2][0]),
+                    str(identities[2][1]),
+                    store_key,
+                ):
+                    raise RunIntegrityError("capacity inventory binding changed")
             for path, expected in zip((state_root, checkout_root, capacity_scope), identities, strict=True):
                 try:
                     fd = open_directory_no_symlinks(path)
@@ -2024,14 +2058,17 @@ class RunStore:
     ) -> dict[str, object]:
         """Authenticate a pending or imported local image against durable progress."""
 
+        if store._capacity_root is None:
+            raise RunIntegrityError("capacity migration store binding changed")
         current = cls._canonical_capacity_inventory(
+            store._capacity_root,
             (
                 {
                     "state_root": item["state_root"],
                     "checkout_root": item["checkout_root"],
                     "capacity_scope": item["capacity_scope"],
                 },
-            )
+            ),
         )[0]
         original_public = {key: value for key, value in item.items() if not key.startswith("_")}
         current_public = {key: value for key, value in current.items() if not key.startswith("_")}
@@ -2122,7 +2159,7 @@ class RunStore:
         root = _absolute_path(capacity_root, "capacity_root")
         defaults = tuple(_absolute_path(item, "default_state_root") for item in default_state_roots)
         discovered = cls._reservation_files(tuple(dict.fromkeys(defaults)))
-        canonical = cls._canonical_capacity_inventory(inventory or ())
+        canonical = cls._canonical_capacity_inventory(root, inventory or ())
         public_inventory = cls._public_capacity_inventory(canonical)
         supplied = {
             Path(str(item["state_root"])) / str(item["checkout_key"]) / _RESERVATIONS_NAME for item in public_inventory
@@ -2162,19 +2199,23 @@ class RunStore:
                 db = sqlite3.connect(uri, uri=True, isolation_level=None, timeout=0.0)
                 try:
                     db.execute("PRAGMA trusted_schema = OFF")
-                    if db.execute("PRAGMA user_version").fetchone()[0] not in (3, 4, 5):
+                    version = db.execute("PRAGMA user_version").fetchone()[0]
+                    if version == 0:
+                        cls._check_empty_capacity_schema(db)
+                    elif version not in (3, 4, 5):
                         raise RunIntegrityError("incompatible capacity schema")
-                    binding = db.execute("SELECT root_dev, root_ino FROM binding LIMIT 2").fetchall()
-                    if binding != [(str(root_identity[0]), str(root_identity[1]))]:
-                        raise RunIntegrityError("shared capacity binding changed")
-                    row = db.execute("SELECT state, inventory_digest FROM migration WHERE singleton = 1").fetchone()
-                    if (
-                        row is None
-                        or row[0] not in {"migrating", "ready", "failed"}
-                        or (row[1] is not None and _DIGEST.fullmatch(row[1]) is None)
-                    ):
-                        raise RunIntegrityError("invalid shared capacity migration state")
-                    state = row[0]
+                    else:
+                        binding = db.execute("SELECT root_dev, root_ino FROM binding LIMIT 2").fetchall()
+                        if binding != [(str(root_identity[0]), str(root_identity[1]))]:
+                            raise RunIntegrityError("shared capacity binding changed")
+                        row = db.execute("SELECT state, inventory_digest FROM migration WHERE singleton = 1").fetchone()
+                        if (
+                            row is None
+                            or row[0] not in {"migrating", "ready", "failed"}
+                            or (row[1] is not None and _DIGEST.fullmatch(row[1]) is None)
+                        ):
+                            raise RunIntegrityError("invalid shared capacity migration state")
+                        state = row[0]
                 finally:
                     db.close()
                     cls._check_sidecars(root_fd, _CAPACITY_NAME, allow_journal=False)
@@ -2630,34 +2671,39 @@ class RunStore:
             try:
                 saved_anchor._set_capacity_root(capacity_path)
                 with saved_anchor._capacity_read_connection() as capacity:
-                    saved_anchor._capacity_schema(capacity)
                     saved_version = capacity.execute("PRAGMA user_version").fetchone()[0]
-                    row = capacity.execute(
-                        "SELECT state, inventory_digest FROM migration WHERE singleton = 1"
-                    ).fetchone()
-                    if row is None:
-                        raise RunIntegrityError("invalid shared capacity migration state")
-                    saved_state, saved_digest = row
-                    saved_entries = tuple(
-                        capacity.execute(
-                            """SELECT store_key, inventory_digest, ordinal, manifest_json, state
-                               FROM migration_entries
-                               ORDER BY ordinal LIMIT ?""",
-                            (_MAX_JSON_ITEMS + 1,),
-                        ).fetchall()
-                    )
-                    if len(saved_entries) > _MAX_JSON_ITEMS:
-                        raise RunIntegrityError("capacity migration manifest is too large")
-                    if (
-                        saved_version == 4
-                        and saved_state == "migrating"
-                        and (
-                            saved_digest is not None
-                            or saved_entries
-                            or capacity.execute("SELECT 1 FROM imports LIMIT 1").fetchone()
+                    if saved_version == 0:
+                        # Losing power before the first commit can leave an empty index.
+                        # Only the attested write transaction can initialize it.
+                        cls._check_empty_capacity_schema(capacity)
+                    else:
+                        saved_anchor._capacity_schema(capacity)
+                        row = capacity.execute(
+                            "SELECT state, inventory_digest FROM migration WHERE singleton = 1"
+                        ).fetchone()
+                        if row is None:
+                            raise RunIntegrityError("invalid shared capacity migration state")
+                        saved_state, saved_digest = row
+                        saved_entries = tuple(
+                            capacity.execute(
+                                """SELECT store_key, inventory_digest, ordinal, manifest_json, state
+                                   FROM migration_entries
+                                   ORDER BY ordinal LIMIT ?""",
+                                (_MAX_JSON_ITEMS + 1,),
+                            ).fetchall()
                         )
-                    ):
-                        raise RunIntegrityError("unverifiable v4 capacity migration progress")
+                        if len(saved_entries) > _MAX_JSON_ITEMS:
+                            raise RunIntegrityError("capacity migration manifest is too large")
+                        if (
+                            saved_version == 4
+                            and saved_state == "migrating"
+                            and (
+                                saved_digest is not None
+                                or saved_entries
+                                or capacity.execute("SELECT 1 FROM imports LIMIT 1").fetchone()
+                            )
+                        ):
+                            raise RunIntegrityError("unverifiable v4 capacity migration progress")
             except (OSError, SecureDirectoryError) as error:
                 raise RunStoreError("shared capacity storage is unavailable") from error
             if saved_digest is not None:
@@ -2691,7 +2737,7 @@ class RunStore:
             # images and derived bounds.  Re-capture them for apply and bind
             # that second image to the exact preview/digest before creating
             # the shared pool or upgrading any local index.
-            canonical = cls._canonical_capacity_inventory(inventory)
+            canonical = cls._canonical_capacity_inventory(capacity_path, inventory)
             cls._validate_capacity_inventory_bounds(canonical)
             public_inventory = cls._public_capacity_inventory(canonical)
             if public_inventory != tuple(preview["inventory"]):
@@ -3427,6 +3473,7 @@ class RunStore:
         reviewed_bindings: dict[str, tuple[str, str, str, str, int]],
         retired: dict[str, tuple[str, str]],
         retired_rows: dict[str, tuple[str, int, str]],
+        recovering: bool,
     ) -> None:
         """Durably reserve every shared tombstone slot before local cleanup."""
 
@@ -3471,7 +3518,7 @@ class RunStore:
                     if shared[0] != run_id:
                         raise RunIntegrityError("shared retirement run changed")
                     if shared[-2:] == ("active", None):
-                        if retired.get(request) is not None:
+                        if recovering or retired.get(request) is not None:
                             raise RunConflict("shared retirement plan changed")
                         new_intents.append((request, run_id))
                     elif shared[-2:] != ("retiring", digest):
@@ -3556,6 +3603,7 @@ class RunStore:
         *,
         allow_migration: bool = True,
         allow_fresh: bool = False,
+        allow_unbound_v3: bool = False,
         legacy_created_at_ns: int | None = None,
     ) -> None:
         """Bind the index to this checkout and each reservation to its snapshot."""
@@ -3563,7 +3611,9 @@ class RunStore:
         db.execute("BEGIN IMMEDIATE" if allow_migration or allow_fresh else "BEGIN")
         try:
             version = db.execute("PRAGMA user_version").fetchone()[0]
-            if not allow_migration and version in (1, 2, 3):
+            if not allow_migration and (
+                version in (1, 2) or (version == 3 and (not allow_unbound_v3 or self._capacity_root is not None))
+            ):
                 raise RunIntegrityError("reservation schema migration required")
             if not allow_migration and version == 0 and not allow_fresh:
                 raise RunIntegrityError("reservation schema initialization required")
@@ -3893,10 +3943,35 @@ class RunStore:
         """Return bounded durable progress for one digest-bound retirement."""
 
         digest = _digest(retirement_digest, "retirement_digest")
-        self.preflight_bound_capacity_store(immutable=True)
         try:
-            with self._reservation_connection() as db:
-                self._reservation_schema(db)
+            if self._capacity_root is None:
+                try:
+                    with self._reservation_connection(read_only=True, missing_is_not_found=True) as local:
+                        self._reservation_schema(local, allow_migration=False, allow_unbound_v3=True)
+                except RunNotFound:
+                    return {"retired": 0, "pending": [], "tombstones": []}
+            self.preflight_bound_capacity_store(immutable=True)
+            intents = []
+            if self._capacity_root is not None:
+                with self._capacity_read_connection() as capacity:
+                    capacity.execute("BEGIN")
+                    self._capacity_schema(capacity)
+                    self._require_capacity_ready(capacity)
+                    self._require_bound_capacity_store(capacity)
+                    intents = capacity.execute(
+                        """SELECT request_id, run_id, plan_sha256, policy_sha256, snapshot_sha256, created_at_ns
+                           FROM requests WHERE store_key = ? AND state = 'retiring' AND retirement_digest = ?
+                           ORDER BY request_id LIMIT ?""",
+                        (self._capacity_store_key, digest, _MAX_TOMBSTONES + 1),
+                    ).fetchall()
+                    if len(intents) > _MAX_TOMBSTONES:
+                        raise RunCapacityExceeded("retirement progress exceeds bounded capacity")
+
+            # Read shared intent first and release that connection before reading
+            # local progress. Concurrent publication can advance an observed
+            # intent to a local tombstone between the two reads.
+            with self._reservation_connection(read_only=True) as db:
+                self._reservation_schema(db, allow_migration=False, allow_unbound_v3=True)
                 db.execute("BEGIN")
                 tombstones = db.execute(
                     """SELECT request_id, run_id FROM tombstones WHERE retirement_digest = ?
@@ -3904,8 +3979,8 @@ class RunStore:
                     (digest, _MAX_TOMBSTONES + 1),
                 ).fetchall()
                 rows = db.execute(
-                    """SELECT request_id, run_id, created_at_ns
-                       FROM requests
+                    """SELECT request_id, run_id, plan_sha256, policy_sha256, snapshot_sha256, created_at_ns,
+                              retention_state, retention_digest FROM requests
                        WHERE retention_state = 'deleting' AND retention_digest = ?
                        ORDER BY request_id LIMIT ?""",
                     (digest, _MAX_TOMBSTONES + 1),
@@ -3918,18 +3993,44 @@ class RunStore:
                         _run_id(run_id)
                 except ValueError as error:
                     raise RunIntegrityError("invalid saved retirement tombstone") from error
-                pending = []
-                for request, run_id, created in rows:
-                    if (
-                        not isinstance(request, str)
-                        or not isinstance(run_id, str)
-                        or _RUN_ID.fullmatch(run_id) is None
-                        or type(created) is not int
-                        or created < 0
-                    ):
-                        raise RunIntegrityError("invalid saved retirement progress")
-                    pending.append({"request_id": request, "run_id": run_id, "created_at_ns": created})
-                return {"retired": len(tombstones), "pending": pending, "tombstones": tombstones}
+
+                completed = dict(tombstones)
+                pending = {row[0]: row for row in rows}
+                for intent in intents:
+                    request, run_id = intent[:2]
+                    if request in completed:
+                        if completed[request] != run_id or request in pending:
+                            raise RunIntegrityError("shared retirement tombstone binding changed")
+                        continue
+                    row = pending.get(request)
+                    if row is None:
+                        row = db.execute(
+                            """SELECT request_id, run_id, plan_sha256, policy_sha256, snapshot_sha256, created_at_ns,
+                                      retention_state, retention_digest FROM requests WHERE request_id = ?""",
+                            (request,),
+                        ).fetchone()
+                    if row is None or row[:6] != intent or row[6:] not in (("active", None), ("deleting", digest)):
+                        raise RunIntegrityError("shared retirement intent binding changed")
+                    pending[request] = row
+                if len(completed) + len(pending) > _MAX_TOMBSTONES:
+                    raise RunCapacityExceeded("retirement progress exceeds bounded capacity")
+
+                candidates = []
+                for request in sorted(pending):
+                    row = pending[request]
+                    _validate_capacity_request(row)
+                    request, run_id, plan, policy, snapshot, created, _state, _retirement = row
+                    candidates.append(
+                        {
+                            "request_id": request,
+                            "run_id": run_id,
+                            "plan_sha256": plan,
+                            "policy_sha256": policy,
+                            "snapshot_sha256": snapshot,
+                            "created_at_ns": created,
+                        }
+                    )
+                return {"retired": len(tombstones), "pending": candidates, "tombstones": tombstones}
         except sqlite3.Error as error:
             raise _sqlite_failure(error, "retirement progress lookup failed") from error
 
@@ -3944,7 +4045,7 @@ class RunStore:
             raise _sqlite_failure(error, "retirement publication failed") from error
         retired = progress["retired"]
         if progress["pending"]:
-            result = self.retire_reservations(retirement_digest, progress["pending"])
+            result = self.retire_reservations(retirement_digest, progress["pending"], recovering=True)
             retired += result["retired"]
         return retired
 
@@ -4046,8 +4147,10 @@ class RunStore:
                 if fd >= 0:
                     os.close(fd)
 
-    def retire_reservations(self, retirement_digest: str, candidates: list[dict[str, Any]]) -> dict[str, Any]:
-        """Retire an exact digest-bound batch and preserve its request keys forever."""
+    def retire_reservations(
+        self, retirement_digest: str, candidates: list[dict[str, Any]], *, recovering: bool = False
+    ) -> dict[str, Any]:
+        """Retire a reviewed batch or finish existing intents for its digest."""
 
         if len(candidates) > _MAX_TOMBSTONES:
             raise RunCapacityExceeded("retention candidate capacity exceeded")
@@ -4151,12 +4254,16 @@ class RunStore:
                         created,
                         "active",
                         None,
-                    ) or version is None:
+                    ):
+                        raise RunConflict("retention plan no longer matches saved reservations")
+                    if version is None and (not recovering or self._capacity_root is None):
                         raise RunConflict("retention plan no longer matches saved reservations")
                     run_db = run_locks.enter_context(candidate_store._connection(run_id, write=True))
                     run_db.execute("BEGIN IMMEDIATE")
                     current = candidate_store._load(run_db, run_id)
-                    if current["version"] != version:
+                    # Recovery can skip the reviewed version only because the
+                    # shared transaction below requires the existing exact intent.
+                    if version is not None and current["version"] != version:
                         raise RunConflict("retention plan no longer matches saved run version")
                     new_local_tombstones += 1
 
@@ -4170,6 +4277,7 @@ class RunStore:
                     reviewed_bindings,
                     retired,
                     retired_rows,
+                    recovering,
                 )
                 if self._capacity_root is not None:
                     for run_id, _created, _version in expected.values():

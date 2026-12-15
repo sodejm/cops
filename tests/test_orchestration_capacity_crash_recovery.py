@@ -527,6 +527,110 @@ def test_upgraded_v4_schema_remains_previewable(tmp_path):
     assert (_tree_bytes(state_root), _tree_bytes(capacity_root.parent)) == before
 
 
+@pytest.mark.parametrize("mismatch", ("pool_path", "pool_identity", "scope"))
+def test_v4_inventory_rejects_mismatched_capacity_binding_before_creating_pool(tmp_path, mismatch):
+    checkout = _private(tmp_path / "checkout")
+    state_root = _private(tmp_path / "legacy")
+    capacity_root = tmp_path / "capacity"
+    _legacy_index(state_root, checkout, 3)
+    inventory = _inventory(state_root, checkout)
+    legacy_digest, _ = _preview(capacity_root, inventory)
+    _apply(capacity_root, inventory, legacy_digest)
+    (capacity_root / "reservation-capacity.sqlite3").unlink()
+    v4_digest, _ = _preview(capacity_root, inventory)
+
+    match mismatch:
+        case "pool_path":
+            capacity_root = tmp_path / "other-capacity"
+        case "pool_identity":
+            capacity_root.rename(tmp_path / "original-capacity")
+            _private(capacity_root)
+        case "scope":
+            inventory = [
+                {
+                    "state_root": state_root,
+                    "checkout_root": checkout,
+                    "capacity_scope": _private(tmp_path / "other-scope"),
+                }
+            ]
+    before = _tree_bytes(tmp_path)
+
+    with pytest.raises(RunIntegrityError, match="capacity inventory binding changed"):
+        _preview(capacity_root, inventory)
+    with pytest.raises(RunIntegrityError, match="capacity inventory binding changed"):
+        _apply(capacity_root, inventory, v4_digest)
+
+    assert _tree_bytes(tmp_path) == before
+    assert not (capacity_root / "reservation-capacity.sqlite3").exists()
+
+
+@pytest.mark.parametrize("initialized_page", (False, True))
+def test_exact_migration_initializes_empty_pool_only_after_attestation(tmp_path, initialized_page):
+    checkout = _private(tmp_path / "checkout")
+    state_root = _private(tmp_path / "legacy")
+    capacity_root = tmp_path / "capacity"
+    _legacy_index(state_root, checkout, 3)
+    inventory = _inventory(state_root, checkout)
+    digest, _ = _preview(capacity_root, inventory)
+    _private(capacity_root)
+    pool = capacity_root / "reservation-capacity.sqlite3"
+    pool.touch(mode=0o600)
+    if initialized_page:
+        with sqlite3.connect(pool) as db:
+            db.execute("VACUUM")
+    before = _tree_bytes(tmp_path)
+    pool_identity = (pool.stat().st_dev, pool.stat().st_ino)
+
+    retry_digest, preview = _preview(capacity_root, inventory)
+    assert retry_digest == digest
+    assert preview["state"] == "absent"
+    with pytest.raises(RunConflict, match="capacity inventory changed"):
+        _apply(capacity_root, inventory, "0" * 64)
+
+    assert _tree_bytes(tmp_path) == before
+    assert (pool.stat().st_dev, pool.stat().st_ino) == pool_identity
+    result = _apply(capacity_root, inventory, digest)
+    assert result == {
+        "state": "ready",
+        "inventory_digest": digest,
+        "stores": 1,
+        "requests": 1,
+        "tombstones": 0,
+    }
+    ready = _tree_bytes(tmp_path)
+    assert _apply(capacity_root, inventory, digest) == result
+    assert _tree_bytes(tmp_path) == ready
+
+
+@pytest.mark.parametrize("unexpected_contents", ("schema", "malformed", "journal"))
+def test_migration_rejects_uninitialized_pool_with_unexpected_contents(tmp_path, unexpected_contents):
+    checkout = _private(tmp_path / "checkout")
+    state_root = _private(tmp_path / "legacy")
+    capacity_root = tmp_path / "capacity"
+    _legacy_index(state_root, checkout, 3)
+    inventory = _inventory(state_root, checkout)
+    digest, _ = _preview(capacity_root, inventory)
+    _private(capacity_root)
+    pool = capacity_root / "reservation-capacity.sqlite3"
+    pool.touch(mode=0o600)
+    match unexpected_contents:
+        case "schema":
+            with sqlite3.connect(pool) as db:
+                db.execute("CREATE TABLE unexpected (value TEXT)")
+        case "malformed":
+            pool.write_bytes(b"invalid SQLite header")
+        case "journal":
+            pool.with_name(pool.name + "-journal").touch(mode=0o600)
+    before = _tree_bytes(tmp_path)
+
+    with pytest.raises((RunIntegrityError, RunStoreBusy), match="capacity"):
+        _preview(capacity_root, inventory)
+    with pytest.raises((RunIntegrityError, RunStoreBusy), match="capacity|sidecar|SQLite"):
+        _apply(capacity_root, inventory, digest)
+
+    assert _tree_bytes(tmp_path) == before
+
+
 @pytest.mark.parametrize(
     ("version", "table", "column", "value"),
     [

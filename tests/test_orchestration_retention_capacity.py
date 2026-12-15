@@ -15,7 +15,7 @@ from cops import operations_lifecycle as lifecycle_module
 from cops import operations_security_logging as logging_review
 from cops import orchestration_retention as retention
 from cops.operations_lifecycle import OfflineDelegations, OperationsLifecycle
-from cops.orchestration_store import RunStore
+from cops.orchestration_store import RunConflict, RunStore
 
 _BEFORE = "2999-01-01T00:00:00Z"
 _REQUEST_TEXT = "Review both bundled logging examples and recommend what to log in production."
@@ -215,6 +215,135 @@ def test_operator_retry_publishes_durable_local_tombstone(monkeypatch, tmp_path,
     assert cli.main(command) == 0
     assert json.loads(capsys.readouterr().out)["result"] == result
     assert public_operations.execute("cops_start", _request("replacement-after-retry"))["ok"] is True
+
+
+def test_operator_retry_recovers_shared_intent_after_unrelated_plan_changes(monkeypatch, tmp_path, capsys):
+    checkout, state_root = _configure_public_retention(monkeypatch, tmp_path)
+    _legacy_runs(state_root, checkout, 1)
+    _migrate(state_root, checkout)
+    plan = _operations_plan(capsys)
+    digest = str(plan["plan_digest"])
+    [candidate] = plan["eligible"]
+    request, run_id = candidate["request_id"], candidate["run_id"]
+    command = ["state", "retire", "--before", _BEFORE, "--apply", digest]
+
+    def interrupt_after_shared_intent(_store, checkpoint, retired_run_id):
+        if checkpoint == "retiring":
+            assert retired_run_id == run_id
+            raise RuntimeError("interrupted after shared retirement intent")
+
+    with monkeypatch.context() as crash:
+        crash.setattr(RunStore, "_capacity_checkpoint", interrupt_after_shared_intent)
+        with pytest.raises(RuntimeError, match="interrupted after shared retirement intent"):
+            cli.main(command)
+
+    store = RunStore(state_root, checkout, "f" * 64)
+    registry = store.state_root / store.checkout_key / "reservations.sqlite3"
+    with sqlite3.connect(registry) as local:
+        assert local.execute(
+            "SELECT retention_state, retention_digest FROM requests WHERE request_id = ?", (request,)
+        ).fetchone() == ("active", None)
+    pool = state_root / "reservation-capacity.sqlite3"
+    with sqlite3.connect(pool) as shared:
+        intent = shared.execute(
+            "SELECT store_key, run_id, state, retirement_digest FROM requests WHERE request_id = ?", (request,)
+        ).fetchone()
+    assert intent is not None and intent[1:] == (run_id, "retiring", digest)
+
+    unrelated = public_operations.execute("cops_start", _request("unrelated"))
+    assert unrelated["ok"] is True
+    cancelled = public_operations.execute(
+        "cops_cancel",
+        {
+            "schema_version": "cops.operations-cancel-request/v1",
+            "run_id": unrelated["result"]["run_id"],
+            "expected_version": unrelated["result"]["version"],
+        },
+    )
+    assert cancelled["ok"] is True
+    assert cancelled["result"]["status"] == "cancelled"
+    before = _tree(state_root)
+    assert _operations_plan(capsys)["plan_digest"] != digest
+    assert cli.main([*command[:-1], "0" * 64]) == 1
+    assert json.loads(capsys.readouterr().out) == {"error": {"code": "invalid_retention_request"}, "ok": False}
+    assert _tree(state_root) == before
+
+    assert cli.main(command) == 0
+    result = json.loads(capsys.readouterr().out)["result"]
+    assert result["schema_version"] == "cops.retention-recovery/v1"
+    assert result["retired"] == 1
+    with sqlite3.connect(registry) as local:
+        tombstone = local.execute(
+            "SELECT run_id, retired_at_ns, retirement_digest FROM tombstones WHERE request_id = ?", (request,)
+        ).fetchone()
+    assert tombstone is not None and (tombstone[0], tombstone[2]) == (run_id, digest)
+    with sqlite3.connect(pool) as shared:
+        assert (
+            shared.execute(
+                "SELECT run_id, retired_at_ns, retirement_digest FROM tombstones WHERE store_key = ? AND request_id = ?",
+                (intent[0], request),
+            ).fetchone()
+            == tombstone
+        )
+        assert shared.execute(
+            "SELECT request_id, state, retirement_digest FROM requests ORDER BY request_id"
+        ).fetchall() == [("unrelated", "active", None)]
+    assert [item["request_id"] for item in _operations_plan(capsys)["eligible"]] == ["unrelated"]
+    assert cli.main(command) == 0
+    assert json.loads(capsys.readouterr().out)["result"] == result
+
+
+def test_operator_recovery_finishes_only_candidates_with_durable_intent(monkeypatch, tmp_path, capsys):
+    checkout, state_root = _configure_public_retention(monkeypatch, tmp_path)
+    _legacy_runs(state_root, checkout, 1)
+    lifecycle = OperationsLifecycle(checkout, state_root)
+    second = lifecycle.start(logging_review.OPERATION, "second-candidate", _REQUEST_TEXT)
+    assert lifecycle.cancel(second["run_id"], second["version"])["status"] == "cancelled"
+    before_migration = _tree(state_root)
+    unbound = RunStore(state_root, checkout, "f" * 64)
+    assert unbound.retirement_progress("0" * 64) == {"retired": 0, "pending": [], "tombstones": []}
+    assert _tree(state_root) == before_migration
+    _migrate(state_root, checkout)
+    plan = _operations_plan(capsys)
+    digest = str(plan["plan_digest"])
+    candidates = plan["eligible"]
+    assert [item["request_id"] for item in candidates] == ["legacy-0", "second-candidate"]
+    first = candidates[0]
+    snapshot = str(plan["snapshot_sha256"])
+    store = RunStore(
+        state_root,
+        checkout,
+        snapshot,
+        capacity_root=state_root,
+        capacity_scope=checkout,
+    )
+
+    def interrupt_after_first_intent(_store, checkpoint, retired_run_id):
+        if checkpoint == "retiring":
+            assert retired_run_id == first["run_id"]
+            raise RuntimeError("interrupted after first retirement intent")
+
+    with monkeypatch.context() as crash:
+        crash.setattr(RunStore, "_capacity_checkpoint", interrupt_after_first_intent)
+        with pytest.raises(RuntimeError, match="interrupted after first retirement intent"):
+            store.retire_reservations(digest, [first])
+
+    reopened = RunStore(state_root, checkout, snapshot)
+    assert [item["request_id"] for item in reopened.retirement_progress(digest)["pending"]] == ["legacy-0"]
+    before = _tree(state_root)
+    with pytest.raises(RunConflict, match="shared retirement plan changed"):
+        reopened.retire_reservations(digest, candidates, recovering=True)
+    assert _tree(state_root) == before
+
+    assert cli.main(["state", "retire", "--before", _BEFORE, "--apply", digest]) == 0
+    result = json.loads(capsys.readouterr().out)["result"]
+    assert result["schema_version"] == "cops.retention-recovery/v1"
+    assert result["retired"] == 1
+    with sqlite3.connect(state_root / "reservation-capacity.sqlite3") as shared:
+        assert shared.execute("SELECT request_id, state, retirement_digest FROM requests").fetchall() == [
+            ("second-candidate", "active", None)
+        ]
+    assert [item["request_id"] for item in _operations_plan(capsys)["eligible"]] == ["second-candidate"]
 
 
 def test_public_retention_requires_migration_before_local_mutation(monkeypatch, tmp_path, capsys):
