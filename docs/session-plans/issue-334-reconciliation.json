@@ -1,0 +1,98 @@
+{
+  "stage": "implementation",
+  "request": "Reconcile scenarios 1 and 6 through 12 from draft #370, fill acceptance gaps, and verify the merged offline harness before closing #334.",
+  "scope": "Compare all 28 declarations, 12 scenarios and draft components against #395, #396 and #397. Keep the original issue-334-closure.json as the historical implementation handoff for #397. The current scope follows #334 and ADR 0002.",
+  "setup": "From the repository root, create a Python 3.14 virtual environment at .venv and install requirements.txt and pip. Activate it before running the commands.",
+  "constraints": "Preserve strict one-use delegation and local-only CLI and stdio MCP behavior. Keep remote work in #64 and #283. Report hosted checks, independent review and platform coverage separately. Leave the release draft.",
+  "steps": [
+    {
+      "action": "Verify substituted delegation identifiers fail before consuming the valid request.",
+      "paths": [
+        "tests/test_headless_lifecycle.py"
+      ],
+      "verify": {
+        "command": "python -m pytest -q tests/test_headless_lifecycle.py -k delegation",
+        "expected": "Mismatches leave the run unchanged. A correct response succeeds exactly once."
+      }
+    },
+    {
+      "action": "Match each matrix command to its pytest selectors and record the merged sources. Check the retired command and operation in an isolated caller directory.",
+      "paths": [
+        "docs/issue334-reconciliation.md",
+        "specs/features/headless_agent_interface.feature",
+        "tests/step_defs/test_headless_agent_interface.py"
+      ],
+      "verify": {
+        "command": "python -m pytest -q tests/step_defs/test_headless_agent_interface.py",
+        "expected": "Before updating the matrix, eight pending revisions and the incomplete scenario 5 selector failed. All twelve examples and the retired execution checks now pass."
+      }
+    },
+    {
+      "action": "Confirm the current offline scope in the guides and specifications. Run the matrix commands and distribution checks again on the merged revision.",
+      "paths": [
+        ".specify/project-context.md",
+        "CHANGELOG.md",
+        "docs/HEADLESS_AGENT_WORKFLOWS.md",
+        "docs/SECURITY_MODEL.md",
+        "docs/THREAT_MODEL.md",
+        "docs/detection-quality-pilot.md",
+        "docs/security/REVIEW_COVERAGE.md",
+        "specs/headless-interface.spec.md"
+      ],
+      "verify": {
+        "command": "make check-docs validate-contract check-headless check PYTHON=.venv/bin/python",
+        "expected": "All 12 scenarios pass. Installed wheel and standalone evidence covers local use outside the checkout. Inventory still distinguishes unsupported and unresolved entries."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "Draft scenario reconciliation",
+      "given": "The current v0.1.0 scope and all twelve draft scenarios",
+      "when": "Resolve each numbered row to its merged revision and tests",
+      "then": "Every scenario has exactly one row, a revision and an explicit command with matching test names.",
+      "paths": [
+        "specs/features/headless_agent_interface.feature",
+        "tests/step_defs/test_headless_agent_interface.py",
+        "docs/issue334-reconciliation.md",
+        ".specify/project-context.md",
+        "CHANGELOG.md",
+        "docs/HEADLESS_AGENT_WORKFLOWS.md",
+        "docs/SECURITY_MODEL.md",
+        "docs/THREAT_MODEL.md",
+        "docs/detection-quality-pilot.md",
+        "docs/security/REVIEW_COVERAGE.md",
+        "specs/headless-interface.spec.md"
+      ],
+      "runner": "pytest",
+      "test": "tests/step_defs/test_headless_agent_interface.py::test_each_draft_scenario_has_executable_replacement_evidence"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "CLI tools invoke",
+      "given": "An empty caller directory with one marker file",
+      "when": "Request the retired worker and controlled submission operations",
+      "then": "Both are unavailable and the caller files are unchanged.",
+      "paths": [
+        "specs/features/headless_agent_interface.feature",
+        "tests/step_defs/test_headless_agent_interface.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/step_defs/test_headless_agent_interface.py::test_worker_operations_are_unavailable"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "Local delegation acceptance",
+      "given": "A prepared request for a registered specialist",
+      "when": "Change a skill binding, scope, skill or specialist before submitting a valid response",
+      "then": "Each mismatch fails without consuming the request and the original response succeeds.",
+      "paths": [
+        "tests/test_headless_lifecycle.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_lifecycle.py::test_delegation_rejects_substituted_binding_before_acceptance"
+    }
+  ],
+  "pending": []
+}

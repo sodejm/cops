@@ -3,8 +3,8 @@ Feature: Headless agent interface reconciliation
 
   Scenario Outline: Each draft scenario has executable replacement evidence
     Given reconciliation scenario <scenario> from draft 370
-    When its PR3 acceptance selector is resolved
-    Then the selector names an executable public acceptance test
+    When its replacement tests are resolved
+    Then the matrix identifies the merged implementation and its acceptance tests
 
     Examples:
       | scenario |
@@ -23,5 +23,5 @@ Feature: Headless agent interface reconciliation
 
   Scenario: Retired worker commands do not reappear as public operations
     Given the current source checkout
-    When a caller probes the retired worker command and public tool catalog
+    When a caller checks the retired worker command, catalog and controlled submission
     Then worker execution is unavailable without mutating caller files

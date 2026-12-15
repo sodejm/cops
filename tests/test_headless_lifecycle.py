@@ -473,6 +473,65 @@ def test_configuration_rejects_legacy_dispatch_settings_before_creating_state(
     assert not state.exists()
 
 
+def test_delegation_rejects_substituted_binding_before_acceptance(runtime_operator: dict) -> None:
+    arguments = {
+        "task": "Review the supplied case",
+        "scope_ref": "tenant-a",
+        "specialist_id": "cops-soc-analyst",
+        "skill_id": "soc-investigation-planning",
+        "operation_id": "cops.soc.next",
+    }
+    prepared = _succeeded(_cli(runtime_operator, "cops.delegate.prepare", arguments, "original-binding"))
+    alternate = _succeeded(
+        _cli(
+            runtime_operator,
+            "cops.delegate.prepare",
+            {**arguments, "skill_id": "soc-investigation-review"},
+            "alternate-skill",
+        )
+    )
+    assert prepared["binding_digest"] != alternate["binding_digest"]
+    response = {"binding_digest": prepared["binding_digest"], "scope_ref": arguments["scope_ref"]}
+    delegation_id = prepared["delegation_id"]
+    store = _runtime_run_store(runtime_operator)
+    run_id = delegation_id.removeprefix("del-")
+    original = store.read_run(run_id)
+    for identifier, (changes, code) in enumerate(
+        (
+            ({"binding_digest": alternate["binding_digest"]}, "peer_binding_mismatch"),
+            ({"scope_ref": "tenant-b"}, "peer_binding_mismatch"),
+            ({"skill_id": "soc-investigation-review"}, "invalid_peer_response"),
+            ({"specialist_id": "cops-logging-architect"}, "invalid_peer_response"),
+        ),
+        start=320,
+    ):
+        _rejected(
+            _mcp(
+                runtime_operator,
+                "cops.delegate.accept",
+                {"delegation_id": delegation_id, "peer_response": {**response, **changes}},
+                identifier,
+            ),
+            code,
+        )
+        assert store.read_run(run_id) == original
+
+    accepted = _succeeded(
+        _cli(
+            runtime_operator,
+            "cops.delegate.accept",
+            {"delegation_id": delegation_id, "peer_response": response},
+            "original-response",
+        )
+    )
+    assert accepted == {
+        **prepared,
+        "state": "accepted",
+        "peer_response": response,
+        "verification": "untrusted_peer_claims_only",
+    }
+
+
 def test_delegation_accept_is_strictly_one_use_across_cli_mcp_and_competing_writers(
     runtime_operator: dict,
 ) -> None:

@@ -58,10 +58,9 @@ before importing COPS. This is internal consistency and tamper detection, not
 source provenance or authenticity; the manifest records `authenticity: false`.
 Neither discovery nor export grants execution authority, authenticates a peer,
 qualifies live providers or native hosts, or substitutes for independent human
-review. Issue #334 remains open pending verified evidence for all twelve final
-scenarios and repository-owner approval of the proposed retired-execution scope
-amendment, or implementation of the original execution scope. No amendment has
-been approved.
+review. The [#334 reconciliation](../docs/issue334-reconciliation.md) maps
+all twelve scenarios to the v0.1.0 local harness. Controlled execution and
+remote workers remain outside this scope.
 
 The local MCP lifecycle boundary has initial integrated-source hardening
 evidence under issue #399 at immutable revision `55556c1ccdbd8fc72848c83522623c6a3cb403e3`.

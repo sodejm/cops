@@ -219,6 +219,6 @@ Source and installed-wheel restart tests exercise the offline CLI/MCP contract
 in their tested environments. They do not establish native host integration,
 live-provider behavior, peer transport or identity, multi-user isolation, or
 independent human security review. Inventory and bundle tests establish only
-the exact generated and exported boundaries they exercise. Issue #334 remains
-open pending final evidence for all twelve reconciled scenarios and owner
-disposition of the retired-execution scope amendment.
+the exact generated and exported boundaries they exercise. The [#334 matrix](issue334-reconciliation.md)
+lists the twelve scenarios and their test commands. The local harness rejects
+`cops.controlled.submit` as `unknown_operation`. It has no worker entry point.

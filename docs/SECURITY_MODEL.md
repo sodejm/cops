@@ -353,10 +353,10 @@ same CLI and stdio MCP surface and adds no network listener, remote worker,
 agent launch, target contact, approval consumption, multi-user isolation, or
 execution authority. Automated source, wheel, and exported-bundle acceptance
 are not native-host or live-provider qualification and do not constitute
-independent human security review. Issue #334 also remains open pending all
-twelve reconciled scenario results and repository-owner approval of the
-retired-execution scope amendment, or implementation of the original execution
-scope; no amendment is approved here.
+independent human security review. The [#334 matrix](issue334-reconciliation.md)
+covers the local-only harness. A rejected delegation response leaves the
+original request available for one matching response. The identifiers bind
+that response to the request without authenticating a peer.
 
 ## Headless Detection Quality operations
 

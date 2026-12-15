@@ -276,11 +276,9 @@ operator-controlled process under the same-user trust boundary. It adds no
 network listener, remote-worker support, agent launch, target contact, approval
 consumption, or execution authority.
 
-The 28-ID inventory, generated metadata, and bundle contract do not by
-themselves close issue #334. Closure still requires executable evidence for all
-twelve reconciled scenarios and repository-owner approval of the pending
-retired-execution scope amendment, or implementation of the original execution
-scope. No amendment is approved by this specification.
+The [#334 reconciliation](../docs/issue334-reconciliation.md) maps all 28
+declarations and twelve scenarios to the v0.1.0 CLI and local stdio MCP.
+Controlled execution and remote workers remain outside this interface.
 
 ## Offline review operations (#361, #362, #363)
 
@@ -482,9 +480,12 @@ remote transport.
 | Deliver separately | The shared registry and generated catalog now own package-wide operation mapping, the 23 `org.cops/operations.json` manifests, inert feature inventory, lifecycle/delegation, and deterministic standalone export. These components remain separate from the narrower Triad service and do not confer execution authority. |
 | Exclude | The older lab-style exported runtime, worker-backed dispatch, caller-controlled authority, and `requirements-mcp.txt` / `pyproject.toml` MCP SDK addition would expand this slice's execution or dependency surface. The local transport uses the standard library and never grants execution authority. |
 
-Draft PR #370 remains untouched. Issue #334 stays open until all twelve
-reconciled acceptance scenarios have executable delivery evidence and the
-repository owner approves the pending retired-execution scope amendment, or
-the original execution scope is implemented. No amendment is approved here.
+Draft PR #370 closed unmerged. PRs #395, #396 and #397 delivered the local
+harness. The CLI MUST reject the retired `cops.controlled.submit` ID as
+`unknown_operation` without writing caller files. A delegation response with
+a substituted binding or unauthorized fields MUST leave the request unchanged.
+The required CI aggregate checks the offline pack, portability, SBOM and
+headless conformance on both draft and ready PRs.
+
 Synthetic fixtures, wheel installation, hosted checks, native host
 qualification, and independent human review are separate evidence types.
