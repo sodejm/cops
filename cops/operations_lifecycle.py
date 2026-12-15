@@ -7,7 +7,9 @@ import json
 import os
 import re
 import secrets
+import shutil
 import stat
+import subprocess
 import sys
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
@@ -60,6 +62,105 @@ def _default_state_dir() -> Path:
     else:
         parent = Path.home() / ".local" / "state"
     return parent / "cops-operations"
+
+
+def _trusted_git_binary() -> str:
+    """Resolve Git only from the platform's fixed, absolute system path."""
+
+    # RunStore's private-state checks currently require POSIX owner and mode
+    # semantics.  Do not imply partial native-Windows support by authenticating
+    # Git without an equivalent DACL-backed trust decision.
+    if os.name != "posix":
+        raise RunStoreError("shared capacity scope is unavailable")
+    trusted_search = os.pathsep.join(
+        entry for entry in os.defpath.split(os.pathsep) if entry and Path(entry).is_absolute()
+    )
+    if not trusted_search:
+        raise RunStoreError("shared capacity scope is unavailable")
+    candidate = shutil.which("git", path=trusted_search)
+    if candidate is None or not Path(candidate).is_absolute():
+        raise RunStoreError("shared capacity scope is unavailable")
+    try:
+        resolved = Path(candidate).resolve(strict=True)
+        metadata = resolved.stat()
+        if not stat.S_ISREG(metadata.st_mode) or metadata.st_mode & 0o022:
+            raise RunStoreError("shared capacity scope is unavailable")
+        getuid = getattr(os, "getuid", None)
+        if getuid is not None and metadata.st_uid != 0:
+            raise RunStoreError("shared capacity scope is unavailable")
+        for parent in resolved.parents:
+            parent_metadata = parent.stat()
+            if parent_metadata.st_mode & 0o022:
+                raise RunStoreError("shared capacity scope is unavailable")
+            if getuid is not None and parent_metadata.st_uid != 0:
+                raise RunStoreError("shared capacity scope is unavailable")
+    except (OSError, RuntimeError) as error:
+        raise RunStoreError("shared capacity scope is unavailable") from error
+    return os.fspath(resolved)
+
+
+def _capacity_scope_root(start: Path | None = None) -> Path:
+    """Return one physical checkout scope for every public lifecycle surface."""
+
+    if os.name != "posix":
+        raise RunStoreError("shared capacity scope is unavailable")
+    try:
+        current = (start if start is not None else Path.cwd()).resolve(strict=True)
+    except (OSError, RuntimeError) as error:
+        raise RunStoreError("shared capacity scope is unavailable") from error
+    if not current.is_dir():
+        raise RunStoreError("shared capacity scope is unavailable")
+    marker_root: Path | None = None
+    for candidate in (current, *current.parents):
+        marker = candidate / ".git"
+        try:
+            metadata = os.lstat(marker)
+        except FileNotFoundError:
+            continue
+        except OSError as error:
+            raise RunStoreError("shared capacity scope is unavailable") from error
+        if stat.S_ISDIR(metadata.st_mode) or stat.S_ISREG(metadata.st_mode):
+            marker_root = candidate
+            break
+        raise RunStoreError("shared capacity scope is unavailable")
+    if marker_root is not None:
+        # A marker alone is not a checkout identity: an untrusted nested
+        # directory could plant an empty .git file/directory and split the
+        # quota.  Ask Git to authenticate its own metadata, then require the
+        # reported physical root to be the marker-bearing ancestor we found.
+        try:
+            git_binary = _trusted_git_binary()
+            completed = subprocess.run(
+                [git_binary, "-C", os.fspath(current), "rev-parse", "--show-toplevel"],
+                check=False,
+                capture_output=True,
+                text=True,
+                timeout=5,
+                env={
+                    "PATH": os.path.dirname(git_binary),
+                    "LANG": "C",
+                    "LC_ALL": "C",
+                    "HOME": os.fspath(current),
+                    "GIT_CONFIG_NOSYSTEM": "1",
+                    "GIT_CONFIG_GLOBAL": os.devnull,
+                },
+            )
+            if completed.returncode != 0 or len(completed.stdout) > 4096:
+                raise RunStoreError("shared capacity scope is unavailable")
+            reported = Path(completed.stdout.strip()).resolve(strict=True)
+        except (OSError, RuntimeError, subprocess.SubprocessError) as error:
+            raise RunStoreError("shared capacity scope is unavailable") from error
+        if reported != marker_root or not reported.is_dir():
+            raise RunStoreError("shared capacity scope is unavailable")
+        metadata = reported.stat()
+        getuid = getattr(os, "getuid", None)
+        if (getuid is not None and metadata.st_uid != getuid()) or metadata.st_mode & 0o022:
+            raise RunStoreError("shared capacity scope is unavailable")
+        return reported
+    # Installed-wheel use outside Git has no stronger checkout marker.  The
+    # authenticated physical invocation directory is therefore the explicit
+    # scope, while Git callers converge on their worktree root above.
+    return current
 
 
 def _ensure_default_state_dir() -> Path:
@@ -384,15 +485,26 @@ def _verified_state(adapter: Any, store: RunStore, run: dict[str, Any], checkout
 class OperationsLifecycle:
     """Manage fixed offline specialist reviews over the shared checkout-bound run store."""
 
-    def __init__(self, checkout_root: Path, state_dir: Path | None = None) -> None:
+    def __init__(
+        self,
+        checkout_root: Path,
+        state_dir: Path | None = None,
+        *,
+        capacity_root: Path | None = None,
+        capacity_scope: Path | None = None,
+    ) -> None:
         self._checkout_root = checkout_root
         self._state_dir = state_dir
+        self._capacity_root = capacity_root
+        self._capacity_scope = capacity_scope
 
     def _store(self, adapter: Any, snapshot_sha256: str | None = None) -> RunStore:
         return RunStore(
             self._state_dir if self._state_dir is not None else _default_state_dir(),
             self._checkout_root,
             snapshot_sha256 if snapshot_sha256 is not None else adapter.snapshot_sha256(),
+            capacity_root=self._capacity_root,
+            capacity_scope=self._capacity_scope,
         )
 
     def start(self, operation: str, request_id: str, request_text: str) -> dict[str, Any]:
@@ -1245,7 +1357,14 @@ class OfflineOperationsLifecycle:
     def _store(state_dir: Path, snapshot_sha256: str) -> RunStore:
         _safe_state_root(state_dir)
         try:
-            return RunStore(state_dir, INSTALLATION_ROOT, snapshot_sha256)
+            scope = _capacity_scope_root()
+            return RunStore(
+                state_dir,
+                scope,
+                snapshot_sha256,
+                capacity_root=_ensure_default_state_dir(),
+                capacity_scope=scope,
+            )
         except RunStoreError as error:
             raise _store_error(error) from error
 
@@ -1699,7 +1818,14 @@ class OfflineDelegations:
     def _store(state_dir: Path, snapshot_sha256: str) -> RunStore:
         _safe_state_root(state_dir)
         try:
-            return RunStore(state_dir, INSTALLATION_ROOT, snapshot_sha256)
+            scope = _capacity_scope_root()
+            return RunStore(
+                state_dir,
+                scope,
+                snapshot_sha256,
+                capacity_root=_ensure_default_state_dir(),
+                capacity_scope=scope,
+            )
         except RunStoreError as error:
             raise _store_error(error) from error
 

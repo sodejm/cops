@@ -286,9 +286,20 @@ def execute(operation: str, request: Any = None) -> dict[str, Any]:
         if name not in _DEFINITIONS:
             raise OperationError("invalid_request")
         validated = _validate(name, request)
-        from cops.operations_lifecycle import OperationsLifecycle, OperationsLifecycleError
+        from cops.operations_lifecycle import (
+            OperationsLifecycle,
+            OperationsLifecycleError,
+            _capacity_scope_root,
+            _ensure_default_state_dir,
+        )
 
-        lifecycle = OperationsLifecycle(Path(os.getcwd()), _state_dir())
+        capacity_scope = _capacity_scope_root()
+        lifecycle = OperationsLifecycle(
+            capacity_scope,
+            _state_dir(),
+            capacity_root=_ensure_default_state_dir(),
+            capacity_scope=capacity_scope,
+        )
         if name == "cops_start":
             state = lifecycle.start(validated["operation"], validated["request_id"], validated["request_text"])
         elif name == "cops_status":

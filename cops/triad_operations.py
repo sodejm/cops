@@ -275,7 +275,18 @@ def _snapshot_sha256() -> str:
 
 
 def _workflow() -> TriadWorkflow:
-    return TriadWorkflow(RunStore(_state_dir(), Path(os.getcwd()), _snapshot_sha256()))
+    from cops.operations_lifecycle import _capacity_scope_root, _ensure_default_state_dir
+
+    capacity_scope = _capacity_scope_root()
+    return TriadWorkflow(
+        RunStore(
+            _state_dir(),
+            capacity_scope,
+            _snapshot_sha256(),
+            capacity_root=_ensure_default_state_dir(),
+            capacity_scope=capacity_scope,
+        )
+    )
 
 
 def _json_bytes(value: Any) -> bytes:

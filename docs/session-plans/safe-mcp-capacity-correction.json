@@ -23,9 +23,9 @@
     },
     {
       "action": "Run the focused source, crash-recovery, operator-CLI, public-retention, style, and session-plan checks before committing the scoped correction.",
-      "paths": ["tests/test_orchestration_shared_capacity.py", "tests/test_orchestration_capacity_crash_recovery.py", "tests/test_orchestration_capacity_migration.py", "tests/test_orchestration_retention_capacity.py", "tests/test_orchestration_retention.py", "docs/session-plans/safe-mcp-capacity-correction.json"],
+      "paths": ["tests/test_orchestration_shared_capacity.py", "tests/test_orchestration_capacity_scope_windows.py", "tests/test_orchestration_capacity_crash_recovery.py", "tests/test_orchestration_capacity_migration.py", "tests/test_orchestration_retention_capacity.py", "tests/test_orchestration_retention.py", "docs/session-plans/safe-mcp-capacity-correction.json"],
       "verify": {
-        "command": "python3 tools/push_gate/session_delivery.py plan docs/session-plans/safe-mcp-capacity-correction.json && PYTHONPATH=. pytest -q -p no:cacheprovider tests/test_orchestration_shared_capacity.py tests/test_orchestration_capacity_crash_recovery.py tests/test_orchestration_capacity_migration.py tests/test_orchestration_retention_capacity.py tests/test_orchestration_retention.py && ruff check cops/orchestration_store.py cops/orchestration_retention.py cops/operations_lifecycle.py cops/operations.py cops/triad_operations.py tests/test_orchestration_shared_capacity.py tests/test_orchestration_capacity_crash_recovery.py tests/test_orchestration_capacity_migration.py tests/test_orchestration_retention_capacity.py tests/test_orchestration_retention.py && git diff --check",
+        "command": "python3 tools/push_gate/session_delivery.py plan docs/session-plans/safe-mcp-capacity-correction.json && PYTHONPATH=. pytest -q -p no:cacheprovider tests/test_orchestration_shared_capacity.py tests/test_orchestration_capacity_scope_windows.py tests/test_orchestration_capacity_crash_recovery.py tests/test_orchestration_capacity_migration.py tests/test_orchestration_retention_capacity.py tests/test_orchestration_retention.py && ruff check cops/orchestration_store.py cops/orchestration_retention.py cops/operations_lifecycle.py cops/operations.py cops/triad_operations.py tests/test_orchestration_shared_capacity.py tests/test_orchestration_capacity_scope_windows.py tests/test_orchestration_capacity_crash_recovery.py tests/test_orchestration_capacity_migration.py tests/test_orchestration_retention_capacity.py tests/test_orchestration_retention.py && git diff --check",
         "expected": "The implementation handoff validates, all focused regressions pass, Ruff is clean, and the diff has no whitespace errors."
       }
     }
@@ -80,6 +80,16 @@
       "paths": ["cops/orchestration_store.py", "cops/operations_lifecycle.py", "cops/operations.py", "cops/triad_operations.py", "tests/test_orchestration_shared_capacity.py"],
       "runner": "pytest",
       "test": "tests/test_orchestration_shared_capacity.py::test_public_factories_share_checkout_capacity_and_isolate_another_checkout"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "_capacity_scope_root",
+      "given": "Native Windows lacks the POSIX private-state guarantees required by RunStore.",
+      "when": "A public MCP factory tries to resolve its shared-capacity scope.",
+      "then": "Scope resolution fails before filesystem or Git access, while POSIX Git resolution confines child PATH to the authenticated Git directory.",
+      "paths": ["cops/operations_lifecycle.py", "tests/test_orchestration_capacity_scope_windows.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_capacity_scope_windows.py::test_native_windows_scope_fails_closed_before_filesystem_or_git"
     },
     {
       "kind": "boundary",
