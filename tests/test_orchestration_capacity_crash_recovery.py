@@ -348,6 +348,40 @@ def test_inventory_rejects_oversized_semantic_value_before_mutation(tmp_path):
     assert not capacity_root.exists()
 
 
+def test_inventory_rejects_virtual_printf_column_before_mutation(tmp_path):
+    checkout = _private(tmp_path / "checkout")
+    state_root = _private(tmp_path / "legacy")
+    capacity_root = tmp_path / "state" / "cops-operations"
+    _private(capacity_root.parent)
+    database = _legacy_index(state_root, checkout, 2)
+    inventory = _inventory(state_root, checkout)
+
+    valid_before = (_tree_bytes(state_root), _tree_bytes(capacity_root.parent))
+    valid_preview = RunStore.capacity_migration_status(capacity_root, (), inventory)
+    assert valid_preview["state"] == "absent"
+    assert isinstance(valid_preview["inventory_digest"], str)
+    assert (_tree_bytes(state_root), _tree_bytes(capacity_root.parent)) == valid_before
+    assert not capacity_root.exists()
+
+    with sqlite3.connect(database) as local:
+        local.execute(
+            "ALTER TABLE requests ADD COLUMN generated_payload TEXT "
+            "GENERATED ALWAYS AS (printf('%.*c', 262144, 'x')) VIRTUAL"
+        )
+        assert local.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+        assert local.execute(
+            "SELECT length(generated_payload) FROM requests"
+        ).fetchone() == (262144,)
+    assert database.stat().st_size < 1024 * 1024
+    before = (_tree_bytes(state_root), _tree_bytes(capacity_root.parent))
+
+    with pytest.raises(RunIntegrityError, match="capacity|database|inventory|schema"):
+        RunStore.capacity_migration_status(capacity_root, (), inventory)
+
+    assert (_tree_bytes(state_root), _tree_bytes(capacity_root.parent)) == before
+    assert not capacity_root.exists()
+
+
 def test_initial_inventory_rejects_extra_index_before_mutation(tmp_path):
     checkout = _private(tmp_path / "checkout")
     state_root = _private(tmp_path / "legacy")
