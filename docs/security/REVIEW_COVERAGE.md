@@ -62,7 +62,14 @@ only for the complete batch. An exact same-digest `retire` retry must resume tha
 progress without double release; admission-intent `reconcile-capacity` must not
 discard retirement progress. Missing, inconsistent, or known-incomplete state fails closed
 without pool or local mutation. Quiescence is operator attestation, not a same-user
-writer fence. Named regressions in `tests/test_orchestration_shared_capacity.py`,
+writer fence. Every public mutation path that reaches `_ensure_run_active` must
+authorize the ready, complete inventory before its reservation connection can
+open, upgrade, migrate, or use an omitted legacy index. Public retirement apply
+preflight must authorize the same inventory before retirement-progress recovery
+or plan inspection. Capacity-bound `TriadWorkflow.start()` must fail closed before
+legacy `create_run` unless shared admission succeeds; explicitly unbound legacy
+mode remains a separately tested compatibility path. Exact source and regression
+evidence for these three public-path controls remains **PENDING**. Named regressions in `tests/test_orchestration_shared_capacity.py`,
 `tests/test_orchestration_capacity_migration.py`, and
 `tests/test_orchestration_capacity_crash_recovery.py` exercise these source
 semantics. Correction PR, exact reviewed head, merge and combined-main
