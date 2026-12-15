@@ -88,7 +88,7 @@ def test_public_start_preserves_sanitized_idempotency_expired(tmp_path: Path, mo
         def start_idempotent(self, *_args: object, **_kwargs: object) -> dict:
             raise RunIdempotencyExpired("private retired-run tombstone detail")
 
-    monkeypatch.setattr(triad_operations, "_workflow", ExpiredWorkflow)
+    monkeypatch.setattr(triad_operations, "_workflow", lambda **_selectors: ExpiredWorkflow())
     response = execute(
         "cops_start",
         {

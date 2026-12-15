@@ -178,12 +178,67 @@ def _assert_detection_quality_review(cops: Path, cwd: Path, state: Path) -> None
         raise AcceptanceError("installed detection-quality review did not safely resume saved fixture receipts")
 
 
+def _initialize_empty_capacity(command: list[str], cwd: Path, state_home: Path) -> None:
+    """Attest and initialize the private, empty acceptance state through the installed CLI."""
+
+    state_home.mkdir(mode=0o700)
+    inventory_file = state_home / "empty-capacity-inventory.json"
+    descriptor = os.open(
+        inventory_file,
+        os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC,
+        0o600,
+    )
+    try:
+        if os.write(descriptor, b"[]") != 2:
+            raise AcceptanceError("could not write the empty capacity inventory")
+    finally:
+        os.close(descriptor)
+
+    arguments = [*command, "state", "migrate-capacity", "--inventory-file", str(inventory_file)]
+    preview = _require_success(arguments, cwd=cwd, state_home=state_home)
+    try:
+        preview_envelope = json.loads(preview.stdout)
+        result = preview_envelope["result"]
+        digest = result["inventory_digest"]
+    except (json.JSONDecodeError, KeyError, TypeError) as error:
+        raise AcceptanceError("installed capacity preview returned invalid JSON") from error
+    if (
+        preview_envelope.get("ok") is not True
+        or result.get("state") != "absent"
+        or result.get("inventory") != []
+        or result.get("missing_inventory")
+        or not isinstance(digest, str)
+        or len(digest) != 64
+        or any(character not in "0123456789abcdef" for character in digest)
+    ):
+        raise AcceptanceError("acceptance state is not an empty, unmigrated capacity pool")
+
+    applied = _require_success(
+        [*arguments, "--apply", digest, "--confirm-quiesced", "--inventory-complete"],
+        cwd=cwd,
+        state_home=state_home,
+    )
+    try:
+        receipt = json.loads(applied.stdout)
+    except json.JSONDecodeError as error:
+        raise AcceptanceError("installed capacity migration returned invalid JSON") from error
+    if (
+        not isinstance(receipt, dict)
+        or receipt.get("ok") is not True
+        or not isinstance(receipt.get("result"), dict)
+        or receipt["result"].get("state") != "ready"
+        or receipt["result"].get("inventory_digest") != digest
+        or receipt["result"].get("applied") is not True
+    ):
+        raise AcceptanceError("installed capacity migration did not initialize the empty pool")
+
+
 def _assert_headless_triad(command: list[str], cwd: Path, state_home: Path) -> None:
     """Resume installed Triad reviews across both transports and fresh processes."""
 
     if os.name != "posix" or not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY"):
         return
-    state_home.mkdir(mode=0o700)
+    _initialize_empty_capacity(command, cwd, state_home)
 
     def cli(action: str, request: dict[str, object]) -> dict[str, object]:
         completed = _require_success(
@@ -279,7 +334,7 @@ def _assert_headless_operations(command: list[str], cwd: Path, state_home: Path)
 
     if os.name != "posix" or not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY"):
         return
-    state_home.mkdir(mode=0o700)
+    _initialize_empty_capacity(command, cwd, state_home)
 
     def verified(response: object, context: str) -> dict[str, object]:
         if not isinstance(response, dict) or response.get("ok") is not True:
@@ -611,7 +666,7 @@ def _assert_headless_tools(command: list[str], cwd: Path, state_home: Path) -> N
 
 
 def _assert_skill_tree(root: Path, client: str, expected: set[str]) -> list[Path]:
-    paths = root / (".agents/skills" if client == "codex" else ".opencode/skills")
+    paths = root / (".claude/skills" if client == "claude" else ".agents/skills")
     discovered = {path.name for path in paths.iterdir() if path.is_dir() and not path.is_symlink()}
     if discovered != expected:
         raise AcceptanceError(f"{client} discovery mismatch: expected {len(expected)}, found {len(discovered)}")
@@ -790,9 +845,16 @@ def check(wheel_directory: Path) -> dict[str, object]:
         expected = _installed_skill_names(python, run_root)
         if len(expected) != 38:
             raise AcceptanceError(f"expected exactly 38 retained Phase 1 skills, found {len(expected)}")
+        clients = ["copilot", "cursor", "antigravity", "opencode", "devin", "claude"]
+        for operation, count in (("sync", 38), ("sync", 0), ("check", 0)):
+            result = _require_success(
+                [str(cops), "harness", operation, "--all", "--root", str(work / "mixed"), "--json"], cwd=run_root
+            )
+            report = json.loads(result.stdout)
+            if report["drift"] or [len(row["installed"]) for row in report["layouts"]] != [count, count]:
+                raise AcceptanceError(f"mixed project {operation} failed")
         actions = sum(
-            _install_and_playback(cops, python, run_root, client, work / client, expected)
-            for client in ("codex", "opencode")
+            _install_and_playback(cops, python, run_root, client, work / client, expected) for client in clients
         )
     return {
         "wheel": wheel.name,
@@ -816,7 +878,7 @@ def check(wheel_directory: Path) -> dict[str, object]:
         "local_detection_review": True,
         "local_report_export": True,
         "retired_execution_rejected": True,
-        "clients": ["codex", "opencode"],
+        "clients": clients,
         "skill_count_per_client": len(expected),
         "launcher_actions": actions,
         "network_or_host_service": "not invoked",

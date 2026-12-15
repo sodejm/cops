@@ -2,7 +2,7 @@
 
 The **Security Logging Advisor** inspects your codebase's logging configuration and provides prioritized, actionable recommendations to improve security telemetry. Whether you're preparing for a compliance audit (SOC 2, PCI-DSS) or closing forensic blind spots after a security review, this advisor helps developers and security engineers implement structured, audit-ready logging on Day 1.
 
-It is the primary logging and telemetry package in the Copilot Operations Plugin for Security (COPS) collection.
+It is the primary logging and telemetry package in the Cyber Operations Playbook Suite (COPS) collection.
 
 ---
 

@@ -6,8 +6,8 @@ Date: 2026-09-16.
 ## Context
 
 COPS previously had IDE-specific instructions, separate plugin checks, and
-inconsistent project naming. The owner requested conformance with PARK and the
-name Copilot Operations Plugins for Security.
+inconsistent project naming. The owner requested conformance with PARK
+and consistent use of the COPS project name.
 
 ## Decision
 

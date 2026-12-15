@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://sodejm.github.io/copilot-operation-plugin-for-security/schemas/report-export-options.schema.json",
+  "$id": "https://sodejm.github.io/cops/schemas/report-export-options.schema.json",
   "title": "COPS report export options",
   "type": "object",
   "additionalProperties": false,

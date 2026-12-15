@@ -3,7 +3,7 @@
 Use the expanded COPS name and a concise description of the project's actual
 scope in the repository's About section:
 
-> COPS (Copilot Operations Plugins for Security): cybersecurity plugins, agents, and skills for coding assistants, starting with security logging and repository analysis.
+> COPS — Cyber Operations Playbook Suite: cybersecurity plugins, agents, and skills for coding assistants, starting with security logging and repository analysis.
 
 The recommended GitHub topics are:
 

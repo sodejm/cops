@@ -14,6 +14,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+from . import harness
 from .catalog import ROOT, CatalogError, PluginRecord, find_plugin, plugin_records, validate_declared_command
 from .coverage import (
     CoverageError,
@@ -473,7 +474,10 @@ def command_capabilities_matrix(output: Path | None = None, root: Path = ROOT) -
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python3 -m cops",
-        description="Discover, validate, and safely exercise COPS cybersecurity plugins.",
+        description=(
+            "COPS — Cyber Operations Playbook Suite. "
+            "Discover, validate, and safely exercise defensive cybersecurity plugins."
+        ),
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
     subparsers.add_parser("mcp", help="serve the offline defensive MCP tools over standard input and output")
@@ -500,6 +504,34 @@ def build_parser() -> argparse.ArgumentParser:
     retire.add_argument("--before", required=True, help="retire eligible state created before this RFC3339 time")
     retire.add_argument("--apply", metavar="PLAN_DIGEST", help="apply the exact current dry-run plan")
     retire.add_argument("--abandon-run", action="append", default=[], help="explicitly abandon one safe inactive run")
+    migrate_capacity = state_sub.add_parser(
+        "migrate-capacity", help="preview or apply migration into the checkout-wide capacity pool"
+    )
+    migrate_capacity.add_argument(
+        "--inventory-file",
+        type=Path,
+        help="absolute private JSON file containing additional legacy-store inventory entries",
+    )
+    migrate_capacity.add_argument("--apply", metavar="INVENTORY_DIGEST", help="apply the exact current inventory")
+    migrate_capacity.add_argument(
+        "--confirm-quiesced", action="store_true", help="attest that every legacy writer is stopped"
+    )
+    migrate_capacity.add_argument(
+        "--inventory-complete", action="store_true", help="attest that the reviewed inventory is complete"
+    )
+    reconcile_capacity = state_sub.add_parser(
+        "reconcile-capacity", help="preview or reconcile old shared-capacity pending intents"
+    )
+    reconcile_capacity.add_argument(
+        "--capacity-scope", type=Path, required=True, help="absolute checkout-wide capacity scope"
+    )
+    reconcile_capacity.add_argument(
+        "--before", required=True, help="consider only pending intents created before this RFC3339 time"
+    )
+    reconcile_capacity.add_argument("--apply", metavar="PLAN_DIGEST", help="apply the exact current plan")
+    reconcile_capacity.add_argument(
+        "--confirm-quiesced", action="store_true", help="attest that every writer for this scope is stopped"
+    )
     listing = subparsers.add_parser("list", help="list plugins, or runnable offline skills with --skills")
     listing.add_argument("--skills", action="store_true", help="list runnable offline skills and flows")
     listing.add_argument("--json", action="store_true", help="JSON output (requires --skills)")
@@ -509,11 +541,12 @@ def build_parser() -> argparse.ArgumentParser:
     resume = subparsers.add_parser("resume", help="resume a saved offline review by its opaque run ID")
     resume.add_argument("run_id")
     resume.add_argument("--json", action="store_true")
+    harness.register(subparsers)
     install = subparsers.add_parser("install-skills", help="install the curated offline native skill pack")
     install.add_argument(
         "--client",
         "--target",
-        choices=("codex", "claude", "copilot", "opencode", "cursor", "kiro", "antigravity"),
+        choices=harness.CLIENT_PATHS,
         required=True,
     )
     install.add_argument("--root", type=Path, required=True, help="explicit project or temporary installation root")
@@ -865,15 +898,33 @@ def main(argv: list[str] | None = None, *, root: Path = ROOT) -> int:
             request=getattr(args, "request", None),
         )
     if args.command == "state":
-        from .orchestration_retention import command_retire
+        if args.state_command == "retire":
+            from .orchestration_retention import command_retire
 
-        return command_retire(args.before, args.apply, args.abandon_run)
+            return command_retire(args.before, args.apply, args.abandon_run)
+        from .orchestration_capacity_migration import command_migrate_capacity, command_reconcile_capacity
+
+        if args.state_command == "migrate-capacity":
+            return command_migrate_capacity(
+                args.inventory_file,
+                args.apply,
+                confirm_quiesced=args.confirm_quiesced,
+                inventory_complete=args.inventory_complete,
+            )
+        return command_reconcile_capacity(
+            args.capacity_scope,
+            args.before,
+            args.apply,
+            confirm_quiesced=args.confirm_quiesced,
+        )
     if args.command == "list" and args.json and not args.skills:
         parser.error("list --json requires --skills")
     if args.command in {"run", "resume"} or (args.command == "list" and args.skills):
         from .defensive import command
 
         return command(args, root)
+    if args.command == "harness":
+        return harness.command(args, root)
     if args.command == "install-skills":
         from .skill_install import SkillInstallError, install_skills
 

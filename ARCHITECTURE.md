@@ -1,6 +1,6 @@
 # System Architecture of COPS
 
-Welcome to the architectural overview of **COPS (Copilot Operations Plugins for Security)**!
+This document describes the architecture of **COPS — Cyber Operations Playbook Suite**.
 
 At its core, COPS solves a fundamental challenge in modern AI-assisted engineering: **How do we build production-grade, defensive cybersecurity tools that work seamlessly across multiple AI assistants without duplicating code or creating vendor lock-in?**
 

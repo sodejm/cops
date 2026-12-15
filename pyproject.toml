@@ -5,11 +5,16 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "cops"
 version = "0.1.0"
-description = "Copilot Operations Plugins for Security"
+description = "COPS — Cyber Operations Playbook Suite"
 readme = "README.md"
 requires-python = ">=3.14"
 license = { file = "LICENSE" }
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/sodejm/cops"
+Repository = "https://github.com/sodejm/cops"
+Documentation = "https://sodejm.github.io/cops/"
 
 [project.scripts]
 cops = "cops.cli:main"

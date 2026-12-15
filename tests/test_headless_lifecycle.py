@@ -20,7 +20,6 @@ from threading import Barrier
 import pytest
 
 from cops._schema_validation import validate as validate_schema
-from cops.catalog import ROOT as INSTALLATION_ROOT
 from cops.operations_lifecycle import _encode, _offline_handoff, _offline_snapshot
 from cops.orchestration_store import RunStore
 
@@ -73,6 +72,8 @@ def runtime_operator(tmp_path: Path) -> dict:
     sentinel = checkout / "caller-owned.txt"
     sentinel.write_text("caller-owned evidence\n", encoding="utf-8")
     state = tmp_path / "installation-state"
+    state_home = tmp_path / "state-home"
+    state_home.mkdir(mode=0o700)
     config = tmp_path / "runtime.json"
     config.write_text(
         json.dumps({"schema_version": "cops.operation-runtime/v1", "state_directory": str(state)}),
@@ -82,10 +83,11 @@ def runtime_operator(tmp_path: Path) -> dict:
     env = {
         **os.environ,
         "COPS_RUNTIME_CONFIG": str(config),
+        "XDG_STATE_HOME": str(state_home),
         "PYTHONPATH": str(ROOT),
         "PYTHONDONTWRITEBYTECODE": "1",
     }
-    return {
+    prepared = {
         "checkout": checkout,
         "sentinel": sentinel,
         "state": state,
@@ -93,6 +95,45 @@ def runtime_operator(tmp_path: Path) -> dict:
         "env": env,
         "python": sys.executable,
     }
+    _enable_empty_shared_capacity(prepared)
+    return prepared
+
+
+def _enable_empty_shared_capacity(operator: dict) -> None:
+    capacity_root = Path(operator["env"]["XDG_STATE_HOME"]) / "cops-operations"
+    capacity_root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    capacity_root.chmod(0o700)
+    roots = (
+        capacity_root,
+        capacity_root / "offline",
+        capacity_root.parent / "cops-triad",
+        operator["state"],
+    )
+    status = RunStore.capacity_migration_status(capacity_root, roots, ())
+    if status["state"] == "ready":
+        return
+    assert status["state"] == "absent"
+    assert status["missing_inventory"] == []
+    receipt = RunStore.migrate_shared_capacity(
+        capacity_root,
+        roots,
+        (),
+        str(status["inventory_digest"]),
+        quiesced=True,
+        inventory_complete=True,
+    )
+    assert receipt["state"] == "ready"
+
+
+def _runtime_run_store(operator: dict, snapshot_sha256: str | None = None) -> RunStore:
+    capacity_root = Path(operator["env"]["XDG_STATE_HOME"]) / "cops-operations"
+    return RunStore(
+        operator["state"],
+        operator["checkout"],
+        _offline_snapshot() if snapshot_sha256 is None else snapshot_sha256,
+        capacity_root=capacity_root,
+        capacity_scope=operator["checkout"],
+    )
 
 
 def _request(operation_id: str, arguments: dict, request_id: str) -> dict:
@@ -304,7 +345,7 @@ def test_reservation_index_lock_reports_busy_without_consuming_create(runtime_op
             "existing-reservation",
         )
     )
-    store = RunStore(runtime_operator["state"], INSTALLATION_ROOT, _offline_snapshot())
+    store = _runtime_run_store(runtime_operator)
     namespace = runtime_operator["state"] / store.checkout_key
     reservation_index = namespace / "reservations.sqlite3"
     before_entries = sorted(path.name for path in namespace.iterdir())
@@ -362,8 +403,8 @@ def test_each_offline_operation_runs_durably_across_cli_and_mcp(
     )
 
 
-def _create_legacy_worker_run(state: Path) -> str:
-    store = RunStore(state, INSTALLATION_ROOT, _offline_snapshot())
+def _create_legacy_worker_run(operator: dict) -> str:
+    store = _runtime_run_store(operator)
     policy = json.dumps(
         {
             "schema_version": "cops.controlled-admission/v1",
@@ -398,7 +439,7 @@ def _saved_state_bytes(state: Path) -> dict[Path, bytes]:
 
 
 def test_legacy_worker_run_cannot_be_read_or_advanced(runtime_operator: dict) -> None:
-    run_id = _create_legacy_worker_run(runtime_operator["state"])
+    run_id = _create_legacy_worker_run(runtime_operator)
     before = _saved_state_bytes(runtime_operator["state"])
     for identifier, action in enumerate(("status", "resume", "recover", "cancel"), start=201):
         _rejected(_mcp(runtime_operator, f"cops.run.{action}", {"run_id": run_id}, identifier), "offline_run_required")
@@ -580,7 +621,7 @@ def test_delegation_accept_is_strictly_one_use_across_cli_mcp_and_competing_writ
     }
     _rejected(losers[0], "delegation_replayed")
 
-    store = RunStore(runtime_operator["state"], INSTALLATION_ROOT, _offline_snapshot())
+    store = _runtime_run_store(runtime_operator)
     run_id = competing["delegation_id"].removeprefix("del-")
     saved = store.read_run(run_id)
     saved_response = store.read_payload(run_id, "delegation-response")
@@ -677,7 +718,7 @@ def test_delegation_accept_lock_reports_busy_then_commits_once(runtime_operator:
         "notes": ["Bounded peer response after lock release."],
     }
     arguments = {"delegation_id": prepared["delegation_id"], "peer_response": peer_response}
-    store = RunStore(runtime_operator["state"], INSTALLATION_ROOT, _offline_snapshot())
+    store = _runtime_run_store(runtime_operator)
     run_id = prepared["delegation_id"].removeprefix("del-")
     database = runtime_operator["state"] / store.checkout_key / run_id / "run.sqlite3"
 
@@ -865,6 +906,7 @@ def test_fresh_xdg_state_home_creates_default_private_lifecycle_storage(runtime_
     operator["env"].pop("COPS_RUNTIME_CONFIG")
     operator["env"]["XDG_STATE_HOME"] = str(xdg_state)
     operator["state"] = xdg_state / "cops-operations" / "offline"
+    _enable_empty_shared_capacity(operator)
 
     created = _succeeded(
         _cli(
@@ -1004,7 +1046,7 @@ def test_large_valid_soc_report_rejection_is_terminal_after_durable_claim(runtim
     ).encode()
     assert len(encoded_create) < PUBLIC_MESSAGE_LIMIT
     created = _succeeded(_cli(runtime_operator, "cops.run.create", create_arguments, "large-report-create"))
-    store = RunStore(runtime_operator["state"], INSTALLATION_ROOT, _offline_snapshot())
+    store = _runtime_run_store(runtime_operator)
 
     _rejected(
         _cli(runtime_operator, "cops.run.resume", {"run_id": created["run_id"]}, "large-report-resume"),
@@ -1043,7 +1085,7 @@ def test_competing_resume_cancel_and_recover_are_fenced_across_processes(runtime
         )
     )
     run_id = created["run_id"]
-    store = RunStore(runtime_operator["state"], INSTALLATION_ROOT, _offline_snapshot())
+    store = _runtime_run_store(runtime_operator)
     run_dir = runtime_operator["state"] / store.checkout_key / run_id
     worker = _start_cli_invoke(runtime_operator, "cops.run.resume", {"run_id": run_id}, "resume-worker")
     try:
@@ -1123,7 +1165,7 @@ def test_sqlite_lock_contention_is_busy_while_corruption_remains_integrity(runti
             "lock-create",
         )
     )
-    store = RunStore(runtime_operator["state"], INSTALLATION_ROOT, _offline_snapshot())
+    store = _runtime_run_store(runtime_operator)
     run_dir = runtime_operator["state"] / store.checkout_key / created["run_id"]
     database = run_dir / "run.sqlite3"
     before = store.read_run(created["run_id"])
@@ -1176,7 +1218,7 @@ def test_interrupted_resume_is_recovered_after_claim_without_stale_completion(ru
         )
     )
     run_id = created["run_id"]
-    store = RunStore(runtime_operator["state"], INSTALLATION_ROOT, _offline_snapshot())
+    store = _runtime_run_store(runtime_operator)
     run_dir = runtime_operator["state"] / store.checkout_key / run_id
     database = run_dir / "run.sqlite3"
     journal = run_dir / "run.sqlite3-journal"
@@ -1256,7 +1298,7 @@ def test_cancelled_active_evaluation_recovers_terminal_after_worker_crash_withou
         )
     )
     run_id = created["run_id"]
-    store = RunStore(runtime_operator["state"], INSTALLATION_ROOT, _offline_snapshot())
+    store = _runtime_run_store(runtime_operator)
     run_dir = runtime_operator["state"] / store.checkout_key / run_id
     database = run_dir / "run.sqlite3"
     journal = run_dir / "run.sqlite3-journal"
@@ -1340,7 +1382,7 @@ def test_resume_preserves_a_terminal_slot_at_the_transition_boundary(runtime_ope
             "boundary-create",
         )
     )
-    store = RunStore(runtime_operator["state"], INSTALLATION_ROOT, _offline_snapshot())
+    store = _runtime_run_store(runtime_operator)
     run = store.read_run(created["run_id"])
     for attempt in range(1, 512):
         claim_id = f"{attempt:032x}"
@@ -1395,7 +1437,7 @@ def test_crashed_boundary_claim_can_recover_and_preserve_terminal_capacity(runti
         )
     )
     run_id = created["run_id"]
-    store = RunStore(runtime_operator["state"], INSTALLATION_ROOT, _offline_snapshot())
+    store = _runtime_run_store(runtime_operator)
     run = store.read_run(run_id)
     for attempt in range(1, 511):
         claim_id = f"{attempt:032x}"

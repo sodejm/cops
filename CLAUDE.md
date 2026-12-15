@@ -1,7 +1,6 @@
 # Claude Code Adapter
 
-Read and follow `AGENTS.md` as the canonical repository contract. Use the generated
-skills under `.claude/skills/`; their canonical sources live in `.agents/skills/`.
+@AGENTS.md
 
 Do not edit generated skill copies directly. Run `make sync-agent-adapters` after
 changing canonical skills and `make check-agent-adapters` to detect drift.

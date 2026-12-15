@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/sodejm/copilot-operation-plugin-for-security/catalog/schemas/detection-validation-source-traceability.schema.json",
+  "$id": "https://github.com/sodejm/cops/catalog/schemas/detection-validation-source-traceability.schema.json",
   "title": "COPS detection validation source traceability",
   "type": "object",
   "additionalProperties": false,
