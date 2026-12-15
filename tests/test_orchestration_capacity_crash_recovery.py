@@ -393,6 +393,56 @@ def test_inventory_rejects_same_path_replacement_during_image_validation(
     assert not capacity_root.exists()
 
 
+def test_inventory_rejects_state_root_swap_during_image_validation(
+    tmp_path,
+    monkeypatch,
+):
+    checkout = _private(tmp_path / "checkout")
+    state_root = _private(tmp_path / "legacy")
+    capacity_root = tmp_path / "state" / "cops-operations"
+    _private(capacity_root.parent)
+    database = _legacy_index(state_root, checkout, 2)
+    replacement_root = tmp_path / "replacement-legacy"
+    shutil.copytree(state_root, replacement_root)
+    replacement_root.chmod(0o700)
+    moved_root = tmp_path / "original-legacy"
+    before = _tree_bytes(state_root)
+    swapped = False
+
+    def checkpoint(cls, checkpoint: str, _store_key: str | None) -> None:
+        del cls
+        nonlocal swapped
+        if checkpoint != "inventory_image" or swapped:
+            return
+        try:
+            state_root.rename(moved_root)
+            replacement_root.rename(state_root)
+        except OSError as exc:
+            if moved_root.exists() and not state_root.exists():
+                moved_root.rename(state_root)
+            pytest.skip(f"platform cannot replace an open state-root directory: {exc}")
+        swapped = True
+
+    monkeypatch.setattr(
+        RunStore,
+        "_capacity_migration_checkpoint",
+        classmethod(checkpoint),
+    )
+
+    with pytest.raises(RunIntegrityError, match="capacity|database|inventory|changed|binding"):
+        RunStore.capacity_migration_status(
+            capacity_root,
+            (),
+            _inventory(state_root, checkout),
+        )
+
+    assert swapped
+    assert _tree_bytes(moved_root) == before
+    assert _tree_bytes(state_root) == before
+    assert (moved_root / database.relative_to(tmp_path / "legacy")).is_file()
+    assert not capacity_root.exists()
+
+
 @pytest.mark.parametrize("entrypoint", ("preview", "apply"))
 def test_inventory_rejects_new_wal_after_image_capture_without_mutation(
     tmp_path,
@@ -551,6 +601,44 @@ def test_exact_digest_retry_rejects_tampered_store_progress(
     assert _pool_state(capacity_root)[:2] == ("migrating", digest)
 
 
+@pytest.mark.parametrize(
+    "field",
+    ("upgraded_dev", "upgraded_ino", "upgraded_sha256"),
+)
+def test_exact_digest_retry_rejects_tampered_upgraded_progress_identity(
+    tmp_path,
+    monkeypatch,
+    field,
+):
+    checkout = _private(tmp_path / "checkout")
+    state_root = _private(tmp_path / "legacy")
+    capacity_root = tmp_path / "state" / "cops-operations"
+    _private(capacity_root.parent)
+    database = _legacy_index(state_root, checkout, 2)
+    inventory = _inventory(state_root, checkout)
+    digest, _ = _preview(capacity_root, inventory)
+    _crash_once(monkeypatch, "import")
+
+    with pytest.raises(InjectedMigrationCrash, match="import"):
+        _apply(capacity_root, inventory, digest)
+
+    capacity_database = capacity_root / "reservation-capacity.sqlite3"
+    with sqlite3.connect(capacity_database) as pool:
+        value = pool.execute(f"SELECT {field} FROM migration_progress").fetchone()[0]
+        assert value is not None
+        replacement = "f" * 64 if field == "upgraded_sha256" else f"{value}9"
+        if replacement == value:
+            replacement = "e" * 64
+        pool.execute(f"UPDATE migration_progress SET {field} = ?", (replacement,))
+    before = (capacity_database.read_bytes(), database.read_bytes())
+
+    with pytest.raises(RunIntegrityError, match="capacity|inventory|migration|progress"):
+        _apply(capacity_root, inventory, digest)
+
+    assert (capacity_database.read_bytes(), database.read_bytes()) == before
+    assert _pool_state(capacity_root) == ("migrating", digest, 1, 1)
+
+
 def test_exact_digest_retry_rejects_swapped_store_progress(
     tmp_path,
     monkeypatch,
@@ -669,6 +757,37 @@ def test_exact_digest_resumes_each_durable_checkpoint(tmp_path, monkeypatch, ver
     assert _pool_state(capacity_root) == ("ready", digest, 1, 1)
 
 
+def test_exact_digest_retry_accepts_authenticated_local_v4_inventory(
+    tmp_path,
+    monkeypatch,
+):
+    checkout = _private(tmp_path / "checkout")
+    state_root = _private(tmp_path / "legacy")
+    capacity_root = tmp_path / "state" / "cops-operations"
+    _private(capacity_root.parent)
+    database = _legacy_index(state_root, checkout, 2)
+    inventory = _inventory(state_root, checkout)
+    digest, _ = _preview(capacity_root, inventory)
+    _crash_once(monkeypatch, "local_upgrade")
+
+    with pytest.raises(InjectedMigrationCrash, match="local_upgrade"):
+        _apply(capacity_root, inventory, digest)
+    with sqlite3.connect(database) as local:
+        assert local.execute("PRAGMA user_version").fetchone() == (4,)
+
+    assert _apply(capacity_root, inventory, digest) == {
+        "state": "ready",
+        "inventory_digest": digest,
+        "stores": 1,
+        "requests": 1,
+        "tombstones": 0,
+    }
+    with sqlite3.connect(database) as local:
+        assert local.execute("PRAGMA user_version").fetchone() == (4,)
+        assert local.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+    assert _pool_state(capacity_root) == ("ready", digest, 1, 1)
+
+
 def test_exact_digest_retry_rejects_changed_upgraded_database_before_import(
     tmp_path,
     monkeypatch,
@@ -760,6 +879,63 @@ def test_exact_digest_retry_reauthenticates_imported_entry_before_ready(
 
     assert _pool_state(capacity_root) == ("migrating", digest, 2, 1)
     assert _pool_progress(capacity_root) == (1, 1, 1)
+
+
+@pytest.mark.parametrize("tamper", ("import_count", "request_row"))
+def test_exact_digest_retry_rejects_imported_pool_row_count_mismatch(
+    tmp_path,
+    monkeypatch,
+    tamper,
+):
+    checkout = _private(tmp_path / "checkout")
+    first_root = _private(tmp_path / "legacy-one")
+    second_root = _private(tmp_path / "legacy-two")
+    capacity_root = tmp_path / "state" / "cops-operations"
+    _private(capacity_root.parent)
+    first_database = _legacy_index(first_root, checkout, 2, suffix="one")
+    second_database = _legacy_index(second_root, checkout, 2, suffix="two")
+    inventory = _inventory(first_root, checkout) + _inventory(second_root, checkout)
+    digest, _ = _preview(capacity_root, inventory)
+    _crash_on_occurrence(monkeypatch, "local_upgrade", 2)
+
+    with pytest.raises(InjectedMigrationCrash, match="local_upgrade"):
+        _apply(capacity_root, inventory, digest)
+
+    capacity_database = capacity_root / "reservation-capacity.sqlite3"
+    with sqlite3.connect(capacity_database) as pool:
+        imported_store = pool.execute(
+            "SELECT store_key FROM migration_entries WHERE state = 'imported'"
+        ).fetchone()[0]
+        assert pool.execute(
+            "SELECT request_count FROM imports WHERE store_key = ?",
+            (imported_store,),
+        ).fetchone() == (1,)
+        assert pool.execute(
+            "SELECT COUNT(*) FROM requests WHERE store_key = ?",
+            (imported_store,),
+        ).fetchone() == (1,)
+        if tamper == "import_count":
+            pool.execute(
+                "UPDATE imports SET request_count = request_count + 1 WHERE store_key = ?",
+                (imported_store,),
+            )
+        else:
+            pool.execute("DELETE FROM requests WHERE store_key = ?", (imported_store,))
+    before = (
+        capacity_database.read_bytes(),
+        first_database.read_bytes(),
+        second_database.read_bytes(),
+    )
+
+    with pytest.raises(RunIntegrityError, match="capacity|inventory|migration|progress|import"):
+        _apply(capacity_root, inventory, digest)
+
+    assert (
+        capacity_database.read_bytes(),
+        first_database.read_bytes(),
+        second_database.read_bytes(),
+    ) == before
+    assert _pool_state(capacity_root) == ("migrating", digest, 2, 1)
 
 
 def test_migrating_v4_pool_with_imported_entry_fails_closed_on_retry(
