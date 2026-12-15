@@ -561,6 +561,62 @@ def test_invalid_saved_capacity_rows_fail_before_migration_mutates_state(tmp_pat
     assert not capacity_root.exists()
 
 
+@pytest.mark.parametrize(
+    ("version", "target_table", "target_column", "target_label", "source_label"),
+    [
+        (1, "requests", "request_id", "one-0", "one-1"),
+        (3, "requests", "request_id", "one-0", "one-tombstone-0"),
+        (3, "tombstones", "request_id", "one-tombstone-0", "one-0"),
+        (3, "tombstones", "request_id", "one-tombstone-0", "one-tombstone-1"),
+        (3, "tombstones", "run_id", "one-tombstone-0", "one-0"),
+    ],
+)
+@pytest.mark.parametrize("with_manifest", [False, True], ids=["no-pool", "saved-manifest"])
+def test_ambiguous_saved_capacity_identifiers_fail_before_migration_mutates_state(
+    tmp_path, monkeypatch, version, target_table, target_column, target_label, source_label, with_manifest
+):
+    checkout = _private(tmp_path / "checkout")
+    state_root = _private(tmp_path / "legacy")
+    capacity_root = _private(tmp_path / "state") / "cops-operations"
+    inventory = _inventory(state_root, checkout)
+    database = _legacy_index(state_root, checkout, version, count=2, tombstone_count=2 if version == 3 else 0)
+    digest, _ = _preview(capacity_root, inventory)
+    if with_manifest:
+        _crash_once(monkeypatch, "manifest")
+        with pytest.raises(InjectedMigrationCrash, match="manifest"):
+            _apply(capacity_root, inventory, digest)
+        assert _pool_state(capacity_root) == ("migrating", digest, 1, 0)
+
+    alias = hashlib.sha256(source_label.encode("utf-8")).hexdigest()[:32]
+    with sqlite3.connect(database) as local:
+        local.execute(
+            f"UPDATE {target_table} SET {target_column} = ? WHERE request_id = ?",  # noqa: S608
+            (alias, f"offline:legacy-{target_label}"),
+        )
+    before = (_tree_bytes(state_root), _tree_bytes(capacity_root.parent), database.stat().st_ino)
+
+    with pytest.raises(RunIntegrityError, match="identifier is ambiguous"):
+        _preview(capacity_root, inventory)
+    with pytest.raises(RunIntegrityError, match="identifier is ambiguous"):
+        _apply(capacity_root, inventory, digest)
+
+    assert (_tree_bytes(state_root), _tree_bytes(capacity_root.parent), database.stat().st_ino) == before
+    assert capacity_root.exists() == with_manifest
+
+
+def test_inventory_allows_request_and_run_identifier_to_match_in_one_row(tmp_path):
+    checkout = _private(tmp_path / "checkout")
+    state_root = _private(tmp_path / "legacy")
+    capacity_root = _private(tmp_path / "state") / "cops-operations"
+    inventory = _inventory(state_root, checkout)
+    database = _legacy_index(state_root, checkout, 1)
+    with sqlite3.connect(database) as local:
+        local.execute("UPDATE requests SET request_id = run_id")
+    digest, _ = _preview(capacity_root, inventory)
+
+    assert _apply(capacity_root, inventory, digest)["requests"] == 1
+
+
 def test_inventory_rejects_binding_singleton_two_without_check_constraint(tmp_path):
     checkout = _private(tmp_path / "checkout")
     state_root = _private(tmp_path / "legacy")

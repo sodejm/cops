@@ -72,9 +72,10 @@ inventory entry. Apply re-censuses known roots while holding the pool lock and
 rejects a missing, unexpected, unsafe, changed, or oversubscribed inventory before
 pool or local mutation. Before upgrading a legacy index, inventory inspection
 validates reservation and tombstone identifiers, digests, timestamps, and
-retirement state. A request key cannot appear in both tables. A durable manifest and receipt let an exact-digest retry
-resume safely after an uncertain acknowledgement; a different digest fails
-closed.
+retirement state. Within a saved namespace, a request key or run ID can
+identify only one reservation or tombstone, even across identifier columns.
+A durable manifest and receipt let an exact-digest retry resume safely after
+an uncertain acknowledgement. A different digest fails closed.
 
 The shared pool uses schema v5 to retain one migration-progress record per
 ordered inventory entry. The record binds the original database identity and

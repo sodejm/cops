@@ -1633,7 +1633,7 @@ class RunStore:
                 tables: list[tuple[str, list[tuple[tuple[str, object], ...]]]] = []
                 counts: dict[str, int] = {}
                 deleting_count = 0
-                request_ids: set[str] = set()
+                seen_identifiers: set[str] = set()
                 for name in sorted(table_names):
                     rows: list[tuple[tuple[str, object], ...]] = []
                     column_list = ", ".join(f'"{column_name}"' for column_name, _column_type in expected_columns[name])
@@ -1653,12 +1653,16 @@ class RunStore:
                                 row[5:] if version >= 3 else (0, "active", None)
                             )
                             _validate_capacity_request((*row[:4], snapshot, created, retention_state, retention_digest))
-                            request_ids.add(row[0])
                             deleting_count += int(retention_state == "deleting")
                         elif name == "tombstones":
                             _validate_capacity_tombstone(row)
-                            if row[0] in request_ids:
-                                raise RunIntegrityError("saved reservation conflicts with its tombstone")
+                        else:
+                            continue
+                        request_id, run_id = row[:2]
+                        # Both identifier columns must resolve to a single row in this namespace.
+                        if request_id in seen_identifiers or run_id in seen_identifiers:
+                            raise RunIntegrityError("saved reservation or tombstone identifier is ambiguous")
+                        seen_identifiers.update((request_id, run_id))
                     counts[name] = len(rows)
                     rows.sort(key=lambda row: json.dumps(row, separators=(",", ":")))
                     tables.append((name, rows))
