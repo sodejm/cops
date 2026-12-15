@@ -23,7 +23,7 @@
     },
     {
       "action": "Run the focused source, crash-recovery, operator-CLI, public-retention, style, and session-plan checks before committing the scoped correction.",
-      "paths": ["tests/test_orchestration_shared_capacity.py", "tests/test_orchestration_capacity_scope_windows.py", "tests/test_orchestration_capacity_crash_recovery.py", "tests/test_orchestration_capacity_migration.py", "tests/test_orchestration_retention_capacity.py", "tests/test_orchestration_retention.py", "docs/session-plans/safe-mcp-capacity-correction.json"],
+      "paths": ["tests/test_orchestration_shared_capacity.py", "tests/test_orchestration_capacity_scope_windows.py", "tests/test_orchestration_capacity_crash_recovery.py", "tests/test_orchestration_capacity_migration.py", "tests/test_orchestration_retention_capacity.py", "tests/test_orchestration_retention.py", "tools/check_offline_wheel.py", "docs/session-plans/safe-mcp-capacity-correction.json"],
       "verify": {
         "command": "python3 tools/push_gate/session_delivery.py plan docs/session-plans/safe-mcp-capacity-correction.json && PYTHONPATH=. pytest -q -p no:cacheprovider tests/test_orchestration_shared_capacity.py tests/test_orchestration_capacity_scope_windows.py tests/test_orchestration_capacity_crash_recovery.py tests/test_orchestration_capacity_migration.py tests/test_orchestration_retention_capacity.py tests/test_orchestration_retention.py && ruff check cops/orchestration_store.py cops/orchestration_retention.py cops/operations_lifecycle.py cops/operations.py cops/triad_operations.py tests/test_orchestration_shared_capacity.py tests/test_orchestration_capacity_scope_windows.py tests/test_orchestration_capacity_crash_recovery.py tests/test_orchestration_capacity_migration.py tests/test_orchestration_retention_capacity.py tests/test_orchestration_retention.py && git diff --check",
         "expected": "The implementation handoff validates, all focused regressions pass, Ruff is clean, and the diff has no whitespace errors."
@@ -31,6 +31,16 @@
     }
   ],
   "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "installed wheel and standalone bundle acceptance",
+      "given": "A new private acceptance state has no legacy reservations or concurrent writers.",
+      "when": "The installed CLI previews and applies an explicit empty capacity inventory before Triad and operations start.",
+      "then": "Both packaged transports run against a ready checkout pool, with the isolated wheel and standalone bundle checked by the full gate.",
+      "paths": ["tools/check_offline_wheel.py", "tests/test_operations_headless.py"],
+      "runner": "pytest",
+      "test": "tests/test_operations_headless.py::test_installed_wheel_lifecycle"
+    },
     {
       "kind": "success",
       "entrypoint": "RunStore.migrate_shared_capacity",
