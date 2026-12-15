@@ -132,6 +132,8 @@ class TriadWorkflow:
 
     def start(self, plan_sha256: str, *, critical: bool, revision_limit: int | None = None) -> dict[str, Any]:
         limit = self._start_policy(plan_sha256, critical, revision_limit)
+        if self.store._capacity_root is not None:
+            raise RunConflict("shared capacity requires an idempotent Triad start")
 
         run = self.store.create_run(plan_sha256)
         policy = {
