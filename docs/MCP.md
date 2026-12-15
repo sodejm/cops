@@ -153,6 +153,47 @@ direct Python APIs, not only in CLI parsing. A known legacy store omitted from t
 attested inventory must block admission and retirement before either the pool or
 a local index changes.
 
+### Provisional v5 operator review contract
+
+The following is the implementation-independent acceptance checklist for the
+eventual operator guide. It does not establish that the correction has shipped;
+the source revision, final command help, schema names, constants, and regression
+selectors are all **PENDING**.
+
+1. Preview is bounded, noncreating, nonrecovering, and nonmutating. It captures
+   each declared legacy database once through a private descriptor-bound path,
+   validates the exact supported schema before any content query, and rejects
+   unexpected generated/virtual columns, schema objects, aliases, or SQLite
+   sidecars.
+2. Apply requires the exact reviewed inventory digest plus explicit
+   inventory-complete and quiescence attestations. An omitted known store,
+   changed identity/content/path/ordering, or changed rollback journal, WAL, or
+   SHM state fails before pool or local-index mutation.
+3. The durable manifest precedes any local upgrade. Per-store progress binds
+   the original captured image, upgraded binding, schema version, stable legacy
+   creation time, expected semantics, and import state. Exact retry resumes only
+   that authenticated plan; missing, extra, reordered, or tampered progress and
+   same-path replacement fail closed.
+4. A `ready` receipt is returned only after manifest, progress, and pool imports
+   agree. Ready-v4 compatibility, interrupted-v4 fail-closed behavior,
+   empty-inventory lost-ack retry, and a post-ready legitimate local write each
+   require distinct exact-revision evidence.
+5. Public retirement first authenticates a ready, complete shared pool and the
+   exact reviewed batch. It reserves tombstone headroom for the whole batch,
+   persists a crash-recoverable retiring intent, writes each durable local
+   tombstone, and only then releases the matching same-scope slot. Exact retry
+   must neither partially retire a batch nor double-release capacity.
+6. Admission, migration, reconciliation, and retirement enforce the same item,
+   byte, path, and work bounds in direct APIs as at the CLI. Pending admission
+   and retirement intents remain visible until explicit digest-bound operator
+   reconciliation; they do not expire automatically.
+
+Quiescence remains an operator stop-the-world attestation, not an enforced
+writer fence. Historical custom roots, hostile same-user writers, non-Git scope,
+native Windows support, and the 1,024-tombstone/no-compaction boundary remain
+explicit residual decisions for the final reviewer even if every acceptance
+selector passes.
+
 Issue [#399](https://github.com/sodejm/cops/issues/399) tracks ordered transport,
 atomic-reservation, retention, and documentation changes for these gaps. The
 integrated retention contract adds the operator-only

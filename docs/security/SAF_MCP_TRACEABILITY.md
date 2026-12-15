@@ -74,6 +74,16 @@ Squad lead named by [issue #399](https://github.com/sodejm/cops/issues/399); the
 issue currently records no individual assignee. Deployment and bridge residuals
 remain with the operator that enables those boundaries.
 
+The final reviewer must evaluate each of the 76 rows together with its linked
+B1-B9 boundary and the corresponding
+[B1-B9 disposition worksheet](../THREAT_MODEL.md#b1-b9-disposition-worksheet-for-all-76-pinned-techniques).
+That worksheet makes the inherited status, evidence, owner, and residual
+decision explicit. Its correction-dependent evidence cells are **PENDING**;
+they must be replaced with the delivered source revision and exact selectors
+before the user's #399 closure review. This inheritance preserves an individual
+disposition for every SAF-T row without pretending that one source selector
+proves every technique assigned to the same boundary.
+
 ### B1: Supply, installation, and server identity
 
 - **Status:** Partial; exact reviewed-head source, installed-wheel, standalone-bundle, and hosted consistency gates passed, and documentation merge evidence is tracked in #399; deployment-specific provenance remains pending.
