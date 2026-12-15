@@ -425,7 +425,7 @@ def test_exact_digest_retry_rejects_tampered_store_progress(
             )
         elif tamper == "mismatched_expected":
             pool.execute(
-                "UPDATE migration_progress SET expected_v4_sha256 = ?",
+                "UPDATE migration_progress SET expected_v4_semantic_sha256 = ?",
                 ("f" * 64,),
             )
         else:
@@ -433,7 +433,7 @@ def test_exact_digest_retry_rejects_tampered_store_progress(
                 """INSERT INTO migration_progress
                    (store_key, inventory_digest, ordinal, original_dev, original_ino,
                     original_sha256, original_version, legacy_created_at_ns,
-                    expected_v4_sha256, upgraded_dev, upgraded_ino, upgraded_sha256)
+                    expected_v4_semantic_sha256, upgraded_dev, upgraded_ino, upgraded_sha256)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL)""",
                 ("f" * 64, digest, 999, "1", "1", "e" * 64, 2, 1, "d" * 64),
             )
