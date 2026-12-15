@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import sqlite3
 from pathlib import Path
@@ -18,6 +19,7 @@ from cops.triad_workflow import TriadWorkflow
 PLAN = "a" * 64
 SNAPSHOT = "b" * 64
 REQUEST_TEXT = "Review both bundled logging examples and recommend what to log in production."
+HANDOFF = {"handoff_id": "admit", "from_actor": "caller", "to_actor": "runtime"}
 
 
 def _private(path: Path) -> Path:
@@ -89,6 +91,83 @@ def test_public_lifecycle_mutation_refuses_omitted_legacy_store_without_writes(t
 
     assert _tree(state_parent) == before
     assert legacy.status(run["run_id"])["status"] == "ready"
+
+
+def test_direct_append_refuses_omitted_legacy_store_without_writes(tmp_path):
+    checkout = _private(tmp_path / "checkout")
+    state_parent = _private(tmp_path / "state")
+    local_root = state_parent / "forgotten"
+    capacity_root = _private(state_parent / "capacity")
+    legacy = RunStore(local_root, checkout, SNAPSHOT)
+    run = legacy.create_run_idempotent(
+        "forgotten-request",
+        PLAN,
+        b'{"policy":1}',
+        HANDOFF,
+        lambda run_id: ('{"run_id":"' + run_id + '"}').encode(),
+    )
+    _downgrade_local_index_to_v2(local_root, checkout)
+    _ready_empty_pool(capacity_root)
+    before = _tree(state_parent)
+
+    pooled = RunStore(
+        local_root,
+        checkout,
+        SNAPSHOT,
+        capacity_root=capacity_root,
+        capacity_scope=checkout,
+    )
+    with pytest.raises((RunConflict, RunIntegrityError), match="capacity|migration|shared|store"):
+        pooled.append_transition(
+            run["run_id"],
+            run["version"],
+            {"handoff_id": "next", "from_actor": "runtime", "to_actor": "reviewer"},
+            b'{"event":"next"}',
+        )
+
+    assert _tree(state_parent) == before
+
+
+def test_triad_submit_refuses_omitted_legacy_store_without_writes(tmp_path):
+    checkout = _private(tmp_path / "checkout")
+    state_parent = _private(tmp_path / "state")
+    local_root = state_parent / "forgotten-triad"
+    capacity_root = _private(state_parent / "capacity")
+    legacy = TriadWorkflow(RunStore(local_root, checkout, SNAPSHOT))
+    state = legacy.start_idempotent("forgotten-triad", PLAN, critical=False)
+    _downgrade_local_index_to_v2(local_root, checkout)
+    _ready_empty_pool(capacity_root)
+    before = _tree(state_parent)
+    evidence = json.dumps(
+        {
+            "schema_version": "cops.triad-result/v1",
+            "run_id": state["run_id"],
+            "plan_sha256": state["plan_sha256"],
+            "handoff_id": "primary-0",
+            "predecessor_handoff_id": state["predecessor_handoff_id"],
+            "role": state["expected_role"],
+            "revision": state["revision"],
+            "material_objection": False,
+            "authorization_expansion": False,
+            "objections": [],
+        },
+        separators=(",", ":"),
+        sort_keys=True,
+    ).encode()
+    pooled = TriadWorkflow(
+        RunStore(
+            local_root,
+            checkout,
+            SNAPSHOT,
+            capacity_root=capacity_root,
+            capacity_scope=checkout,
+        )
+    )
+
+    with pytest.raises((RunConflict, RunIntegrityError), match="capacity|migration|shared|store"):
+        pooled.submit(state["run_id"], state["version"], state["expected_role"], evidence)
+
+    assert _tree(state_parent) == before
 
 
 def test_public_retention_apply_refuses_omitted_legacy_store_without_writes(
