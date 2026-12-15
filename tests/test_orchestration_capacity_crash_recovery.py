@@ -1,13 +1,19 @@
 """Crash-recovery regressions for shared-capacity migration."""
 
 import hashlib
+import json
 import os
 import sqlite3
 from pathlib import Path
 
 import pytest
 
-from cops.orchestration_store import RunConflict, RunIntegrityError, RunStore
+from cops.orchestration_store import (
+    RunCapacityExceeded,
+    RunConflict,
+    RunIntegrityError,
+    RunStore,
+)
 
 PLAN = "a" * 64
 POLICY = "c" * 64
@@ -24,13 +30,19 @@ def _private(path: Path) -> Path:
     return path
 
 
-def _legacy_index(state_root: Path, checkout: Path, version: int, *, suffix: str = "one") -> Path:
+def _legacy_index(
+    state_root: Path,
+    checkout: Path,
+    version: int,
+    *,
+    suffix: str = "one",
+    count: int = 1,
+    tombstone_count: int = 0,
+) -> Path:
     checkout_key = hashlib.sha256(os.fsencode(checkout)).hexdigest()
     namespace = _private(state_root / checkout_key)
     checkout_stat = checkout.stat()
     database = namespace / "reservations.sqlite3"
-    request_id = f"offline:legacy-{suffix}"
-    run_id = hashlib.sha256(suffix.encode("utf-8")).hexdigest()[:32]
     with sqlite3.connect(database) as db:
         db.execute(
             "CREATE TABLE binding (singleton INTEGER PRIMARY KEY, checkout_key TEXT, "
@@ -44,24 +56,44 @@ def _legacy_index(state_root: Path, checkout: Path, version: int, *, suffix: str
             "request_id TEXT PRIMARY KEY, run_id TEXT NOT NULL UNIQUE, "
             "plan_sha256 TEXT NOT NULL, policy_sha256 TEXT NOT NULL"
         )
-        values: tuple[object, ...] = (request_id, run_id, PLAN, POLICY)
         if version >= 2:
             columns += ", snapshot_sha256 TEXT NOT NULL"
-            values += (SNAPSHOT,)
         if version == 3:
             columns += (
                 ", created_at_ns INTEGER NOT NULL, "
                 "retention_state TEXT NOT NULL CHECK (retention_state IN ('active', 'deleting')), "
                 "retention_digest TEXT"
             )
-            values += (1, "active", None)
         db.execute(f"CREATE TABLE requests ({columns})")
-        db.execute(f"INSERT INTO requests VALUES ({','.join('?' for _ in values)})", values)
+        for index in range(count):
+            label = f"{suffix}-{index}"
+            values: tuple[object, ...] = (
+                f"offline:legacy-{label}",
+                hashlib.sha256(label.encode("utf-8")).hexdigest()[:32],
+                PLAN,
+                POLICY,
+            )
+            if version >= 2:
+                values += (SNAPSHOT,)
+            if version == 3:
+                values += (1, "active", None)
+            db.execute(f"INSERT INTO requests VALUES ({','.join('?' for _ in values)})", values)
         if version == 3:
             db.execute(
                 "CREATE TABLE tombstones (request_id TEXT PRIMARY KEY, run_id TEXT NOT NULL UNIQUE, "
                 "retired_at_ns INTEGER NOT NULL, retirement_digest TEXT NOT NULL)"
             )
+            for index in range(tombstone_count):
+                label = f"{suffix}-tombstone-{index}"
+                db.execute(
+                    "INSERT INTO tombstones VALUES (?, ?, ?, ?)",
+                    (
+                        f"offline:legacy-{label}",
+                        hashlib.sha256(label.encode("utf-8")).hexdigest()[:32],
+                        1,
+                        "e" * 64,
+                    ),
+                )
         db.execute(f"PRAGMA user_version = {version}")
     database.chmod(0o600)
     return database
@@ -115,6 +147,16 @@ def _pool_state(capacity_root: Path) -> tuple[str, str | None, int, int]:
             "SELECT COUNT(*) FROM migration_entries WHERE state = 'imported'"
         ).fetchone()[0]
     return state, digest, manifest_entries, imported_entries
+
+
+def _pool_progress(capacity_root: Path) -> tuple[int, int, int]:
+    with sqlite3.connect(capacity_root / "reservation-capacity.sqlite3") as db:
+        imported_entries = db.execute(
+            "SELECT COUNT(*) FROM migration_entries WHERE state = 'imported'"
+        ).fetchone()[0]
+        imported_requests = db.execute("SELECT COUNT(*) FROM requests").fetchone()[0]
+        imports = db.execute("SELECT COUNT(*) FROM imports").fetchone()[0]
+    return imported_entries, imported_requests, imports
 
 
 @pytest.mark.parametrize("version", (1, 2, 3))
@@ -247,3 +289,187 @@ def test_empty_inventory_manifest_rejects_later_nonempty_inventory(tmp_path, mon
         _apply(capacity_root, changed, changed_digest)
 
     assert _pool_state(capacity_root) == ("migrating", empty_digest, 0, 0)
+
+
+@pytest.mark.parametrize(
+    "tamper_target",
+    ("migration_digest", "entry_digest", "capacity_scope_binding"),
+)
+def test_saved_manifest_tamper_fails_closed_before_import(
+    tmp_path, monkeypatch, tamper_target
+):
+    checkout = _private(tmp_path / "checkout")
+    state_root = _private(tmp_path / "legacy")
+    capacity_root = tmp_path / "state" / "cops-operations"
+    _private(capacity_root.parent)
+    database = _legacy_index(state_root, checkout, 3)
+    inventory = _inventory(state_root, checkout)
+    digest, _ = _preview(capacity_root, inventory)
+    _crash_once(monkeypatch, "manifest")
+    with pytest.raises(InjectedMigrationCrash, match="manifest"):
+        _apply(capacity_root, inventory, digest)
+
+    capacity_database = capacity_root / "reservation-capacity.sqlite3"
+    with sqlite3.connect(capacity_database) as db:
+        if tamper_target == "migration_digest":
+            db.execute(
+                "UPDATE migration SET inventory_digest = ? WHERE singleton = 1",
+                ("d" * 64,),
+            )
+        elif tamper_target == "entry_digest":
+            db.execute("UPDATE migration_entries SET inventory_digest = ?", ("d" * 64,))
+        else:
+            manifest_json = db.execute(
+                "SELECT manifest_json FROM migration_entries"
+            ).fetchone()[0]
+            manifest = json.loads(manifest_json)
+            manifest["capacity_scope_key"] = "d" * 64
+            db.execute(
+                "UPDATE migration_entries SET manifest_json = ?",
+                (json.dumps(manifest, sort_keys=True, separators=(",", ":")),),
+            )
+
+    with pytest.raises(RunIntegrityError, match="capacity|inventory|manifest|migration"):
+        _apply(capacity_root, inventory, digest)
+
+    with sqlite3.connect(database) as db:
+        assert db.execute("PRAGMA user_version").fetchone() == (3,)
+    assert _pool_progress(capacity_root) == (0, 0, 0)
+
+
+@pytest.mark.parametrize(
+    ("first_count", "second_count", "first_tombstones", "second_tombstones"),
+    ((33, 32, 0, 0), (0, 0, 513, 512)),
+    ids=("reservations", "tombstones"),
+)
+def test_aggregate_legacy_oversubscription_fails_before_migration_mutation(
+    tmp_path,
+    first_count,
+    second_count,
+    first_tombstones,
+    second_tombstones,
+):
+    checkout = _private(tmp_path / "checkout")
+    first_root = _private(tmp_path / "legacy-one")
+    second_root = _private(tmp_path / "legacy-two")
+    capacity_root = tmp_path / "state" / "cops-operations"
+    _private(capacity_root.parent)
+    first_database = _legacy_index(
+        first_root,
+        checkout,
+        3,
+        suffix="one",
+        count=first_count,
+        tombstone_count=first_tombstones,
+    )
+    second_database = _legacy_index(
+        second_root,
+        checkout,
+        3,
+        suffix="two",
+        count=second_count,
+        tombstone_count=second_tombstones,
+    )
+    inventory = _inventory(first_root, checkout) + _inventory(second_root, checkout)
+    digest, preview = _preview(capacity_root, inventory)
+    assert preview["state"] == "absent"
+    before = (first_database.read_bytes(), second_database.read_bytes())
+
+    with pytest.raises(RunCapacityExceeded, match="capacity|reservation"):
+        _apply(capacity_root, inventory, digest)
+
+    assert not (capacity_root / "reservation-capacity.sqlite3").exists()
+    assert (first_database.read_bytes(), second_database.read_bytes()) == before
+    with sqlite3.connect(first_database) as first, sqlite3.connect(second_database) as second:
+        assert first.execute("PRAGMA user_version").fetchone() == (3,)
+        assert second.execute("PRAGMA user_version").fetchone() == (3,)
+
+
+def test_pending_reconciliation_refuses_tombstone_overflow_without_mutation(
+    tmp_path,
+    monkeypatch,
+):
+    state_parent = _private(tmp_path / "state")
+    checkout = _private(tmp_path / "checkout")
+    capacity_root = state_parent / "cops-operations"
+    digest, _ = _preview(capacity_root, [])
+    _apply(capacity_root, [], digest)
+    store = RunStore(
+        state_parent / "writer",
+        checkout,
+        SNAPSHOT,
+        capacity_root=capacity_root,
+        capacity_scope=checkout,
+    )
+
+    def crash_after_shared_reservation(checkpoint: str, _run_id: str) -> None:
+        if checkpoint == "reserved":
+            raise InjectedMigrationCrash(checkpoint)
+
+    monkeypatch.setattr(store, "_capacity_checkpoint", crash_after_shared_reservation)
+    with pytest.raises(InjectedMigrationCrash, match="reserved"):
+        store.create_run_idempotent(
+            "offline:headless-pending",
+            PLAN,
+            b'{"policy":1}',
+            {"handoff_id": "admit", "from_actor": "caller", "to_actor": "runtime"},
+            lambda _run_id: b'{"state":"succeeded"}',
+        )
+
+    capacity_database = capacity_root / "reservation-capacity.sqlite3"
+    with sqlite3.connect(capacity_database) as db:
+        store_key = db.execute("SELECT store_key FROM stores").fetchone()[0]
+        db.executemany(
+            "INSERT INTO tombstones VALUES (?, ?, ?, ?, ?)",
+            (
+                (
+                    store_key,
+                    f"offline:retired-{index}",
+                    hashlib.sha256(f"retired-{index}".encode()).hexdigest()[:32],
+                    1,
+                    "e" * 64,
+                )
+                for index in range(1024)
+            ),
+        )
+
+    before_ns = (1 << 63) - 1
+    preview = RunStore.capacity_pending_status(
+        capacity_root,
+        checkout,
+        before_ns=before_ns,
+    )
+    assert preview["state"] == "actionable"
+    assert [entry["classification"] for entry in preview["pending"]] == ["headless"]
+    plan_digest = preview["plan_digest"]
+    assert isinstance(plan_digest, str)
+    with sqlite3.connect(capacity_database) as db:
+        before = (
+            db.execute("SELECT COUNT(*) FROM tombstones").fetchone()[0],
+            db.execute("SELECT store_key, request_id, run_id, state FROM requests").fetchall(),
+            db.execute("SELECT COUNT(*) FROM pending_reconciliations").fetchone()[0],
+        )
+
+    with pytest.raises(RunCapacityExceeded, match="capacity|tombstone"):
+        RunStore.reconcile_shared_capacity_pending(
+            capacity_root,
+            checkout,
+            plan_digest,
+            before_ns=before_ns,
+            quiesced=True,
+        )
+
+    with sqlite3.connect(capacity_database) as db:
+        after = (
+            db.execute("SELECT COUNT(*) FROM tombstones").fetchone()[0],
+            db.execute("SELECT store_key, request_id, run_id, state FROM requests").fetchall(),
+            db.execute("SELECT COUNT(*) FROM pending_reconciliations").fetchone()[0],
+        )
+    assert before == after
+    assert before[0] == 1024
+    assert before[2] == 0
+    assert RunStore.capacity_pending_status(
+        capacity_root,
+        checkout,
+        before_ns=before_ns,
+    ) == preview
