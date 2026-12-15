@@ -61,10 +61,43 @@
       ],
       "runner": "pytest",
       "test": "tests/test_orchestration_retention.py::test_exact_tombstone_limit_rejects_before_mutation_and_preserves_expired_keys"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "Public orchestration entry points with the production checkout capacity store",
+      "given": "Offline, delegation, Detection Quality, and Triad serve the same authenticated physical Git checkout.",
+      "when": "The public entry points fill the shared pool, then exercise overflow, supported replay, and an independent checkout.",
+      "then": "The 64-slot bound applies across all four entry points, a supported replay consumes no additional reservation, and the independent checkout has its own capacity.",
+      "paths": [
+        ".specify/project-context.md",
+        "docs/MCP.md",
+        "docs/THREAT_MODEL.md",
+        "docs/security/SAF_MCP_TRACEABILITY.md",
+        "specs/orchestration-run-store.spec.md"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_public_capacity_preflight.py::test_unmocked_public_surfaces_share_checkout_capacity"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "Public operator retention preview and apply for a full checkout pool",
+      "given": "A checkout has filled its shared capacity and has one eligible completed run.",
+      "when": "The operator previews and applies that retirement and submits another public run.",
+      "then": "Retirement releases one shared reservation and the next run is admitted.",
+      "paths": [
+        ".specify/project-context.md",
+        "docs/MCP.md",
+        "docs/THREAT_MODEL.md",
+        "docs/security/SAF_MCP_TRACEABILITY.md",
+        "specs/orchestration-run-store.spec.md"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_retention_capacity.py::test_public_retention_releases_one_full_shared_capacity_slot"
     }
   ],
-  "pending": [
-    "Qualify the exact docs head, merge #403 after review and hosted checks pass, and record the source squash, documentation squash, and combined-main qualification with links in issue #399.",
+  "pending": [],
+  "delivery_pending": [
+    "Complete hosted checks and the protected merge for #403 against its exact qualified documentation head. Verify the merged main revision and record the source squash, documentation squash, and combined-main qualification with links in issue #399.",
     "The user will independently review the integrated residual threat model, including the recorded scope of scanner evidence. In issue #399 record the reviewer, date, exact accepted main revision, immutable model link, all residual dispositions and owners, review-by dates or next-review triggers, and the overall decision before closing the issue."
   ]
 }
