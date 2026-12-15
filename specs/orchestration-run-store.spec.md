@@ -153,7 +153,10 @@ progress, and imported-pool agreement before mutation or `ready`. Missing,
 extra, reordered, or tampered progress; changed valid content; same-path
 replacement; hardlink aliases; and sidecar races fail closed. A migrating v4
 pool with imported entries but no v5 progress fails closed before DDL. Delivery
-must separately prove existing-ready-v4 compatibility, an idempotent
+must separately prove that an existing ready v4 pool remains readable and ready
+and upgrades atomically on the next writer, that a genuine hot rollback journal
+is rejected and preserved without recovery mutation, and that a new or changed
+rollback journal, WAL, or SHM sidecar fails closed. It must also prove an idempotent
 empty-inventory lost-acknowledgement retry, and a ready exact retry that returns
 the durable receipt after an authenticated legitimate local write. Exact field
 names, constants, source revision, and regression selectors remain **PENDING**
@@ -200,8 +203,13 @@ migrated pool before opening a local store through any migration or recovery pat
 It must prove tombstone headroom for the complete reviewed batch before mutating
 any member, create a durable crash-recoverable retiring intent, persist each local
 tombstone, and only then release the one matching slot in the authenticated
-checkout scope. An exact retry must finish or recover that sequence without a
-partial batch or double release. If the pool is missing, unmigrated, inconsistent,
+checkout scope. A crash may leave durable authenticated per-entry progress, but
+no successful response may report a partially completed batch. An exact retry
+with the same retirement digest must resume that progress without double release.
+Admission intents are recoverable through the bounded operator
+`reconcile-capacity` path. Retirement intents are recoverable only by exact
+`retire` retry and cannot be discarded by admission reconciliation. If the pool
+is missing, unmigrated, inconsistent,
 or known incomplete because an attested inventory omitted a legacy store,
 retirement must fail with a sanitized error and leave pool and local database
 bytes unchanged. The delivered source must implement and test an intent-mediated

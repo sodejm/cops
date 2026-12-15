@@ -106,8 +106,13 @@ item/byte/path/work bounds in direct Python APIs as well as the CLI, and preflig
 public retirement before opening a local store through migration or recovery.
 Retirement must reserve tombstone headroom for the whole reviewed batch, persist
 a crash-recoverable retiring intent, write each local tombstone, and only then
-release its matching shared slot. Exact retry must not partially retire a batch
-or double-release capacity. These semantics and named regressions are delivery
+release its matching shared slot. A crash may leave durable authenticated
+per-entry progress, but no successful response may report a partially completed
+batch. Exact retry with the same retirement digest must resume that progress
+without double-releasing capacity. Admission intents are recovered through the
+bounded operator `reconcile-capacity` path; retirement intents are recovered
+only by exact `retire` retry and cannot be discarded by admission reconciliation.
+These semantics and named regressions are delivery
 requirements, not current evidence. The correction PR, exact reviewed head,
 merge SHA, containing-main SHA, local/package/bundle gate, hosted run IDs,
 CodeQL/security/Snyk results, and review-thread disposition are all **PENDING**.
@@ -116,9 +121,11 @@ checkpoint; changed valid database content, same-path replacement, upgraded
 local-binding tamper, and saved manifest tamper must fail closed. Documentation
 must repin the delivered capacity-state/migration schema and identity/digest
 mechanism rather than assuming the proposed v5 design. Final evidence must cover
-an existing ready v4 pool or a documented fail-closed upgrade, ambiguous legacy
-migration state, phase-bound retry, physical aliases, and WAL,
-rollback-journal, and SHM sidecar changes. Those claims remain **PENDING** until
+an existing ready v4 pool that remains readable and ready until an atomic
+next-writer upgrade, a migrating v4 pool with imported entries but no v5 progress
+that fails closed before DDL, phase-bound retry, physical aliases, and new or
+changed WAL/rollback-journal/SHM sidecars. A genuine hot rollback journal must be
+rejected and preserved without recovery mutation. Those claims remain **PENDING** until
 the exact correction revision and named regressions are available. Documentation
 merge evidence is tracked in #399, while live-deployment
 qualification for any future provider or bridge remains separately scoped and is

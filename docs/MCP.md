@@ -111,14 +111,16 @@ mutation at 65 active reservations or 1,025 tombstones. These are required
 semantics, not claims of delivery. Their exact source selectors and all
 correction delivery fields remain **PENDING**.
 Final qualification must also identify the delivered capacity-state/migration
-schema and prove compatibility with an existing ready v4 pool (or document a
-fail-closed operator upgrade), fail closed on ambiguous interrupted legacy
-migration state, and authenticate lost-ack retries at every durable phase. Exact
-regressions must reject valid-content mutation, same-path replacement, physical
-database aliases, and WAL/rollback-journal/SHM sidecar changes without treating
-a structurally valid database as the original. The final evidence must name the
-implemented identity/digest mechanism; this guide does not assume that a
-proposed v5 format was delivered.
+schema. An existing ready v4 pool must remain readable and ready, with any v5
+upgrade occurring atomically on the next writer; a migrating v4 pool that has
+imported entries but no authenticated v5 progress must fail closed before DDL.
+Lost-ack retries must authenticate every durable phase. Exact regressions must
+reject valid-content mutation, same-path replacement, physical database aliases,
+and new or changed WAL/rollback-journal/SHM sidecars without treating a
+structurally valid database as the original. A genuine hot rollback journal must
+be rejected and preserved without recovery mutation. The final evidence must
+name the implemented identity/digest mechanism; this guide does not assume that
+a proposed v5 format was delivered.
 
 The in-progress correction's intended v5 acceptance protocol is provisional,
 not delivery evidence. It captures each listed legacy database once through a
@@ -181,12 +183,16 @@ selectors are all **PENDING**.
 5. Public retirement first authenticates a ready, complete shared pool and the
    exact reviewed batch. It reserves tombstone headroom for the whole batch,
    persists a crash-recoverable retiring intent, writes each durable local
-   tombstone, and only then releases the matching same-scope slot. Exact retry
-   must neither partially retire a batch nor double-release capacity.
+   tombstone, and only then releases the matching same-scope slot. A crash may
+   leave authenticated per-entry progress, but no successful response may report
+   a partially completed batch. An exact retry with the same retirement digest
+   resumes that progress without double-releasing capacity.
 6. Admission, migration, reconciliation, and retirement enforce the same item,
    byte, path, and work bounds in direct APIs as at the CLI. Pending admission
-   and retirement intents remain visible until explicit digest-bound operator
-   reconciliation; they do not expire automatically.
+   intents remain visible until explicit digest-bound operator
+   `reconcile-capacity`; retirement intents are recoverable only by an exact
+   `retire` retry and cannot be discarded by admission reconciliation. Neither
+   intent type expires automatically.
 
 Quiescence remains an operator stop-the-world attestation, not an enforced
 writer fence. Historical custom roots, hostile same-user writers, non-Git scope,
@@ -263,12 +269,16 @@ The shared-pool correction contract also couples public retirement to shared
 capacity: a ready migrated pool must be preflighted before opening a local store
 through migration or recovery. Apply must reserve tombstone headroom for the
 entire reviewed batch, durably persist crash-recoverable retiring intent, write
-each local tombstone, and only then release its matching same-scope slot. Exact
-retry must not partially retire a batch or double-release capacity. A missing,
+each local tombstone, and only then release its matching same-scope slot. A crash
+may leave durable authenticated per-entry progress, but a successful response
+must cover the whole batch. An exact retry with the same retirement digest
+resumes that progress without double-releasing capacity. A missing,
 unmigrated, inconsistent, or known-incomplete pool (including a known legacy
 store omitted from the attested inventory) fails closed with pool and local bytes
-unchanged. Crash-pending admission and retiring intents remain visible until explicit
-operator reconciliation. Quiescence is an operator stop-the-world attestation,
+unchanged. Crash-pending admission intents remain visible to the bounded operator
+`reconcile-capacity` flow. Retiring intents remain visible and recoverable only
+through exact `retire` retry; admission reconciliation cannot discard them.
+Quiescence is an operator stop-the-world attestation,
 not an OS or database fence; a same-user writer that violates it can race
 migration or commit local state after headless reconciliation deletes an intent.
 Historical custom roots and old-writer quiescence therefore remain operator

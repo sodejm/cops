@@ -56,9 +56,11 @@ expire automatically. The correction must refuse admission and
 retirement when a known legacy store is omitted from inventory and must enforce
 item, byte, path, and work bounds in direct APIs. Public retirement must preflight
 the pool before local migration/recovery, reserve whole-batch tombstone headroom,
-persist crash-recoverable retiring intent, write each local tombstone before its
-matching slot release, and make exact retry immune to partial retirement or
-double release. Missing, inconsistent, or known-incomplete state fails closed
+persist a crash-recoverable retiring intent and authenticated per-entry progress,
+write each local tombstone before its matching slot release, and report success
+only for the complete batch. An exact same-digest `retire` retry must resume that
+progress without double release; admission-intent `reconcile-capacity` must not
+discard retirement progress. Missing, inconsistent, or known-incomplete state fails closed
 without pool or local mutation. Quiescence is operator attestation, not a same-user
 writer fence. Named regressions in `tests/test_orchestration_shared_capacity.py`,
 `tests/test_orchestration_capacity_migration.py`, and
@@ -69,10 +71,14 @@ hosted/security checks, and review disposition are **PENDING**; this section
 does not present provisional source as delivered evidence.
 The final correction repin must additionally name the delivered
 capacity-state/migration schema and identity/digest mechanism. Evidence must
-cover an existing ready v4 pool or its documented fail-closed upgrade path,
-ambiguous/interrupted legacy migration state, phase-bound lost-ack retry,
-valid-content mutation, same-path replacement, physical aliases, and
-WAL/rollback-journal/SHM sidecar changes. Proposed v5 behavior is not review
+prove that an existing ready v4 pool remains readable and ready until an atomic
+next-writer upgrade, while a migrating v4 pool with imported entries but no
+authenticated v5 progress fails closed before DDL. It must also cover ambiguous
+or interrupted legacy migration state, phase-bound lost-ack retry,
+valid-content mutation, same-path replacement, physical aliases, and new or
+changed WAL/rollback-journal/SHM sidecars, while separately proving that a genuine
+hot rollback journal is rejected and preserved without recovery mutation.
+Proposed v5 behavior is not review
 evidence until an exact source revision and named regressions establish it.
 
 For R-SAFE-MCP, reviewed PR #402 head
