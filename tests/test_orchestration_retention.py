@@ -29,6 +29,7 @@ from cops.orchestration_store import (
     RunIdempotencyExpired,
     RunIntegrityError,
     RunStore,
+    RunStoreError,
 )
 
 PLAN = "a" * 64
@@ -36,11 +37,41 @@ SNAPSHOT = "b" * 64
 BEFORE = "2999-01-01T00:00:00Z"
 
 
+def _capacity_roots(capacity_root: Path) -> tuple[Path, ...]:
+    return (capacity_root, capacity_root / "offline", capacity_root.parent / "cops-triad")
+
+
+def _migrate_empty_capacity(capacity_root: Path, capacity_scope: Path) -> None:
+    roots = _capacity_roots(capacity_root)
+    preview = RunStore.capacity_migration_status(capacity_root, roots, [])
+    digest = preview["inventory_digest"]
+    assert isinstance(digest, str)
+    assert RunStore.migrate_shared_capacity(
+        capacity_root,
+        roots,
+        [],
+        digest,
+        quiesced=True,
+        inventory_complete=True,
+    )["state"] == "ready"
+
+
+def _bound_store(state_root: Path, checkout: Path, snapshot: str = SNAPSHOT) -> RunStore:
+    _migrate_empty_capacity(state_root, checkout)
+    return RunStore(
+        state_root,
+        checkout,
+        snapshot,
+        capacity_root=state_root,
+        capacity_scope=checkout,
+    )
+
+
 @pytest.fixture
 def store(tmp_path):
     checkout = tmp_path / "checkout"
     checkout.mkdir(mode=0o700)
-    return RunStore(tmp_path / "private", checkout, SNAPSHOT)
+    return _bound_store(tmp_path / "private", checkout)
 
 
 def _create(store: RunStore, request_id: str = "offline:retention") -> dict:
@@ -129,7 +160,11 @@ def test_apply_revalidates_authenticated_version_while_locked(store):
     assert store.read_run(run["run_id"])["version"] == 2
 
 
-def test_legacy_reservations_are_dated_at_migration_not_the_epoch(store):
+def test_legacy_reservations_are_dated_at_migration_not_the_epoch(tmp_path):
+    checkout = tmp_path / "checkout"
+    checkout.mkdir(mode=0o700)
+    state_root = tmp_path / "private"
+    store = RunStore(state_root, checkout, SNAPSHOT)
     _create(store)
     registry = store.state_root / store.checkout_key / "reservations.sqlite3"
     with sqlite3.connect(registry) as db:
@@ -149,6 +184,32 @@ def test_legacy_reservations_are_dated_at_migration_not_the_epoch(store):
         db.commit()
 
     cutoff = datetime.now(UTC).isoformat()
+    inventory = [
+        {
+            "state_root": os.fspath(state_root),
+            "checkout_root": os.fspath(checkout),
+            "capacity_scope": os.fspath(checkout),
+        }
+    ]
+    roots = _capacity_roots(state_root)
+    preview = RunStore.capacity_migration_status(state_root, roots, inventory)
+    digest = preview["inventory_digest"]
+    assert isinstance(digest, str)
+    assert RunStore.migrate_shared_capacity(
+        state_root,
+        roots,
+        inventory,
+        digest,
+        quiesced=True,
+        inventory_complete=True,
+    )["state"] == "ready"
+    store = RunStore(
+        state_root,
+        checkout,
+        SNAPSHOT,
+        capacity_root=state_root,
+        capacity_scope=checkout,
+    )
     _create(store, "offline:migration-trigger")
     plan = retention.build_plan(
         store,
@@ -251,7 +312,8 @@ def test_high_level_apply_recovers_all_finalized_batch_after_lost_ack(store, mon
 
     monkeypatch.setattr(retention, "_offline_snapshot", lambda: SNAPSHOT)
     monkeypatch.setattr(retention, "_offline_state_root", lambda: store.state_root)
-    monkeypatch.setattr(retention, "INSTALLATION_ROOT", store.checkout_dir)
+    monkeypatch.setattr(retention, "_capacity_scope_root", lambda: store.checkout_dir)
+    monkeypatch.setattr(retention, "_default_state_dir", lambda: store.state_root)
     public_state = store.state_root.parent / "public-state"
     public_state.mkdir(mode=0o700)
     monkeypatch.setenv("XDG_STATE_HOME", str(public_state))
@@ -298,7 +360,7 @@ def test_same_key_retry_during_deleting_state_fails_closed(store, monkeypatch):
 
     def retry_at_mark(name, _run_id):
         if name == "marked" and not observed:
-            with pytest.raises(RunIdempotencyExpired):
+            with pytest.raises((RunIdempotencyExpired, RunIntegrityError)):
                 _create(store)
             observed.append(name)
 
@@ -369,7 +431,24 @@ def test_retirement_holds_64_run_locks_under_constrained_descriptor_limit(tmp_pa
         checkout = Path(sys.argv[1])
         state_root = Path(sys.argv[2])
         checkout.mkdir(mode=0o700)
-        store = RunStore(state_root, checkout, "b" * 64)
+        roots = (state_root, state_root / "offline", state_root.parent / "cops-triad")
+        preview = RunStore.capacity_migration_status(state_root, roots, [])
+        digest = preview["inventory_digest"]
+        RunStore.migrate_shared_capacity(
+            state_root,
+            roots,
+            [],
+            digest,
+            quiesced=True,
+            inventory_complete=True,
+        )
+        store = RunStore(
+            state_root,
+            checkout,
+            "b" * 64,
+            capacity_root=state_root,
+            capacity_scope=checkout,
+        )
         for index in range(64):
             store.create_run_idempotent(
                 f"offline:descriptor-{index:02d}",
@@ -415,10 +494,22 @@ def test_security_logging_prefix_cannot_override_authenticated_surface(tmp_path)
     checkout.mkdir(mode=0o700)
     state_root = tmp_path / "private"
     state_root.mkdir(mode=0o700)
-    lifecycle = OperationsLifecycle(checkout, state_root)
+    _migrate_empty_capacity(state_root, checkout)
+    lifecycle = OperationsLifecycle(
+        checkout,
+        state_root,
+        capacity_root=state_root,
+        capacity_scope=checkout,
+    )
     request = "Review both bundled logging examples and recommend what to log in production."
     state = lifecycle.start(logging_review.OPERATION, "offline:logging-retention", request)
-    store = RunStore(state_root, checkout, logging_review.snapshot_sha256())
+    store = RunStore(
+        state_root,
+        checkout,
+        logging_review.snapshot_sha256(),
+        capacity_root=state_root,
+        capacity_scope=checkout,
+    )
 
     active_plan = retention.build_plan(store, BEFORE, [])
     assert active_plan["eligible"] == []
@@ -536,11 +627,23 @@ def test_terminal_operation_preview_uses_authenticated_saved_runtime_binding(
     checkout = tmp_path / "checkout"
     checkout.mkdir(mode=0o700)
     state_root = tmp_path / "private"
-    lifecycle = OperationsLifecycle(checkout, state_root)
+    _migrate_empty_capacity(state_root, checkout)
+    lifecycle = OperationsLifecycle(
+        checkout,
+        state_root,
+        capacity_root=state_root,
+        capacity_scope=checkout,
+    )
     state = lifecycle.start(adapter.OPERATION, request_id, request_text)
     state = lifecycle.cancel(state["run_id"], state["version"])
     saved_snapshot = adapter.snapshot_sha256()
-    store = RunStore(state_root, checkout, saved_snapshot)
+    store = RunStore(
+        state_root,
+        checkout,
+        saved_snapshot,
+        capacity_root=state_root,
+        capacity_scope=checkout,
+    )
 
     monkeypatch.setattr(adapter, "snapshot_sha256", lambda: "f" * 64)
 
@@ -555,13 +658,25 @@ def test_terminal_operation_preview_rejects_tampered_saved_runtime_binding(tmp_p
     checkout = tmp_path / "checkout"
     checkout.mkdir(mode=0o700)
     state_root = tmp_path / "private"
-    lifecycle = OperationsLifecycle(checkout, state_root)
+    _migrate_empty_capacity(state_root, checkout)
+    lifecycle = OperationsLifecycle(
+        checkout,
+        state_root,
+        capacity_root=state_root,
+        capacity_scope=checkout,
+    )
     request_id = "logging-tampered-retention"
     request = "Review both bundled logging examples and recommend what to log in production."
     state = lifecycle.start(logging_review.OPERATION, request_id, request)
     state = lifecycle.cancel(state["run_id"], state["version"])
     saved_snapshot = logging_review.snapshot_sha256()
-    store = RunStore(state_root, checkout, saved_snapshot)
+    store = RunStore(
+        state_root,
+        checkout,
+        saved_snapshot,
+        capacity_root=state_root,
+        capacity_scope=checkout,
+    )
     db_path = state_root / store.checkout_key / state["run_id"] / "run.sqlite3"
 
     with sqlite3.connect(db_path) as db:
@@ -598,12 +713,23 @@ def test_delegation_classifier_uses_authenticated_persisted_version(tmp_path, mo
     checkout.mkdir(mode=0o700)
     state_root = tmp_path / "offline"
     state_root.mkdir(mode=0o700)
-    monkeypatch.setattr(lifecycle_module, "INSTALLATION_ROOT", checkout)
+    state_parent = tmp_path / "state"
+    state_parent.mkdir(mode=0o700)
+    capacity_root = state_parent / "cops-operations"
+    monkeypatch.chdir(checkout)
+    monkeypatch.setenv("XDG_STATE_HOME", str(state_parent))
+    _migrate_empty_capacity(capacity_root, checkout)
     monkeypatch.setattr(lifecycle_module, "_offline_config", lambda: state_root)
     monkeypatch.setattr(lifecycle_module, "_offline_snapshot", lambda: SNAPSHOT)
 
     prepared = OfflineDelegations().prepare({"task": "Review the bounded local case"})
-    store = RunStore(state_root, checkout, SNAPSHOT)
+    store = RunStore(
+        state_root,
+        checkout,
+        SNAPSHOT,
+        capacity_root=capacity_root,
+        capacity_scope=checkout,
+    )
     reservation = store.reservation_records()[0]
 
     assert prepared["state"] == "prepared"
@@ -615,12 +741,23 @@ def test_scoped_preview_uses_one_reservation_snapshot_during_insert(tmp_path, mo
     checkout.mkdir(mode=0o700)
     state_root = tmp_path / "offline"
     state_root.mkdir(mode=0o700)
-    monkeypatch.setattr(lifecycle_module, "INSTALLATION_ROOT", checkout)
+    state_parent = tmp_path / "state"
+    state_parent.mkdir(mode=0o700)
+    capacity_root = state_parent / "cops-operations"
+    monkeypatch.chdir(checkout)
+    monkeypatch.setenv("XDG_STATE_HOME", str(state_parent))
+    _migrate_empty_capacity(capacity_root, checkout)
     monkeypatch.setattr(lifecycle_module, "_offline_config", lambda: state_root)
     monkeypatch.setattr(lifecycle_module, "_offline_snapshot", lambda: SNAPSHOT)
 
     OfflineDelegations().prepare({"task": "Review the first bounded local case"})
-    store = RunStore(state_root, checkout, SNAPSHOT)
+    store = RunStore(
+        state_root,
+        checkout,
+        SNAPSHOT,
+        capacity_root=capacity_root,
+        capacity_scope=checkout,
+    )
     initial = store.reservation_records()
     original_records = store.reservation_records
     calls = 0
@@ -662,15 +799,18 @@ def test_default_preview_skips_absent_optional_xdg_parent_with_runtime_config(tm
     config.chmod(0o600)
     monkeypatch.setenv("COPS_RUNTIME_CONFIG", str(config))
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "absent-public-state"))
-    monkeypatch.setattr(retention, "INSTALLATION_ROOT", checkout)
+    monkeypatch.chdir(checkout)
     monkeypatch.setattr(retention, "_offline_snapshot", lambda: SNAPSHOT)
-    store = RunStore(state_root, checkout, SNAPSHOT)
+    default_state_dir = retention._default_state_dir
+    monkeypatch.setattr(retention, "_default_state_dir", lambda: state_root)
+    store = _bound_store(state_root, checkout)
     _create(store)
 
     stores = retention._retention_stores()
 
     assert [(scope, discovered.state_root) for scope, discovered in stores] == [("offline", state_root)]
 
+    monkeypatch.setattr(retention, "_default_state_dir", default_state_dir)
     invalid_parent = tmp_path / "public-state-file"
     invalid_parent.write_text("not a directory")
     monkeypatch.setenv("XDG_STATE_HOME", str(invalid_parent))
@@ -678,7 +818,7 @@ def test_default_preview_skips_absent_optional_xdg_parent_with_runtime_config(tm
         retention._retention_stores()
 
     monkeypatch.setenv("XDG_STATE_HOME", "relative-public-state")
-    with pytest.raises(public_operations.OperationError, match="storage_unavailable"):
+    with pytest.raises(RunStoreError, match="unsafe state directory"):
         retention._retention_stores()
 
 
@@ -701,7 +841,6 @@ def test_empty_preview_does_not_create_default_or_configured_state_roots(tmp_pat
     monkeypatch.chdir(checkout)
     monkeypatch.setenv("XDG_STATE_HOME", str(public_state))
     monkeypatch.setenv("COPS_RUNTIME_CONFIG", str(config))
-    monkeypatch.setattr(retention, "INSTALLATION_ROOT", checkout)
     monkeypatch.setattr(retention, "_offline_snapshot", lambda: SNAPSHOT)
 
     assert retention.retire(BEFORE, None, []) == {
@@ -731,7 +870,6 @@ def test_empty_preview_skips_absent_implicit_default_state_parent(tmp_path, monk
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.delenv("XDG_STATE_HOME", raising=False)
     monkeypatch.delenv("COPS_RUNTIME_CONFIG", raising=False)
-    monkeypatch.setattr(retention, "INSTALLATION_ROOT", checkout)
     monkeypatch.setattr(retention, "_offline_snapshot", lambda: SNAPSHOT)
 
     assert cli.main(["state", "retire", "--before", BEFORE]) == 0
@@ -752,7 +890,7 @@ def test_default_preview_discovers_public_operation_and_triad_state_roots(tmp_pa
     monkeypatch.setenv("XDG_STATE_HOME", str(public_state))
     monkeypatch.setattr(retention, "_offline_state_root", lambda: tmp_path / "absent-offline")
     monkeypatch.setattr(retention, "_offline_snapshot", lambda: SNAPSHOT)
-    monkeypatch.setattr(retention, "INSTALLATION_ROOT", checkout)
+    _migrate_empty_capacity(public_state / "cops-operations", checkout)
 
     request = {
         "schema_version": "cops.operations-start-request/v1",

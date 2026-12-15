@@ -2767,6 +2767,8 @@ class RunStore:
         """Return bounded durable progress for one digest-bound retirement."""
 
         digest = _digest(retirement_digest, "retirement_digest")
+        if self._capacity_root is not None:
+            self._prepare_shared_capacity()
         try:
             with self._reservation_connection() as db:
                 self._reservation_schema(db)

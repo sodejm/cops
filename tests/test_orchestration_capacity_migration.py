@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import signal
+import sqlite3
 import subprocess
 import sys
 from pathlib import Path
@@ -12,7 +13,6 @@ import pytest
 from cops import cli
 from cops import orchestration_capacity_migration as migration
 from cops.orchestration_store import (
-    RunCapacityExceeded,
     RunCapacityPlanChanged,
     RunConflict,
     RunStore,
@@ -79,6 +79,25 @@ def _create(store: RunStore, request_id: str) -> dict[str, object]:
         {"handoff_id": "admit", "from_actor": "caller", "to_actor": "runtime"},
         lambda _run_id: b'{"state":"succeeded"}',
     )
+
+
+def _create_tombstones(store: RunStore, *, count: int, offset: int) -> None:
+    _create(store, f"tombstone-schema-{offset}")
+    registry = store.state_root / store.checkout_key / "reservations.sqlite3"
+    with sqlite3.connect(registry) as database:
+        database.execute("DELETE FROM requests")
+        database.executemany(
+            "INSERT INTO tombstones VALUES (?, ?, ?, ?)",
+            (
+                (
+                    f"legacy-retired-{offset + index}",
+                    f"{offset + index + 1:032x}",
+                    offset + index + 1,
+                    "e" * 64,
+                )
+                for index in range(count)
+            ),
+        )
 
 
 def _write_inventory(path: Path, entries: list[dict[str, object]]) -> None:
@@ -559,7 +578,19 @@ def test_preview_and_apply_preflight_preserve_hot_legacy_journal(monkeypatch, tm
     assert {path.name for path in registry.parent.iterdir()} == before_entries
 
 
-def test_apply_imports_oversubscribed_inventory_and_denies_new_admission(monkeypatch, tmp_path, capsys):
+@pytest.mark.parametrize(
+    ("row_kind", "first_count", "second_count"),
+    (("requests", 33, 32), ("tombstones", 513, 512)),
+    ids=("requests", "tombstones"),
+)
+def test_apply_rejects_oversubscribed_inventory_before_mutation(
+    monkeypatch,
+    tmp_path,
+    capsys,
+    row_kind,
+    first_count,
+    second_count,
+):
     state_parent = tmp_path / "state"
     state_parent.mkdir(mode=0o700)
     monkeypatch.setenv("XDG_STATE_HOME", os.fspath(state_parent))
@@ -570,9 +601,15 @@ def test_apply_imports_oversubscribed_inventory_and_denies_new_admission(monkeyp
         RunStore(capacity_root, checkout, _SNAPSHOT),
         RunStore(state_parent / "custom-legacy", checkout, _SNAPSHOT),
     )
-    for store_number, store in enumerate(stores):
-        for request_number in range(33):
-            _create(store, f"legacy-{store_number}-{request_number}")
+    if row_kind == "requests":
+        for store_number, (store, count) in enumerate(
+            zip(stores, (first_count, second_count), strict=True)
+        ):
+            for request_number in range(count):
+                _create(store, f"legacy-{store_number}-{request_number}")
+    else:
+        _create_tombstones(stores[0], count=first_count, offset=0)
+        _create_tombstones(stores[1], count=second_count, offset=first_count)
     inventory_file = tmp_path / "inventory.json"
     _write_inventory(
         inventory_file,
@@ -585,9 +622,13 @@ def test_apply_imports_oversubscribed_inventory_and_denies_new_admission(monkeyp
             for store in stores
         ],
     )
+    before = tuple(_tree(store.state_root) for store in stores)
+    capacity_database = capacity_root / "reservation-capacity.sqlite3"
     preview_args = ["state", "migrate-capacity", "--inventory-file", os.fspath(inventory_file)]
     assert cli.main(preview_args) == 0
     digest = json.loads(capsys.readouterr().out)["result"]["inventory_digest"]
+    assert tuple(_tree(store.state_root) for store in stores) == before
+    assert not capacity_database.exists()
 
     assert (
         cli.main(
@@ -599,21 +640,14 @@ def test_apply_imports_oversubscribed_inventory_and_denies_new_admission(monkeyp
                 "--inventory-complete",
             ]
         )
-        == 0
+        == 1
     )
-    result = json.loads(capsys.readouterr().out)["result"]
-    assert result["state"] == "ready"
-    assert result["requests"] == 66
-
-    admitted = RunStore(
-        state_parent / "post-migration",
-        checkout,
-        _SNAPSHOT,
-        capacity_root=capacity_root,
-        capacity_scope=checkout,
-    )
-    with pytest.raises(RunCapacityExceeded):
-        _create(admitted, "over-capacity")
+    assert json.loads(capsys.readouterr().out) == {
+        "error": {"code": "conflict"},
+        "ok": False,
+    }
+    assert tuple(_tree(store.state_root) for store in stores) == before
+    assert not capacity_database.exists()
 
 
 def test_custom_only_preview_is_noncreating_and_apply_creates_pool(monkeypatch, tmp_path, capsys):

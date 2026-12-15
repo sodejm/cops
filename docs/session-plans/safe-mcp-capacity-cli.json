@@ -1,9 +1,9 @@
 {
   "stage": "implementation",
-  "request": "Provide operator-only, digest-bound CLI workflows that safely migrate legacy reservations and reconcile crash-left shared-capacity pending intents.",
-  "scope": "Add state migrate-capacity and reconcile-capacity commands, secure inventory-file ingestion, explicit apply attestations, sanitized operator output, and focused regressions for non-mutating preview, bounded shared admission, and exact pending-intent reconciliation.",
+  "request": "Provide operator-only, digest-bound CLI workflows that safely migrate legacy reservations, reconcile crash-left shared-capacity pending intents, and retire public reservations without bypassing the shared checkout cap.",
+  "scope": "Add state migrate-capacity and reconcile-capacity commands, secure inventory-file ingestion, explicit apply attestations, sanitized operator output, focused regressions for non-mutating preview and exact pending-intent reconciliation, and bind public retention to the authenticated checkout-wide capacity pool.",
   "setup": "Run commands from the COPS repository root with the project test dependencies installed. Tests use temporary private state roots and do not require network access.",
-  "constraints": "Preview must not create state or recover SQLite journals. Empty known defaults do not prove that no historical custom root exists: omitted inventory fails closed, while only an explicit private empty inventory may offer digest-bound initialization. Apply must submit the original reviewed inventory and digest directly to the store, require both quiescence and inventory-completeness attestations, and let the durable migration manifest authorize exact retries after an interrupted or committed apply. Inventory files must be owner-only mode 0600 regular files reached without following a symlink in any path component. Pending intents must be listed only for an explicit absolute capacity scope and cutoff; reconciliation submits the reviewed digest directly to the store so a durable receipt can answer an exact lost-ack retry, and requires explicit quiescence with no age-based automatic reclaim. Output omits private exception details, all legacy rows survive migration, and new admission is denied when the imported pool already exceeds the bound.",
+  "constraints": "Preview must not create state or recover SQLite journals. Empty known defaults do not prove that no historical custom root exists: omitted inventory fails closed, while only an explicit private empty inventory may offer digest-bound initialization. Apply must submit the original reviewed inventory and digest directly to the store, require both quiescence and inventory-completeness attestations, and let the durable migration manifest authorize exact retries after an interrupted or committed apply. Inventory files must be owner-only mode 0600 regular files reached without following a symlink in any path component. Pending intents must be listed only for an explicit absolute capacity scope and cutoff; reconciliation submits the reviewed digest directly to the store so a durable receipt can answer an exact lost-ack retry, and requires explicit quiescence with no age-based automatic reclaim. Output omits private exception details, and legacy inventory that exceeds either aggregate capacity bound fails closed before shared-pool creation or local-store mutation.",
   "steps": [
     {
       "action": "Expose operator-only state migrate-capacity and reconcile-capacity commands with explicit inventory or capacity scope, exact apply digests, cutoff, quiescence, and completeness arguments while preserving the existing state retirement dispatch.",
@@ -26,13 +26,24 @@
       }
     },
     {
-      "action": "Exercise fresh-state, explicit-empty initialization, unsafe-input, digest-drift, hot-journal, explicit-attestation, sanitized-error, oversubscribed legacy-import, and bounded pending-intent reconciliation behavior through the public CLI.",
+      "action": "Exercise fresh-state, explicit-empty initialization, unsafe-input, digest-drift, hot-journal, explicit-attestation, sanitized-error, fail-closed aggregate reservation and tombstone capacity, and bounded pending-intent reconciliation behavior through the public CLI.",
       "paths": [
         "tests/test_orchestration_capacity_migration.py"
       ],
       "verify": {
         "command": "PYTHONPATH=. pytest -q -p no:cacheprovider tests/test_orchestration_capacity_migration.py",
         "expected": "All focused capacity CLI tests pass, including real exact-digest retries after each durable migration checkpoint and pending-reconciliation receipt commit."
+      }
+    },
+    {
+      "action": "Bind public offline, operations, and Triad retention stores to the authenticated physical checkout scope and default capacity root without recovering read-only previews; preserve the installation root as offline runtime evidence.",
+      "paths": [
+        "cops/orchestration_retention.py",
+        "tests/test_orchestration_retention_capacity.py"
+      ],
+      "verify": {
+        "command": "PYTHONPATH=. pytest -q -p no:cacheprovider tests/test_orchestration_retention_capacity.py",
+        "expected": "The focused tests pass: retiring one cancelled reservation releases a full 64-slot public pool, an offline delegation is discovered through its authenticated physical checkout scope, and unmigrated or missing-pool retention fails before local mutation."
       }
     }
   ],
@@ -78,18 +89,18 @@
       "test": "tests/test_orchestration_capacity_migration.py::test_real_migration_apply_retries_exact_digest_after_durable_checkpoint"
     },
     {
-      "kind": "success",
+      "kind": "boundary",
       "entrypoint": "python3 -m cops state migrate-capacity",
-      "given": "Two attested legacy reservation stores contain 66 total active requests under one checkout-wide capacity scope.",
+      "given": "Two attested legacy reservation stores under one checkout-wide capacity scope contain either 65 active requests or 1,025 tombstones, exceeding the corresponding aggregate bound by one.",
       "when": "The operator previews the canonical inventory and applies its exact digest with both required attestations.",
-      "then": "All 66 requests are imported, the pool becomes ready, and a subsequent admission is denied because the shared capacity bound is already exceeded.",
+      "then": "Apply returns a sanitized conflict before creating the shared-capacity database or changing either legacy store, while preview remains non-mutating.",
       "paths": [
         "cops/cli.py",
         "cops/orchestration_capacity_migration.py",
         "tests/test_orchestration_capacity_migration.py"
       ],
       "runner": "pytest",
-      "test": "tests/test_orchestration_capacity_migration.py::test_apply_imports_oversubscribed_inventory_and_denies_new_admission"
+      "test": "tests/test_orchestration_capacity_migration.py::test_apply_rejects_oversubscribed_inventory_before_mutation"
     },
     {
       "kind": "success",
@@ -172,6 +183,71 @@
       ],
       "runner": "pytest",
       "test": "tests/test_orchestration_capacity_migration.py::test_pending_apply_delegates_digest_validation_to_store_without_preview"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "python3 -m cops state retire",
+      "given": "A migrated checkout-wide shared pool contains 64 public Operations reservations and one cancelled run is eligible for retirement.",
+      "when": "The operator previews public retention, applies its exact plan digest, and submits one replacement public operation.",
+      "then": "Retention publishes the durable local tombstone to the same authenticated physical capacity scope, releases exactly one shared slot, and the replacement operation is admitted.",
+      "paths": [
+        "cops/orchestration_retention.py",
+        "tests/test_orchestration_retention_capacity.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_retention_capacity.py::test_public_retention_releases_one_full_shared_capacity_slot"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "python3 -m cops state retire",
+      "given": "A real offline delegation was admitted under the authenticated physical checkout scope while its runtime evidence remains bound to the installed snapshot.",
+      "when": "The operator explicitly abandons that prepared delegation, previews public retention, and applies the exact plan digest.",
+      "then": "Retention discovers the offline index using the same authenticated checkout-wide capacity binding, reports the guarded abandonment, and retires its reservation from the shared pool.",
+      "paths": [
+        "cops/orchestration_retention.py",
+        "tests/test_orchestration_retention_capacity.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_retention_capacity.py::test_public_retention_discovers_offline_store_by_authenticated_checkout_scope"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "python3 -m cops state retire",
+      "given": "The authenticated checkout contains public Operations and Triad reservation indexes alongside absent optional state roots.",
+      "when": "The operator runs the default retention preview across all configured surfaces.",
+      "then": "Retention discovers the bound public stores without creating absent roots and reports only candidates verified through their persisted runtime bindings.",
+      "paths": [
+        "cops/orchestration_retention.py",
+        "tests/test_orchestration_retention.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_retention.py::test_default_preview_discovers_public_operation_and_triad_state_roots"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "python3 -m cops state retire",
+      "given": "A public reservation index has not been explicitly migrated, or its previously ready shared-capacity database is absent.",
+      "when": "The operator previews the unmigrated index or applies a previously reviewed retention digest after the pool becomes unavailable.",
+      "then": "The public command returns a sanitized integrity or conflict error, leaves the local reservation database byte-for-byte unchanged, and does not create or recover shared state during preview.",
+      "paths": [
+        "cops/orchestration_retention.py",
+        "tests/test_orchestration_retention_capacity.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_retention_capacity.py::test_public_retention_apply_requires_existing_ready_pool_before_local_mutation"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "python3 -m cops state retire --apply",
+      "given": "A legacy-v2 local reservation index exists but no operator-attested shared-capacity pool authorizes migration.",
+      "when": "The operator supplies a syntactically valid retention digest that reaches recovery lookup before current-plan matching.",
+      "then": "Shared-capacity authorization fails before local schema migration, and the reservation database and surrounding state tree remain byte-for-byte unchanged.",
+      "paths": [
+        "cops/orchestration_retention.py",
+        "tests/test_orchestration_retention_capacity.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_retention_capacity.py::test_public_retention_apply_preflight_does_not_migrate_legacy_local_index"
     }
   ],
   "pending": []

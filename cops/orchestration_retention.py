@@ -16,8 +16,8 @@ from cops import operations as public_operations
 from cops import triad_operations as public_triad
 from cops.operations_lifecycle import (
     _ADAPTER_BY_OPERATION,
-    INSTALLATION_ROOT,
     OperationsLifecycleError,
+    _capacity_scope_root,
     _default_state_dir,
     _delegation_replay,
     _offline_config,
@@ -73,6 +73,8 @@ def _classify(store: RunStore, reservation: dict[str, Any]) -> tuple[str, bool, 
         store.checkout_dir,
         reservation["snapshot_sha256"],
         recover_reads=False,
+        capacity_root=store._capacity_root,
+        capacity_scope=store._capacity_scope,
     )
     run = scoped.read_run(run_id)
     try:
@@ -181,7 +183,14 @@ def _build_plan(
     return {**body, "plan_digest": hashlib.sha256(_canonical(body)).hexdigest()}
 
 
-def _existing_store(state_root: Path, checkout: Path, snapshot: str) -> RunStore | None:
+def _existing_store(
+    state_root: Path,
+    checkout: Path,
+    snapshot: str,
+    *,
+    capacity_root: Path,
+    capacity_scope: Path,
+) -> RunStore | None:
     """Open an existing checkout namespace without creating state during preview."""
 
     try:
@@ -190,7 +199,14 @@ def _existing_store(state_root: Path, checkout: Path, snapshot: str) -> RunStore
         return None
     except OSError as error:
         raise RunStoreError("private run storage is unavailable") from error
-    store = RunStore(state_root, checkout, snapshot)
+    store = RunStore(
+        state_root,
+        checkout,
+        snapshot,
+        recover_reads=False,
+        capacity_root=capacity_root,
+        capacity_scope=capacity_scope,
+    )
     namespace = store.state_root / store.checkout_key
     try:
         os.lstat(namespace)
@@ -246,18 +262,25 @@ def _offline_state_root() -> Path:
 
 
 def _retention_stores() -> list[tuple[str, RunStore]]:
-    checkout = Path.cwd()
-    sources = [("offline", _offline_state_root(), INSTALLATION_ROOT, _offline_snapshot())]
+    capacity_scope = _capacity_scope_root()
+    capacity_root = _default_state_dir()
+    sources = [("offline", _offline_state_root(), capacity_scope, _offline_snapshot())]
     operations_root = _optional_public_state_root(public_operations._state_dir, public_operations.OperationError)
     if operations_root is not None:
-        sources.append(("operations", operations_root, checkout, _operations_snapshot()))
+        sources.append(("operations", operations_root, capacity_scope, _operations_snapshot()))
     triad_root = _optional_public_state_root(public_triad._state_dir, public_triad.OperationError)
     if triad_root is not None:
-        sources.append(("triad", triad_root, checkout, public_triad._snapshot_sha256()))
+        sources.append(("triad", triad_root, capacity_scope, public_triad._snapshot_sha256()))
     stores: list[tuple[str, RunStore]] = []
     bindings: set[tuple[str, str]] = set()
     for scope, state_root, bound_checkout, snapshot in sources:
-        store = _existing_store(state_root, bound_checkout, snapshot)
+        store = _existing_store(
+            state_root,
+            bound_checkout,
+            snapshot,
+            capacity_root=capacity_root,
+            capacity_scope=capacity_scope,
+        )
         if store is None:
             continue
         binding = (os.path.abspath(store.state_root), store.checkout_key)
@@ -277,7 +300,14 @@ def _scoped_plans(
     snapshot_by_request = {record["request_id"]: record["snapshot_sha256"] for record in records}
     result: list[tuple[RunStore, dict[str, Any]]] = []
     for snapshot in snapshots:
-        snapshot_store = RunStore(store.state_root, store.checkout_dir, snapshot)
+        snapshot_store = RunStore(
+            store.state_root,
+            store.checkout_dir,
+            snapshot,
+            recover_reads=False,
+            capacity_root=store._capacity_root,
+            capacity_scope=store._capacity_scope,
+        )
         scoped = scope if len(snapshots) == 1 else f"{scope}:{snapshot[:12]}"
         body = {
             **{key: value for key, value in plan.items() if key not in {"plan_digest", "eligible", "blocked"}},
