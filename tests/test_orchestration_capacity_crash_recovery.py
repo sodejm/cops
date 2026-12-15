@@ -16,6 +16,7 @@ from cops.orchestration_store import (
     RunIntegrityError,
     RunStore,
     RunStoreBusy,
+    RunStoreError,
 )
 
 PLAN = "a" * 64
@@ -331,6 +332,52 @@ def test_inventory_rejects_same_path_replacement_during_image_validation(
     assert replaced
     assert (database.stat().st_dev, database.stat().st_ino) != original_identity
     assert _file_sha256(database) == replacement_sha256
+    assert not capacity_root.exists()
+
+
+@pytest.mark.parametrize("entrypoint", ("preview", "apply"))
+def test_inventory_rejects_new_wal_after_image_capture_without_mutation(
+    tmp_path,
+    monkeypatch,
+    entrypoint,
+):
+    checkout = _private(tmp_path / "checkout")
+    state_root = _private(tmp_path / "legacy")
+    capacity_root = tmp_path / "state" / "cops-operations"
+    _private(capacity_root.parent)
+    database = _legacy_index(state_root, checkout, 2)
+    inventory = _inventory(state_root, checkout)
+    digest = _preview(capacity_root, inventory)[0] if entrypoint == "apply" else None
+    before = _tree_bytes(state_root)
+    wal = Path(f"{database}-wal")
+    wal_bytes = b"post-precheck-wal-sidecar"
+    injected = False
+
+    def checkpoint(cls, checkpoint: str, _store_key: str | None) -> None:
+        del cls
+        nonlocal injected
+        if checkpoint == "inventory_image" and not injected:
+            wal.write_bytes(wal_bytes)
+            wal.chmod(0o600)
+            injected = True
+
+    monkeypatch.setattr(
+        RunStore,
+        "_capacity_migration_checkpoint",
+        classmethod(checkpoint),
+    )
+
+    with pytest.raises(RunStoreError, match="sidecar|capacity|database|inventory|changed"):
+        if entrypoint == "preview":
+            RunStore.capacity_migration_status(capacity_root, (), inventory)
+        else:
+            assert digest is not None
+            _apply(capacity_root, inventory, digest)
+
+    after = _tree_bytes(state_root)
+    assert injected
+    assert after.pop(wal.relative_to(state_root).as_posix()) == wal_bytes
+    assert after == before
     assert not capacity_root.exists()
 
 
