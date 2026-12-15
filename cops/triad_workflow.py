@@ -263,6 +263,7 @@ class TriadWorkflow:
             state.update(status="complete", expected_role=None)
 
     def resume(self, run_id: str) -> dict[str, Any]:
+        self.store.preflight_bound_capacity_store()
         run = self.store.read_run(run_id)
         if run["version"] < 1 or len(run["history"]) != len(run["handoffs"]):
             raise RunIntegrityError("Triad policy transition is missing")

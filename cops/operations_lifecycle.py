@@ -563,6 +563,7 @@ class OperationsLifecycle:
         expected_version: int | None = None,
     ) -> dict[str, Any]:
         try:
+            store.preflight_bound_capacity_store()
             run = store.read_run(run_id)
         except RunStoreError as error:
             source = error.__cause__
@@ -1373,6 +1374,7 @@ class OfflineOperationsLifecycle:
         store: RunStore, run_id: str
     ) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any], dict[str, Any] | None]:
         try:
+            store.preflight_bound_capacity_store()
             return _replay_offline_run(store, store.read_run(run_id))
         except RunStoreError as error:
             raise _store_error(error) from error
@@ -1758,6 +1760,7 @@ def _validated_peer_response(
 
 def _delegation_replay(store: RunStore, run_id: str) -> tuple[dict[str, Any], dict[str, Any], bytes | None]:
     try:
+        store.preflight_bound_capacity_store()
         run = store.read_run(run_id)
         if len(run["history"]) not in {1, 2}:
             raise OperationsLifecycleError("delegation_integrity_error")
