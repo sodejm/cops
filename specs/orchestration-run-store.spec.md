@@ -110,13 +110,12 @@ expire their original keys. Runtime reads honor SQLite locks and can recover
 an interrupted transaction in the shared pool. Operator preview uses immutable
 reads and refuses a rollback journal.
 
-Legacy public Operations records used the exact physical working directory
-as their namespace. From that directory, an authenticated import can route
-the exact saved Detection Quality or Security Logging request or run in the
-current checkout. The current runtime must match the saved snapshot for
-public Operations actions. Operator retention can authenticate a terminal
-historical record using its saved snapshot. New requests use the checkout
-root namespace.
+Legacy public Operations and Triad records used the exact physical working
+directory as their namespace. From that directory, an authenticated import
+can route the exact saved request or run in the current checkout. The current
+runtime must match the saved snapshot for public lifecycle actions. Operator
+retention can authenticate a terminal historical record using its saved snapshot
+and expire its original key. New requests use the checkout root namespace.
 
 Admission first records a shared `pending` intent that counts toward the 64-slot
 scope, then materializes the local reservation and promotes the shared row to

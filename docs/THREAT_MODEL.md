@@ -165,7 +165,10 @@ The host controls peer launch, conversation content, models and any separately
 authorized execution. No Triad state grants execution authority.
 
 The host-selected checkout and deterministic runtime snapshot bind the private
-run store and idempotency reservation. A request cannot choose the state path,
+run store and idempotency reservation. Historical subdirectory runs require an
+authenticated import for the exact selector, the original physical working
+directory, and a matching current runtime snapshot. Operator retirement can
+verify terminal history with the saved snapshot. A request cannot choose the state path,
 command, destination, credential or signing material. Atomic version checks
 prevent two competing advances from both committing, and verified replay
 detects changed evidence and binding metadata. Private file permissions and
@@ -1299,9 +1302,9 @@ the combined-main revision recorded in [#399](https://github.com/sodejm/cops/iss
 Use the [correction delivery evidence ledger](security/SAF_MCP_TRACEABILITY.md#correction-delivery-evidence-ledger)
 to trace named regressions, local package and bundle checks, hosted qualification,
 and the sealed Standard Codex Security scan. The scan completed with zero
-reportable findings across four surfaces on its identified predecessor snapshot. Review the installed
-server's interaction with its host separately before enabling a new provider,
-remote bridge, OAuth/browser flow, or private-data deployment.
+reportable findings across four surfaces on its identified predecessor snapshot.
+Review the installed server's interaction with its host before enabling a new
+provider, remote bridge, OAuth/browser flow, or private-data deployment.
 
 #### B1-B9 disposition worksheet for all 76 pinned techniques
 
@@ -1330,7 +1333,7 @@ evidence, and next-review trigger all match.
 | P2 corrected | Authentication across upgrade and import checkpoints, including same-path replacement, changed content, unsupported schema expressions, aliases, and SQLite sidecars. | [Crash recovery tests](../tests/test_orchestration_capacity_crash_recovery.py). Storage owner re-reviews on changes to captured-image handling, migration schema, or SQLite open behavior. |
 | P2 corrected | Authorization order for public mutation and retirement, and fail-closed capacity-bound Triad admission, including ordinary reopen with a persisted binding. | [Public preflight tests](../tests/test_orchestration_public_capacity_preflight.py) and [Triad workflow regressions](../tests/test_triad_workflow.py). Repository owner re-reviews new lifecycle call paths and changed mutation or retirement guards. |
 | P1 corrected | Imported offline keys and run IDs retain checkout-bound exact replay, lifecycle access, reviewed delegation acceptance, and retirement. New requests use the physical checkout namespace. A changed runtime cannot resume an unevaluated historical run. | [Public preflight regressions](../tests/test_orchestration_public_capacity_preflight.py). Storage and lifecycle owners re-review changes to import receipts, scope identity, or runtime provenance. |
-| P2 corrected | Saved public Operations records from a physical checkout subdirectory require an authenticated exact import and a matching runtime snapshot for public continuation. Operator retention verifies the terminal record using its saved snapshot. | [Public preflight regressions](../tests/test_orchestration_public_capacity_preflight.py). Lifecycle and storage owners re-review scope and runtime-binding changes. |
+| P2 corrected | Saved public Operations and Triad records from a physical checkout subdirectory require an authenticated exact import, the original physical working directory, and a matching runtime snapshot for public continuation. Operator retention verifies the terminal record using its saved snapshot. | [Public preflight regressions](../tests/test_orchestration_public_capacity_preflight.py). Lifecycle and storage owners re-review scope and runtime-binding changes. |
 | P2 corrected | Run transitions honor a committed shared retirement intent before the local deleting marker, including after reopening with a saved capacity binding. Exact retirement retry publishes an already-committed local tombstone. An empty, unregistered index left by a denied first admission still permits authenticated historical retirement. | [Run transition regression](../tests/test_orchestration_store_retirement_review.py) and [operator recovery regression](../tests/test_orchestration_retention_capacity.py). Storage owner re-reviews changes to transaction ordering or retirement publication. |
 | P3 | Operator-attested quiescence and inventory completeness rely on custody of state and knowledge of historical custom roots. Same-user writes and races remain possible. | [Store contract](../specs/orchestration-run-store.spec.md). Operator and storage owner re-review on changes to writer topology, locking, or root custody. |
 | P3 | POSIX uses authenticated physical Git scope. Non-Git POSIX uses physical cwd. Native Windows shared-capacity paths fail closed. | [MCP guide](MCP.md#shared-lifecycle-capacity) and [Windows guard](../tests/test_orchestration_capacity_scope_windows.py). Platform owner re-reviews explicit-root or DACL-backed support. |

@@ -76,11 +76,12 @@ runtime snapshot. Status, cancel, recovery, and reviewed delegation acceptance
 can still reach the imported record. Resuming an unevaluated run requires the
 current runtime to match the saved snapshot. Operator retirement includes the
 same authenticated historical store, and new keys use the checkout namespace.
-For saved Detection Quality or Security Logging runs whose original physical
-working directory was a checkout subdirectory, invoke Operations or
-retirement from that directory. Continuation requires an authenticated import
-for the exact saved identity in the current checkout. Public Operations still
-requires the current runtime snapshot to match the saved snapshot.
+For saved Detection Quality, Security Logging, or Triad runs created from a
+checkout subdirectory, invoke the public lifecycle or operator retirement from
+that original physical working directory. Continuation requires an authenticated
+import for the exact saved identity and a current runtime snapshot that matches
+the saved snapshot. Operator retirement can verify a terminal record with its
+saved snapshot and expire its historical key. New keys use the checkout namespace.
 
 Before using a new scope, stop its writers and review the capacity inventory.
 The preview discovers existing default roots and includes any additional legacy
