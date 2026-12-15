@@ -43,6 +43,46 @@
     },
     {
       "kind": "success",
+      "entrypoint": "standalone bundle and installed wheel restart acceptance",
+      "given": "The packaged clients have a new private checkout state and an explicit empty shared-capacity inventory.",
+      "when": "The operator previews and applies the inventory through the packaged CLI before the public work-run and delegation requests.",
+      "then": "Both distributions admit the work and delegation requests across a restart with the same checkout pool.",
+      "paths": ["tests/test_headless_distribution.py"],
+      "runner": "pytest",
+      "test": "tests/test_headless_distribution.py::test_bundle_runs_work_run_and_delegation_across_cli_mcp_restart"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "foreign-directory installed wheel bundle export",
+      "given": "A wheel installed outside the source checkout exports a standalone bundle into a private destination.",
+      "when": "The exported bundle migrates an explicit empty inventory and invokes the public work-run and delegation entrypoints.",
+      "then": "The exported bundle uses its configured checkout pool and completes both requests without source-tree dependencies.",
+      "paths": ["tests/test_headless_distribution.py"],
+      "runner": "pytest",
+      "test": "tests/test_headless_distribution.py::test_foreign_directory_wheel_exports_bundle_with_work_run_and_delegation"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "public security logging lifecycle",
+      "given": "The public operations path has a private state directory and an explicitly migrated empty checkout pool.",
+      "when": "Two deterministic offline security logging stages run through the public client.",
+      "then": "Both stages complete with durable capacity-bound reservations and their expected evidence.",
+      "paths": ["tests/test_operations_security_logging.py"],
+      "runner": "pytest",
+      "test": "tests/test_operations_security_logging.py::test_public_path_completes_two_deterministic_offline_stages"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "installed wheel security logging acceptance",
+      "given": "An isolated installed wheel has a new private operations state root and an explicit empty inventory.",
+      "when": "The installed CLI applies the reviewed capacity migration and starts security logging.",
+      "then": "The installed distribution completes the security logging lifecycle through the public entrypoint.",
+      "paths": ["tests/test_operations_security_logging.py"],
+      "runner": "pytest",
+      "test": "tests/test_operations_security_logging.py::test_installed_wheel_completes_security_logging_lifecycle"
+    },
+    {
+      "kind": "success",
       "entrypoint": "RunStore.migrate_shared_capacity",
       "given": "An attested v1, v2, or v3 legacy inventory and an interruption after the durable manifest, local upgrade, pool import, or final ready commit.",
       "when": "The operator retries the exact same digest-bound migration.",
