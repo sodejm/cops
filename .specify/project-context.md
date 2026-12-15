@@ -138,7 +138,7 @@ retired keys continue to return `idempotency_expired`, and automatic eviction or
 key reuse is forbidden. Capacity exhaustion requires a separately designed and
 reviewed safe-compaction follow-up. Retention PR #402 merged at
 `4436224985df349e83f5e6a4e43f8f15988b7725` from reviewed head
-`16ce1f89805596fa8c14bfe79f1f0cb794e9003e`; issue #399 records the documentation merge and closure evidence.
+`16ce1f89805596fa8c14bfe79f1f0cb794e9003e`; issue #399 must record the documentation merge and final closure evidence.
 This documentation distinguishes merged source from live-deployment
 qualification. Independent human threat-model validation does not block an
 already authorized implementation merge, but it is a hard issue #399 closure

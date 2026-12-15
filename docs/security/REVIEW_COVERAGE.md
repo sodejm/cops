@@ -69,10 +69,12 @@ preflight must authorize the same inventory before retirement-progress recovery
 or plan inspection. Capacity-bound `TriadWorkflow.start()` must fail closed before
 legacy `create_run` unless shared admission succeeds; explicitly unbound legacy
 mode remains a separately tested compatibility path. Exact source and regression
-evidence for these three public-path controls remains **PENDING**. Named regressions in `tests/test_orchestration_shared_capacity.py`,
+evidence for these three public-path controls remains **PENDING**. Required
+regressions in `tests/test_orchestration_shared_capacity.py`,
 `tests/test_orchestration_capacity_migration.py`, and
-`tests/test_orchestration_capacity_crash_recovery.py` exercise these source
-semantics. Correction PR, exact reviewed head, merge and combined-main
+`tests/test_orchestration_capacity_crash_recovery.py` must exercise these
+source semantics; their exact selectors and results remain part of the pending
+correction evidence. Correction PR, exact reviewed head, merge and combined-main
 revisions, exact selectors, local/package/bundle qualification,
 hosted/security checks, and review disposition are **PENDING**; this section
 does not present provisional source as delivered evidence.
