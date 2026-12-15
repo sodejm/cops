@@ -275,7 +275,11 @@ def _retention_stores() -> list[tuple[str, RunStore]]:
         sources.append(("offline-legacy", offline_root, INSTALLATION_ROOT, offline_snapshot))
     operations_root = _optional_public_state_root(public_operations._state_dir, public_operations.OperationError)
     if operations_root is not None:
-        sources.append(("operations", operations_root, capacity_scope, _operations_snapshot()))
+        operations_snapshot = _operations_snapshot()
+        sources.append(("operations", operations_root, capacity_scope, operations_snapshot))
+        invocation_root = Path.cwd()
+        if capacity_scope in invocation_root.parents:
+            sources.append(("operations-legacy", operations_root, invocation_root, operations_snapshot))
     triad_root = _optional_public_state_root(public_triad._state_dir, public_triad.OperationError)
     if triad_root is not None:
         sources.append(("triad", triad_root, capacity_scope, public_triad._snapshot_sha256()))
@@ -288,7 +292,7 @@ def _retention_stores() -> list[tuple[str, RunStore]]:
             snapshot,
             capacity_root=capacity_root,
             capacity_scope=capacity_scope,
-            imported=scope == "offline-legacy",
+            imported=scope in {"offline-legacy", "operations-legacy"},
         )
         if store is None:
             continue

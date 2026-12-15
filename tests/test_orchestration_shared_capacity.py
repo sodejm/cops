@@ -133,6 +133,37 @@ def test_public_factories_share_checkout_capacity_and_isolate_another_checkout(t
     assert counts == [1, 64]
 
 
+def test_public_offline_admission_when_checkout_is_installation_root(tmp_path, monkeypatch):
+    checkout = _git_checkout(tmp_path / "installation")
+    state_base = _private(tmp_path / "state")
+    capacity_root = _private(state_base / "cops-operations")
+    offline_root = _private(capacity_root / "offline")
+    _enable_empty_pool(capacity_root, (capacity_root, offline_root))
+    monkeypatch.chdir(checkout)
+    monkeypatch.setenv("XDG_STATE_HOME", os.fspath(state_base))
+    monkeypatch.delenv("COPS_RUNTIME_CONFIG", raising=False)
+    monkeypatch.setattr(operations_lifecycle, "INSTALLATION_ROOT", checkout)
+    monkeypatch.setattr(operations_lifecycle, "_offline_snapshot", lambda: SNAPSHOT)
+
+    lifecycle = OfflineOperationsLifecycle()
+    request = {
+        "schema_version": "cops.operation-request/v1",
+        "operation_id": "cops.work.request",
+        "request_id": "ordinary-work",
+        "arguments": {"task": "Inspect supplied evidence", "artifacts": ["evidence:case-17"]},
+    }
+    admitted = lifecycle.create(request, "first")
+    run_id = admitted["run_id"]
+    assert admitted["state"] == "queued"
+    assert lifecycle.status(run_id) == admitted
+    assert lifecycle.create(request, "first") == admitted
+    assert lifecycle.create(request, "second")["run_id"] != run_id
+
+    cancelled = lifecycle.cancel(run_id)
+    assert cancelled["state"] == "cancelled"
+    assert lifecycle.resume(run_id) == cancelled
+
+
 def test_scope_uses_physical_git_root_and_rejects_nested_fake_marker(tmp_path):
     checkout = _git_checkout(tmp_path / "checkout")
     nested = _private(checkout / "nested")

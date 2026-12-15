@@ -629,6 +629,7 @@ class RunStore:
     def create_run(self, plan_sha256: str) -> dict[str, Any]:
         plan = _digest(plan_sha256, "plan_sha256")
         self._check_checkout()
+        self._require_legacy_run_creation()
         run_id = secrets.token_hex(16)
         self._create_run_files(run_id)
         try:
@@ -638,9 +639,30 @@ class RunStore:
         except sqlite3.Error as error:
             raise RunIntegrityError("database initialization failed") from error
 
+    def _require_legacy_run_creation(self) -> None:
+        """Allow unreserved starts only in a genuinely unbound namespace."""
+
+        if self._capacity_root is not None:
+            raise RunConflict("shared capacity requires an idempotent run start")
+        try:
+            with self._reservation_connection(read_only=True, allow_journal=True, missing_is_not_found=True) as db:
+                db.execute("BEGIN")
+                version = db.execute("PRAGMA user_version").fetchone()[0]
+                capacity_binding = db.execute(
+                    "SELECT 1 FROM sqlite_master WHERE name = 'capacity_binding' COLLATE NOCASE"
+                ).fetchone()
+                if version == 4 or capacity_binding is not None:
+                    raise RunConflict("shared capacity requires an idempotent run start")
+                if version not in (0, 1, 2, 3) or db.execute("PRAGMA quick_check(1)").fetchone() != ("ok",):
+                    raise RunIntegrityError("reservation index is malformed")
+        except RunNotFound:
+            return
+        except sqlite3.Error as error:
+            raise _sqlite_failure(error, "reservation index is malformed") from error
+
     @contextmanager
     def _reservation_connection(
-        self, *, read_only: bool = False, allow_journal: bool = False
+        self, *, read_only: bool = False, allow_journal: bool = False, missing_is_not_found: bool = False
     ) -> Iterator[sqlite3.Connection]:
         """Open the private checkout reservation index with the run-store safeguards."""
 
@@ -656,7 +678,12 @@ class RunStore:
                     os.mkdir(self.checkout_key, mode=0o700, dir_fd=root_fd)
                 except FileExistsError:
                     pass
-            namespace_fd = os.open(self.checkout_key, _DIR_FLAGS, dir_fd=root_fd)
+            try:
+                namespace_fd = os.open(self.checkout_key, _DIR_FLAGS, dir_fd=root_fd)
+            except FileNotFoundError as error:
+                if read_only and missing_is_not_found:
+                    raise RunNotFound("reservation index not found") from error
+                raise
             _private_dir(namespace_fd)
             namespace_path = self.state_root / self.checkout_key
 
@@ -671,7 +698,12 @@ class RunStore:
 
             check_namespace()
             if read_only:
-                file_fd = os.open(_RESERVATIONS_NAME, _OPEN_FLAGS, dir_fd=namespace_fd)
+                try:
+                    file_fd = os.open(_RESERVATIONS_NAME, _OPEN_FLAGS, dir_fd=namespace_fd)
+                except FileNotFoundError as error:
+                    if missing_is_not_found:
+                        raise RunNotFound("reservation index not found") from error
+                    raise
             else:
                 try:
                     file_fd = os.open(
@@ -787,7 +819,7 @@ class RunStore:
 
     @contextmanager
     def _capacity_read_connection(self, *, immutable: bool = True) -> Iterator[sqlite3.Connection]:
-        """Open the shared pool without creating files or recovering a journal."""
+        """Read an existing pool and permit SQLite rollback recovery for runtime callers."""
 
         if self._capacity_root is None or self._capacity_root_identity is None:
             raise RunStoreError("shared capacity storage is unavailable")
@@ -802,9 +834,12 @@ class RunStore:
             original = os.fstat(file_fd)
             _file_metadata(original)
             uri = self._capacity_root.joinpath(_CAPACITY_NAME).as_uri()
-            uri += "?mode=ro&nofollow=1"
+            # query_only blocks SQL writes. SQLite still needs a writable
+            # handle to roll back an interrupted transaction before runtime reads.
             if immutable:
-                uri += "&immutable=1"
+                uri += "?mode=ro&nofollow=1&immutable=1"
+            else:
+                uri += "?mode=rw&nofollow=1"
             db = sqlite3.connect(uri, uri=True, isolation_level=None, timeout=0.0 if immutable else 5.0)
             try:
                 current = os.stat(_CAPACITY_NAME, dir_fd=root_fd, follow_symlinks=False)
@@ -1550,6 +1585,7 @@ class RunStore:
                         raise RunIntegrityError("capacity inventory binding changed")
                 tables: list[tuple[str, list[tuple[tuple[str, object], ...]]]] = []
                 counts: dict[str, int] = {}
+                deleting_count = 0
                 for name in sorted(table_names):
                     rows: list[tuple[tuple[str, object], ...]] = []
                     column_list = ", ".join(f'"{column_name}"' for column_name, _column_type in expected_columns[name])
@@ -1561,8 +1597,16 @@ class RunStore:
                     ):
                         if len(rows) == row_limits[name]:
                             raise RunCapacityExceeded("capacity inventory row limit exceeded")
-                        if name == "requests" and version >= 3 and row[-2] not in {"active", "deleting"}:
-                            raise RunIntegrityError("capacity inventory retention state is invalid")
+                        if name == "requests" and version >= 3:
+                            retention_state, retention_digest = row[-2:]
+                            if retention_state == "deleting":
+                                if not isinstance(retention_digest, str) or _DIGEST.fullmatch(retention_digest) is None:
+                                    raise RunIntegrityError("capacity inventory retention digest is invalid")
+                                deleting_count += 1
+                            elif retention_state != "active":
+                                raise RunIntegrityError("capacity inventory retention state is invalid")
+                            elif retention_digest is not None:
+                                raise RunIntegrityError("capacity inventory retention digest is invalid")
                         rows.append(tuple(bounded_value(value) for value in row))
                     counts[name] = len(rows)
                     rows.sort(key=lambda row: json.dumps(row, separators=(",", ":")))
@@ -1600,6 +1644,7 @@ class RunStore:
             "semantic_sha256": semantic_sha256,
             "request_count": request_count,
             "tombstone_count": tombstone_count,
+            "deleting_count": deleting_count,
         }
 
     @staticmethod
@@ -1683,6 +1728,7 @@ class RunStore:
                     "_database_semantic_sha256": inspected["semantic_sha256"],
                     "_request_count": inspected["request_count"],
                     "_tombstone_count": inspected["tombstone_count"],
+                    "_deleting_count": inspected["deleting_count"],
                 }
             )
         canonical.sort(key=lambda item: (str(item["state_root"]), str(item["checkout_key"])))
@@ -1703,11 +1749,16 @@ class RunStore:
         for item in canonical:
             request_count = item.get("_request_count")
             tombstone_count = item.get("_tombstone_count")
-            if not isinstance(request_count, int) or not isinstance(tombstone_count, int):
+            deleting_count = item.get("_deleting_count")
+            if (
+                not isinstance(request_count, int)
+                or not isinstance(tombstone_count, int)
+                or not isinstance(deleting_count, int)
+            ):
                 raise RunIntegrityError("capacity inventory is malformed")
             scope_key = str(item["capacity_scope_key"])
             requests_by_scope[scope_key] = requests_by_scope.get(scope_key, 0) + request_count
-            tombstones_by_scope[scope_key] = tombstones_by_scope.get(scope_key, 0) + tombstone_count
+            tombstones_by_scope[scope_key] = tombstones_by_scope.get(scope_key, 0) + tombstone_count + deleting_count
             if requests_by_scope[scope_key] > _MAX_RESERVATIONS:
                 raise RunCapacityExceeded("shared reservation capacity exceeded")
             if tombstones_by_scope[scope_key] > _MAX_TOMBSTONES:
@@ -1968,7 +2019,9 @@ class RunStore:
             local.deserialize(image)
             requests = local.execute(
                 """SELECT request_id, run_id, plan_sha256, policy_sha256,
-                          snapshot_sha256, created_at_ns FROM requests ORDER BY request_id"""
+                          snapshot_sha256, created_at_ns,
+                          CASE retention_state WHEN 'deleting' THEN 'retiring' ELSE 'active' END,
+                          retention_digest FROM requests ORDER BY request_id"""
             ).fetchall()
             tombstones = local.execute(
                 """SELECT request_id, run_id, retired_at_ns, retirement_digest
@@ -1995,7 +2048,7 @@ class RunStore:
         if (
             import_row != [(digest, len(requests), len(tombstones))]
             or store._capacity_store_row(capacity) != store._capacity_store_binding()
-            or pooled_requests != [(*row, "active", None) for row in requests]
+            or pooled_requests != requests
             or pooled_tombstones != tombstones
         ):
             raise RunIntegrityError("imported capacity content changed")
@@ -2488,6 +2541,7 @@ class RunStore:
         *,
         quiesced: bool,
         inventory_complete: bool,
+        create_capacity_root: Callable[[Path], None] | None = None,
     ) -> dict[str, object]:
         """Import an attested legacy inventory and enable shared admission."""
 
@@ -2608,11 +2662,14 @@ class RunStore:
                 os.lstat(capacity_path)
             except FileNotFoundError:
                 try:
-                    parent_fd = open_directory_no_symlinks(capacity_path.parent)
-                    try:
-                        os.mkdir(capacity_path.name, mode=0o700, dir_fd=parent_fd)
-                    finally:
-                        os.close(parent_fd)
+                    if create_capacity_root is not None:
+                        create_capacity_root(capacity_path)
+                    else:
+                        parent_fd = open_directory_no_symlinks(capacity_path.parent)
+                        try:
+                            os.mkdir(capacity_path.name, mode=0o700, dir_fd=parent_fd)
+                        finally:
+                            os.close(parent_fd)
                     capacity_fd = open_directory_no_symlinks(capacity_path)
                 except (OSError, SecureDirectoryError) as error:
                     raise RunStoreError("shared capacity storage is unavailable") from error
@@ -2673,6 +2730,7 @@ class RunStore:
         else:
             # Authenticate every saved entry before opening any writable pool
             # or local connection.  A skipped imported entry is still evidence.
+            observed_inventory: list[dict[str, object]] = []
             with anchor._capacity_read_connection() as capacity:
                 anchor._capacity_schema(capacity)
                 progress = cls._capacity_progress_rows(capacity, expected_digest, canonical)
@@ -2691,6 +2749,9 @@ class RunStore:
                         or capacity.execute("SELECT 1 FROM tombstones WHERE store_key = ?", (key,)).fetchone()
                     ):
                         raise RunIntegrityError("pending capacity progress has imported content")
+                    del current["_database_image"]
+                    observed_inventory.append(current)
+                cls._validate_capacity_inventory_bounds(observed_inventory)
         # Persist the complete ordered manifest in one FULL-sync transaction
         # before upgrading any local database.  Subsequent exact-digest retries
         # use these immutable entries and never depend on a changed DB hash.
@@ -2912,7 +2973,12 @@ class RunStore:
                     (_MAX_RESERVATIONS,),
                 ).fetchone()
                 tombstone_overflow = capacity.execute(
-                    """SELECT 1 FROM tombstones JOIN stores USING (store_key)
+                    """WITH occupied_slots AS (
+                           SELECT store_key FROM tombstones
+                           UNION ALL
+                           SELECT store_key FROM requests WHERE state = 'retiring'
+                       )
+                       SELECT 1 FROM occupied_slots JOIN stores USING (store_key)
                        GROUP BY stores.capacity_scope_key HAVING COUNT(*) > ? LIMIT 1""",
                     (_MAX_TOMBSTONES,),
                 ).fetchone()
@@ -3016,17 +3082,19 @@ class RunStore:
             if tombstone is not None:
                 raise RunIntegrityError("active reservation conflicts with shared tombstone")
             saved = capacity.execute(
-                """SELECT run_id, plan_sha256, policy_sha256, snapshot_sha256, created_at_ns
+                """SELECT run_id, plan_sha256, policy_sha256, snapshot_sha256, created_at_ns,
+                          state, retirement_digest
                    FROM requests WHERE store_key = ? AND request_id = ?""",
                 (self._capacity_store_key, request),
             ).fetchone()
-            expected = (run_id, plan, policy, snapshot, created)
+            state = "retiring" if retention_state == "deleting" else "active"
+            expected = (run_id, plan, policy, snapshot, created, state, retention_digest)
             if saved is None:
                 capacity.execute(
                     """INSERT INTO requests
                        (store_key, request_id, run_id, plan_sha256, policy_sha256,
-                        snapshot_sha256, created_at_ns, state)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, 'active')""",
+                        snapshot_sha256, created_at_ns, state, retirement_digest)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                     (self._capacity_store_key, request, *expected),
                 )
             elif saved != expected:

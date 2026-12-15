@@ -189,6 +189,36 @@ def test_retirement_rejects_hot_capacity_rollback_journal_without_mutation(
     assert journal.read_bytes() == before[journal.relative_to(tmp_path).as_posix()]
 
 
+@pytest.mark.parametrize("retry_first", (True, False), ids=("exact-retry", "new-key"))
+def test_runtime_capacity_admission_recovers_hot_shared_rollback_journal(
+    tmp_path: Path, retry_first: bool
+) -> None:
+    state_parent, capacity_root = _ready_capacity(tmp_path)
+    checkout = _private(tmp_path / "checkout")
+    store = _bound_store(state_parent, checkout, capacity_root, "writer")
+    admitted = _create_run(store, "existing")
+    database = capacity_root / "reservation-capacity.sqlite3"
+    journal = _leave_hot_rollback_journal(database, schema="capacity")
+    reopened = _bound_store(state_parent, checkout, capacity_root, "writer")
+
+    if retry_first:
+        assert _create_run(reopened, "existing") == admitted
+        assert not journal.exists()
+        assert _create_run(reopened, "new") != admitted
+    else:
+        assert _create_run(reopened, "new") != admitted
+        assert not journal.exists()
+        assert _create_run(reopened, "existing") == admitted
+
+    with reopened._capacity_read_connection() as inspection:
+        assert inspection.execute("SELECT state FROM migration").fetchall() == [("ready",)]
+        assert inspection.execute("SELECT request_id FROM requests ORDER BY request_id").fetchall() == [
+            ("existing",),
+            ("new",),
+        ]
+        assert inspection.execute("SELECT COUNT(*) FROM tombstones").fetchone() == (0,)
+
+
 @pytest.mark.parametrize("operation", ("preview", "apply"))
 def test_pending_reconciliation_rejects_hot_local_rollback_journal_without_mutation(
     tmp_path: Path,

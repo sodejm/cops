@@ -630,6 +630,114 @@
       "paths": ["tests/test_orchestration_store_readonly_retention.py"],
       "runner": "pytest",
       "test": "tests/test_orchestration_store_readonly_retention.py::test_hot_journal_preview_fails_sanitized_without_recovery_mutation"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "TriadWorkflow.start",
+      "given": "An ordinary RunStore reopen has an authenticated persisted shared-capacity binding.",
+      "when": "A caller attempts direct start and then replays the old idempotent request.",
+      "then": "Direct start leaves run paths unchanged and exact replay returns the existing run.",
+      "paths": [
+        "cops/orchestration_store.py",
+        "cops/triad_workflow.py",
+        "tests/test_triad_workflow.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_triad_workflow.py::test_capacity_bound_store_requires_idempotent_start_after_ordinary_reopen"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "TriadWorkflow.start",
+      "given": "The local reservation index contains malformed bytes.",
+      "when": "A caller attempts a non-idempotent start.",
+      "then": "The call fails before creating a run.",
+      "paths": [
+        "cops/orchestration_store.py",
+        "tests/test_triad_workflow.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_triad_workflow.py::test_legacy_start_rejects_unreadable_reservation_index"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops state migrate-capacity",
+      "given": "The POSIX default state tree does not exist and the operator supplies an empty inventory.",
+      "when": "The operator previews, tries a wrong digest, then applies the reviewed digest with both attestations.",
+      "then": "Preview and the wrong digest preserve the tree. Approved apply creates the private pool at the reviewed path.",
+      "paths": [
+        "cops/orchestration_capacity_migration.py",
+        "cops/orchestration_store.py",
+        "tests/test_orchestration_capacity_migration.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_capacity_migration.py::test_real_explicit_empty_inventory_initializes_fresh_capacity_pool"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "Operations lifecycle",
+      "given": "An authenticated import preserves an Operations namespace for a historical Git subdirectory.",
+      "when": "The operator retries the exact request from that directory and sends a new request.",
+      "then": "The old request retains its identity and new requests share the canonical checkout capacity.",
+      "paths": [
+        "cops/operations.py",
+        "cops/operations_lifecycle.py",
+        "tests/test_orchestration_public_capacity_preflight.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_public_capacity_preflight.py::test_imported_nested_operations_route_only_exact_cwd_and_share_git_scope"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "Operations lifecycle",
+      "given": "An imported historical Operations run has a changed runtime snapshot.",
+      "when": "The operator replays or mutates the run.",
+      "then": "The lifecycle fence rejects the changed snapshot and historical terminal retention remains available.",
+      "paths": [
+        "cops/operations_lifecycle.py",
+        "cops/orchestration_retention.py",
+        "tests/test_orchestration_public_capacity_preflight.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_public_capacity_preflight.py::test_imported_nested_operations_runtime_drift_fences_replay_and_mutation"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "Offline headless admission",
+      "given": "An ordinary physical checkout also contains the installed runtime root.",
+      "when": "The operator admits a new request through Offline.",
+      "then": "Admission succeeds using the canonical namespace without requiring a historical receipt.",
+      "paths": [
+        "cops/operations_lifecycle.py",
+        "tests/test_orchestration_shared_capacity.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_shared_capacity.py::test_public_offline_admission_when_checkout_is_installation_root"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "RunStore runtime admission",
+      "given": "A killed writer left a hot shared rollback journal.",
+      "when": "A caller attempts an exact replay or new admission first.",
+      "then": "SQLite recovers the journal and retains committed reservations under both request orders.",
+      "paths": [
+        "cops/orchestration_store.py",
+        "tests/test_orchestration_immutable_read_sidecars.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_immutable_read_sidecars.py::test_runtime_capacity_admission_recovers_hot_shared_rollback_journal"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "RunStore.migrate_shared_capacity",
+      "given": "An authenticated local inventory includes a run already marked for retirement.",
+      "when": "An operator applies migration with either one shared tombstone slot left or a full tombstone budget.",
+      "then": "The retirement retains its digest and slot through interruption and retry. Excess capacity fails before mutation.",
+      "paths": [
+        "cops/orchestration_store.py",
+        "tests/test_orchestration_capacity_crash_recovery.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_capacity_crash_recovery.py::test_migration_reserves_tombstone_slot_for_legacy_retirement"
     }
   ],
   "pending": []

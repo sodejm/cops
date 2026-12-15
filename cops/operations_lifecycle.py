@@ -163,7 +163,7 @@ def _capacity_scope_root(start: Path | None = None) -> Path:
     return current
 
 
-def _ensure_default_state_dir() -> Path:
+def _ensure_default_state_dir(*, expected_path: Path | None = None) -> Path:
     """Create only installation-owned default state components without links."""
     configured = os.environ.get("XDG_STATE_HOME")
     if configured is not None:
@@ -180,13 +180,16 @@ def _ensure_default_state_dir() -> Path:
         base = Path.home()
         components = (".local", "state", "cops-operations")
 
+    target = base.joinpath(*components)
+    if expected_path is not None and target != expected_path:
+        raise OperationsLifecycleError("unsafe_state")
+
     descriptor = -1
     try:
         descriptor = open_directory_no_symlinks(base)
         base_metadata = os.fstat(descriptor)
         if base_metadata.st_uid != os.getuid() or base_metadata.st_mode & 0o022:
             raise OperationsLifecycleError("unsafe_state")
-        current = base
         flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
         for component in components:
             try:
@@ -200,7 +203,6 @@ def _ensure_default_state_dir() -> Path:
                 raise OperationsLifecycleError("unsafe_state")
             os.close(descriptor)
             descriptor = child
-            current /= component
     except OperationsLifecycleError:
         raise
     except OSError as error:
@@ -209,11 +211,10 @@ def _ensure_default_state_dir() -> Path:
         if descriptor >= 0:
             os.close(descriptor)
 
-    expected = _default_state_dir()
-    if current != expected:
+    if target != _default_state_dir():
         raise OperationsLifecycleError("unsafe_state")
-    _safe_state_root(current)
-    return current
+    _safe_state_root(target)
+    return target
 
 
 _ADAPTERS = (quality, logging_review)
@@ -507,6 +508,24 @@ class OperationsLifecycle:
             capacity_scope=self._capacity_scope,
         )
 
+    def _for_imported_checkout(
+        self, invocation_root: Path, *, request_id: str | None = None, run_id: str | None = None
+    ) -> OperationsLifecycle:
+        """Keep existing reservations in the exact original invocation namespace."""
+
+        if self._checkout_root not in invocation_root.parents:
+            return self
+        historical = OperationsLifecycle(
+            invocation_root,
+            self._state_dir,
+            capacity_root=self._capacity_root,
+            capacity_scope=self._capacity_scope,
+        )
+        store = historical._store(_ADAPTERS[0])
+        if store.imported_capacity_snapshot(request_id=request_id, run_id=run_id, immutable=False) is not None:
+            return historical
+        return self
+
     def start(self, operation: str, request_id: str, request_text: str) -> dict[str, Any]:
         if (
             operation not in _ADAPTER_BY_OPERATION
@@ -563,7 +582,7 @@ class OperationsLifecycle:
         expected_version: int | None = None,
     ) -> dict[str, Any]:
         try:
-            store.preflight_bound_capacity_store()
+            store.preflight_bound_capacity_store(immutable=False)
             run = store.read_run(run_id)
         except RunStoreError as error:
             source = error.__cause__

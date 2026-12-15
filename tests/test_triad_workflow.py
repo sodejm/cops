@@ -144,6 +144,45 @@ def test_idempotent_start_replays_one_complete_run_across_restart(workflow):
     assert workflow.start_idempotent("request-1", PLAN, True, 2) == after_primary
 
 
+def test_capacity_bound_store_requires_idempotent_start_after_ordinary_reopen(workflow, tmp_path):
+    original = workflow.start_idempotent("historical-triad", PLAN, False)
+    state_root = workflow.store.state_root
+    checkout = workflow.store.checkout_dir
+    capacity_root = tmp_path / "capacity"
+    inventory = [{"state_root": state_root, "checkout_root": checkout, "capacity_scope": checkout}]
+    preview = RunStore.capacity_migration_status(capacity_root, (), inventory)
+    result = RunStore.migrate_shared_capacity(
+        capacity_root,
+        (),
+        inventory,
+        str(preview["inventory_digest"]),
+        quiesced=True,
+        inventory_complete=True,
+    )
+    assert result["state"] == "ready"
+    assert result["requests"] == 1
+
+    before = set(state_root.rglob("*")) | set(capacity_root.rglob("*"))
+    reopened = RunStore(state_root, checkout, SNAPSHOT)
+    with pytest.raises(RunConflict, match="idempotent run start"):
+        TriadWorkflow(reopened).start(PLAN, critical=False)
+    with pytest.raises(RunConflict, match="idempotent run start"):
+        RunStore(state_root, checkout, SNAPSHOT).create_run(PLAN)
+    assert set(state_root.rglob("*")) | set(capacity_root.rglob("*")) == before
+    assert TriadWorkflow(reopened).start_idempotent("historical-triad", PLAN, False) == original
+
+
+def test_legacy_start_rejects_unreadable_reservation_index(workflow):
+    workflow.start_idempotent("existing-triad", PLAN, False)
+    namespace = workflow.store.state_root / workflow.store.checkout_key
+    (namespace / "reservations.sqlite3").write_bytes(b"invalid SQLite database")
+    before = set(namespace.iterdir())
+
+    with pytest.raises(RunIntegrityError, match="reservation index is malformed"):
+        workflow.start(PLAN, critical=False)
+    assert set(namespace.iterdir()) == before
+
+
 def test_idempotent_start_changed_policy_conflicts_without_new_run(workflow):
     first = workflow.start_idempotent("request-2", PLAN, True, 2)
     for args in (("c" * 64, True, 2), (PLAN, False, 0), (PLAN, True, 3)):

@@ -1659,6 +1659,97 @@ def test_aggregate_legacy_oversubscription_fails_before_migration_mutation(
         assert second.execute("PRAGMA user_version").fetchone() == (3,)
 
 
+@pytest.mark.parametrize("tombstone_count", (1023, 1024), ids=("last-slot", "exhausted"))
+def test_migration_reserves_tombstone_slot_for_legacy_retirement(tmp_path, monkeypatch, tombstone_count):
+    checkout = _private(tmp_path / "checkout")
+    retiring_root = _private(tmp_path / "legacy-a")
+    tombstone_root = _private(tmp_path / "legacy-b")
+    capacity_root = _private(tmp_path / "state") / "cops-operations"
+    legacy = RunStore(retiring_root, checkout, SNAPSHOT)
+    tombstone_database = _legacy_index(tombstone_root, checkout, 3, count=0, tombstone_count=tombstone_count)
+    retiring_request = "offline:legacy-retiring"
+    competing_request = "offline:legacy-competing"
+    retirement_digest = "d" * 64
+    for request in (retiring_request, competing_request):
+        legacy.create_run_idempotent(
+            request,
+            PLAN,
+            b'{"policy":1}',
+            {"handoff_id": "admit", "from_actor": "caller", "to_actor": "runtime"},
+            lambda _run_id: b'{"state":"succeeded"}',
+        )
+
+    def crash_after_mark(checkpoint: str, _run_id: str) -> None:
+        if checkpoint == "marked":
+            raise InjectedMigrationCrash(checkpoint)
+
+    monkeypatch.setattr(legacy, "_retention_checkpoint", crash_after_mark)
+    retiring_database = retiring_root / legacy.checkout_key / "reservations.sqlite3"
+    with sqlite3.connect(retiring_database) as db:
+        db.row_factory = sqlite3.Row
+        candidates = {
+            row["request_id"]: dict(row)
+            for row in db.execute(
+                """SELECT request_id, run_id, plan_sha256, policy_sha256,
+                          snapshot_sha256, created_at_ns, 1 AS version FROM requests"""
+            )
+        }
+    with pytest.raises(InjectedMigrationCrash, match="marked"):
+        legacy.retire_reservations(retirement_digest, [candidates[retiring_request]])
+    with sqlite3.connect(retiring_database) as db:
+        assert db.execute("PRAGMA user_version").fetchone() == (3,)
+        assert db.execute(
+            "SELECT retention_state, retention_digest FROM requests WHERE request_id = ?",
+            (retiring_request,),
+        ).fetchone() == ("deleting", retirement_digest)
+
+    inventory = _inventory(retiring_root, checkout) + _inventory(tombstone_root, checkout)
+    digest, preview = _preview(capacity_root, inventory)
+    assert preview["state"] == "absent"
+    assert not capacity_root.exists()
+    if tombstone_count == 1024:
+        before = (retiring_database.read_bytes(), tombstone_database.read_bytes())
+        with pytest.raises(RunCapacityExceeded, match="shared tombstone capacity exceeded"):
+            _apply(capacity_root, inventory, digest)
+        assert not capacity_root.exists()
+        assert (retiring_database.read_bytes(), tombstone_database.read_bytes()) == before
+        return
+
+    _crash_once(monkeypatch, "import")
+    with pytest.raises(InjectedMigrationCrash, match="import"):
+        _apply(capacity_root, inventory, digest)
+    capacity_database = capacity_root / "reservation-capacity.sqlite3"
+    with sqlite3.connect(capacity_database) as db:
+        assert db.execute(
+            "SELECT state, retirement_digest FROM requests WHERE request_id = ?",
+            (retiring_request,),
+        ).fetchone() == ("retiring", retirement_digest)
+
+    assert _apply(capacity_root, inventory, digest) == {
+        "state": "ready",
+        "inventory_digest": digest,
+        "stores": 2,
+        "requests": 2,
+        "tombstones": tombstone_count,
+    }
+    migrated = RunStore(retiring_root, checkout, SNAPSHOT, capacity_root=capacity_root, capacity_scope=checkout)
+    before = migrated.reservation_records()
+    with pytest.raises(RunCapacityExceeded, match="shared tombstone capacity"):
+        migrated.retire_reservations("f" * 64, [candidates[competing_request]])
+    assert migrated.reservation_records() == before
+
+    assert migrated.recover_retirement(retirement_digest) == 1
+    with sqlite3.connect(capacity_database) as db:
+        assert db.execute("SELECT COUNT(*) FROM tombstones").fetchone() == (1024,)
+        assert db.execute(
+            "SELECT retirement_digest FROM tombstones WHERE request_id = ?",
+            (retiring_request,),
+        ).fetchone() == (retirement_digest,)
+        assert db.execute("SELECT request_id, state, retirement_digest FROM requests").fetchall() == [
+            (competing_request, "active", None)
+        ]
+
+
 def test_pending_reconciliation_refuses_tombstone_overflow_without_mutation(
     tmp_path,
     monkeypatch,

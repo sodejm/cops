@@ -1,4 +1,4 @@
-"""Public API regressions for omitted stores and capacity-bound Triad starts."""
+"""Public API regressions for checkout-bound capacity and historical run stores."""
 
 from __future__ import annotations
 
@@ -255,6 +255,133 @@ def test_imported_offline_status_reads_committed_rows_during_live_rollback_journ
         assert capacity_index.with_name(capacity_index.name + "-journal").exists()
         assert local_index.with_name(local_index.name + "-journal").exists()
         assert OfflineOperationsLifecycle().status(admitted["run_id"]) == admitted
+
+
+@pytest.fixture
+def imported_nested_operations(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+    checkout = _git_checkout(tmp_path / "operations-checkout")
+    invocation_root = _private(checkout / "nested")
+    monkeypatch.chdir(invocation_root)
+    state_parent = _private(tmp_path / "state")
+    monkeypatch.setenv("XDG_STATE_HOME", os.fspath(state_parent))
+    monkeypatch.delenv("COPS_RUNTIME_CONFIG", raising=False)
+    legacy_root = operations._state_dir()
+    admitted = OperationsLifecycle(Path.cwd(), legacy_root).start(logging_review.OPERATION, "legacy", REQUEST_TEXT)
+
+    inventory = tmp_path / "operations-inventory.json"
+    inventory.write_text(
+        json.dumps(
+            [
+                {
+                    "state_root": os.fspath(legacy_root),
+                    "checkout_root": os.fspath(invocation_root),
+                    "capacity_scope": os.fspath(checkout),
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+    inventory.chmod(0o600)
+    command = ["state", "migrate-capacity", "--inventory-file", os.fspath(inventory)]
+    assert cli.main(command) == 0
+    preview = json.loads(capsys.readouterr().out)["result"]
+    assert preview["missing_inventory"] == []
+    assert (
+        cli.main([*command, "--apply", preview["inventory_digest"], "--confirm-quiesced", "--inventory-complete"]) == 0
+    )
+    assert json.loads(capsys.readouterr().out)["result"]["requests"] == 1
+    return checkout, invocation_root, legacy_root, admitted
+
+
+def _operations_start(request_id: str) -> dict[str, object]:
+    return operations.execute(
+        "start",
+        {
+            "schema_version": "cops.operations-start-request/v1",
+            "operation": logging_review.OPERATION,
+            "request_id": request_id,
+            "request_text": REQUEST_TEXT,
+        },
+    )
+
+
+def test_imported_nested_operations_route_only_exact_cwd_and_share_git_scope(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, imported_nested_operations
+):
+    checkout, invocation_root, legacy_root, admitted = imported_nested_operations
+    run_id = admitted["run_id"]
+    status = {"schema_version": "cops.operations-status-request/v1", "run_id": run_id}
+    assert operations.execute("status", status)["result"] == admitted
+    assert _operations_start("legacy")["result"] == admitted
+
+    current = _operations_start("current")["result"]
+    assert current["run_id"] != run_id
+    monkeypatch.setattr(orchestration_store, "_MAX_RESERVATIONS", 2)
+    assert _operations_start("overflow") == operations.error_response("conflict")
+
+    monkeypatch.chdir(_private(checkout / "sibling"))
+    assert operations.execute("status", status) == operations.error_response("not_found")
+    assert _operations_start("current")["result"] == current
+    before = "2099-01-01T00:00:00Z"
+    assert {plan["scope"] for plan in retention.retire(before, None, [])["plans"]} == {"operations"}
+
+    other_checkout = _git_checkout(tmp_path / "other-operations-checkout")
+    monkeypatch.chdir(_private(other_checkout / "nested"))
+    assert _operations_start("legacy")["result"]["run_id"] != run_id
+    assert operations.execute("status", status) == operations.error_response("not_found")
+    assert {plan["scope"] for plan in retention.retire(before, None, [])["plans"]} == {"operations"}
+
+    monkeypatch.chdir(invocation_root)
+    cancelled = operations.execute(
+        "cancel",
+        {
+            "schema_version": "cops.operations-cancel-request/v1",
+            "run_id": run_id,
+            "expected_version": admitted["version"],
+        },
+    )["result"]
+    assert cancelled["status"] == "cancelled"
+    old_snapshot = logging_review.snapshot_sha256()
+    monkeypatch.setattr(logging_review, "snapshot_sha256", lambda: "c" * 64)
+    plans = {plan["scope"]: plan for plan in retention.retire(before, None, [])["plans"]}
+    assert plans.keys() == {"operations", "operations-legacy"}
+    legacy_plan = plans["operations-legacy"]
+    assert legacy_plan["snapshot_sha256"] == old_snapshot
+    assert [item["run_id"] for item in legacy_plan["eligible"]] == [run_id]
+    assert retention.retire(before, legacy_plan["plan_digest"], [])["applied"]
+    assert _operations_start("legacy") == operations.error_response("idempotency_expired")
+    assert _operations_start("overflow")["ok"] is True
+    with closing(sqlite3.connect(legacy_root / "reservation-capacity.sqlite3")) as pool:
+        counts = sorted(
+            row[0]
+            for row in pool.execute(
+                "SELECT COUNT(*) FROM requests JOIN stores USING (store_key) GROUP BY capacity_scope_key"
+            )
+        )
+    assert counts == [1, 2]
+
+
+def test_imported_nested_operations_runtime_drift_fences_replay_and_mutation(
+    monkeypatch: pytest.MonkeyPatch, imported_nested_operations
+):
+    _, _, legacy_root, admitted = imported_nested_operations
+    run_id = admitted["run_id"]
+    status = {"schema_version": "cops.operations-status-request/v1", "run_id": run_id}
+    with monkeypatch.context() as changed:
+        changed.setattr(logging_review, "snapshot_sha256", lambda: "c" * 64)
+        assert _operations_start("legacy") == operations.error_response("conflict")
+        assert operations.execute("status", status) == operations.error_response("integrity_error")
+        assert operations.execute(
+            "cancel",
+            {
+                "schema_version": "cops.operations-cancel-request/v1",
+                "run_id": run_id,
+                "expected_version": admitted["version"],
+            },
+        ) == operations.error_response("integrity_error")
+        with closing(sqlite3.connect(legacy_root / "reservation-capacity.sqlite3")) as pool:
+            assert pool.execute("SELECT request_id, run_id FROM requests").fetchall() == [("legacy", run_id)]
+    assert operations.execute("status", status)["result"] == admitted
 
 
 def test_unmocked_public_surfaces_share_checkout_capacity(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):

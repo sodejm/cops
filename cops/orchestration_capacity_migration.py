@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from cops.evidence.filesystem import SecureDirectoryError, open_directory_no_symlinks
-from cops.operations_lifecycle import _default_state_dir
+from cops.operations_lifecycle import OperationsLifecycleError, _default_state_dir, _ensure_default_state_dir
 from cops.orchestration_store import RunConflict, RunIntegrityError, RunStore, RunStoreError
 
 _DIGEST = re.compile(r"[0-9a-f]{64}\Z")
@@ -112,6 +112,13 @@ def _default_capacity_paths() -> tuple[Path, tuple[Path, ...]]:
     return capacity_root, (capacity_root, capacity_root / "offline", capacity_root.parent / "cops-triad")
 
 
+def _create_installation_capacity_root(expected_path: Path) -> None:
+    try:
+        _ensure_default_state_dir(expected_path=expected_path)
+    except OperationsLifecycleError as error:
+        raise RunStoreError("shared capacity storage is unavailable") from error
+
+
 def _preview_arguments(inventory_file: Path | None) -> list[str]:
     arguments = ["python3", "-m", "cops", "state", "migrate-capacity"]
     if inventory_file is not None:
@@ -177,6 +184,7 @@ def migrate_capacity(
             apply_digest,
             quiesced=confirm_quiesced,
             inventory_complete=inventory_complete,
+            create_capacity_root=_create_installation_capacity_root,
         )
         return {**result, "applied": True, "next_action": {"description": "restart normal COPS writers"}}
 

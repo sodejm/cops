@@ -301,12 +301,15 @@ def execute(operation: str, request: Any = None) -> dict[str, Any]:
             capacity_scope=capacity_scope,
         )
         if name == "cops_start":
+            lifecycle = lifecycle._for_imported_checkout(Path.cwd(), request_id=validated["request_id"])
             state = lifecycle.start(validated["operation"], validated["request_id"], validated["request_text"])
-        elif name == "cops_status":
-            state = lifecycle.status(validated["run_id"])
         else:
-            method = getattr(lifecycle, name.removeprefix("cops_"))
-            state = method(validated["run_id"], validated["expected_version"])
+            lifecycle = lifecycle._for_imported_checkout(Path.cwd(), run_id=validated["run_id"])
+            if name == "cops_status":
+                state = lifecycle.status(validated["run_id"])
+            else:
+                method = getattr(lifecycle, name.removeprefix("cops_"))
+                state = method(validated["run_id"], validated["expected_version"])
         if (
             not isinstance(state, dict)
             or state.get("schema_version") != "cops.operation-state/v1"
