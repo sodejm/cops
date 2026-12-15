@@ -938,7 +938,7 @@ class RunStore:
             migration_row = db.execute(
                 "SELECT state, inventory_digest FROM migration WHERE singleton = 1"
             ).fetchone()
-            if migration_row is None or (
+            if migration_row is None or migration_row[0] not in {"migrating", "ready", "failed"} or (
                 migration_row[0] == "migrating"
                 and (
                     migration_row[1] is not None
@@ -947,22 +947,25 @@ class RunStore:
                 )
             ):
                 raise RunIntegrityError("unverifiable v4 capacity migration progress")
-            db.execute("""CREATE TABLE migration_progress (
-                store_key TEXT PRIMARY KEY REFERENCES migration_entries(store_key),
-                inventory_digest TEXT NOT NULL,
-                ordinal INTEGER NOT NULL UNIQUE,
-                original_dev TEXT NOT NULL, original_ino TEXT NOT NULL,
-                original_sha256 TEXT NOT NULL,
-                original_version INTEGER NOT NULL CHECK (original_version BETWEEN 1 AND 4),
-                legacy_created_at_ns INTEGER NOT NULL,
-                expected_v4_semantic_sha256 TEXT NOT NULL,
-                upgraded_dev TEXT, upgraded_ino TEXT, upgraded_sha256 TEXT,
-                CHECK ((upgraded_dev IS NULL AND upgraded_ino IS NULL AND upgraded_sha256 IS NULL)
-                    OR (upgraded_dev IS NOT NULL AND upgraded_ino IS NOT NULL
-                        AND upgraded_sha256 IS NOT NULL))
-            )""")
-            db.execute("PRAGMA user_version = 5")
-            version = 5
+            # A pre-v5 ready pool has no progress to backfill. Its saved
+            # manifest remains the retry authority after routine writes.
+            if migration_row[0] == "migrating":
+                db.execute("""CREATE TABLE migration_progress (
+                    store_key TEXT PRIMARY KEY REFERENCES migration_entries(store_key),
+                    inventory_digest TEXT NOT NULL,
+                    ordinal INTEGER NOT NULL UNIQUE,
+                    original_dev TEXT NOT NULL, original_ino TEXT NOT NULL,
+                    original_sha256 TEXT NOT NULL,
+                    original_version INTEGER NOT NULL CHECK (original_version BETWEEN 1 AND 4),
+                    legacy_created_at_ns INTEGER NOT NULL,
+                    expected_v4_semantic_sha256 TEXT NOT NULL,
+                    upgraded_dev TEXT, upgraded_ino TEXT, upgraded_sha256 TEXT,
+                    CHECK ((upgraded_dev IS NULL AND upgraded_ino IS NULL AND upgraded_sha256 IS NULL)
+                        OR (upgraded_dev IS NOT NULL AND upgraded_ino IS NOT NULL
+                            AND upgraded_sha256 IS NOT NULL))
+                )""")
+                db.execute("PRAGMA user_version = 5")
+                version = 5
         if version not in (3, 4, 5):
             raise RunIntegrityError("incompatible capacity schema")
         if db.execute("PRAGMA quick_check(1)").fetchone()[0] != "ok":

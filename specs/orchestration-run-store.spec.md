@@ -83,6 +83,9 @@ imported pool row with its local source before it writes. Apply repeats that
 check under the final pool transaction before marking the migration ready. A
 partially imported v4 pool without those progress records fails closed; it
 requires operator recovery from a verified pre-migration state.
+An already-ready v4 pool keeps its v4 schema during routine writes because its
+legacy manifest cannot be backfilled with authenticated progress. Its exact
+saved-inventory retry remains a read-only success after those writes.
 
 Admission first records a shared `pending` intent that counts toward the 64-slot
 scope, then materializes the local reservation and promotes the shared row to

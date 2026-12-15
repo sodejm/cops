@@ -1463,6 +1463,49 @@ def test_exact_digest_retry_after_ready_accepts_authenticated_local_write(tmp_pa
     }
 
 
+def test_ready_v4_pool_write_preserves_exact_retry(tmp_path):
+    checkout = _private(tmp_path / "checkout")
+    state_root = _private(tmp_path / "legacy")
+    capacity_root = tmp_path / "state" / "cops-operations"
+    _private(capacity_root.parent)
+    _legacy_index(state_root, checkout, 2)
+    inventory = _inventory(state_root, checkout)
+    digest, _ = _preview(capacity_root, inventory)
+    assert _apply(capacity_root, inventory, digest)["state"] == "ready"
+
+    capacity_database = capacity_root / "reservation-capacity.sqlite3"
+    with sqlite3.connect(capacity_database) as pool:
+        pool.execute("DROP TABLE migration_progress")
+        pool.execute("PRAGMA user_version = 4")
+
+    store = RunStore(
+        state_root,
+        checkout,
+        SNAPSHOT,
+        capacity_root=capacity_root,
+        capacity_scope=checkout,
+    )
+    store.create_run_idempotent(
+        "offline:ready-v4-write",
+        PLAN,
+        b'{"policy":1}',
+        {"handoff_id": "admit", "from_actor": "caller", "to_actor": "runtime"},
+        lambda _run_id: b'{"state":"succeeded"}',
+    )
+    with sqlite3.connect(capacity_database) as pool:
+        assert pool.execute("PRAGMA user_version").fetchone() == (4,)
+    before_retry = capacity_database.read_bytes()
+
+    assert _apply(capacity_root, inventory, digest) == {
+        "state": "ready",
+        "inventory_digest": digest,
+        "stores": 1,
+        "requests": 2,
+        "tombstones": 0,
+    }
+    assert capacity_database.read_bytes() == before_retry
+
+
 @pytest.mark.parametrize("version", (1, 2, 3))
 def test_changed_inventory_cannot_replace_durable_manifest(tmp_path, monkeypatch, version):
     checkout = _private(tmp_path / "checkout")

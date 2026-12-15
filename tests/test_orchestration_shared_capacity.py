@@ -174,7 +174,7 @@ def test_first_open_requires_explicit_empty_inventory_migration(tmp_path):
         assert db.execute("SELECT COUNT(*) FROM requests").fetchone() == (2,)
 
 
-def test_existing_v3_pool_upgrades_atomically_on_next_writer(tmp_path):
+def test_existing_v3_pool_upgrades_to_v4_atomically_on_next_writer(tmp_path):
     checkout = _private(tmp_path / "checkout")
     capacity_root = _private(tmp_path / "capacity")
     store = RunStore(_private(tmp_path / "state"), checkout, SNAPSHOT, capacity_root=capacity_root, capacity_scope=checkout)
@@ -201,11 +201,11 @@ def test_existing_v3_pool_upgrades_atomically_on_next_writer(tmp_path):
     assert second["run_id"] != original["run_id"]
     assert _admit(store, "offline:original")["run_id"] == original["run_id"]
     with sqlite3.connect(database) as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (5,)
+        assert db.execute("PRAGMA user_version").fetchone() == (4,)
         assert db.execute("SELECT COUNT(*) FROM requests").fetchone() == (2,)
 
 
-def test_existing_ready_v4_pool_upgrades_on_next_writer(tmp_path):
+def test_existing_ready_v4_pool_stays_v4_on_next_writer(tmp_path):
     checkout = _private(tmp_path / "checkout")
     capacity_root = _private(tmp_path / "capacity")
     store = RunStore(
@@ -232,7 +232,7 @@ def test_existing_ready_v4_pool_upgrades_on_next_writer(tmp_path):
     assert second["run_id"] != original["run_id"]
     assert _admit(store, "offline:original")["run_id"] == original["run_id"]
     with sqlite3.connect(database) as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (5,)
+        assert db.execute("PRAGMA user_version").fetchone() == (4,)
         assert db.execute("SELECT COUNT(*) FROM requests").fetchone() == (2,)
 
 

@@ -252,6 +252,16 @@
       "test": "tests/test_orchestration_capacity_crash_recovery.py::test_exact_digest_retry_after_ready_accepts_authenticated_local_write"
     },
     {
+      "kind": "success",
+      "entrypoint": "RunStore.migrate_shared_capacity",
+      "given": "An already-ready v4 pool has a saved manifest but no v5 progress records.",
+      "when": "A bound store makes a valid reservation write and the operator repeats the exact saved migration request.",
+      "then": "The pool stays v4 and the retry returns its durable receipt without altering the pool database.",
+      "paths": ["cops/orchestration_store.py", "tests/test_orchestration_capacity_crash_recovery.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_capacity_crash_recovery.py::test_ready_v4_pool_write_preserves_exact_retry"
+    },
+    {
       "kind": "boundary",
       "entrypoint": "RunStore.migrate_shared_capacity",
       "given": "The reviewed legacy inventory contains more than 64 active or pending reservations in one checkout scope, or more than 1,024 tombstones.",
@@ -610,6 +620,16 @@
       "paths": ["tests/test_orchestration_immutable_read_sidecars.py"],
       "runner": "pytest",
       "test": "tests/test_orchestration_immutable_read_sidecars.py::test_capacity_migration_status_rejects_sidecar_inserted_after_precheck_without_mutation"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "orchestration_retention.command_retire",
+      "given": "A local reservation database has a hot rollback journal after a writer crash.",
+      "when": "The operator requests a nonmutating retention preview.",
+      "then": "Preview returns the sanitized busy conflict code and preserves both the database and journal bytes.",
+      "paths": ["tests/test_orchestration_store_readonly_retention.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_store_readonly_retention.py::test_hot_journal_preview_fails_sanitized_without_recovery_mutation"
     }
   ],
   "pending": []
