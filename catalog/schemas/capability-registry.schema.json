@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/sodejm/copilot-operation-plugin-for-security/catalog/schemas/capability-registry.schema.json",
+  "$id": "https://github.com/sodejm/cops/catalog/schemas/capability-registry.schema.json",
   "title": "COPS Capability Reconciliation and Truth-in-Advertising Contract",
   "type": "object",
   "additionalProperties": false,

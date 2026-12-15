@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/sodejm/copilot-operation-plugin-for-security/catalog/schemas/assessment-budget.schema.json",
+  "$id": "https://github.com/sodejm/cops/catalog/schemas/assessment-budget.schema.json",
   "title": "COPS Aggregate Assessment Budget Policy",
   "type": "object",
   "additionalProperties": false,

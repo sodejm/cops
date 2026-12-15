@@ -28,7 +28,7 @@
     "properties": [
       {
         "name": "cops:input:sha256:pyproject.toml",
-        "value": "502b792bad4c9405876e3bd0ebbd8707f7b13702e08d3bf3626e57c9a90a3d7b"
+        "value": "76156bd23ad97c0ecb1c39601c561e26cf2a0230d1d971b1341b5e6b3fa46ca7"
       },
       {
         "name": "cops:input:sha256:uv.lock",

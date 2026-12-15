@@ -1,9 +1,8 @@
 # Configures the published Jekyll documentation site for COPS.
-title: COPS Documentation
+title: "COPS — Cyber Operations Playbook Suite"
 description: >-
-  Copilot Operations Plugins for Security — Universal catalog of offline-first defensive cybersecurity
-  plugins, 21 specialist AI agent profiles, and deterministic verification tools for GitHub Copilot,
-  Claude Code, and Codex.
+  An open-source catalog of offline-first defensive cybersecurity plugins, 27 specialist
+  agent profiles, and deterministic verification tools for GitHub Copilot, Claude Code, Codex, and Cursor.
 url: "https://sodejm.github.io"
 baseurl: "/cops"
 theme: jekyll-theme-cayman

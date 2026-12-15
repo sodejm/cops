@@ -618,27 +618,22 @@ def test_vendor_rejects_noncanonical_origin_without_replacing_snapshot(tmp_path,
 
 
 @pytest.mark.parametrize(
-    "origin",
+    "slug",
+    ["cops", "copilot-operation-" + "plugin-for-security", "copilot-operations-" + "plugin-for-security"],
+)
+@pytest.mark.parametrize(
+    "origin_format",
     [
-        "https://github.com/sodejm/cops",
-        "https://github.com/sodejm/cops.git",
-        "git@github.com:sodejm/cops",
-        "git@github.com:sodejm/cops.git",
-        "ssh://git@github.com/sodejm/cops.git",
-        "https://github.com/sodejm/copilot-operation-plugin-for-security",
-        "https://github.com/sodejm/copilot-operation-plugin-for-security.git",
-        "git@github.com:sodejm/copilot-operation-plugin-for-security",
-        "git@github.com:sodejm/copilot-operation-plugin-for-security.git",
-        "ssh://git@github.com/sodejm/copilot-operation-plugin-for-security.git",
-        "https://github.com/sodejm/copilot-operations-plugin-for-security",
-        "https://github.com/sodejm/copilot-operations-plugin-for-security.git",
-        "git@github.com:sodejm/copilot-operations-plugin-for-security",
-        "git@github.com:sodejm/copilot-operations-plugin-for-security.git",
-        "ssh://git@github.com/sodejm/copilot-operations-plugin-for-security.git",
+        "https://github.com/sodejm/{}",
+        "https://github.com/sodejm/{}.git",
+        "git@github.com:sodejm/{}",
+        "git@github.com:sodejm/{}.git",
+        "ssh://git@github.com/sodejm/{}.git",
     ],
 )
-def test_vendor_accepts_documented_canonical_origin_forms(tmp_path, origin):
+def test_vendor_accepts_documented_canonical_origin_forms(tmp_path, slug, origin_format):
     source, package = canonical_fixture(tmp_path)
+    origin = origin_format.format(slug)
     subprocess.run(
         ["git", "-C", str(source.parent), "remote", "set-url", "origin", origin], check=True, capture_output=True
     )
