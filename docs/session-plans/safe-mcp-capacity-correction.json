@@ -483,6 +483,46 @@
     },
     {
       "kind": "boundary",
+      "entrypoint": "RunStore.append_transition",
+      "given": "A capacity-bound local reservation index was omitted from an attested empty shared pool.",
+      "when": "A direct Python caller appends a transition to an existing run.",
+      "then": "The call rejects the omitted store before upgrading the local index or changing the run database.",
+      "paths": ["tests/test_orchestration_public_capacity_preflight.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_public_capacity_preflight.py::test_direct_append_refuses_omitted_legacy_store_without_writes"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "TriadWorkflow.submit",
+      "given": "A capacity-bound Triad reservation index was omitted from an attested empty shared pool.",
+      "when": "A public Triad caller submits a response to an existing run.",
+      "then": "The call rejects the omitted store before run or reservation mutation.",
+      "paths": ["tests/test_orchestration_public_capacity_preflight.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_public_capacity_preflight.py::test_triad_submit_refuses_omitted_legacy_store_without_writes"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "OfflineOperationsLifecycle.resume",
+      "given": "A capacity-bound offline reservation index was omitted from an attested empty shared pool.",
+      "when": "The public offline lifecycle resumes an existing run.",
+      "then": "The call rejects the omitted store before a legacy index upgrade or run write.",
+      "paths": ["tests/test_orchestration_public_capacity_preflight.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_public_capacity_preflight.py::test_offline_resume_refuses_omitted_legacy_store_without_writes"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "OfflineOperationsLifecycle.accept_delegation",
+      "given": "A capacity-bound delegation reservation index was omitted from an attested empty shared pool.",
+      "when": "The public delegation lifecycle accepts a replay response.",
+      "then": "The call rejects the omitted store before upgrading the local index or changing the run.",
+      "paths": ["tests/test_orchestration_public_capacity_preflight.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_public_capacity_preflight.py::test_delegation_accept_refuses_omitted_legacy_store_without_writes"
+    },
+    {
+      "kind": "boundary",
       "entrypoint": "state retire --apply",
       "given": "A public legacy reservation index was omitted from an attested empty shared-capacity inventory.",
       "when": "The operator applies a retirement digest.",
