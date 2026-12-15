@@ -4153,6 +4153,14 @@ class RunStore:
     def _ensure_run_active(self, run_id: str) -> None:
         """Reject mutations after retention has durably claimed a reserved run."""
 
+        # An ordinarily reopened store learns its saved capacity binding here.
+        # Release the local index before opening the shared pool.
+        with self._reservation_connection() as db:
+            self._reservation_schema(db)
+            row = db.execute("SELECT retention_state FROM requests WHERE run_id = ?", (run_id,)).fetchone()
+            if row == ("deleting",):
+                raise RunIdempotencyExpired("run is being retired")
+
         # The caller holds the run write lock used to claim shared retirement.
         # SQLite must honor the pool's locks while reading the committed fence.
         if self._capacity_root is not None:
@@ -4172,12 +4180,6 @@ class RunStore:
                 ).fetchone()
                 if fenced == (1,):
                     raise RunIdempotencyExpired("run is being retired")
-
-        with self._reservation_connection() as db:
-            self._reservation_schema(db)
-            row = db.execute("SELECT retention_state FROM requests WHERE run_id = ?", (run_id,)).fetchone()
-            if row == ("deleting",):
-                raise RunIdempotencyExpired("run is being retired")
 
     def _load(self, db: sqlite3.Connection, run_id: str) -> dict[str, Any]:
         schema_version = db.execute("PRAGMA user_version").fetchone()[0]

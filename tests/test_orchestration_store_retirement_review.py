@@ -121,12 +121,16 @@ def test_retirement_rejects_inconsistent_saved_operation_snapshot(tmp_path):
     assert (outer_store.state_root / outer_store.checkout_key / run["run_id"]).is_dir()
 
 
-def test_shared_retirement_intent_fences_transition_before_local_mark(tmp_path, monkeypatch):
+@pytest.mark.parametrize("explicit_capacity", [True, False], ids=["explicit-capacity", "persisted-capacity"])
+def test_shared_retirement_intent_fences_transition_before_local_mark(tmp_path, monkeypatch, explicit_capacity):
     store = _store(tmp_path, OPERATION_SNAPSHOT)
     run = _create(store, "shared-retirement-fence")
     store = _migrate_legacy_store(store, OPERATION_SNAPSHOT)
     candidate = _candidate(store, run)
-    reopened = _reopen_bound_store(store, OPERATION_SNAPSHOT)
+    if explicit_capacity:
+        reopened = _reopen_bound_store(store, OPERATION_SNAPSHOT)
+    else:
+        reopened = RunStore(store.state_root, store.checkout_dir, OPERATION_SNAPSHOT)
     claim_shared = store._claim_shared_retirement
     open_run = reopened._connection
     retirement_locked = Event()
