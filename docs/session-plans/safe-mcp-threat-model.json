@@ -59,6 +59,7 @@
         "docs/THREAT_MODEL.md",
         "docs/security/REVIEW_COVERAGE.md",
         "docs/security/SAF_MCP_TRACEABILITY.md",
+        "specs/orchestration-run-store.spec.md",
         "docs/session-plans/safe-mcp-threat-model.json"
       ],
       "verify": {
@@ -174,7 +175,7 @@
     "Prove visible digest-bound reconciliation of crash-pending shared admission intents using absolute scope, cutoff, and quiescence attestation with no automatic expiry; record the residual that operator quiescence does not fence a violating same-user writer.",
     "Prove public retention requires a ready migrated pool, writes the durable local tombstone before releasing exactly one same-scope slot, and leaves the local database unchanged when the pool is missing or unmigrated.",
     "Merge and qualify the production shared-capacity correction. Record its exact revision and production-entrypoint selectors, existing-index census and migration behavior, old-writer quiescence, historical custom offline-root operator inventory, and exact package/hosted gates; do not treat PR #401's single-store tests as production-topology proof.",
-    "After the source/API tests settle, update specs/orchestration-run-store.spec.md to specify the canonical shared pool, authenticated checkout scope, fail-closed migration and upgrade behavior, operator CLI contract, and exact package evidence; do not claim these semantics before the correction is reviewed and qualified.",
+    "After the source/API tests settle, replace the pending contract in specs/orchestration-run-store.spec.md with the exact canonical shared-pool paths and schema, authenticated checkout scope, fail-closed migration and upgrade behavior, bounded admission-intent reconciliation, retirement ordering, operator CLI contract, selectors, and package evidence; do not claim these semantics before the correction is reviewed and qualified.",
     "Deliver the documentation PR and record its exact revision; do not infer documentation delivery or issue closure from the merged implementation PRs.",
     "Record the final combined-main documentation revision and qualify live-deployment behavior separately; exact-head #402 wheel, standalone-bundle, hosted conformance, and security jobs have passed.",
     "Resolve or explicitly disposition the plugin scan gap separately from the merged retention evidence; implementation gates do not by themselves establish plugin-distribution qualification.",

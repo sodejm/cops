@@ -13,6 +13,7 @@
         "docs/THREAT_MODEL.md",
         "docs/security/REVIEW_COVERAGE.md",
         "docs/security/SAF_MCP_TRACEABILITY.md",
+        "specs/orchestration-run-store.spec.md",
         "docs/session-plans/safe-mcp-threat-model.json",
         "docs/session-plans/safe-mcp-docs-delivery.json"
       ],
@@ -35,6 +36,7 @@
         "docs/THREAT_MODEL.md",
         "docs/security/REVIEW_COVERAGE.md",
         "docs/security/SAF_MCP_TRACEABILITY.md",
+        "specs/orchestration-run-store.spec.md",
         "docs/session-plans/safe-mcp-threat-model.json",
         "docs/session-plans/safe-mcp-docs-delivery.json"
       ],
@@ -53,6 +55,7 @@
         "docs/THREAT_MODEL.md",
         "docs/security/REVIEW_COVERAGE.md",
         "docs/security/SAF_MCP_TRACEABILITY.md",
+        "specs/orchestration-run-store.spec.md",
         "docs/session-plans/safe-mcp-threat-model.json",
         "docs/session-plans/safe-mcp-docs-delivery.json"
       ],
@@ -65,6 +68,6 @@
     "Prove private explicit-inventory census and recoverable digest-bound migration, exact retry, completeness and quiescence attestations, historical custom-root and explicit-empty inventory, bounded refusal before pool or local mutation at 65 active reservations or 1,025 tombstones, and noncreating/nonrecovering preview.",
     "Prove visible digest-bound reconciliation of crash-pending shared admission intents using absolute scope, cutoff, and quiescence attestation with no automatic expiry; record that operator quiescence does not fence a violating same-user writer.",
     "Prove public retention requires a ready migrated pool, writes the durable local tombstone before releasing exactly one same-scope slot, and leaves the local database unchanged when the pool is missing or unmigrated.",
-    "After source and API tests settle, update specs/orchestration-run-store.spec.md and refresh exact package, hosted, security-review, combined-main, and issue-closure evidence."
+    "After source and API tests settle, replace the pending contract in specs/orchestration-run-store.spec.md with exact merged paths, schemas, selectors, limits, recovery behavior, and package/hosted/security-review evidence; then refresh combined-main and issue-closure evidence."
   ]
 }

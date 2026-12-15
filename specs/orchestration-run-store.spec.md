@@ -35,11 +35,23 @@ decide whether to retry from its observed version.
 exclusive. This contract does not implement an MCP transport.
 
 `create_run_idempotent(...)` reserves a request key before initializing its run.
-The checkout-wide reservation index is shared by the offline, delegation,
-Detection Quality, and Triad entry points. It retains at most 64 request-key
-reservations, regardless of caller namespace. At capacity, an exact request-key
-retry with the same plan, policy, snapshot, and initial payload binding returns
-the previously reserved run; a new request key raises `RunCapacityExceeded`.
+One reservation index retains at most 64 active request-key reservations. At
+capacity, an exact request-key retry with the same plan, policy, snapshot, and
+initial payload binding returns the previously reserved run; a new request key
+raises `RunCapacityExceeded`. The merged single-store tests exercise namespace-like
+offline, delegation, Detection Quality, and Triad identifiers in one index. The
+production entry points currently resolve separate indexes, so that evidence does
+not establish one checkout-wide production limit.
+
+The pending shared-capacity correction must derive both `checkout_dir` and a
+separate capacity scope from the same canonical, authenticated physical Git
+checkout root for all four production entry points. Offline and delegation may
+continue to use `INSTALLATION_ROOT` as a runtime-evidence input, but not as their
+production local-store namespace or capacity scope. A non-Git installed-wheel
+caller may use its physical current working directory as an explicitly bounded
+scope; root/subdirectory equivalence must not be inferred without a Git marker or
+an explicit trusted root. These shared production semantics are proposed, not
+implemented by the revision described here.
 
 ## Storage and limits
 
@@ -61,8 +73,16 @@ may open the database read-write to permit SQLite to recover a valid crash
 journal before switching to query-only mode. Incompatible schema versions,
 inconsistent rows, invalid evidence hashes, or unsafe storage fail closed.
 The reservation capacity count and insertion execute within the same `BEGIN
-IMMEDIATE` transaction, so concurrent requests racing for the final slot cannot
-both commit.
+IMMEDIATE` transaction inside one reservation index, so concurrent requests
+racing for that index's final slot cannot both commit.
+
+The pending correction introduces a shared capacity pool beneath the canonical
+operations state home, partitioned by authenticated physical checkout scope while
+leaving each surface's private run and reservation records in its local namespace.
+Shared admission must use a bounded durable intent so a crash cannot make a slot
+both invisible and unavailable. The final shared-pool paths, schema, permissions,
+locking order, and recovery rules must be copied from the reviewed source and tests
+after that correction merges; this specification does not claim them yet.
 
 At most 1,024 transitions and distinct evidence values are retained per run.
 Each evidence value is at most 65,536 bytes, with at most 16 nested levels and
@@ -74,13 +94,24 @@ before persistence and on read.
 
 The executable feature covers restart persistence, two-writer compare-and-swap,
 interrupted transaction rollback, checkout/snapshot drift, and a concurrent
-final-slot reservation race with same-key replay at capacity. Unit cases cover
-source schemas; invalid IDs and payloads; unsafe paths,
-permissions and links; corruption and incompatible versions; and effective
+final-slot reservation race with same-key replay at capacity inside one
+`RunStore`. Unit cases cover source schemas; invalid IDs and payloads; unsafe
+paths, permissions and links; corruption and incompatible versions; and effective
 SQLite controls. A separate isolated wheel check verifies installed API and
 schema contents. Synthetic evidence proves local consistency, not source
 authenticity or execution authority. Platform qualification is reported
 separately for each host.
+
+Acceptance for the pending shared-capacity correction additionally requires
+production-entrypoint regressions proving one 64-active-reservation limit for the
+same authenticated checkout across offline, delegation, Detection Quality, and
+Triad; isolation between different checkout scopes; Git root/subdirectory
+equivalence; and the documented non-Git fallback. It also requires exact migration,
+reconciliation, crash, lost-acknowledgement, tamper, physical-alias, hot-journal,
+65-active, 1,025-tombstone, and retirement-ordering regressions. Installed-wheel,
+standalone-bundle, supported-platform, hosted, and security-review evidence must
+all identify the exact reviewed correction revision. None of those pending
+acceptance results is established by the current single-store selectors.
 
 ## Operator retention
 
@@ -108,11 +139,52 @@ applying one reviewed digest cannot partially retire another state root or a
 run written by a different runtime snapshot. Missing namespaces are ignored
 without being created; malformed existing namespaces fail closed.
 
-Retirement first marks the reservation as deleting, removes its private run
-database, then atomically replaces the reservation with a durable tombstone.
+In the current per-index implementation, retirement first marks the reservation
+as deleting, removes its private run database, then atomically replaces the
+reservation with a durable local tombstone.
 Retries carrying the original digest recover those boundaries. Same-key start
 or transition attempts fail closed once the mark commits. Tombstones never
 evict: the bounded table holds at most 1,024 entries and fails closed when full,
 so an expired idempotency key cannot silently execute again. Retired entries do
 not consume the active reservation limit. A bounded legacy reservation listing
 permits recovery of stores that predate the shared 64-reservation limit.
+
+Under the pending shared-pool correction, public retirement must require a ready,
+migrated pool before changing the local store. Apply must persist the durable
+local tombstone before releasing exactly one slot in the same authenticated
+checkout scope. If the pool is missing, unmigrated, or inconsistent, retirement
+must fail with a sanitized error and leave the local database byte-for-byte
+unchanged. Retention remains an operator CLI; it does not become an MCP method.
+The 1,024 durable-tombstone bound remains fail closed, with no automatic eviction
+or key reuse; safe compaction requires a separate reviewed design.
+
+## Pending shared-capacity migration and reconciliation
+
+The correction requires an explicit operator migration rather than silently
+combining historical indexes. `cops state migrate-capacity` must preview a private,
+absolute inventory of every known local index, including an explicit empty
+inventory, without creating or recovering state. Apply must bind the inventory
+digest, require inventory-completeness and `quiesced` attestations, and produce a
+durable result that an exact retry can recover after a lost acknowledgement. It
+must refuse before pool or local mutation when the aggregate would contain 65
+active reservations or 1,025 tombstones. Historical custom offline roots remain
+the operator's inventory responsibility. Final file-ownership, symlink,
+physical-alias, manifest-tamper, legacy-schema, and hot-journal behavior must match
+the reviewed correction tests before this paragraph is changed to implemented.
+
+A crash can leave a bounded shared admission intent pending. Such intents must be
+visible to the operator and must never expire or reclaim capacity automatically.
+`cops state reconcile-capacity` must bind an absolute authenticated checkout
+scope, an RFC3339 cutoff, a reviewed plan digest, and a `quiesced` attestation.
+Apply must be exactly retryable after a lost acknowledgement; any changed plan
+requires a new preview. The source correction must define and test which durable
+local reservation evidence authorizes reclamation.
+
+Both migration and reconciliation treat `quiesced=True` as an operator
+stop-the-world attestation. The code does not fence another same-user legacy
+writer, so a writer that violates quiescence can commit local state after the
+operator's census or after a headless shared-pool change. Operators must quiesce
+old writers and inventory historical custom roots before apply. Non-Git scope
+equivalence remains limited to an explicit trusted root; physical current working
+directories are otherwise distinct. These are residual boundaries, not claims
+that the pending correction enforces host-wide writer exclusion.
