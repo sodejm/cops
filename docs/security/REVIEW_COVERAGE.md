@@ -65,6 +65,13 @@ semantics. Correction PR, exact reviewed head, merge and combined-main
 revisions, exact selectors, local/package/bundle qualification,
 hosted/security checks, and review disposition are **PENDING**; this section
 does not present provisional source as delivered evidence.
+The final correction repin must additionally name the delivered
+capacity-state/migration schema and identity/digest mechanism. Evidence must
+cover an existing ready v4 pool or its documented fail-closed upgrade path,
+ambiguous/interrupted legacy migration state, phase-bound lost-ack retry,
+valid-content mutation, same-path replacement, physical aliases, and
+WAL/rollback-journal/SHM sidecar changes. Proposed v5 behavior is not review
+evidence until an exact source revision and named regressions establish it.
 
 For R-SAFE-MCP, reviewed PR #402 head
 `16ce1f89805596fa8c14bfe79f1f0cb794e9003e` merged as
@@ -92,6 +99,10 @@ explicit residuals rather than delivered local-runtime claims. Issue #399 remain
 open until the exact correction and documentation evidence is recorded and the
 user records the independent human threat-model reviewer, date, accepted
 revision, and disposition of any findings.
+The closure packet must also pin the correction PR/reviewed head/merge,
+documentation PR/merge, final combined-main SHA, local wheel/bundle and focused
+regressions, hosted and security run identifiers, review-thread disposition,
+the 76-row/B1–B9 validation, and the residual worksheet in the threat model.
 
 For each reviewed row add exact paths, reviewed SHA, reviewer identity/date,
 checks/evidence, findings, disposition, residual risk acceptance/expiry and next

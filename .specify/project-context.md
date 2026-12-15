@@ -114,6 +114,12 @@ CodeQL/security/Snyk results, and review-thread disposition are all **PENDING**.
 Exact-digest retry must be authenticated at every durable migration and upgrade
 checkpoint; changed valid database content, same-path replacement, upgraded
 local-binding tamper, and saved manifest tamper must fail closed. Documentation
+must repin the delivered capacity-state/migration schema and identity/digest
+mechanism rather than assuming the proposed v5 design. Final evidence must cover
+an existing ready v4 pool or a documented fail-closed upgrade, ambiguous legacy
+migration state, phase-bound retry, physical aliases, and WAL,
+rollback-journal, and SHM sidecar changes. Those claims remain **PENDING** until
+the exact correction revision and named regressions are available. Documentation
 merge evidence is tracked in #399, while live-deployment
 qualification for any future provider or bridge remains separately scoped and is
 not an issue #399 closure gate. Operator retention is exposed

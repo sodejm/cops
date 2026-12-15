@@ -1359,6 +1359,15 @@ replace this integrated threat-model review.
 
 #### Revision and qualification record
 
+The final human review should proceed in four explicit passes: (1) verify the
+immutable source, documentation, and combined-main revisions plus their named
+checks; (2) confirm that all 76 pinned SAF-T rows inherit a concrete B1-B9
+status, evidence pointer, owner, and residual disposition; (3) disposition the
+residual worksheet below without treating automated security tooling as human
+validation; and (4) record the reviewer, date, accepted revision, findings, and
+closure decision. A merge SHA without its exact selectors, package evidence,
+and hosted/security results is not a completed review packet.
+
 | Evidence field | Exact value required before review disposition |
 | --- | --- |
 | Shared-capacity correction PR, exact reviewed head, and merged source revision | **PENDING — record immutable identifiers only after correction delivery.** |
@@ -1367,6 +1376,8 @@ replace this integrated threat-model review.
 | Exact-head local qualification | **PENDING — record the full gate, installed-wheel, standalone-bundle, and focused security regression results against the combined revision.** |
 | Hosted and security checks | **PENDING — record run/check identifiers, conclusions, and the exact revision each check covered.** |
 | Review-thread disposition | **PENDING — record unresolved findings or confirm their reviewed disposition at the exact combined revision.** |
+| Capacity-state compatibility | **PENDING — identify the delivered pool/migration schema version and record regressions for an existing ready v4 pool, any supported upgrade path, and fail-closed handling of ambiguous or interrupted legacy migration state.** |
+| Retry authentication and storage races | **PENDING — record exact selectors proving phase-bound authentication across every manifest/upgrade checkpoint, rejection of valid-content mutation and same-path replacement, and fail-closed handling of physical aliases plus WAL, rollback-journal, and SHM sidecar changes. Name the delivered digest/identity mechanism rather than inferring it from this model.** |
 | SAF-MCP framework snapshot | Registry v2 at `d3d40297c478d2680d315399b6aaf317e5aa15b8`, containing exactly 76 active `SAF-*` techniques. The live landing page's advertised 80+ techniques are not the audited pinned set. |
 
 #### In-scope decisions and security boundaries
@@ -1377,7 +1388,7 @@ replace this integrated threat-model review.
 | Shared reservation scope | The intended limit is one 64-active-request pool per authenticated physical Git checkout across offline, delegation, Detection Quality/Security Logging, and Triad surfaces. The final source revision and regression evidence are **PENDING**. |
 | Platform boundary | Shared capacity is supported only on POSIX under the documented owner/mode trust boundary. Native Windows fails closed because no DACL-backed equivalent has been implemented. On POSIX outside Git, physical cwd is the scope; root/subdirectory equivalence therefore requires a Git marker or an explicit trusted root. |
 | Migration inventory | Migration requires an owner-private, explicit inventory whose paths, identities, capacity-scope mappings, database fingerprints, and canonical digest are reviewed. Apply requires exact-digest retry plus explicit inventory-complete and quiescence attestations. Discovery cannot prove the absence of an undisclosed custom state root. |
-| Retry integrity | **PENDING, blocking source gate.** The final implementation must bind an exact-digest lost-ack retry to the precise post-upgrade database identity and content recorded by the durable migration intent. A merely valid replacement database at the same path is not equivalent. Pin the correction commit and its exact public regressions here before review. |
+| Retry integrity | **PENDING, blocking source gate.** The final implementation must bind an exact-digest lost-ack retry to the precise phase, database identity, semantic content, and sidecar state authenticated by the durable migration intent. A merely valid replacement database at the same path is not equivalent. Pin the delivered mechanism, correction commit, and exact public regressions here before review; this document does not assume that a proposed v5 format or digest design was delivered. |
 | Quiescence and same-user mutation | Quiescence is an operator attestation, not an enforced writer fence. Owner-private inventory and state reduce exposure but do not prevent a same-user process from racing mutable paths. The reviewer must explicitly accept, reject, or defer this residual and name a next-review trigger. |
 | Pending-intent recovery | Old shared pending intents are listed through a bounded, authenticated, read-only plan and are promoted or reclaimed only by exact-digest, explicitly quiesced reconciliation. They are not automatically expired. |
 | Retirement and replay safety | Retirement must authorize the ready shared pool before local mutation, publish freed shared capacity atomically, and retain replay evidence. The 1,024-tombstone ceiling fails closed before mutation. There is no automatic compaction, eviction, or retired-key reuse; any compaction scheme requires a separately designed, reviewed, and qualified migration. |
@@ -1391,7 +1402,7 @@ owner plus an expiry or concrete next-review trigger.
 
 | Priority | Residual or open control | Default status before final evidence | Owner and next-review trigger |
 | --- | --- | --- | --- |
-| P2 | Exact-digest migration retry could otherwise accept a structurally valid same-path replacement after a durable local upgrade. | **Blocking / PENDING source correction and regression evidence.** | Source owner; re-review at the correction merge and on any migration-manifest or schema change. |
+| P2 | Exact-digest migration retry could otherwise accept a structurally valid same-path replacement, content mutation, or changed SQLite sidecar state after a durable local upgrade. | **Blocking / PENDING source correction and regression evidence.** | Source owner; re-review at the correction merge and on any migration-manifest, pool-schema, upgrade, path-binding, or SQLite journal-mode change. |
 | P3 | A same-user process can race an inventory path or write during operator-attested quiescence because no mandatory writer fence exists. | **Residual; reviewer disposition required.** | Operator and storage owner; re-review if inventory custody, locking, writer topology, or trust identity changes. |
 | P3 | Native Windows lacks the POSIX private-state and physical-scope trust controls. | **Fails closed; no Windows support claim.** | Platform owner; re-review before enabling Windows shared capacity or adopting DACL-backed verification. |
 | P3 | Non-Git POSIX scope is physical cwd and may split quota between root and subdirectory invocations. | **Documented residual; reviewer disposition required.** | Operator; re-review before non-Git production use or an explicit-root feature. |
@@ -1415,6 +1426,15 @@ unqualified overall approval:
 | Finding or residual | Decision (`fix`, `accept`, `defer`, or `out of scope`) | Rationale | Owner | Expiry or next-review trigger | Exact evidence |
 | --- | --- | --- | --- | --- | --- |
 | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** |
+
+At minimum, the final worksheet must contain distinct dispositions for
+phase-bound retry and legacy-pool compatibility; operator-attested quiescence
+and historical-root completeness; the 1,024-tombstone/no-compaction boundary;
+POSIX, non-Git, native-Windows, physical-alias, and SQLite-sidecar limitations;
+live provider/bridge/OAuth/prompt/private-data scope; plugin-scan coverage; and
+same-user storage plus package-provenance assumptions. Grouping is acceptable
+only when one owner, rationale, expiry, trigger, and exact evidence apply to
+every grouped residual.
 
 Before presenting the packet for final review, replace every pre-merge evidence
 placeholder, verify the retry-integrity correction and named regressions at the

@@ -132,6 +132,16 @@ manifest tamper must fail closed. The current single-store selectors do not
 establish these properties. Correction PR/head/merge, package, hosted, scan, and
 review-thread evidence remains **PENDING**.
 
+The delivery evidence must identify the actual capacity-state and migration
+schema version rather than assuming a proposed v5 format. It must prove the
+supported behavior for an existing ready v4 pool and fail closed for ambiguous
+or interrupted legacy migration state. Phase-bound retry authentication must
+cover the database identity and semantic content authenticated by each durable
+checkpoint, with regressions for valid-content mutation, same-path replacement,
+physical aliases, and WAL, rollback-journal, and SHM sidecar changes. The exact
+implemented digest/identity mechanism and its file-descriptor and size bounds
+remain **PENDING** until the final source revision and tests are pinned.
+
 ## Operator retention
 
 The local operator may preview eligible reservations with `cops state retire

@@ -95,7 +95,10 @@ left by a crash must remain visible and reclaimable through an authorized
 recovery path rather than being hidden or silently dropped. The correction's
 operator migration requires a private inventory file, digest-bound apply, and
 both quiescence and inventory-completeness attestations; even an empty census
-must be explicit. Its operator entry point is
+must be explicit. The following command shape records the intended operator
+contract, not a delivered CLI promise; verify the final merged `--help`, exact
+source revision, and package/bundle behavior before operational use. Its
+provisional operator entry point is
 `cops state migrate-capacity --inventory-file <ABSOLUTE_PRIVATE_JSON>`, followed
 by `--apply <INVENTORY_DIGEST> --confirm-quiesced --inventory-complete` for the
 same inventory. Reconciliation uses
@@ -107,6 +110,15 @@ nonrecovering, and aggregate migration must refuse before pool or local-index
 mutation at 65 active reservations or 1,025 tombstones. These are required
 semantics, not claims of delivery. Their exact source selectors and all
 correction delivery fields remain **PENDING**.
+Final qualification must also identify the delivered capacity-state/migration
+schema and prove compatibility with an existing ready v4 pool (or document a
+fail-closed operator upgrade), fail closed on ambiguous interrupted legacy
+migration state, and authenticate lost-ack retries at every durable phase. Exact
+regressions must reject valid-content mutation, same-path replacement, physical
+database aliases, and WAL/rollback-journal/SHM sidecar changes without treating
+a structurally valid database as the original. The final evidence must name the
+implemented identity/digest mechanism; this guide does not assume that a
+proposed v5 format was delivered.
 The correction must also bound item count, bytes, paths, and work in its
 direct Python APIs, not only in CLI parsing. A known legacy store omitted from the
 attested inventory must block admission and retirement before either the pool or
