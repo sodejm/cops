@@ -3,7 +3,7 @@
   "request": "Correct issue #399 by enforcing one crash-safe checkout-wide reservation pool across every production orchestration state root, with explicit legacy migration and guarded pending-intent recovery.",
   "scope": "Introduce a shared checkout-scoped capacity registry, bind each local reservation index to it, require digest-bound operator attestation before legacy import, preserve idempotent retries at the 64-slot boundary, reconcile crash-left pending intents, and wire offline, delegation, operations, Triad, and retention to the same authenticated physical checkout scope.",
   "setup": "Run from the isolated codex/safe-mcp-capacity-correction worktree with repository test dependencies installed. Tests use private temporary state and checkout roots and require no network access.",
-  "constraints": "Migration preview is non-mutating and does not recover SQLite journals. Apply requires exact inventory, quiescence, and completeness attestations. Admission never holds local and pool write transactions simultaneously. Pending intents count against capacity until same-key repair or digest-bound operator reconciliation. Existing reservations, including an oversubscribed legacy inventory, are never truncated.",
+  "constraints": "Migration preview is non-mutating and does not recover SQLite journals. Apply requires exact inventory, quiescence, and completeness attestations. Admission never holds local and pool write transactions simultaneously. Pending intents count against capacity until same-key repair or digest-bound operator reconciliation. Existing reservations are never truncated; an oversubscribed legacy inventory is rejected before pool or local mutation so the operator can retire legacy rows and submit a new reviewed inventory.",
   "steps": [
     {
       "action": "Implement the shared registry, local binding, bounded synchronization, durable migration manifest, pending-intent recovery, and retention release ordering.",
@@ -52,6 +52,26 @@
       "test": "tests/test_orchestration_capacity_crash_recovery.py::test_upgraded_local_binding_tamper_fails_closed_on_resume"
     },
     {
+      "kind": "boundary",
+      "entrypoint": "RunStore.migrate_shared_capacity",
+      "given": "A saved migration or per-entry manifest digest, ordinal, scope binding, or canonical manifest is altered before an exact-digest retry.",
+      "when": "The operator retries the previously reviewed migration digest.",
+      "then": "Migration raises an integrity error before any additional import or local schema mutation, including on a ready receipt retry.",
+      "paths": ["cops/orchestration_store.py", "tests/test_orchestration_capacity_crash_recovery.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_capacity_crash_recovery.py::test_saved_manifest_tamper_fails_closed_before_import"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "RunStore.migrate_shared_capacity",
+      "given": "The reviewed legacy inventory contains more than 64 active or pending reservations in one checkout scope, or more than 1,024 tombstones.",
+      "when": "The operator attempts the attested migration.",
+      "then": "Migration fails before creating the capacity database or mutating any legacy reservation database.",
+      "paths": ["cops/orchestration_store.py", "tests/test_orchestration_capacity_crash_recovery.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_capacity_crash_recovery.py::test_aggregate_legacy_oversubscription_fails_before_migration_mutation"
+    },
+    {
       "kind": "success",
       "entrypoint": "RunStore.create_run_idempotent",
       "given": "Sixty-three durable reservations distributed across offline, delegation, operations, and Triad state roots in one checkout.",
@@ -69,7 +89,7 @@
       "then": "The local observation is revalidated under the pool transaction, only the headless intent is reclaimed, and stale plans make no mutation.",
       "paths": ["cops/orchestration_store.py", "tests/test_orchestration_capacity_crash_recovery.py"],
       "runner": "pytest",
-      "test": "tests/test_orchestration_capacity_crash_recovery.py::test_empty_inventory_retry_recovers_lost_ack"
+      "test": "tests/test_orchestration_capacity_crash_recovery.py::test_pending_reconciliation_refuses_tombstone_overflow_without_mutation"
     }
   ],
   "pending": []

@@ -15,7 +15,7 @@ import secrets
 import sqlite3
 import stat
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from typing import Any
@@ -28,6 +28,7 @@ _LABEL = re.compile(r"[A-Za-z][A-Za-z0-9._-]{0,63}\Z")
 _DB_NAME = "run.sqlite3"
 _EVALUATION_LOCK_NAME = "evaluation.lock"
 _RESERVATIONS_NAME = "reservations.sqlite3"
+_CAPACITY_NAME = "reservation-capacity.sqlite3"
 _MAX_TRANSITIONS = 1024
 _MAX_EVIDENCE_BYTES = 65536
 _MAX_PAYLOAD_BYTES = 8 * 1024 * 1024
@@ -72,6 +73,12 @@ class RunCapacityExceeded(RunConflict):
     """The shared idempotent run reservation bound is full."""
 
 
+class RunCapacityPlanChanged(RunConflict):
+    """A digest-bound shared-capacity operator plan is stale."""
+
+    code = "pending_plan_changed"
+
+
 class RunNotFound(RunStoreError):
     """No run exists under this checkout binding."""
 
@@ -92,6 +99,7 @@ _PUBLIC_MESSAGES = {
     "integrity_error": "The saved run failed integrity checks.",
     "conflict": "The run changed or the handoff already exists.",
     "idempotency_expired": "The idempotency key belongs to a retired run.",
+    "pending_plan_changed": "The pending reservation plan changed; review a new preview.",
     "not_found": "The run was not found.",
 }
 
@@ -284,6 +292,8 @@ class RunStore:
         snapshot_sha256: str,
         *,
         recover_reads: bool = True,
+        capacity_root: Path | str | None = None,
+        capacity_scope: Path | str | None = None,
     ) -> None:
         if os.name != "posix" or not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY"):
             raise RunStoreError("safe POSIX directory access is unavailable")
@@ -293,6 +303,10 @@ class RunStore:
         self.checkout_dir = _absolute_path(checkout_dir, "checkout_dir")
         self.snapshot_sha256 = _digest(snapshot_sha256, "snapshot_sha256")
         self._recover_reads = recover_reads
+        self._capacity_root: Path | None = None
+        self._capacity_root_identity: tuple[int, int] | None = None
+        self._capacity_scope: Path | None = None
+        self._capacity_scope_identity: tuple[int, int] | None = None
         self.checkout_key = hashlib.sha256(os.fsencode(self.checkout_dir)).hexdigest()
         try:
             checkout_fd = open_directory_no_symlinks(self.checkout_dir)
@@ -307,8 +321,57 @@ class RunStore:
                 self._root_identity = _identity(os.fstat(root_fd))
             finally:
                 os.close(root_fd)
+            if capacity_root is not None:
+                if capacity_scope is None:
+                    raise RunStoreError("shared capacity scope is required")
+                self._set_capacity_root(_absolute_path(capacity_root, "capacity_root"))
+                self._set_capacity_scope(_absolute_path(capacity_scope, "capacity_scope"))
+            elif capacity_scope is not None:
+                raise RunStoreError("shared capacity root is required")
         except (OSError, SecureDirectoryError) as error:
             raise RunStoreError("private run storage is unavailable") from error
+
+    def _set_capacity_root(self, root: Path) -> None:
+        fd = open_directory_no_symlinks(root)
+        try:
+            _private_dir(fd)
+            identity = _identity(os.fstat(fd))
+        finally:
+            os.close(fd)
+        if self._capacity_root is not None and (
+            self._capacity_root != root or self._capacity_root_identity != identity
+        ):
+            raise RunIntegrityError("shared capacity root changed")
+        self._capacity_root = root
+        self._capacity_root_identity = identity
+
+    def _set_capacity_scope(self, root: Path) -> None:
+        fd = open_directory_no_symlinks(root)
+        try:
+            identity = _identity(os.fstat(fd))
+        finally:
+            os.close(fd)
+        if self._capacity_scope is not None and (
+            self._capacity_scope != root or self._capacity_scope_identity != identity
+        ):
+            raise RunIntegrityError("shared capacity scope changed")
+        self._capacity_scope = root
+        self._capacity_scope_identity = identity
+
+    @property
+    def _capacity_scope_key(self) -> str:
+        if self._capacity_scope is None or self._capacity_scope_identity is None:
+            raise RunStoreError("shared capacity scope is unavailable")
+        # Capacity follows the authenticated checkout object, not a lexical
+        # alias to it.  Hard-linking directories is unavailable on supported
+        # POSIX systems, while bind mounts retain the authenticated identity.
+        return hashlib.sha256(
+            f"{self._capacity_scope_identity[0]}:{self._capacity_scope_identity[1]}".encode("ascii")
+        ).hexdigest()
+
+    @property
+    def _capacity_store_key(self) -> str:
+        return hashlib.sha256(os.fsencode(self.state_root) + b"\0" + self.checkout_key.encode("ascii")).hexdigest()
 
     def _create_root(self) -> None:
         parent_fd = open_directory_no_symlinks(self.state_root.parent)
@@ -655,14 +718,1737 @@ class RunStore:
                 if fd >= 0:
                     os.close(fd)
 
-    def _reservation_schema(self, db: sqlite3.Connection, *, allow_migration: bool = True) -> None:
+    @contextmanager
+    def _capacity_connection(self) -> Iterator[sqlite3.Connection]:
+        """Open the installation-wide capacity index without following links."""
+
+        if self._capacity_root is None or self._capacity_root_identity is None:
+            raise RunStoreError("shared capacity storage is unavailable")
+        root_fd = file_fd = -1
+        try:
+            root_fd = open_directory_no_symlinks(self._capacity_root)
+            _private_dir(root_fd)
+            if _identity(os.fstat(root_fd)) != self._capacity_root_identity:
+                raise RunIntegrityError("shared capacity root changed")
+            try:
+                file_fd = os.open(
+                    _CAPACITY_NAME,
+                    os.O_CREAT | os.O_EXCL | os.O_RDWR | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0),
+                    0o600,
+                    dir_fd=root_fd,
+                )
+            except FileExistsError:
+                file_fd = os.open(_CAPACITY_NAME, _OPEN_FLAGS, dir_fd=root_fd)
+            original = os.fstat(file_fd)
+            _file_metadata(original)
+            self._check_sidecars(root_fd, _CAPACITY_NAME)
+            uri = (self._capacity_root / _CAPACITY_NAME).as_uri() + "?mode=rw&nofollow=1"
+            db = sqlite3.connect(uri, uri=True, isolation_level=None, timeout=5.0)
+            try:
+                current = os.stat(_CAPACITY_NAME, dir_fd=root_fd, follow_symlinks=False)
+                _file_metadata(current)
+                if _identity(current) != _identity(original):
+                    raise RunIntegrityError("shared capacity index changed")
+                db.execute("PRAGMA trusted_schema = OFF")
+                db.execute("PRAGMA foreign_keys = ON")
+                db.execute("PRAGMA busy_timeout = 5000")
+                db.execute("PRAGMA synchronous = FULL")
+                if db.execute("PRAGMA journal_mode").fetchone()[0] != "delete":
+                    raise RunIntegrityError("unsupported capacity journal mode")
+                if (
+                    db.execute("PRAGMA trusted_schema").fetchone()[0] != 0
+                    or db.execute("PRAGMA foreign_keys").fetchone()[0] != 1
+                    or db.execute("PRAGMA synchronous").fetchone()[0] != 2
+                ):
+                    raise RunStoreError("SQLite capacity integrity controls unavailable")
+                yield db
+            finally:
+                db.close()
+                self._check_sidecars(root_fd, _CAPACITY_NAME)
+                current = os.stat(_CAPACITY_NAME, dir_fd=root_fd, follow_symlinks=False)
+                _file_metadata(current)
+                if _identity(current) != _identity(original):
+                    raise RunIntegrityError("shared capacity index changed")
+        except (OSError, SecureDirectoryError) as error:
+            raise RunStoreError("shared capacity storage is unavailable") from error
+        finally:
+            for fd in (file_fd, root_fd):
+                if fd >= 0:
+                    os.close(fd)
+
+    @contextmanager
+    def _capacity_read_connection(self) -> Iterator[sqlite3.Connection]:
+        """Open the shared pool without creating files or recovering a journal."""
+
+        if self._capacity_root is None or self._capacity_root_identity is None:
+            raise RunStoreError("shared capacity storage is unavailable")
+        root_fd = file_fd = -1
+        try:
+            root_fd = open_directory_no_symlinks(self._capacity_root)
+            _private_dir(root_fd)
+            if _identity(os.fstat(root_fd)) != self._capacity_root_identity:
+                raise RunIntegrityError("shared capacity root changed")
+            self._check_sidecars(root_fd, _CAPACITY_NAME)
+            file_fd = os.open(_CAPACITY_NAME, _OPEN_FLAGS, dir_fd=root_fd)
+            original = os.fstat(file_fd)
+            _file_metadata(original)
+            uri = self._capacity_root.joinpath(_CAPACITY_NAME).as_uri()
+            uri += "?mode=ro&immutable=1&nofollow=1"
+            db = sqlite3.connect(uri, uri=True, isolation_level=None, timeout=0.0)
+            try:
+                current = os.stat(_CAPACITY_NAME, dir_fd=root_fd, follow_symlinks=False)
+                _file_metadata(current)
+                if _identity(current) != _identity(original):
+                    raise RunIntegrityError("shared capacity index changed")
+                db.execute("PRAGMA trusted_schema = OFF")
+                db.execute("PRAGMA query_only = ON")
+                if (
+                    db.execute("PRAGMA trusted_schema").fetchone()[0] != 0
+                    or db.execute("PRAGMA query_only").fetchone()[0] != 1
+                ):
+                    raise RunStoreError("SQLite capacity integrity controls unavailable")
+                yield db
+            finally:
+                db.close()
+                self._check_sidecars(root_fd, _CAPACITY_NAME)
+                current = os.stat(_CAPACITY_NAME, dir_fd=root_fd, follow_symlinks=False)
+                _file_metadata(current)
+                if _identity(current) != _identity(original):
+                    raise RunIntegrityError("shared capacity index changed")
+        except sqlite3.Error as error:
+            raise _sqlite_failure(error, "capacity index is malformed") from error
+        except (OSError, SecureDirectoryError) as error:
+            raise RunStoreError("shared capacity storage is unavailable") from error
+        finally:
+            for fd in (file_fd, root_fd):
+                if fd >= 0:
+                    os.close(fd)
+
+    def _capacity_schema(self, db: sqlite3.Connection) -> None:
+        version = db.execute("PRAGMA user_version").fetchone()[0]
+        if version == 0:
+            if db.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone() is not None:
+                raise RunIntegrityError("incomplete capacity schema")
+            db.execute("""CREATE TABLE binding (
+                singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+                root_dev TEXT NOT NULL, root_ino TEXT NOT NULL
+            )""")
+            db.execute("""CREATE TABLE stores (
+                store_key TEXT PRIMARY KEY, state_root_sha256 TEXT NOT NULL,
+                state_root_path TEXT NOT NULL,
+                state_dev TEXT NOT NULL, state_ino TEXT NOT NULL,
+                checkout_key TEXT NOT NULL, checkout_dev TEXT NOT NULL, checkout_ino TEXT NOT NULL,
+                capacity_scope_key TEXT NOT NULL, capacity_scope_dev TEXT NOT NULL,
+                capacity_scope_ino TEXT NOT NULL
+            )""")
+            db.execute("""CREATE TABLE requests (
+                store_key TEXT NOT NULL REFERENCES stores(store_key), request_id TEXT NOT NULL,
+                run_id TEXT NOT NULL, plan_sha256 TEXT NOT NULL, policy_sha256 TEXT NOT NULL,
+                snapshot_sha256 TEXT NOT NULL, created_at_ns INTEGER NOT NULL,
+                state TEXT NOT NULL CHECK (state IN ('pending', 'active')),
+                PRIMARY KEY (store_key, request_id), UNIQUE (store_key, run_id)
+            )""")
+            db.execute("""CREATE TABLE tombstones (
+                store_key TEXT NOT NULL REFERENCES stores(store_key), request_id TEXT NOT NULL,
+                run_id TEXT NOT NULL, retired_at_ns INTEGER NOT NULL, retirement_digest TEXT NOT NULL,
+                PRIMARY KEY (store_key, request_id), UNIQUE (store_key, run_id)
+            )""")
+            db.execute("""CREATE TABLE migration (
+                singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+                state TEXT NOT NULL CHECK (state IN ('migrating', 'ready', 'failed')),
+                inventory_digest TEXT, started_at_ns INTEGER, completed_at_ns INTEGER
+            )""")
+            db.execute("""CREATE TABLE imports (
+                store_key TEXT PRIMARY KEY REFERENCES stores(store_key),
+                inventory_digest TEXT NOT NULL, imported_at_ns INTEGER NOT NULL,
+                request_count INTEGER NOT NULL, tombstone_count INTEGER NOT NULL
+            )""")
+            db.execute("""CREATE TABLE migration_entries (
+                store_key TEXT PRIMARY KEY,
+                inventory_digest TEXT NOT NULL,
+                ordinal INTEGER NOT NULL UNIQUE,
+                manifest_json TEXT NOT NULL,
+                state TEXT NOT NULL CHECK (state IN ('pending', 'imported'))
+            )""")
+            db.execute("""CREATE TABLE pending_reconciliations (
+                capacity_scope_key TEXT NOT NULL,
+                before_ns INTEGER NOT NULL,
+                plan_digest TEXT NOT NULL,
+                reconciled_at_ns INTEGER NOT NULL,
+                promoted_count INTEGER NOT NULL,
+                reclaimed_count INTEGER NOT NULL,
+                PRIMARY KEY (capacity_scope_key, before_ns, plan_digest)
+            )""")
+            db.execute(
+                "INSERT INTO binding VALUES (1, ?, ?)",
+                (str(self._capacity_root_identity[0]), str(self._capacity_root_identity[1])),
+            )
+            db.execute("INSERT INTO migration VALUES (1, 'migrating', NULL, NULL, NULL)")
+            db.execute("PRAGMA user_version = 3")
+        elif version != 3:
+            raise RunIntegrityError("incompatible capacity schema")
+        if db.execute("PRAGMA quick_check(1)").fetchone()[0] != "ok":
+            raise RunIntegrityError("capacity integrity check failed")
+        rows = db.execute("SELECT root_dev, root_ino FROM binding LIMIT 2").fetchall()
+        if rows != [(str(self._capacity_root_identity[0]), str(self._capacity_root_identity[1]))]:
+            raise RunIntegrityError("shared capacity binding changed")
+        migration = db.execute("SELECT state, inventory_digest FROM migration LIMIT 2").fetchall()
+        if (
+            len(migration) != 1
+            or migration[0][0] not in {"migrating", "ready", "failed"}
+            or (migration[0][1] is not None and _DIGEST.fullmatch(migration[0][1]) is None)
+        ):
+            raise RunIntegrityError("invalid shared capacity migration state")
+
+    def _known_capacity_roots(self) -> tuple[Path, ...]:
+        if self._capacity_root is None:
+            return ()
+        candidates = (
+            self._capacity_root,
+            self._capacity_root / "offline",
+            self._capacity_root.parent / "cops-triad",
+            self.state_root,
+        )
+        return tuple(dict.fromkeys(candidates))
+
+    @staticmethod
+    def _reservation_files(roots: tuple[Path, ...]) -> tuple[Path, ...]:
+        """Securely census existing reservation indexes without opening SQLite."""
+
+        found: list[Path] = []
+        visited = 0
+        for root in roots:
+            try:
+                root_fd = open_directory_no_symlinks(root)
+            except FileNotFoundError:
+                continue
+            except (OSError, SecureDirectoryError) as error:
+                # The secure traversal helper deliberately wraps a missing
+                # component.  A missing optional default root is an empty
+                # inventory, not a storage failure; an existing unsafe path
+                # still fails closed below.
+                try:
+                    os.lstat(root)
+                except FileNotFoundError:
+                    continue
+                except OSError:
+                    pass
+                raise RunStoreError("capacity inventory is unavailable") from error
+            try:
+                _private_dir(root_fd)
+                names = os.listdir(root_fd)
+                if len(names) > 4096:
+                    raise RunStoreError("capacity inventory is too large")
+                for name in names:
+                    if _DIGEST.fullmatch(name) is None:
+                        continue
+                    visited += 1
+                    if visited > 4096:
+                        raise RunStoreError("capacity inventory is too large")
+                    try:
+                        namespace_fd = os.open(name, _DIR_FLAGS, dir_fd=root_fd)
+                    except FileNotFoundError:
+                        continue
+                    except OSError as error:
+                        raise RunStoreError("capacity inventory is unavailable") from error
+                    try:
+                        _private_dir(namespace_fd)
+                        try:
+                            metadata = os.stat(_RESERVATIONS_NAME, dir_fd=namespace_fd, follow_symlinks=False)
+                        except FileNotFoundError:
+                            continue
+                        _file_metadata(metadata)
+                        found.append(root / name / _RESERVATIONS_NAME)
+                    finally:
+                        os.close(namespace_fd)
+            finally:
+                os.close(root_fd)
+        return tuple(sorted(found, key=os.fspath))
+
+    def _prepare_shared_capacity(self) -> None:
+        """Require the operator-attested shared pool before local creation."""
+
+        if self._capacity_root is None:
+            return
+        try:
+            os.lstat(self._capacity_root / _CAPACITY_NAME)
+        except FileNotFoundError as error:
+            raise RunConflict("shared capacity migration required") from error
+        except OSError as error:
+            raise RunStoreError("shared capacity storage is unavailable") from error
+        with self._capacity_read_connection() as capacity:
+            self._capacity_schema(capacity)
+            self._require_capacity_ready(capacity)
+
+    @staticmethod
+    def _require_capacity_ready(db: sqlite3.Connection) -> None:
+        state = db.execute("SELECT state FROM migration WHERE singleton = 1").fetchone()
+        if state != ("ready",):
+            raise RunConflict("shared capacity migration required")
+
+    @classmethod
+    def _canonical_capacity_inventory(
+        cls, inventory: Sequence[Mapping[str, object]]
+    ) -> tuple[dict[str, object], ...]:
+        canonical: list[dict[str, object]] = []
+        for raw in inventory:
+            if not isinstance(raw, Mapping):
+                raise ValueError("capacity inventory entries must be mappings")
+            state_root = _absolute_path(raw.get("state_root"), "state_root")
+            checkout_root = _absolute_path(raw.get("checkout_root"), "checkout_root")
+            capacity_scope = _absolute_path(raw.get("capacity_scope"), "capacity_scope")
+            identities: list[tuple[int, int]] = []
+            for path, private in ((state_root, True), (checkout_root, False), (capacity_scope, False)):
+                try:
+                    fd = open_directory_no_symlinks(path)
+                    try:
+                        if private:
+                            _private_dir(fd)
+                        identities.append(_identity(os.fstat(fd)))
+                    finally:
+                        os.close(fd)
+                except (OSError, SecureDirectoryError) as error:
+                    raise RunStoreError("capacity inventory is unavailable") from error
+            checkout_key = hashlib.sha256(os.fsencode(checkout_root)).hexdigest()
+            database = state_root / checkout_key / _RESERVATIONS_NAME
+            for suffix in ("-journal", "-wal", "-shm"):
+                try:
+                    os.lstat(Path(os.fspath(database) + suffix))
+                except FileNotFoundError:
+                    continue
+                except OSError as error:
+                    raise RunStoreError("capacity inventory is unavailable") from error
+                raise RunStoreBusy("capacity inventory has pending SQLite recovery")
+            try:
+                file_fd = os.open(database, _OPEN_FLAGS)
+                try:
+                    metadata = os.fstat(file_fd)
+                    _file_metadata(metadata)
+                    database_identity = _identity(metadata)
+                    digest = hashlib.sha256()
+                    while chunk := os.read(file_fd, 1024 * 1024):
+                        digest.update(chunk)
+                finally:
+                    os.close(file_fd)
+            except OSError as error:
+                raise RunStoreError("capacity inventory is unavailable") from error
+            uri = database.as_uri() + "?mode=ro&immutable=1&nofollow=1"
+            try:
+                db = sqlite3.connect(uri, uri=True, isolation_level=None, timeout=0.0)
+                try:
+                    db.execute("PRAGMA trusted_schema = OFF")
+                    version = db.execute("PRAGMA user_version").fetchone()[0]
+                    if version not in (1, 2, 3, 4):
+                        raise RunIntegrityError("reservation schema migration required")
+                    binding = db.execute(
+                        "SELECT checkout_key, checkout_dev, checkout_ino, snapshot_sha256 FROM binding LIMIT 2"
+                    ).fetchall()
+                    if (
+                        len(binding) != 1
+                        or binding[0][:3]
+                        != (checkout_key, str(identities[1][0]), str(identities[1][1]))
+                        or not isinstance(binding[0][3], str)
+                        or _DIGEST.fullmatch(binding[0][3]) is None
+                    ):
+                        raise RunIntegrityError("reservation checkout binding changed")
+                finally:
+                    db.close()
+            except sqlite3.Error as error:
+                raise _sqlite_failure(error, "capacity inventory is malformed") from error
+            canonical.append(
+                {
+                    "state_root": os.fspath(state_root),
+                    "state_dev": str(identities[0][0]),
+                    "state_ino": str(identities[0][1]),
+                    "checkout_root": os.fspath(checkout_root),
+                    "checkout_key": checkout_key,
+                    "checkout_dev": str(identities[1][0]),
+                    "checkout_ino": str(identities[1][1]),
+                    "snapshot_sha256": binding[0][3],
+                    "capacity_scope": os.fspath(capacity_scope),
+                    "capacity_scope_key": hashlib.sha256(
+                        f"{identities[2][0]}:{identities[2][1]}".encode("ascii")
+                    ).hexdigest(),
+                    "capacity_scope_dev": str(identities[2][0]),
+                    "capacity_scope_ino": str(identities[2][1]),
+                    "database_dev": str(database_identity[0]),
+                    "database_ino": str(database_identity[1]),
+                    "database_sha256": digest.hexdigest(),
+                }
+            )
+        canonical.sort(key=lambda item: (str(item["state_root"]), str(item["checkout_key"])))
+        keys = [(item["state_root"], item["checkout_key"]) for item in canonical]
+        if len(keys) != len(set(keys)):
+            raise ValueError("capacity inventory contains duplicate stores")
+        database_ids = [(item["database_dev"], item["database_ino"]) for item in canonical]
+        if len(database_ids) != len(set(database_ids)):
+            raise ValueError("capacity inventory contains duplicate stores")
+        return tuple(canonical)
+
+    @classmethod
+    def _validate_capacity_inventory_bounds(
+        cls, canonical: Sequence[Mapping[str, object]]
+    ) -> None:
+        """Reject an aggregate legacy inventory before creating or mutating the pool."""
+
+        requests_by_scope: dict[str, int] = {}
+        tombstones_by_scope: dict[str, int] = {}
+        for item in canonical:
+            database = (
+                Path(str(item["state_root"]))
+                / str(item["checkout_key"])
+                / _RESERVATIONS_NAME
+            )
+            uri = database.as_uri() + "?mode=ro&immutable=1&nofollow=1"
+            try:
+                db = sqlite3.connect(uri, uri=True, isolation_level=None, timeout=0.0)
+                try:
+                    db.execute("PRAGMA trusted_schema = OFF")
+                    request_count = db.execute("SELECT COUNT(*) FROM requests").fetchone()[0]
+                    has_tombstones = db.execute(
+                        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'tombstones'"
+                    ).fetchone()
+                    tombstone_count = (
+                        db.execute("SELECT COUNT(*) FROM tombstones").fetchone()[0]
+                        if has_tombstones
+                        else 0
+                    )
+                finally:
+                    db.close()
+            except sqlite3.Error as error:
+                raise _sqlite_failure(error, "capacity inventory is malformed") from error
+            scope_key = str(item["capacity_scope_key"])
+            requests_by_scope[scope_key] = requests_by_scope.get(scope_key, 0) + request_count
+            tombstones_by_scope[scope_key] = (
+                tombstones_by_scope.get(scope_key, 0) + tombstone_count
+            )
+            if requests_by_scope[scope_key] > _MAX_RESERVATIONS:
+                raise RunCapacityExceeded("shared reservation capacity exceeded")
+            if tombstones_by_scope[scope_key] > _MAX_TOMBSTONES:
+                raise RunCapacityExceeded("shared tombstone capacity exceeded")
+
+    @classmethod
+    def _validate_saved_capacity_manifest(
+        cls,
+        saved_digest: str,
+        saved_entries: Sequence[tuple[object, ...]],
+        inventory: Sequence[Mapping[str, object]],
+    ) -> tuple[dict[str, object], ...]:
+        """Authenticate the durable retry manifest without rehashing upgraded databases."""
+
+        manifest_keys = {
+            "state_root", "state_dev", "state_ino", "checkout_root", "checkout_key",
+            "checkout_dev", "checkout_ino", "snapshot_sha256", "capacity_scope",
+            "capacity_scope_key", "capacity_scope_dev", "capacity_scope_ino",
+            "database_dev", "database_ino", "database_sha256",
+        }
+        canonical: list[dict[str, object]] = []
+        seen_stores: set[tuple[str, str]] = set()
+        seen_databases: set[tuple[str, str]] = set()
+        for expected_ordinal, row in enumerate(saved_entries):
+            if len(row) != 5:
+                raise RunIntegrityError("invalid capacity migration manifest")
+            store_key, entry_digest, ordinal, manifest_json, entry_state = row
+            if (
+                not isinstance(store_key, str)
+                or _DIGEST.fullmatch(store_key) is None
+                or entry_digest != saved_digest
+                or ordinal != expected_ordinal
+                or entry_state not in {"pending", "imported"}
+                or not isinstance(manifest_json, str)
+                or len(manifest_json.encode("utf-8")) > _MAX_EVIDENCE_BYTES
+            ):
+                raise RunIntegrityError("invalid capacity migration manifest")
+            try:
+                item = json.loads(
+                    manifest_json,
+                    object_pairs_hook=_pairs_no_duplicates,
+                    parse_constant=_bad_constant,
+                )
+            except (UnicodeDecodeError, json.JSONDecodeError, RecursionError, ValueError) as error:
+                raise RunIntegrityError("invalid capacity migration manifest") from error
+            if not isinstance(item, dict) or set(item) != manifest_keys:
+                raise RunIntegrityError("invalid capacity migration manifest")
+            if any(not isinstance(item[key], str) for key in manifest_keys):
+                raise RunIntegrityError("invalid capacity migration manifest")
+            for key in ("state_root", "checkout_root", "capacity_scope"):
+                if os.fspath(_absolute_path(item[key], key)) != item[key]:
+                    raise RunIntegrityError("invalid capacity migration manifest")
+            for key in (
+                "state_dev", "state_ino", "checkout_dev", "checkout_ino",
+                "capacity_scope_dev", "capacity_scope_ino", "database_dev", "database_ino",
+            ):
+                try:
+                    number = int(item[key])
+                except ValueError as error:
+                    raise RunIntegrityError("invalid capacity migration manifest") from error
+                if number < 0 or str(number) != item[key]:
+                    raise RunIntegrityError("invalid capacity migration manifest")
+            for key in (
+                "checkout_key", "snapshot_sha256", "capacity_scope_key", "database_sha256",
+            ):
+                if _DIGEST.fullmatch(item[key]) is None:
+                    raise RunIntegrityError("invalid capacity migration manifest")
+            checkout_key = hashlib.sha256(os.fsencode(item["checkout_root"])).hexdigest()
+            scope_key = hashlib.sha256(
+                f'{item["capacity_scope_dev"]}:{item["capacity_scope_ino"]}'.encode("ascii")
+            ).hexdigest()
+            computed_store_key = hashlib.sha256(
+                os.fsencode(item["state_root"]) + b"\0" + checkout_key.encode("ascii")
+            ).hexdigest()
+            if (
+                item["checkout_key"] != checkout_key
+                or item["capacity_scope_key"] != scope_key
+                or store_key != computed_store_key
+            ):
+                raise RunIntegrityError("invalid capacity migration manifest")
+            logical = (item["state_root"], item["checkout_key"])
+            physical = (item["database_dev"], item["database_ino"])
+            if logical in seen_stores or physical in seen_databases:
+                raise RunIntegrityError("invalid capacity migration manifest")
+            seen_stores.add(logical)
+            seen_databases.add(physical)
+            item["_store_key"] = store_key
+            item["_entry_state"] = entry_state
+            canonical.append(item)
+        public = tuple(
+            {key: value for key, value in item.items() if not key.startswith("_")}
+            for item in canonical
+        )
+        encoded = json.dumps(public, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        if hashlib.sha256(encoded).hexdigest() != saved_digest:
+            raise RunIntegrityError("invalid capacity migration manifest")
+        supplied = sorted(
+            (
+                os.fspath(_absolute_path(raw.get("state_root"), "state_root")),
+                os.fspath(_absolute_path(raw.get("checkout_root"), "checkout_root")),
+                os.fspath(_absolute_path(raw.get("capacity_scope"), "capacity_scope")),
+            )
+            for raw in inventory
+        )
+        bound = sorted(
+            (str(item["state_root"]), str(item["checkout_root"]), str(item["capacity_scope"]))
+            for item in canonical
+        )
+        if supplied != bound:
+            raise RunConflict("capacity inventory changed")
+        return tuple(canonical)
+
+    @classmethod
+    def capacity_migration_status(
+        cls,
+        capacity_root: Path | str,
+        default_state_roots: Sequence[Path | str],
+        inventory: Sequence[Mapping[str, object]] | None = None,
+    ) -> dict[str, object]:
+        """Inspect migration inputs without creating paths or recovering SQLite journals."""
+
+        root = _absolute_path(capacity_root, "capacity_root")
+        defaults = tuple(_absolute_path(item, "default_state_root") for item in default_state_roots)
+        discovered = cls._reservation_files(tuple(dict.fromkeys(defaults)))
+        canonical = cls._canonical_capacity_inventory(inventory or ())
+        supplied = {Path(str(item["state_root"])) / str(item["checkout_key"]) / _RESERVATIONS_NAME for item in canonical}
+        missing = tuple(os.fspath(path) for path in discovered if path not in supplied)
+        encoded = json.dumps(canonical, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        digest = hashlib.sha256(encoded).hexdigest() if not missing else None
+        state = "absent"
+        pool = root / _CAPACITY_NAME
+        try:
+            os.lstat(pool)
+        except FileNotFoundError:
+            pass
+        except OSError as error:
+            raise RunStoreError("shared capacity storage is unavailable") from error
+        else:
+            for suffix in ("-journal", "-wal", "-shm"):
+                try:
+                    os.lstat(Path(os.fspath(pool) + suffix))
+                except FileNotFoundError:
+                    continue
+                except OSError as error:
+                    raise RunStoreError("shared capacity storage is unavailable") from error
+                raise RunStoreBusy("capacity index has pending SQLite recovery")
+            root_fd = pool_fd = -1
+            try:
+                root_fd = open_directory_no_symlinks(root)
+                _private_dir(root_fd)
+                root_identity = _identity(os.fstat(root_fd))
+                pool_fd = os.open(_CAPACITY_NAME, _OPEN_FLAGS, dir_fd=root_fd)
+                pool_metadata = os.fstat(pool_fd)
+                _file_metadata(pool_metadata)
+                pool_identity = _identity(pool_metadata)
+                if _identity(os.stat(_CAPACITY_NAME, dir_fd=root_fd, follow_symlinks=False)) != pool_identity:
+                    raise RunIntegrityError("shared capacity index changed")
+                uri = pool.as_uri() + "?mode=ro&immutable=1&nofollow=1"
+                db = sqlite3.connect(uri, uri=True, isolation_level=None, timeout=0.0)
+                try:
+                    db.execute("PRAGMA trusted_schema = OFF")
+                    if db.execute("PRAGMA user_version").fetchone() != (3,):
+                        raise RunIntegrityError("incompatible capacity schema")
+                    binding = db.execute("SELECT root_dev, root_ino FROM binding LIMIT 2").fetchall()
+                    if binding != [(str(root_identity[0]), str(root_identity[1]))]:
+                        raise RunIntegrityError("shared capacity binding changed")
+                    row = db.execute(
+                        "SELECT state, inventory_digest FROM migration WHERE singleton = 1"
+                    ).fetchone()
+                    if (
+                        row is None
+                        or row[0] not in {"migrating", "ready", "failed"}
+                        or (row[1] is not None and _DIGEST.fullmatch(row[1]) is None)
+                    ):
+                        raise RunIntegrityError("invalid shared capacity migration state")
+                    state = row[0]
+                finally:
+                    db.close()
+                if (
+                    _identity(os.fstat(pool_fd)) != pool_identity
+                    or _identity(os.stat(_CAPACITY_NAME, dir_fd=root_fd, follow_symlinks=False)) != pool_identity
+                ):
+                    raise RunIntegrityError("shared capacity index changed")
+            except sqlite3.Error as error:
+                raise _sqlite_failure(error, "capacity index is malformed") from error
+            except (OSError, SecureDirectoryError) as error:
+                raise RunStoreError("shared capacity storage is unavailable") from error
+            finally:
+                for fd in (pool_fd, root_fd):
+                    if fd >= 0:
+                        os.close(fd)
+        return {
+            "schema_version": "cops.capacity-migration/v1",
+            "state": state,
+            "capacity_root": os.fspath(root),
+            "default_state_roots": [os.fspath(item) for item in defaults],
+            "discovered_databases": [os.fspath(item) for item in discovered],
+            "missing_inventory": list(missing),
+            "inventory": list(canonical),
+            "inventory_digest": digest,
+        }
+
+    @classmethod
+    def _capacity_anchor(
+        cls,
+        capacity_root: Path | str,
+        capacity_scope: Path | str,
+    ) -> RunStore:
+        """Build a non-local pool handle without creating a state namespace."""
+
+        anchor = object.__new__(cls)
+        anchor._capacity_root = None
+        anchor._capacity_root_identity = None
+        anchor._capacity_scope = None
+        anchor._capacity_scope_identity = None
+        try:
+            anchor._set_capacity_root(_absolute_path(capacity_root, "capacity_root"))
+            anchor._set_capacity_scope(_absolute_path(capacity_scope, "capacity_scope"))
+        except (OSError, SecureDirectoryError) as error:
+            raise RunStoreError("shared capacity storage is unavailable") from error
+        return anchor
+
+    def _pending_local_observation(
+        self,
+        store: tuple[object, ...],
+        reservation: tuple[object, ...],
+    ) -> str:
+        """Prove whether a pending pool intent has exact durable local material."""
+
+        (
+            store_key,
+            _state_root_sha256,
+            state_root_path,
+            state_dev,
+            state_ino,
+            checkout_key,
+            checkout_dev,
+            checkout_ino,
+            scope_key,
+            scope_dev,
+            scope_ino,
+        ) = store
+        request_id, run_id, plan, policy, snapshot, created_at_ns = reservation
+        if (
+            not isinstance(store_key, str)
+            or _DIGEST.fullmatch(store_key) is None
+            or not isinstance(checkout_key, str)
+            or _DIGEST.fullmatch(checkout_key) is None
+            or scope_key != self._capacity_scope_key
+            or (scope_dev, scope_ino)
+            != (
+                str(self._capacity_scope_identity[0]),
+                str(self._capacity_scope_identity[1]),
+            )
+        ):
+            raise RunIntegrityError("invalid pending reservation store binding")
+        try:
+            state_root = _absolute_path(state_root_path, "state_root")
+        except (TypeError, ValueError) as error:
+            raise RunIntegrityError("invalid pending reservation state root") from error
+
+        root_fd = namespace_fd = file_fd = -1
+        try:
+            root_fd = open_directory_no_symlinks(state_root)
+            _private_dir(root_fd)
+            if _identity(os.fstat(root_fd)) != (int(str(state_dev)), int(str(state_ino))):
+                raise RunIntegrityError("pending reservation state root changed")
+            try:
+                namespace_fd = os.open(checkout_key, _DIR_FLAGS, dir_fd=root_fd)
+            except FileNotFoundError:
+                return "headless"
+            _private_dir(namespace_fd)
+            try:
+                file_fd = os.open(_RESERVATIONS_NAME, _OPEN_FLAGS, dir_fd=namespace_fd)
+            except FileNotFoundError:
+                return "headless"
+            original = os.fstat(file_fd)
+            _file_metadata(original)
+            self._check_sidecars(namespace_fd, _RESERVATIONS_NAME)
+            database = state_root / checkout_key / _RESERVATIONS_NAME
+            uri = database.as_uri() + "?mode=ro&immutable=1&nofollow=1"
+            db = sqlite3.connect(uri, uri=True, isolation_level=None, timeout=0.0)
+            try:
+                db.execute("PRAGMA trusted_schema = OFF")
+                db.execute("PRAGMA query_only = ON")
+                if db.execute("PRAGMA user_version").fetchone() != (4,):
+                    raise RunIntegrityError("pending reservation local schema is incompatible")
+                if db.execute("PRAGMA quick_check(1)").fetchone() != ("ok",):
+                    raise RunIntegrityError("pending reservation local index failed integrity checks")
+                binding = db.execute(
+                    "SELECT checkout_key, checkout_dev, checkout_ino, snapshot_sha256 "
+                    "FROM binding LIMIT 2"
+                ).fetchall()
+                if (
+                    len(binding) != 1
+                    or binding[0][:3] != (checkout_key, checkout_dev, checkout_ino)
+                    or not isinstance(binding[0][3], str)
+                    or _DIGEST.fullmatch(binding[0][3]) is None
+                ):
+                    raise RunIntegrityError("pending reservation checkout binding changed")
+                capacity_binding = db.execute(
+                    "SELECT root_path, root_dev, root_ino, scope_path, scope_dev, scope_ino, store_key "
+                    "FROM capacity_binding LIMIT 2"
+                ).fetchall()
+                expected_capacity = (
+                    os.fspath(self._capacity_root),
+                    str(self._capacity_root_identity[0]),
+                    str(self._capacity_root_identity[1]),
+                    os.fspath(self._capacity_scope),
+                    str(self._capacity_scope_identity[0]),
+                    str(self._capacity_scope_identity[1]),
+                    store_key,
+                )
+                if capacity_binding != [expected_capacity]:
+                    raise RunIntegrityError("pending reservation capacity binding changed")
+                tombstone = db.execute(
+                    "SELECT run_id FROM tombstones WHERE request_id = ?", (request_id,)
+                ).fetchone()
+                local = db.execute(
+                    """SELECT run_id, plan_sha256, policy_sha256, snapshot_sha256,
+                              created_at_ns, retention_state
+                       FROM requests WHERE request_id = ?""",
+                    (request_id,),
+                ).fetchone()
+                if tombstone is not None:
+                    raise RunIntegrityError("pending reservation conflicts with local tombstone")
+                if local is None:
+                    return "headless"
+                if local != (run_id, plan, policy, snapshot, created_at_ns, "active"):
+                    raise RunIntegrityError("pending reservation differs from local reservation")
+                return "materialized"
+            finally:
+                db.close()
+                self._check_sidecars(namespace_fd, _RESERVATIONS_NAME)
+                current = os.stat(_RESERVATIONS_NAME, dir_fd=namespace_fd, follow_symlinks=False)
+                _file_metadata(current)
+                if _identity(current) != _identity(original):
+                    raise RunIntegrityError("pending reservation local index changed")
+        except sqlite3.Error as error:
+            raise _sqlite_failure(error, "pending reservation local index is malformed") from error
+        except (ValueError, OSError, SecureDirectoryError) as error:
+            if isinstance(error, RunStoreError):
+                raise
+            raise RunStoreError("pending reservation local storage is unavailable") from error
+        finally:
+            for fd in (file_fd, namespace_fd, root_fd):
+                if fd >= 0:
+                    os.close(fd)
+
+    def _capacity_pending_plan(self, before_ns: int) -> tuple[list[dict[str, object]], str | None]:
+        if type(before_ns) is not int or before_ns < 0:
+            raise ValueError("before_ns must be a non-negative integer")
+        sqlite_before_ns = min(before_ns, (1 << 63) - 1)
+        with self._capacity_read_connection() as capacity:
+            self._capacity_schema(capacity)
+            self._require_capacity_ready(capacity)
+            rows = capacity.execute(
+                """SELECT requests.store_key, requests.request_id, requests.run_id,
+                          requests.plan_sha256, requests.policy_sha256,
+                          requests.snapshot_sha256, requests.created_at_ns,
+                          stores.state_root_sha256, stores.state_root_path,
+                          stores.state_dev, stores.state_ino, stores.checkout_key,
+                          stores.checkout_dev, stores.checkout_ino,
+                          stores.capacity_scope_key, stores.capacity_scope_dev,
+                          stores.capacity_scope_ino
+                   FROM requests JOIN stores USING (store_key)
+                   WHERE requests.state = 'pending'
+                     AND stores.capacity_scope_key = ?
+                     AND requests.created_at_ns < ?
+                   ORDER BY requests.store_key, requests.request_id LIMIT ?""",
+                (self._capacity_scope_key, sqlite_before_ns, _MAX_RESERVATIONS + 1),
+            ).fetchall()
+        if len(rows) > _MAX_RESERVATIONS:
+            raise RunIntegrityError("pending reservation set exceeds the shared bound")
+        entries: list[dict[str, object]] = []
+        for row in rows:
+            (
+                store_key,
+                request_id,
+                run_id,
+                plan,
+                policy,
+                snapshot,
+                created_at_ns,
+                *saved_store,
+            ) = row
+            if (
+                not isinstance(request_id, str)
+                or not request_id
+                or not isinstance(run_id, str)
+                or _RUN_ID.fullmatch(run_id) is None
+                or any(not isinstance(value, str) or _DIGEST.fullmatch(value) is None for value in (plan, policy, snapshot))
+                or type(created_at_ns) is not int
+                or created_at_ns < 0
+            ):
+                raise RunIntegrityError("invalid pending reservation")
+            store = (store_key, *saved_store)
+            reservation = (request_id, run_id, plan, policy, snapshot, created_at_ns)
+            classification = self._pending_local_observation(store, reservation)
+            entries.append(
+                {
+                    "store": list(store),
+                    "reservation": list(reservation),
+                    "classification": classification,
+                }
+            )
+        if not entries:
+            return entries, None
+        document = {
+            "schema_version": "cops.capacity-pending-plan/v1",
+            "capacity_root": os.fspath(self._capacity_root),
+            "capacity_root_identity": list(self._capacity_root_identity),
+            "capacity_scope": os.fspath(self._capacity_scope),
+            "capacity_scope_identity": list(self._capacity_scope_identity),
+            "capacity_scope_key": self._capacity_scope_key,
+            "before_ns": before_ns,
+            "entries": entries,
+        }
+        encoded = json.dumps(document, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        return entries, hashlib.sha256(encoded).hexdigest()
+
+    @classmethod
+    def capacity_pending_status(
+        cls,
+        capacity_root: Path | str,
+        capacity_scope: Path | str,
+        *,
+        before_ns: int,
+    ) -> dict[str, object]:
+        """Preview bounded stale pending intents without recovering SQLite state."""
+
+        anchor = cls._capacity_anchor(capacity_root, capacity_scope)
+        entries, plan_digest = anchor._capacity_pending_plan(before_ns)
+        public_entries = []
+        for entry in entries:
+            request_id, run_id, _plan, _policy, _snapshot, created_at_ns = entry["reservation"]
+            public_entries.append(
+                {
+                    "request_id_sha256": hashlib.sha256(str(request_id).encode("utf-8")).hexdigest(),
+                    "run_id": run_id,
+                    "created_at_ns": created_at_ns,
+                    "classification": entry["classification"],
+                }
+            )
+        return {
+            "schema_version": "cops.capacity-pending/v1",
+            "state": "actionable" if public_entries else "empty",
+            "before_ns": before_ns,
+            "pending": public_entries,
+            "plan_digest": plan_digest,
+        }
+
+    @classmethod
+    def reconcile_shared_capacity_pending(
+        cls,
+        capacity_root: Path | str,
+        capacity_scope: Path | str,
+        plan_digest: str,
+        *,
+        before_ns: int,
+        quiesced: bool,
+    ) -> dict[str, object]:
+        """Promote or retire exactly one operator-reviewed pending-intent plan."""
+
+        if quiesced is not True:
+            raise ValueError("quiesced attestation is required")
+        if type(before_ns) is not int or before_ns < 0:
+            raise ValueError("before_ns must be a non-negative integer")
+        sqlite_before_ns = min(before_ns, (1 << 63) - 1)
+        expected_digest = _digest(plan_digest, "plan_digest")
+        anchor = cls._capacity_anchor(capacity_root, capacity_scope)
+        with anchor._capacity_connection() as capacity:
+            capacity.execute("BEGIN IMMEDIATE")
+            try:
+                anchor._capacity_schema(capacity)
+                anchor._require_capacity_ready(capacity)
+                receipt = capacity.execute(
+                    """SELECT promoted_count, reclaimed_count FROM pending_reconciliations
+                       WHERE capacity_scope_key = ? AND before_ns = ? AND plan_digest = ?""",
+                    (anchor._capacity_scope_key, sqlite_before_ns, expected_digest),
+                ).fetchone()
+                capacity.commit()
+            except BaseException:
+                capacity.rollback()
+                raise
+        if receipt is not None:
+            return {
+                "schema_version": "cops.capacity-pending/v1",
+                "state": "reconciled",
+                "plan_digest": expected_digest,
+                "promoted_count": receipt[0],
+                "reclaimed_count": receipt[1],
+            }
+
+        entries, current_digest = anchor._capacity_pending_plan(before_ns)
+        if current_digest != expected_digest:
+            raise RunCapacityPlanChanged("pending reservation plan changed")
+        promoted = sum(entry["classification"] == "materialized" for entry in entries)
+        reclaimed = sum(entry["classification"] == "headless" for entry in entries)
+        expected_rows = {
+            (entry["store"][0], entry["reservation"][0]): tuple(entry["reservation"][1:])
+            for entry in entries
+        }
+        with anchor._capacity_connection() as capacity:
+            capacity.execute("BEGIN IMMEDIATE")
+            try:
+                anchor._capacity_schema(capacity)
+                anchor._require_capacity_ready(capacity)
+                locked = capacity.execute(
+                    """SELECT requests.store_key, requests.request_id, requests.run_id,
+                              requests.plan_sha256, requests.policy_sha256,
+                              requests.snapshot_sha256, requests.created_at_ns,
+                              stores.state_root_sha256, stores.state_root_path,
+                              stores.state_dev, stores.state_ino, stores.checkout_key,
+                              stores.checkout_dev, stores.checkout_ino,
+                              stores.capacity_scope_key, stores.capacity_scope_dev,
+                              stores.capacity_scope_ino
+                       FROM requests JOIN stores USING (store_key)
+                       WHERE requests.state = 'pending'
+                         AND stores.capacity_scope_key = ?
+                         AND requests.created_at_ns < ?
+                       ORDER BY requests.store_key, requests.request_id LIMIT ?""",
+                    (anchor._capacity_scope_key, sqlite_before_ns, _MAX_RESERVATIONS + 1),
+                ).fetchall()
+                locked_rows = {(row[0], row[1]): tuple(row[2:7]) for row in locked}
+                if locked_rows != expected_rows:
+                    raise RunCapacityPlanChanged("pending reservation plan changed")
+                for locked_row, entry in zip(locked, entries, strict=True):
+                    locked_store = (locked_row[0], *locked_row[7:])
+                    locked_reservation = tuple(locked_row[1:7])
+                    locked_classification = anchor._pending_local_observation(
+                        locked_store, locked_reservation
+                    )
+                    if locked_classification != entry["classification"]:
+                        raise RunCapacityPlanChanged("pending reservation plan changed")
+                if reclaimed:
+                    tombstone_count = capacity.execute(
+                        """SELECT COUNT(*) FROM tombstones JOIN stores USING (store_key)
+                           WHERE stores.capacity_scope_key = ?""",
+                        (anchor._capacity_scope_key,),
+                    ).fetchone()[0]
+                    if tombstone_count + reclaimed > _MAX_TOMBSTONES:
+                        raise RunCapacityExceeded("shared tombstone capacity exceeded")
+                retired_at_ns = time.time_ns()
+                for entry in entries:
+                    store_key = entry["store"][0]
+                    request_id, run_id, *_rest = entry["reservation"]
+                    if entry["classification"] == "materialized":
+                        capacity.execute(
+                            "UPDATE requests SET state = 'active' "
+                            "WHERE store_key = ? AND request_id = ? AND run_id = ?",
+                            (store_key, request_id, run_id),
+                        )
+                    else:
+                        capacity.execute(
+                            "INSERT INTO tombstones VALUES (?, ?, ?, ?, ?)",
+                            (store_key, request_id, run_id, retired_at_ns, expected_digest),
+                        )
+                        capacity.execute(
+                            "DELETE FROM requests WHERE store_key = ? AND request_id = ? AND run_id = ?",
+                            (store_key, request_id, run_id),
+                        )
+                capacity.execute(
+                    "INSERT INTO pending_reconciliations VALUES (?, ?, ?, ?, ?, ?)",
+                    (
+                        anchor._capacity_scope_key,
+                        sqlite_before_ns,
+                        expected_digest,
+                        time.time_ns(),
+                        promoted,
+                        reclaimed,
+                    ),
+                )
+                capacity.commit()
+            except BaseException:
+                capacity.rollback()
+                raise
+        return {
+            "schema_version": "cops.capacity-pending/v1",
+            "state": "reconciled",
+            "plan_digest": expected_digest,
+            "promoted_count": promoted,
+            "reclaimed_count": reclaimed,
+        }
+
+    @classmethod
+    def migrate_shared_capacity(
+        cls,
+        capacity_root: Path | str,
+        default_state_roots: Sequence[Path | str],
+        inventory: Sequence[Mapping[str, object]],
+        inventory_digest: str,
+        *,
+        quiesced: bool,
+        inventory_complete: bool,
+    ) -> dict[str, object]:
+        """Import an attested legacy inventory and enable shared admission."""
+
+        if quiesced is not True or inventory_complete is not True:
+            raise ValueError("quiesced and inventory_complete attestations are required")
+        expected_digest = _digest(inventory_digest, "inventory_digest")
+        capacity_path = _absolute_path(capacity_root, "capacity_root")
+        defaults = tuple(
+            dict.fromkeys(_absolute_path(item, "default_state_root") for item in default_state_roots)
+        )
+
+        # A durable manifest, rather than mutable post-upgrade database bytes,
+        # is the retry authority.  Inspect it before canonicalizing the caller's
+        # inventory: upgrading a v1-v3 local index necessarily changes its byte
+        # digest, and a lost acknowledgement after the ready commit must remain
+        # an exact, non-mutating success.
+        saved_state: str | None = None
+        saved_digest: str | None = None
+        saved_entries: tuple[tuple[object, ...], ...] = ()
+        try:
+            os.lstat(capacity_path / _CAPACITY_NAME)
+        except FileNotFoundError:
+            pass
+        except OSError as error:
+            raise RunStoreError("shared capacity storage is unavailable") from error
+        else:
+            saved_anchor = object.__new__(cls)
+            saved_anchor._capacity_root = None
+            saved_anchor._capacity_root_identity = None
+            try:
+                saved_anchor._set_capacity_root(capacity_path)
+                with saved_anchor._capacity_read_connection() as capacity:
+                    saved_anchor._capacity_schema(capacity)
+                    row = capacity.execute(
+                        "SELECT state, inventory_digest FROM migration WHERE singleton = 1"
+                    ).fetchone()
+                    if row is None:
+                        raise RunIntegrityError("invalid shared capacity migration state")
+                    saved_state, saved_digest = row
+                    saved_entries = tuple(
+                        capacity.execute(
+                            """SELECT store_key, inventory_digest, ordinal, manifest_json, state
+                               FROM migration_entries
+                               ORDER BY ordinal LIMIT ?""",
+                            (_MAX_JSON_ITEMS + 1,),
+                        ).fetchall()
+                    )
+                    if len(saved_entries) > _MAX_JSON_ITEMS:
+                        raise RunIntegrityError("capacity migration manifest is too large")
+            except (OSError, SecureDirectoryError) as error:
+                raise RunStoreError("shared capacity storage is unavailable") from error
+            if saved_digest is not None:
+                canonical = cls._validate_saved_capacity_manifest(
+                    saved_digest, saved_entries, inventory
+                )
+            elif saved_entries or saved_state == "ready":
+                raise RunIntegrityError("invalid shared capacity migration state")
+            if saved_digest is not None and saved_digest != expected_digest:
+                raise RunConflict("shared capacity migration state changed")
+            if saved_state == "ready" and saved_digest == expected_digest:
+                with saved_anchor._capacity_read_connection() as capacity:
+                    saved_anchor._capacity_schema(capacity)
+                    return {
+                        "state": "ready",
+                        "inventory_digest": expected_digest,
+                        "stores": capacity.execute(
+                            "SELECT COUNT(*) FROM migration_entries"
+                        ).fetchone()[0],
+                        "requests": capacity.execute("SELECT COUNT(*) FROM requests").fetchone()[0],
+                        "tombstones": capacity.execute(
+                            "SELECT COUNT(*) FROM tombstones"
+                        ).fetchone()[0],
+                    }
+
+        if saved_digest != expected_digest:
+            preview = cls.capacity_migration_status(capacity_path, defaults, inventory)
+            if preview["missing_inventory"]:
+                raise RunConflict("capacity inventory is incomplete")
+            if preview["inventory_digest"] != expected_digest:
+                raise RunConflict("capacity inventory changed")
+            canonical = tuple(dict(item) for item in preview["inventory"])
+            cls._validate_capacity_inventory_bounds(canonical)
+
+        # Preview is deliberately non-mutating.  Apply creates the private pool
+        # root only after the exact digest and both operator attestations have
+        # been validated.
+        try:
+            capacity_fd = open_directory_no_symlinks(capacity_path)
+        except (FileNotFoundError, SecureDirectoryError):
+            try:
+                os.lstat(capacity_path)
+            except FileNotFoundError:
+                try:
+                    parent_fd = open_directory_no_symlinks(capacity_path.parent)
+                    try:
+                        os.mkdir(capacity_path.name, mode=0o700, dir_fd=parent_fd)
+                    finally:
+                        os.close(parent_fd)
+                    capacity_fd = open_directory_no_symlinks(capacity_path)
+                except (OSError, SecureDirectoryError) as error:
+                    raise RunStoreError("shared capacity storage is unavailable") from error
+            except OSError as error:
+                raise RunStoreError("shared capacity storage is unavailable") from error
+            else:
+                raise RunStoreError("shared capacity storage is unavailable")
+        try:
+            _private_dir(capacity_fd)
+        finally:
+            os.close(capacity_fd)
+
+        stores: list[RunStore] = []
+        for item in canonical:
+            store = cls(
+                Path(str(item["state_root"])),
+                Path(str(item["checkout_root"])),
+                str(item["snapshot_sha256"]),
+                capacity_root=capacity_path,
+                capacity_scope=Path(str(item["capacity_scope"])),
+            )
+            saved_store_key = item.get("_store_key")
+            if saved_store_key is not None and saved_store_key != store._capacity_store_key:
+                raise RunIntegrityError("capacity migration store binding changed")
+            stores.append(store)
+
+        # Empty inventory is an explicit, digest-bound operator attestation for
+        # a fresh installation.  Construct a non-local anchor for the pool so
+        # that apply does not need to invent a checkout/store binding.
+        if stores:
+            anchor = stores[0]
+        else:
+            anchor = object.__new__(cls)
+            anchor._capacity_root = None
+            anchor._capacity_root_identity = None
+            anchor._set_capacity_root(capacity_path)
+        # Persist the complete ordered manifest in one FULL-sync transaction
+        # before upgrading any local database.  Subsequent exact-digest retries
+        # use these immutable entries and never depend on a changed DB hash.
+        manifest_committed = False
+        with anchor._capacity_connection() as capacity:
+            capacity.execute("PRAGMA synchronous = FULL")
+            capacity.execute("BEGIN IMMEDIATE")
+            try:
+                anchor._capacity_schema(capacity)
+                row = capacity.execute(
+                    "SELECT state, inventory_digest FROM migration WHERE singleton = 1"
+                ).fetchone()
+                empty_digest = hashlib.sha256(b"[]").hexdigest()
+                if row == ("ready", empty_digest):
+                    occupied = sum(
+                        (
+                            capacity.execute("SELECT COUNT(*) FROM requests").fetchone()[0],
+                            capacity.execute("SELECT COUNT(*) FROM tombstones").fetchone()[0],
+                            capacity.execute("SELECT COUNT(*) FROM imports").fetchone()[0],
+                            capacity.execute("SELECT COUNT(*) FROM stores").fetchone()[0],
+                        )
+                    )
+                    if occupied:
+                        raise RunConflict("shared capacity migration state changed")
+                    capacity.execute(
+                        "UPDATE migration SET state = 'migrating', inventory_digest = ?, completed_at_ns = NULL",
+                        (expected_digest,),
+                    )
+                elif row == ("migrating", None):
+                    capacity.execute(
+                        """UPDATE migration SET inventory_digest = ?, started_at_ns = ?
+                           WHERE singleton = 1""",
+                        (expected_digest, time.time_ns()),
+                    )
+                elif row != ("migrating", expected_digest):
+                    raise RunConflict("shared capacity migration state changed")
+                existing = capacity.execute(
+                    """SELECT store_key, inventory_digest, ordinal, manifest_json, state
+                       FROM migration_entries ORDER BY ordinal"""
+                ).fetchall()
+                if not existing:
+                    for ordinal, (store, item) in enumerate(zip(stores, canonical, strict=True)):
+                        manifest = {key: value for key, value in item.items() if not key.startswith("_")}
+                        capacity.execute(
+                            "INSERT INTO migration_entries VALUES (?, ?, ?, ?, 'pending')",
+                            (
+                                store._capacity_store_key,
+                                expected_digest,
+                                ordinal,
+                                json.dumps(manifest, sort_keys=True, separators=(",", ":")),
+                            ),
+                        )
+                    manifest_committed = True
+                else:
+                    expected_entries = [
+                        (
+                            store._capacity_store_key,
+                            expected_digest,
+                            ordinal,
+                            json.dumps(
+                                {key: value for key, value in item.items() if not key.startswith("_")},
+                                sort_keys=True,
+                                separators=(",", ":"),
+                            ),
+                            str(item.get("_entry_state", "pending")),
+                        )
+                        for ordinal, (store, item) in enumerate(
+                            zip(stores, canonical, strict=True)
+                        )
+                    ]
+                    if existing != expected_entries:
+                        raise RunIntegrityError("invalid capacity migration manifest")
+                capacity.commit()
+            except BaseException:
+                capacity.rollback()
+                raise
+        if manifest_committed:
+            cls._capacity_migration_checkpoint("manifest", None)
+
+        # Upgrade and import one store at a time.  Local writes complete before
+        # the pool transaction begins, so no local and pool write locks overlap.
+        for store, item in zip(stores, canonical, strict=True):
+            if item.get("_entry_state") == "imported":
+                continue
+            with store._reservation_connection(read_only=True) as local:
+                version = local.execute("PRAGMA user_version").fetchone()[0]
+            if version in (1, 2, 3):
+                current = cls._canonical_capacity_inventory(
+                    (
+                        {
+                            "state_root": item["state_root"],
+                            "checkout_root": item["checkout_root"],
+                            "capacity_scope": item["capacity_scope"],
+                        },
+                    )
+                )
+                manifest = {key: value for key, value in item.items() if not key.startswith("_")}
+                if current != (manifest,):
+                    raise RunConflict("capacity inventory changed")
+                with store._reservation_connection() as local:
+                    store._reservation_schema(local, allow_migration=True)
+                cls._capacity_migration_checkpoint("local_upgrade", store._capacity_store_key)
+            elif version == 4:
+                with store._reservation_connection(read_only=True) as local:
+                    store._reservation_schema(local, allow_migration=False)
+            else:
+                raise RunIntegrityError("reservation schema migration required")
+
+            with anchor._capacity_connection() as capacity:
+                capacity.execute("BEGIN IMMEDIATE")
+                try:
+                    anchor._capacity_schema(capacity)
+                    if capacity.execute(
+                        "SELECT state, inventory_digest FROM migration WHERE singleton = 1"
+                    ).fetchone() != ("migrating", expected_digest):
+                        raise RunConflict("shared capacity migration state changed")
+                    entry = capacity.execute(
+                        "SELECT state FROM migration_entries WHERE store_key = ?",
+                        (store._capacity_store_key,),
+                    ).fetchone()
+                    if entry != ("pending",):
+                        raise RunConflict("shared capacity migration state changed")
+                    with store._reservation_connection(read_only=True) as local:
+                        store._reservation_schema(local, allow_migration=False)
+                        store._sync_capacity(capacity, local)
+                        request_count = local.execute("SELECT COUNT(*) FROM requests").fetchone()[0]
+                        tombstone_count = local.execute("SELECT COUNT(*) FROM tombstones").fetchone()[0]
+                    capacity.execute(
+                        """INSERT INTO imports
+                           (store_key, inventory_digest, imported_at_ns, request_count, tombstone_count)
+                           VALUES (?, ?, ?, ?, ?)
+                           ON CONFLICT(store_key) DO UPDATE SET
+                               inventory_digest=excluded.inventory_digest,
+                               imported_at_ns=excluded.imported_at_ns,
+                               request_count=excluded.request_count,
+                               tombstone_count=excluded.tombstone_count""",
+                        (
+                            store._capacity_store_key,
+                            expected_digest,
+                            time.time_ns(),
+                            request_count,
+                            tombstone_count,
+                        ),
+                    )
+                    capacity.execute(
+                        "UPDATE migration_entries SET state = 'imported' WHERE store_key = ?",
+                        (store._capacity_store_key,),
+                    )
+                    capacity.commit()
+                except BaseException:
+                    capacity.rollback()
+                    raise
+            cls._capacity_migration_checkpoint("import", store._capacity_store_key)
+
+        discovered = set(cls._reservation_files(defaults))
+        supplied = {
+            Path(str(item["state_root"])) / str(item["checkout_key"]) / _RESERVATIONS_NAME
+            for item in canonical
+        }
+        if not discovered.issubset(supplied):
+            raise RunConflict("capacity inventory changed")
+        with anchor._capacity_connection() as capacity:
+            capacity.execute("BEGIN IMMEDIATE")
+            try:
+                anchor._capacity_schema(capacity)
+                if capacity.execute(
+                    "SELECT state, inventory_digest FROM migration WHERE singleton = 1"
+                ).fetchone() != ("migrating", expected_digest):
+                    raise RunConflict("shared capacity migration state changed")
+                pending = capacity.execute(
+                    "SELECT COUNT(*) FROM migration_entries WHERE state != 'imported'"
+                ).fetchone()[0]
+                if pending:
+                    raise RunConflict("shared capacity migration state changed")
+                request_overflow = capacity.execute(
+                    """SELECT 1 FROM requests JOIN stores USING (store_key)
+                       GROUP BY stores.capacity_scope_key HAVING COUNT(*) > ? LIMIT 1""",
+                    (_MAX_RESERVATIONS,),
+                ).fetchone()
+                tombstone_overflow = capacity.execute(
+                    """SELECT 1 FROM tombstones JOIN stores USING (store_key)
+                       GROUP BY stores.capacity_scope_key HAVING COUNT(*) > ? LIMIT 1""",
+                    (_MAX_TOMBSTONES,),
+                ).fetchone()
+                if request_overflow or tombstone_overflow:
+                    raise RunCapacityExceeded("shared capacity bound exceeded")
+                capacity.execute(
+                    """UPDATE migration SET state = 'ready', inventory_digest = ?, completed_at_ns = ?
+                       WHERE singleton = 1 AND state = 'migrating'""",
+                    (expected_digest, time.time_ns()),
+                )
+                capacity.commit()
+            except BaseException:
+                capacity.rollback()
+                raise
+        cls._capacity_migration_checkpoint("ready", None)
+        with anchor._capacity_read_connection() as capacity:
+            anchor._capacity_schema(capacity)
+            imported_requests = capacity.execute("SELECT COUNT(*) FROM requests").fetchone()[0]
+            imported_tombstones = capacity.execute("SELECT COUNT(*) FROM tombstones").fetchone()[0]
+        return {
+            "state": "ready",
+            "inventory_digest": expected_digest,
+            "stores": len(stores),
+            "requests": imported_requests,
+            "tombstones": imported_tombstones,
+        }
+
+    def _bind_capacity_store(self, db: sqlite3.Connection) -> None:
+        saved = (
+            hashlib.sha256(os.fsencode(self.state_root)).hexdigest(),
+            os.fspath(self.state_root),
+            str(self._root_identity[0]),
+            str(self._root_identity[1]),
+            self.checkout_key,
+            str(self._checkout_identity[0]),
+            str(self._checkout_identity[1]),
+            self._capacity_scope_key,
+            str(self._capacity_scope_identity[0]),
+            str(self._capacity_scope_identity[1]),
+        )
+        row = db.execute(
+            """SELECT state_root_sha256, state_root_path, state_dev, state_ino,
+                      checkout_key, checkout_dev, checkout_ino,
+                      capacity_scope_key, capacity_scope_dev, capacity_scope_ino
+               FROM stores WHERE store_key = ?""",
+            (self._capacity_store_key,),
+        ).fetchone()
+        if row is None:
+            db.execute(
+                """INSERT INTO stores
+                   (store_key, state_root_sha256, state_root_path, state_dev, state_ino,
+                    checkout_key, checkout_dev, checkout_ino,
+                    capacity_scope_key, capacity_scope_dev, capacity_scope_ino)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (self._capacity_store_key, *saved),
+            )
+        elif row != saved:
+            raise RunIntegrityError("shared capacity store binding changed")
+
+    def _sync_capacity(self, capacity: sqlite3.Connection, local: sqlite3.Connection) -> None:
+        """Import legacy local rows while the global admission lock is held."""
+
+        self._bind_capacity_store(capacity)
+        local_requests = local.execute(
+            """SELECT request_id, run_id, plan_sha256, policy_sha256, snapshot_sha256,
+                      created_at_ns, retention_state, retention_digest
+               FROM requests ORDER BY request_id LIMIT ?""",
+            (_MAX_JSON_ITEMS + 1,),
+        ).fetchall()
+        if len(local_requests) > _MAX_JSON_ITEMS:
+            raise RunIntegrityError("reservation index is too large")
+        for row in local_requests:
+            request, run_id, plan, policy, snapshot, created, retention_state, retention_digest = row
+            _request_id(request)
+            _run_id(run_id)
+            _digest(plan, "plan_sha256")
+            _digest(policy, "policy_sha256")
+            _digest(snapshot, "snapshot_sha256")
+            if type(created) is not int or created < 0:
+                raise RunIntegrityError("invalid reservation creation time")
+            if retention_state == "active" and retention_digest is not None:
+                raise RunIntegrityError("invalid active reservation retention binding")
+            if retention_state == "deleting":
+                _digest(retention_digest, "retention_digest")
+            elif retention_state != "active":
+                raise RunIntegrityError("invalid reservation retention state")
+            tombstone = capacity.execute(
+                "SELECT run_id FROM tombstones WHERE store_key = ? AND request_id = ?",
+                (self._capacity_store_key, request),
+            ).fetchone()
+            if tombstone is not None:
+                raise RunIntegrityError("active reservation conflicts with shared tombstone")
+            saved = capacity.execute(
+                """SELECT run_id, plan_sha256, policy_sha256, snapshot_sha256, created_at_ns
+                   FROM requests WHERE store_key = ? AND request_id = ?""",
+                (self._capacity_store_key, request),
+            ).fetchone()
+            expected = (run_id, plan, policy, snapshot, created)
+            if saved is None:
+                capacity.execute(
+                    """INSERT INTO requests
+                       (store_key, request_id, run_id, plan_sha256, policy_sha256,
+                        snapshot_sha256, created_at_ns, state)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, 'active')""",
+                    (self._capacity_store_key, request, *expected),
+                )
+            elif saved != expected:
+                raise RunIntegrityError("shared reservation binding changed")
+        local_tombstones = local.execute(
+            """SELECT request_id, run_id, retired_at_ns, retirement_digest
+               FROM tombstones ORDER BY request_id LIMIT ?""",
+            (_MAX_JSON_ITEMS + 1,),
+        ).fetchall()
+        if len(local_tombstones) > _MAX_JSON_ITEMS:
+            raise RunIntegrityError("reservation tombstone index is too large")
+        for request, run_id, retired, retirement in local_tombstones:
+            _request_id(request)
+            _run_id(run_id)
+            if type(retired) is not int or retired < 0:
+                raise RunIntegrityError("invalid reservation retirement time")
+            _digest(retirement, "retirement_digest")
+            saved = capacity.execute(
+                """SELECT run_id, retired_at_ns, retirement_digest FROM tombstones
+                   WHERE store_key = ? AND request_id = ?""",
+                (self._capacity_store_key, request),
+            ).fetchone()
+            expected = (run_id, retired, retirement)
+            if saved is None:
+                capacity.execute(
+                    "INSERT INTO tombstones VALUES (?, ?, ?, ?, ?)",
+                    (self._capacity_store_key, request, *expected),
+                )
+            elif saved != expected:
+                raise RunIntegrityError("shared tombstone binding changed")
+            capacity.execute(
+                "DELETE FROM requests WHERE store_key = ? AND request_id = ? AND run_id = ?",
+                (self._capacity_store_key, request, run_id),
+            )
+
+    def _capacity_checkpoint(self, checkpoint: str, run_id: str) -> None:
+        """Test hook for simulating loss at durable shared-capacity boundaries."""
+
+        del checkpoint, run_id
+
+    @classmethod
+    def _capacity_migration_checkpoint(cls, checkpoint: str, store_key: str | None) -> None:
+        """Test hook for simulating loss after durable migration boundaries."""
+
+        del cls, checkpoint, store_key
+
+    def _validate_saved_reservation(
+        self,
+        run_id: object,
+        saved_plan: object,
+        saved_policy: object,
+        saved_snapshot: object,
+        retention_state: object,
+        plan: str,
+        policy: str,
+    ) -> None:
+        if (
+            not isinstance(run_id, str)
+            or _RUN_ID.fullmatch(run_id) is None
+            or not isinstance(saved_plan, str)
+            or _DIGEST.fullmatch(saved_plan) is None
+            or not isinstance(saved_policy, str)
+            or _DIGEST.fullmatch(saved_policy) is None
+            or not isinstance(saved_snapshot, str)
+            or _DIGEST.fullmatch(saved_snapshot) is None
+        ):
+            raise RunIntegrityError("invalid saved reservation")
+        _validate_reservation_replay(
+            saved_plan=saved_plan,
+            saved_policy=saved_policy,
+            saved_snapshot=saved_snapshot,
+            retention_state=retention_state,
+            plan=plan,
+            policy=policy,
+            snapshot=self.snapshot_sha256,
+        )
+
+    def _reserve_local(
+        self,
+        db: sqlite3.Connection,
+        request: str,
+        plan: str,
+        policy_digest: str,
+    ) -> str:
+        db.execute("BEGIN IMMEDIATE")
+        try:
+            row = db.execute(
+                """SELECT run_id, plan_sha256, policy_sha256, snapshot_sha256, retention_state
+                   FROM requests WHERE request_id = ?""",
+                (request,),
+            ).fetchone()
+            if db.execute("SELECT 1 FROM tombstones WHERE request_id = ?", (request,)).fetchone() is not None:
+                raise RunIdempotencyExpired("request_id belongs to a retired run")
+            if row is None:
+                occupied = db.execute("SELECT COUNT(*) FROM requests").fetchone()[0]
+                if occupied >= _MAX_RESERVATIONS:
+                    raise RunCapacityExceeded("reservation capacity exhausted")
+                run_id = secrets.token_hex(16)
+                db.execute(
+                    """INSERT INTO requests
+                       (request_id, run_id, plan_sha256, policy_sha256, snapshot_sha256, created_at_ns)
+                       VALUES (?, ?, ?, ?, ?, ?)""",
+                    (request, run_id, plan, policy_digest, self.snapshot_sha256, time.time_ns()),
+                )
+            else:
+                run_id, saved_plan, saved_policy, saved_snapshot, retention_state = row
+                self._validate_saved_reservation(
+                    run_id,
+                    saved_plan,
+                    saved_policy,
+                    saved_snapshot,
+                    retention_state,
+                    plan,
+                    policy_digest,
+                )
+            db.commit()
+            return run_id
+        except BaseException:
+            db.rollback()
+            raise
+
+    def _reserve_shared(
+        self,
+        db: sqlite3.Connection,
+        request: str,
+        plan: str,
+        policy_digest: str,
+    ) -> str:
+        # Read local evidence before taking the pool lock.  Shared writers must
+        # never hold both SQLite write locks: the durable pool intent is
+        # committed first, the local reservation second, and the pool intent is
+        # promoted last.  A crash therefore over-counts conservatively and an
+        # exact-key retry can finish the same run identifier.
+        if db.execute("SELECT 1 FROM tombstones WHERE request_id = ?", (request,)).fetchone() is not None:
+            raise RunIdempotencyExpired("request_id belongs to a retired run")
+        local_before = db.execute(
+            """SELECT run_id, plan_sha256, policy_sha256, snapshot_sha256,
+                      created_at_ns, retention_state
+               FROM requests WHERE request_id = ?""",
+            (request,),
+        ).fetchone()
+
+        with self._capacity_connection() as capacity:
+            capacity.execute("BEGIN IMMEDIATE")
+            try:
+                self._capacity_schema(capacity)
+                self._require_capacity_ready(capacity)
+                self._bind_capacity_store(capacity)
+                if capacity.execute(
+                    "SELECT 1 FROM tombstones WHERE store_key = ? AND request_id = ?",
+                    (self._capacity_store_key, request),
+                ).fetchone() is not None:
+                    raise RunIdempotencyExpired("request_id belongs to a retired run")
+                shared = capacity.execute(
+                    """SELECT run_id, plan_sha256, policy_sha256, snapshot_sha256,
+                              created_at_ns, state
+                       FROM requests WHERE store_key = ? AND request_id = ?""",
+                    (self._capacity_store_key, request),
+                ).fetchone()
+                if shared is None:
+                    if local_before is not None:
+                        raise RunIntegrityError("local reservation is missing from shared capacity")
+                    occupied = capacity.execute(
+                        """SELECT COUNT(*) FROM requests AS requests
+                           JOIN stores AS stores ON stores.store_key = requests.store_key
+                           WHERE stores.capacity_scope_key = ?""",
+                        (self._capacity_scope_key,),
+                    ).fetchone()[0]
+                    if occupied >= _MAX_RESERVATIONS:
+                        raise RunCapacityExceeded("reservation capacity exhausted")
+                    run_id = secrets.token_hex(16)
+                    created_at_ns = time.time_ns()
+                    capacity.execute(
+                        """INSERT INTO requests
+                           (store_key, request_id, run_id, plan_sha256, policy_sha256,
+                            snapshot_sha256, created_at_ns, state)
+                           VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')""",
+                        (
+                            self._capacity_store_key,
+                            request,
+                            run_id,
+                            plan,
+                            policy_digest,
+                            self.snapshot_sha256,
+                            created_at_ns,
+                        ),
+                    )
+                else:
+                    run_id, saved_plan, saved_policy, saved_snapshot, created_at_ns, shared_state = shared
+                    if shared_state not in ("pending", "active"):
+                        raise RunIntegrityError("invalid shared reservation state")
+                    self._validate_saved_reservation(
+                        run_id,
+                        saved_plan,
+                        saved_policy,
+                        saved_snapshot,
+                        "active",
+                        plan,
+                        policy_digest,
+                    )
+                capacity.commit()
+            except BaseException:
+                if capacity.in_transaction:
+                    capacity.rollback()
+                raise
+
+        self._capacity_checkpoint("reserved", run_id)
+        db.execute("BEGIN IMMEDIATE")
+        try:
+            if db.execute("SELECT 1 FROM tombstones WHERE request_id = ?", (request,)).fetchone() is not None:
+                raise RunIdempotencyExpired("request_id belongs to a retired run")
+            local = db.execute(
+                """SELECT run_id, plan_sha256, policy_sha256, snapshot_sha256,
+                          created_at_ns, retention_state
+                   FROM requests WHERE request_id = ?""",
+                (request,),
+            ).fetchone()
+            expected = (run_id, plan, policy_digest, self.snapshot_sha256, created_at_ns, "active")
+            if local is None:
+                db.execute(
+                    """INSERT INTO requests
+                       (request_id, run_id, plan_sha256, policy_sha256, snapshot_sha256, created_at_ns)
+                       VALUES (?, ?, ?, ?, ?, ?)""",
+                    (request, run_id, plan, policy_digest, self.snapshot_sha256, created_at_ns),
+                )
+            elif local != expected:
+                raise RunIntegrityError("shared reservation differs from local reservation")
+            db.commit()
+        except BaseException:
+            db.rollback()
+            raise
+
+        self._capacity_checkpoint("local", run_id)
+        with self._capacity_connection() as capacity:
+            capacity.execute("BEGIN IMMEDIATE")
+            try:
+                self._capacity_schema(capacity)
+                self._require_capacity_ready(capacity)
+                self._bind_capacity_store(capacity)
+                shared = capacity.execute(
+                    """SELECT run_id, plan_sha256, policy_sha256, snapshot_sha256,
+                              created_at_ns, state
+                       FROM requests WHERE store_key = ? AND request_id = ?""",
+                    (self._capacity_store_key, request),
+                ).fetchone()
+                expected_shared = (
+                    run_id,
+                    plan,
+                    policy_digest,
+                    self.snapshot_sha256,
+                    created_at_ns,
+                    "pending",
+                )
+                if shared not in (expected_shared, (*expected_shared[:-1], "active")):
+                    raise RunIntegrityError("shared reservation changed during materialization")
+                capacity.execute(
+                    """UPDATE requests SET state = 'active'
+                       WHERE store_key = ? AND request_id = ? AND run_id = ?""",
+                    (self._capacity_store_key, request, run_id),
+                )
+                capacity.commit()
+            except BaseException:
+                capacity.rollback()
+                raise
+        self._capacity_checkpoint("active", run_id)
+        return run_id
+
+    def _reserve_request(
+        self,
+        db: sqlite3.Connection,
+        request: str,
+        plan: str,
+        policy_digest: str,
+    ) -> str:
+        if self._capacity_root is None:
+            return self._reserve_local(db, request, plan, policy_digest)
+        return self._reserve_shared(db, request, plan, policy_digest)
+
+    def _publish_local_retirement(self) -> None:
+        """Release shared slots only after local tombstones are durable."""
+
+        if self._capacity_root is None:
+            return
+        with self._capacity_connection() as capacity, self._reservation_connection(read_only=True) as local:
+            self._reservation_schema(local, allow_migration=False)
+            capacity.execute("BEGIN IMMEDIATE")
+            try:
+                self._capacity_schema(capacity)
+                self._sync_capacity(capacity, local)
+                capacity.commit()
+            except BaseException:
+                capacity.rollback()
+                raise
+
+    def _reservation_schema(
+        self,
+        db: sqlite3.Connection,
+        *,
+        allow_migration: bool = True,
+        allow_fresh: bool = False,
+    ) -> None:
         """Bind the index to this checkout and each reservation to its snapshot."""
 
-        db.execute("BEGIN IMMEDIATE" if allow_migration else "BEGIN")
+        db.execute("BEGIN IMMEDIATE" if allow_migration or allow_fresh else "BEGIN")
         try:
             version = db.execute("PRAGMA user_version").fetchone()[0]
-            if not allow_migration and version in (0, 1, 2):
+            if not allow_migration and version in (1, 2, 3):
                 raise RunIntegrityError("reservation schema migration required")
+            if not allow_migration and version == 0 and not allow_fresh:
+                raise RunIntegrityError("reservation schema initialization required")
+            initialize_shared = self._capacity_root is not None and (
+                allow_migration or (version == 0 and allow_fresh)
+            )
             if version == 0:
                 if db.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone() is not None:
                     raise RunIntegrityError("incomplete reservation schema")
@@ -731,8 +2517,12 @@ class RunStore:
                     retired_at_ns INTEGER NOT NULL, retirement_digest TEXT NOT NULL
                 )""")
                 db.execute("PRAGMA user_version = 3")
-            elif version not in (0, 1, 3):
+            elif version not in (0, 1, 3, 4):
                 raise RunIntegrityError("incompatible reservation schema")
+            # Fresh and legacy migrations above may have advanced the schema.
+            # Reload it before deciding whether shared-mode binding requires
+            # the downgrade-resistant v4 marker.
+            version = db.execute("PRAGMA user_version").fetchone()[0]
             if db.execute("PRAGMA quick_check(1)").fetchone()[0] != "ok":
                 raise RunIntegrityError("reservation integrity check failed")
             rows = db.execute(
@@ -745,6 +2535,74 @@ class RunStore:
                 or _DIGEST.fullmatch(rows[0][3]) is None
             ):
                 raise RunIntegrityError("reservation checkout binding changed")
+            capacity_table = db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'capacity_binding'"
+            ).fetchone()
+            if capacity_table is None and initialize_shared:
+                db.execute("""CREATE TABLE capacity_binding (
+                    singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+                    root_path TEXT NOT NULL, root_dev TEXT NOT NULL, root_ino TEXT NOT NULL,
+                    scope_path TEXT NOT NULL, scope_dev TEXT NOT NULL, scope_ino TEXT NOT NULL,
+                    store_key TEXT NOT NULL
+                )""")
+                capacity_table = (1,)
+            if version == 4 and capacity_table is None:
+                raise RunIntegrityError("shared capacity binding is missing")
+            if capacity_table is not None:
+                saved_capacity = db.execute(
+                    """SELECT root_path, root_dev, root_ino, scope_path, scope_dev, scope_ino, store_key
+                       FROM capacity_binding LIMIT 2"""
+                ).fetchall()
+                if not saved_capacity and initialize_shared:
+                    db.execute(
+                        "INSERT INTO capacity_binding VALUES (1, ?, ?, ?, ?, ?, ?, ?)",
+                        (
+                            os.fspath(self._capacity_root),
+                            str(self._capacity_root_identity[0]),
+                            str(self._capacity_root_identity[1]),
+                            os.fspath(self._capacity_scope),
+                            str(self._capacity_scope_identity[0]),
+                            str(self._capacity_scope_identity[1]),
+                            self._capacity_store_key,
+                        ),
+                    )
+                    saved_capacity = [
+                        (
+                            os.fspath(self._capacity_root),
+                            str(self._capacity_root_identity[0]),
+                            str(self._capacity_root_identity[1]),
+                            os.fspath(self._capacity_scope),
+                            str(self._capacity_scope_identity[0]),
+                            str(self._capacity_scope_identity[1]),
+                            self._capacity_store_key,
+                        )
+                    ]
+                if len(saved_capacity) != 1:
+                    raise RunIntegrityError("invalid shared capacity binding")
+                root_path, root_dev, root_ino, scope_path, scope_dev, scope_ino, store_key = saved_capacity[0]
+                try:
+                    root = _absolute_path(root_path, "capacity_root")
+                    scope = _absolute_path(scope_path, "capacity_scope")
+                    if self._capacity_root is None:
+                        self._set_capacity_root(root)
+                    if self._capacity_scope is None:
+                        self._set_capacity_scope(scope)
+                except (TypeError, ValueError, OSError, SecureDirectoryError, RunStoreError) as error:
+                    raise RunIntegrityError("invalid shared capacity binding") from error
+                if (
+                    root != self._capacity_root
+                    or (root_dev, root_ino)
+                    != (str(self._capacity_root_identity[0]), str(self._capacity_root_identity[1]))
+                    or scope != self._capacity_scope
+                    or (scope_dev, scope_ino)
+                    != (str(self._capacity_scope_identity[0]), str(self._capacity_scope_identity[1]))
+                    or store_key != self._capacity_store_key
+                ):
+                    raise RunIntegrityError("shared capacity binding changed")
+                if version == 3:
+                    if not initialize_shared:
+                        raise RunIntegrityError("reservation schema migration required")
+                    db.execute("PRAGMA user_version = 4")
             db.commit()
         except BaseException:
             db.rollback()
@@ -783,66 +2641,13 @@ class RunStore:
         if not callable(evidence_for_run):
             raise TypeError("evidence_for_run must be callable")
         try:
+            self._prepare_shared_capacity()
             with self._reservation_connection() as db:
-                self._reservation_schema(db)
-                db.execute("BEGIN IMMEDIATE")
-                try:
-                    row = db.execute(
-                        """SELECT run_id, plan_sha256, policy_sha256, snapshot_sha256, retention_state
-                           FROM requests WHERE request_id = ?""",
-                        (request,),
-                    ).fetchone()
-                    if db.execute("SELECT 1 FROM tombstones WHERE request_id = ?", (request,)).fetchone() is not None:
-                        raise RunIdempotencyExpired("request_id belongs to a retired run")
-                    if row is None:
-                        # Every durable idempotency reservation consumes the
-                        # checkout-wide bound, including an interrupted
-                        # initialization. Keep this count and insertion inside
-                        # the same immediate transaction so concurrent callers
-                        # cannot both claim the final slot.
-                        occupied = db.execute("SELECT COUNT(*) FROM requests").fetchone()[0]
-                        if occupied >= _MAX_RESERVATIONS:
-                            raise RunCapacityExceeded("reservation capacity exhausted")
-                        run_id = secrets.token_hex(16)
-                        db.execute(
-                            """INSERT INTO requests
-                               (request_id, run_id, plan_sha256, policy_sha256, snapshot_sha256, created_at_ns)
-                               VALUES (?, ?, ?, ?, ?, ?)""",
-                            (
-                                request,
-                                run_id,
-                                plan,
-                                policy_digest,
-                                self.snapshot_sha256,
-                                time.time_ns(),
-                            ),
-                        )
-                    else:
-                        run_id, saved_plan, saved_policy, saved_snapshot, retention_state = row
-                        if (
-                            not isinstance(run_id, str)
-                            or _RUN_ID.fullmatch(run_id) is None
-                            or not isinstance(saved_plan, str)
-                            or _DIGEST.fullmatch(saved_plan) is None
-                            or not isinstance(saved_policy, str)
-                            or _DIGEST.fullmatch(saved_policy) is None
-                            or not isinstance(saved_snapshot, str)
-                            or _DIGEST.fullmatch(saved_snapshot) is None
-                        ):
-                            raise RunIntegrityError("invalid saved reservation")
-                        _validate_reservation_replay(
-                            saved_plan=saved_plan,
-                            saved_policy=saved_policy,
-                            saved_snapshot=saved_snapshot,
-                            retention_state=retention_state,
-                            plan=plan,
-                            policy=policy_digest,
-                            snapshot=self.snapshot_sha256,
-                        )
-                    db.commit()  # The reservation must outlive any interrupted run creation.
-                except BaseException:
-                    db.rollback()
-                    raise
+                if self._capacity_root is None:
+                    self._reservation_schema(db)
+                else:
+                    self._reservation_schema(db, allow_migration=False, allow_fresh=True)
+                run_id = self._reserve_request(db, request, plan, policy_digest)
 
                 db.execute("BEGIN IMMEDIATE")  # Serialize recovery and creation for this checkout.
                 try:
@@ -1138,7 +2943,13 @@ class RunStore:
                     saved_run_id, saved_created, saved_snapshot, retention_state, retention_digest = row
                     if not isinstance(saved_snapshot, str) or _DIGEST.fullmatch(saved_snapshot) is None:
                         raise RunIntegrityError("invalid saved reservation")
-                    candidate_store = RunStore(self.state_root, self.checkout_dir, saved_snapshot)
+                    candidate_store = RunStore(
+                        self.state_root,
+                        self.checkout_dir,
+                        saved_snapshot,
+                        capacity_root=self._capacity_root,
+                        capacity_scope=self._capacity_scope,
+                    )
                     candidate_stores[request] = candidate_store
                     if row == (run_id, created, saved_snapshot, "deleting", digest):
                         continue
@@ -1227,6 +3038,8 @@ class RunStore:
                     except BaseException:
                         db.rollback()
                         raise
+                self._publish_local_retirement()
+                self._capacity_checkpoint("retired", run_id)
                 self._retention_checkpoint("finalized", run_id)
             return {"retired": len(expected), "retirement_digest": digest}
         except sqlite3.IntegrityError as error:
