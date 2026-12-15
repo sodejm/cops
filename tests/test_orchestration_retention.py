@@ -318,7 +318,7 @@ def test_high_level_apply_recovers_all_finalized_batch_after_lost_ack(store, mon
 
     monkeypatch.setattr(retention, "_offline_snapshot", lambda: SNAPSHOT)
     monkeypatch.setattr(retention, "_offline_state_root", lambda: store.state_root)
-    monkeypatch.setattr(retention, "_capacity_scope_root", lambda: store.checkout_dir)
+    monkeypatch.setattr(retention, "_capacity_scope_root", lambda _invocation_root: store.checkout_dir)
     monkeypatch.setattr(retention, "_default_state_dir", lambda: store.state_root)
     public_state = store.state_root.parent / "public-state"
     public_state.mkdir(mode=0o700)
