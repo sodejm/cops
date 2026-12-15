@@ -169,7 +169,7 @@ def test_first_open_requires_explicit_empty_inventory_migration(tmp_path):
         runs = list(pool.map(lambda pair: _admit(*pair), zip(stores, ("offline:first", "triad:first"))))
     assert len({run["run_id"] for run in runs}) == 2
     with sqlite3.connect(capacity_root / "reservation-capacity.sqlite3") as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (4,)
+        assert db.execute("PRAGMA user_version").fetchone() == (5,)
         assert db.execute("SELECT state FROM migration").fetchone() == ("ready",)
         assert db.execute("SELECT COUNT(*) FROM requests").fetchone() == (2,)
 
@@ -194,13 +194,45 @@ def test_existing_v3_pool_upgrades_atomically_on_next_writer(tmp_path):
             SELECT store_key, request_id, run_id, plan_sha256, policy_sha256,
                    snapshot_sha256, created_at_ns, state FROM requests_v4""")
         db.execute("DROP TABLE requests_v4")
+        db.execute("DROP TABLE migration_progress")
         db.execute("PRAGMA user_version = 3")
     assert RunStore.capacity_migration_status(capacity_root, (store.state_root,))["state"] == "ready"
     second = _admit(store, "offline:second")
     assert second["run_id"] != original["run_id"]
     assert _admit(store, "offline:original")["run_id"] == original["run_id"]
     with sqlite3.connect(database) as db:
+        assert db.execute("PRAGMA user_version").fetchone() == (5,)
+        assert db.execute("SELECT COUNT(*) FROM requests").fetchone() == (2,)
+
+
+def test_existing_ready_v4_pool_upgrades_on_next_writer(tmp_path):
+    checkout = _private(tmp_path / "checkout")
+    capacity_root = _private(tmp_path / "capacity")
+    store = RunStore(
+        _private(tmp_path / "state"),
+        checkout,
+        SNAPSHOT,
+        capacity_root=capacity_root,
+        capacity_scope=checkout,
+    )
+    _enable_empty_pool(capacity_root, (store.state_root,))
+    original = _admit(store, "offline:original")
+    database = capacity_root / "reservation-capacity.sqlite3"
+    with sqlite3.connect(database) as db:
+        db.execute("DROP TABLE migration_progress")
+        db.execute("PRAGMA user_version = 4")
+
+    status = RunStore.capacity_migration_status(capacity_root, (store.state_root,))
+    assert status["state"] == "ready"
+    with sqlite3.connect(database) as db:
         assert db.execute("PRAGMA user_version").fetchone() == (4,)
+
+    second = _admit(store, "offline:second")
+
+    assert second["run_id"] != original["run_id"]
+    assert _admit(store, "offline:original")["run_id"] == original["run_id"]
+    with sqlite3.connect(database) as db:
+        assert db.execute("PRAGMA user_version").fetchone() == (5,)
         assert db.execute("SELECT COUNT(*) FROM requests").fetchone() == (2,)
 
 
