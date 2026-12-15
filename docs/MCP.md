@@ -119,6 +119,35 @@ database aliases, and WAL/rollback-journal/SHM sidecar changes without treating
 a structurally valid database as the original. The final evidence must name the
 implemented identity/digest mechanism; this guide does not assume that a
 proposed v5 format was delivered.
+
+The in-progress correction's intended v5 acceptance protocol is provisional,
+not delivery evidence. It captures each listed legacy database once through a
+private file-descriptor-bound path and derives the physical database identity,
+byte digest, bounded row counts, and semantic digest from that captured image.
+Before using the image, it must revalidate the database, state-root, and
+namespace identities and reject rollback-journal, WAL, or SHM sidecars that
+appear or change. Direct inspection is intended to admit at most 256 stores,
+64 MiB per database image, 256 MiB across the inventory, 32 schema objects, and
+8 MiB for any individual SQLite value and for cumulative or serialized semantic
+material. Reservation and replay rows remain bounded by 64 active requests,
+1,024 tombstones, and one binding record; each public manifest entry is bounded
+to 64 KiB.
+
+The intended protocol commits an ordered, digest-bound manifest before any
+legacy local upgrade. Per-store progress then authenticates the original and
+upgraded database identity and content, original schema version, stable legacy
+creation timestamp, expected v4 semantics, and import state. Every exact-digest
+retry must validate manifest, progress, and imported-pool agreement before it
+mutates state or returns `ready`. Missing, extra, reordered, or tampered
+progress; valid-content mutation; same-path replacement; hardlink aliases; and
+sidecar races must fail closed. A migrating v4 pool with imported entries but no
+v5 progress must fail closed before DDL; ready-v4 compatibility must be proven.
+After `ready`, an exact retry may return the durable receipt despite an
+authenticated legitimate local write, and an empty-inventory retry after a lost
+acknowledgement remains idempotent. Final field names, constants, selectors,
+and compatibility behavior must be repinned from the delivered source; all are
+**PENDING**.
+
 The correction must also bound item count, bytes, paths, and work in its
 direct Python APIs, not only in CLI parsing. A known legacy store omitted from the
 attested inventory must block admission and retirement before either the pool or

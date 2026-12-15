@@ -132,15 +132,32 @@ manifest tamper must fail closed. The current single-store selectors do not
 establish these properties. Correction PR/head/merge, package, hosted, scan, and
 review-thread evidence remains **PENDING**.
 
-The delivery evidence must identify the actual capacity-state and migration
-schema version rather than assuming a proposed v5 format. It must prove the
-supported behavior for an existing ready v4 pool and fail closed for ambiguous
-or interrupted legacy migration state. Phase-bound retry authentication must
-cover the database identity and semantic content authenticated by each durable
-checkpoint, with regressions for valid-content mutation, same-path replacement,
-physical aliases, and WAL, rollback-journal, and SHM sidecar changes. The exact
-implemented digest/identity mechanism and its file-descriptor and size bounds
-remain **PENDING** until the final source revision and tests are pinned.
+The correction acceptance target is a v5 migration-progress protocol, but
+delivery evidence must identify the actual capacity-state and migration schema
+rather than infer delivery from this specification. Inventory captures each
+listed legacy database exactly once through a private file-descriptor-bound path
+and derives its physical identity, byte digest, bounded row counts, and semantic
+digest from that captured image. Before use, the implementation revalidates the
+database, state-root, and namespace identities and rejects a new or changed
+rollback journal, WAL, or SHM sidecar. Direct inspection admits no more than 256
+stores, 64 MiB per image, 256 MiB total image data, 32 schema objects, and 8 MiB
+for an individual SQLite value and cumulative or serialized semantic material.
+Reservation rows remain bounded by 64 active requests, 1,024 tombstones, and
+one binding record; each public manifest entry is at most 64 KiB.
+
+An ordered, digest-bound manifest is committed before any legacy local upgrade.
+Durable per-store progress authenticates original and upgraded database identity
+and content, original schema version, stable legacy creation timestamp, expected
+v4 semantics, and import state. Every exact-digest retry validates manifest,
+progress, and imported-pool agreement before mutation or `ready`. Missing,
+extra, reordered, or tampered progress; changed valid content; same-path
+replacement; hardlink aliases; and sidecar races fail closed. A migrating v4
+pool with imported entries but no v5 progress fails closed before DDL. Delivery
+must separately prove existing-ready-v4 compatibility, an idempotent
+empty-inventory lost-acknowledgement retry, and a ready exact retry that returns
+the durable receipt after an authenticated legitimate local write. Exact field
+names, constants, source revision, and regression selectors remain **PENDING**
+until the correction is delivered and pinned.
 
 ## Operator retention
 
