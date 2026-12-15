@@ -86,10 +86,30 @@
       "entrypoint": "RunStore.migrate_shared_capacity",
       "given": "An attested v1, v2, or v3 legacy inventory and an interruption after the durable manifest, local upgrade, pool import, or final ready commit.",
       "when": "The operator retries the exact same digest-bound migration.",
-      "then": "The saved manifest resumes without reinterpreting mutated database bytes, each reservation imports exactly once, and a lost acknowledgement returns the durable receipt.",
+      "then": "The saved manifest and phase-bound database fingerprint authenticate the retry, each reservation imports exactly once, and a lost acknowledgement returns the durable receipt.",
       "paths": ["cops/orchestration_store.py", "tests/test_orchestration_capacity_crash_recovery.py"],
       "runner": "pytest",
       "test": "tests/test_orchestration_capacity_crash_recovery.py::test_exact_digest_resumes_each_durable_checkpoint"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "RunStore.migrate_shared_capacity",
+      "given": "A durable migration manifest exists and the reviewed local database has become v4, but its valid reservation content changes before exact-digest retry.",
+      "when": "The operator retries the saved digest after the manifest or a local upgrade checkpoint.",
+      "then": "Migration rejects the changed database before pool import or ready receipt, including if the crash occurred after the upgrade commit but before its post-upgrade fingerprint was durable.",
+      "paths": ["cops/orchestration_store.py", "tests/test_orchestration_capacity_crash_recovery.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_capacity_crash_recovery.py::test_exact_digest_retry_rejects_changed_upgraded_database_before_import"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "RunStore.migrate_shared_capacity",
+      "given": "A reviewed local reservation database is replaced by a valid database at the same path after the durable manifest.",
+      "when": "The operator retries the saved digest.",
+      "then": "Migration rejects the changed database identity before any replacement rows enter the shared pool.",
+      "paths": ["cops/orchestration_store.py", "tests/test_orchestration_capacity_crash_recovery.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_capacity_crash_recovery.py::test_exact_digest_retry_rejects_same_path_replacement_before_import"
     },
     {
       "kind": "boundary",
