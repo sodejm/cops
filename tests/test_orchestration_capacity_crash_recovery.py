@@ -23,6 +23,7 @@ PLAN = "a" * 64
 POLICY = "c" * 64
 SNAPSHOT = "b" * 64
 MAX_SQLITE_IMAGE_BYTES = 64 * 1024 * 1024
+MAX_SEMANTIC_BYTES = 8 * 1024 * 1024
 
 
 class InjectedMigrationCrash(RuntimeError):
@@ -287,6 +288,63 @@ def test_oversized_legacy_image_fails_before_pool_or_source_mutation(tmp_path):
         _file_sha256(database),
         _tree_bytes(capacity_root.parent),
     ) == before
+    assert not capacity_root.exists()
+
+
+def test_inventory_rejects_hardlinked_database_without_mutation(tmp_path):
+    checkout = _private(tmp_path / "checkout")
+    state_root = _private(tmp_path / "legacy")
+    capacity_root = tmp_path / "state" / "cops-operations"
+    _private(capacity_root.parent)
+    database = _legacy_index(state_root, checkout, 2)
+    alias = tmp_path / "reservations-alias.sqlite3"
+    os.link(database, alias)
+    before = (
+        database.read_bytes(),
+        alias.read_bytes(),
+        database.stat().st_nlink,
+        _tree_bytes(capacity_root.parent),
+    )
+
+    with pytest.raises(RunStoreError, match="unsafe private file"):
+        RunStore.capacity_migration_status(
+            capacity_root,
+            (),
+            _inventory(state_root, checkout),
+        )
+
+    assert (
+        database.read_bytes(),
+        alias.read_bytes(),
+        database.stat().st_nlink,
+        _tree_bytes(capacity_root.parent),
+    ) == before
+    assert database.stat().st_ino == alias.stat().st_ino
+    assert not capacity_root.exists()
+
+
+def test_inventory_rejects_oversized_semantic_value_before_mutation(tmp_path):
+    checkout = _private(tmp_path / "checkout")
+    state_root = _private(tmp_path / "legacy")
+    capacity_root = tmp_path / "state" / "cops-operations"
+    _private(capacity_root.parent)
+    database = _legacy_index(state_root, checkout, 2)
+    with sqlite3.connect(database) as local:
+        local.execute(
+            "UPDATE requests SET request_id = ?",
+            ("x" * (MAX_SEMANTIC_BYTES + 1),),
+        )
+        assert local.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+    before = (_tree_bytes(state_root), _tree_bytes(capacity_root.parent))
+
+    with pytest.raises(RunCapacityExceeded, match="capacity|inventory|semantic|size"):
+        RunStore.capacity_migration_status(
+            capacity_root,
+            (),
+            _inventory(state_root, checkout),
+        )
+
+    assert (_tree_bytes(state_root), _tree_bytes(capacity_root.parent)) == before
     assert not capacity_root.exists()
 
 
