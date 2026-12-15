@@ -1315,15 +1315,29 @@ class RunStore:
                             for clause in check_clauses
                         }
                         approved_checks: set[str] = set()
-                        if name in {"binding", "capacity_binding"}:
+                        if name == "capacity_binding":
                             approved_checks.add("CHECK(SINGLETON=1)")
                         if name == "requests" and version >= 3:
                             approved_checks.add(
                                 "CHECK(RETENTION_STATEIN('ACTIVE','DELETING'))"
                             )
-                        if not normalized_checks <= approved_checks:
+                        if name == "binding":
+                            # Pre-retention indexes did not consistently carry
+                            # the later singleton CHECK. The authenticated row
+                            # validation below still requires singleton == 1.
+                            approved_check_sets = (
+                                set(),
+                                {"CHECK(SINGLETON=1)"},
+                            )
+                        else:
+                            approved_check_sets = (approved_checks,)
+                        if normalized_checks not in approved_check_sets:
                             raise RunIntegrityError("capacity inventory has unexpected schema")
-                        if re.search(r"\bCOLLATE\b", sql, flags=re.IGNORECASE):
+                        if re.search(
+                            r"\b(?:COLLATE|ON\s+CONFLICT|STRICT|WITHOUT\s+ROWID)\b",
+                            sql,
+                            flags=re.IGNORECASE,
+                        ):
                             raise RunIntegrityError("capacity inventory has unexpected schema")
                         table_names.add(name)
                     elif item_type == "index":
@@ -1367,6 +1381,11 @@ class RunStore:
                             # Historical v1-v3 fixtures and indexes predate the
                             # explicit NOT NULL binding clauses. Their value
                             # validation below still requires a complete row.
+                            allowed_not_null.add(0)
+                        if table_name == "requests" and name == "retention_digest":
+                            # The retention digest is intentionally absent for
+                            # active reservations and populated only while a
+                            # retirement is in progress.
                             allowed_not_null.add(0)
                         if not_null not in allowed_not_null:
                             raise RunIntegrityError("capacity inventory has unexpected schema")
@@ -1427,21 +1446,28 @@ class RunStore:
                 if db.execute("PRAGMA quick_check(1)").fetchone() != ("ok",):
                     raise RunIntegrityError("capacity inventory integrity check failed")
                 binding = db.execute(
-                    "SELECT checkout_key, checkout_dev, checkout_ino, snapshot_sha256 "
+                    "SELECT singleton, checkout_key, checkout_dev, checkout_ino, snapshot_sha256 "
                     "FROM binding LIMIT 2"
                 ).fetchall()
                 if (
                     len(binding) != 1
-                    or binding[0][:3]
+                    or binding[0][0] != 1
+                    or binding[0][1:4]
                     != (
                         checkout_key,
                         str(checkout_identity[0]),
                         str(checkout_identity[1]),
                     )
-                    or not isinstance(binding[0][3], str)
-                    or _DIGEST.fullmatch(binding[0][3]) is None
+                    or not isinstance(binding[0][4], str)
+                    or _DIGEST.fullmatch(binding[0][4]) is None
                 ):
                     raise RunIntegrityError("reservation checkout binding changed")
+                if version >= 4:
+                    capacity_binding_singletons = db.execute(
+                        "SELECT singleton FROM capacity_binding LIMIT 2"
+                    ).fetchall()
+                    if capacity_binding_singletons != [(1,)]:
+                        raise RunIntegrityError("capacity inventory binding changed")
                 tables: list[tuple[str, list[tuple[tuple[str, object], ...]]]] = []
                 counts: dict[str, int] = {}
                 for name in sorted(table_names):
@@ -1456,6 +1482,14 @@ class RunStore:
                     ):
                         if len(rows) == row_limits[name]:
                             raise RunCapacityExceeded("capacity inventory row limit exceeded")
+                        if (
+                            name == "requests"
+                            and version >= 3
+                            and row[-2] not in {"active", "deleting"}
+                        ):
+                            raise RunIntegrityError(
+                                "capacity inventory retention state is invalid"
+                            )
                         rows.append(tuple(bounded_value(value) for value in row))
                     counts[name] = len(rows)
                     rows.sort(key=lambda row: json.dumps(row, separators=(",", ":")))
@@ -1493,7 +1527,7 @@ class RunStore:
             db.close()
         return {
             "version": version,
-            "snapshot_sha256": binding[0][3],
+            "snapshot_sha256": binding[0][4],
             "semantic_sha256": semantic_sha256,
             "request_count": request_count,
             "tombstone_count": tombstone_count,
@@ -2303,8 +2337,29 @@ class RunStore:
                 raise RunConflict("capacity inventory is incomplete")
             if preview["inventory_digest"] != expected_digest:
                 raise RunConflict("capacity inventory changed")
-            canonical = tuple(dict(item) for item in preview["inventory"])
+            # The public preview deliberately strips authenticated database
+            # images and derived bounds.  Re-capture them for apply and bind
+            # that second image to the exact preview/digest before creating
+            # the shared pool or upgrading any local index.
+            canonical = cls._canonical_capacity_inventory(inventory)
             cls._validate_capacity_inventory_bounds(canonical)
+            public_inventory = cls._public_capacity_inventory(canonical)
+            if public_inventory != tuple(preview["inventory"]):
+                raise RunConflict("capacity inventory changed")
+            encoded_inventory = json.dumps(
+                public_inventory, sort_keys=True, separators=(",", ":")
+            ).encode("utf-8")
+            if hashlib.sha256(encoded_inventory).hexdigest() != expected_digest:
+                raise RunConflict("capacity inventory changed")
+            discovered = cls._reservation_files(defaults)
+            supplied = {
+                Path(str(item["state_root"]))
+                / str(item["checkout_key"])
+                / _RESERVATIONS_NAME
+                for item in public_inventory
+            }
+            if any(path not in supplied for path in discovered):
+                raise RunConflict("capacity inventory is incomplete")
 
         # Preview is deliberately non-mutating.  Apply creates the private pool
         # root only after the exact digest and both operator attestations have
@@ -2454,7 +2509,7 @@ class RunStore:
                     )
                 )
                 manifest = {key: value for key, value in item.items() if not key.startswith("_")}
-                if current != (manifest,):
+                if cls._public_capacity_inventory(current) != (manifest,):
                     raise RunConflict("capacity inventory changed")
                 with store._reservation_connection() as local:
                     store._reservation_schema(local, allow_migration=True)
