@@ -240,6 +240,36 @@
       "paths": ["cops/orchestration_retention.py", "tests/test_orchestration_retention_capacity.py"],
       "runner": "pytest",
       "test": "tests/test_orchestration_retention_capacity.py::test_public_retention_releases_one_full_shared_capacity_slot"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "RunStore shared-capacity BDD scenarios",
+      "given": "Two physical checkouts contain state roots with reservations and one checkout has a pending capacity intent.",
+      "when": "The public store APIs admit, reconcile, migrate, and retire through the shared pool.",
+      "then": "The scenarios demonstrate checkout isolation, an exact reviewed migration, explicit intent reconciliation, and tombstone headroom before local retirement.",
+      "paths": ["specs/features/orchestration_run_store.feature", "tests/step_defs/test_orchestration_run_store_steps.py"],
+      "runner": "pytest",
+      "test": "tests/step_defs/test_orchestration_run_store_steps.py::test_physical_checkout_scopes_share_and_isolate_reservation_capacity"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "orchestration_retention.run_cli",
+      "given": "A hot run database has a recovery journal and its legacy reservation index requires an explicit capacity migration.",
+      "when": "Retention apply preflight evaluates the request.",
+      "then": "The preflight rejects the unmigrated store without changing the hot database or journal.",
+      "paths": ["tests/test_orchestration_retention_hot_journal.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_retention_hot_journal.py::test_retention_apply_preflight_preserves_hot_run_database_and_journal"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "RunStore.retire_reservations",
+      "given": "Multiple reservations retain their own reviewed operation snapshots in an explicitly migrated shared-capacity store.",
+      "when": "The operator retires those reservations.",
+      "then": "Each retirement uses its own saved operation binding and does not substitute another reservation's snapshot.",
+      "paths": ["tests/test_orchestration_store_retirement_review.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_store_retirement_review.py::test_retirement_uses_each_reservations_saved_operation_snapshot"
     }
   ],
   "pending": []

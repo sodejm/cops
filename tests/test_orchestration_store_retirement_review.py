@@ -21,6 +21,45 @@ def _store(tmp_path, snapshot: str) -> RunStore:
     return RunStore(tmp_path / "private", checkout, snapshot)
 
 
+def _migrate_legacy_store(store: RunStore, snapshot: str) -> RunStore:
+    inventory = [
+        {
+            "state_root": os.fspath(store.state_root),
+            "checkout_root": os.fspath(store.checkout_dir),
+            "capacity_scope": os.fspath(store.checkout_dir),
+        }
+    ]
+    roots = (store.state_root,)
+    preview = RunStore.capacity_migration_status(store.state_root, roots, inventory)
+    digest = preview["inventory_digest"]
+    assert isinstance(digest, str)
+    assert RunStore.migrate_shared_capacity(
+        store.state_root,
+        roots,
+        inventory,
+        digest,
+        quiesced=True,
+        inventory_complete=True,
+    )["state"] == "ready"
+    return RunStore(
+        store.state_root,
+        store.checkout_dir,
+        snapshot,
+        capacity_root=store.state_root,
+        capacity_scope=store.checkout_dir,
+    )
+
+
+def _reopen_bound_store(store: RunStore, snapshot: str) -> RunStore:
+    return RunStore(
+        store.state_root,
+        store.checkout_dir,
+        snapshot,
+        capacity_root=store.state_root,
+        capacity_scope=store.checkout_dir,
+    )
+
+
 def _create(store: RunStore, request_id: str) -> dict:
     return store.create_run_idempotent(
         request_id,
@@ -44,8 +83,9 @@ def _candidate(store: RunStore, run: dict) -> dict:
 def test_retirement_uses_each_reservations_saved_operation_snapshot(tmp_path):
     operation_store = _store(tmp_path, OPERATION_SNAPSHOT)
     run = _create(operation_store, "operation-specific-snapshot")
+    operation_store = _migrate_legacy_store(operation_store, OPERATION_SNAPSHOT)
     candidate = _candidate(operation_store, run)
-    outer_store = _store(tmp_path, OUTER_SNAPSHOT)
+    outer_store = _reopen_bound_store(operation_store, OUTER_SNAPSHOT)
 
     result = outer_store.retire_reservations(RETIREMENT_DIGEST, [candidate])
 
@@ -57,6 +97,7 @@ def test_retirement_uses_each_reservations_saved_operation_snapshot(tmp_path):
 def test_retirement_rejects_inconsistent_saved_operation_snapshot(tmp_path):
     operation_store = _store(tmp_path, OPERATION_SNAPSHOT)
     run = _create(operation_store, "inconsistent-operation-snapshot")
+    operation_store = _migrate_legacy_store(operation_store, OPERATION_SNAPSHOT)
     candidate = _candidate(operation_store, run)
     registry = operation_store.state_root / operation_store.checkout_key / "reservations.sqlite3"
     with sqlite3.connect(registry) as db:
@@ -66,7 +107,7 @@ def test_retirement_rejects_inconsistent_saved_operation_snapshot(tmp_path):
         )
         db.commit()
 
-    outer_store = _store(tmp_path, OUTER_SNAPSHOT)
+    outer_store = _reopen_bound_store(operation_store, OUTER_SNAPSHOT)
     with pytest.raises(RunIntegrityError, match="run binding drift or corruption"):
         outer_store.retire_reservations(RETIREMENT_DIGEST, [candidate])
 
@@ -77,6 +118,7 @@ def test_retirement_rejects_inconsistent_saved_operation_snapshot(tmp_path):
 def test_retirement_recovers_evaluation_lock_from_quarantine_after_rename_crash(tmp_path, monkeypatch):
     store = _store(tmp_path, OPERATION_SNAPSHOT)
     run = _create(store, "quarantine-lock-recovery")
+    store = _migrate_legacy_store(store, OPERATION_SNAPSHOT)
     candidate = _candidate(store, run)
     run_path = store.state_root / store.checkout_key / run["run_id"]
     lock_path = run_path / "evaluation.lock"

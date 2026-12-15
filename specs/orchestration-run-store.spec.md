@@ -35,24 +35,53 @@ decide whether to retry from its observed version.
 exclusive. This contract does not implement an MCP transport.
 
 `create_run_idempotent(...)` reserves a request key before initializing its run.
-The checkout-wide reservation index is shared by the offline, delegation,
-Detection Quality, and Triad entry points. It retains at most 64 request-key
-reservations, regardless of caller namespace. At capacity, an exact request-key
-retry with the same plan, policy, snapshot, and initial payload binding returns
-the previously reserved run; a new request key raises `RunCapacityExceeded`.
+Offline operations, delegation, Detection Quality, Security Logging, and Triad
+stores bind their local reservation indexes to one shared capacity pool for the
+authenticated physical checkout. All state roots and runtime snapshots in that
+checkout share its 64 active-or-pending slots; a different authenticated physical
+checkout has an independent 64-slot scope even when it uses the same capacity
+database. At capacity, an exact request-key retry with the same plan, policy,
+snapshot, and initial payload binding returns the previously reserved run; a new
+request key raises `RunCapacityExceeded`.
 
 ## Storage and limits
 
-Storage is `<state-root>/<checkout-key>/<run-id>/run.sqlite3`, with idempotency
-reservations in `<state-root>/<checkout-key>/reservations.sqlite3`; the checkout
-key is a SHA-256 of the physical checkout path. Raw paths and device/inode values
-are private binding metadata, omitted from public documents and errors. Private
-directories are 0700 and the database and rollback journal are 0600, regular,
-single-link files owned by the effective user. POSIX descriptor-relative,
-no-follow traversal checks the path and its identity before and after SQLite
-opens. The trust boundary assumes an honest same-user host and a local filesystem
-with working SQLite locking; same-user hostile races cannot be fully prevented
-by Python's path-based SQLite binding.
+Storage is `<state-root>/<checkout-key>/<run-id>/run.sqlite3`, with a local
+idempotency index in `<state-root>/<checkout-key>/reservations.sqlite3`. A
+capacity-bound local index is identity-bound to the canonical shared pool at
+`<capacity-root>/reservation-capacity.sqlite3` and to its authenticated physical
+checkout scope. The checkout key is a SHA-256 of the physical checkout path. Raw
+paths and device/inode values are private binding metadata, omitted from public
+documents and errors. Private directories are 0700 and the database and rollback
+journal are 0600, regular, single-link files owned by the effective user. POSIX
+descriptor-relative, no-follow traversal checks the path and its identity before
+and after SQLite opens. The trust boundary assumes an honest same-user host and a
+local filesystem with working SQLite locking; same-user hostile races cannot be
+fully prevented by Python's path-based SQLite binding.
+
+### Shared-capacity admission and migration
+
+The shared pool is an admission authority, not a best-effort cache. A new writer
+fails closed until an operator has reviewed a canonical inventory and explicitly
+applied its SHA-256 digest with both quiescence and inventory-complete
+attestations. This includes an explicit empty inventory: absence of a reservation
+index in known default roots does not prove that no custom historical state root
+exists. Preview is read-only and does not create the capacity root or pool,
+recover a rollback journal, upgrade a local index, or otherwise mutate an
+inventory entry. Apply re-censuses known roots while holding the pool lock and
+rejects a missing, unexpected, unsafe, changed, or oversubscribed inventory before
+pool or local mutation. A durable manifest and receipt let an exact-digest retry
+resume safely after an uncertain acknowledgement; a different digest fails
+closed.
+
+Admission first records a shared `pending` intent that counts toward the 64-slot
+scope, then materializes the local reservation and promotes the shared row to
+`active`. An exact same-key writer retry repairs its own interrupted pending
+intent. Older unresolved intents require an operator preview bound to the
+physical checkout, cutoff, classifications, and digest. With explicit quiescence,
+the exact plan promotes a materialized intent or tombstones and removes a headless
+intent. Reconciliation is bounded to 64 intents, is receipt-backed for safe retry,
+and never treats age alone as authorization to expire a key.
 
 SQLite uses schema version 1, `trusted_schema=OFF`, foreign keys, DELETE rollback
 journals, FULL sync, and finite lock waits. Creation and append use `BEGIN
@@ -60,9 +89,9 @@ IMMEDIATE`; reads use a transaction for a coherent multipart snapshot. A read
 may open the database read-write to permit SQLite to recover a valid crash
 journal before switching to query-only mode. Incompatible schema versions,
 inconsistent rows, invalid evidence hashes, or unsafe storage fail closed.
-The reservation capacity count and insertion execute within the same `BEGIN
-IMMEDIATE` transaction, so concurrent requests racing for the final slot cannot
-both commit.
+The shared checkout-scope capacity count and insertion execute within the same
+`BEGIN IMMEDIATE` transaction, so concurrent state roots racing for the final
+slot cannot both commit.
 
 At most 1,024 transitions and distinct evidence values are retained per run.
 Each evidence value is at most 65,536 bytes, with at most 16 nested levels and
@@ -73,12 +102,13 @@ before persistence and on read.
 ## Acceptance
 
 The executable feature covers restart persistence, two-writer compare-and-swap,
-interrupted transaction rollback, checkout/snapshot drift, and a concurrent
-final-slot reservation race with same-key replay at capacity. Unit cases cover
-source schemas; invalid IDs and payloads; unsafe paths,
-permissions and links; corruption and incompatible versions; and effective
-SQLite controls. A separate isolated wheel check verifies installed API and
-schema contents. Synthetic evidence proves local consistency, not source
+interrupted transaction rollback, checkout/snapshot drift, a concurrent
+cross-root final-slot race with checkout isolation, explicit empty-inventory
+migration, headless pending-intent recovery, and retirement at the shared
+tombstone boundary. Unit cases cover source schemas; invalid IDs and payloads;
+unsafe paths, permissions and links; corruption and incompatible versions; and
+effective SQLite controls. A separate isolated wheel check verifies installed API
+and schema contents. Synthetic evidence proves local consistency, not source
 authenticity or execution authority. Platform qualification is reported
 separately for each host.
 
@@ -108,11 +138,18 @@ applying one reviewed digest cannot partially retire another state root or a
 run written by a different runtime snapshot. Missing namespaces are ignored
 without being created; malformed existing namespaces fail closed.
 
-Retirement first marks the reservation as deleting, removes its private run
-database, then atomically replaces the reservation with a durable tombstone.
-Retries carrying the original digest recover those boundaries. Same-key start
-or transition attempts fail closed once the mark commits. Tombstones never
-evict: the bounded table holds at most 1,024 entries and fails closed when full,
-so an expired idempotency key cannot silently execute again. Retired entries do
-not consume the active reservation limit. A bounded legacy reservation listing
-permits recovery of stores that predate the shared 64-reservation limit.
+For a capacity-bound store, retirement first verifies the ready pool and claims a
+shared `retiring` intent for every candidate while reserving the entire batch's
+tombstone headroom. Those checks precede any local schema upgrade, deletion, or
+capacity release. It then marks the local reservation as deleting, removes its
+private run database, atomically creates the local tombstone, and finally replaces
+the shared request with a shared tombstone. A shared retiring intent continues to
+consume its active slot until durable local retirement can be published. Retries
+carrying the original digest recover those boundaries; another digest fails
+closed. Same-key start or transition attempts fail closed once retirement starts.
+Local and shared tombstones never evict: each bounded table holds at most 1,024
+entries and rejects the whole retirement or headless-reconciliation batch before
+mutation when insufficient headroom remains, so an expired idempotency key cannot
+silently execute again. Successfully retired entries do not consume the active
+reservation limit. A bounded legacy reservation listing permits recovery of
+stores that predate the shared 64-reservation limit.
