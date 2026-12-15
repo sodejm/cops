@@ -702,6 +702,44 @@
     },
     {
       "kind": "success",
+      "entrypoint": "Triad lifecycle",
+      "given": "An authenticated import retains a Triad run created in a Git subdirectory under the same runtime snapshot.",
+      "when": "A caller replays and advances the run from the original directory and checks it from another directory.",
+      "then": "The historical identity is recognized only in the original directory and new runs share checkout capacity.",
+      "paths": [
+        "cops/triad_operations.py",
+        "cops/orchestration_retention.py",
+        "tests/test_orchestration_public_capacity_preflight.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_public_capacity_preflight.py::test_imported_nested_triad_routes_only_exact_cwd_and_shares_git_scope"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "Triad public start",
+      "given": "An earlier retirement has expired the caller's idempotency key.",
+      "when": "The public start selector reaches its workflow and receives the expiry.",
+      "then": "The public error code is idempotency_expired and discloses no private details.",
+      "paths": ["tests/test_triad_operations.py"],
+      "runner": "pytest",
+      "test": "tests/test_triad_operations.py::test_public_start_preserves_sanitized_idempotency_expired"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "Triad lifecycle",
+      "given": "An authenticated historical Triad reservation has a different runtime snapshot.",
+      "when": "The caller tries live continuation and the operator later retires the verified terminal record.",
+      "then": "Live continuation fails closed. Saved-snapshot retention expires the original key and releases capacity.",
+      "paths": [
+        "cops/triad_operations.py",
+        "cops/orchestration_retention.py",
+        "tests/test_orchestration_public_capacity_preflight.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_public_capacity_preflight.py::test_imported_nested_triad_snapshot_drift_fails_closed_and_retirement_expires_key"
+    },
+    {
+      "kind": "success",
       "entrypoint": "Offline headless admission",
       "given": "An ordinary physical checkout also contains the installed runtime root.",
       "when": "The operator admits a new request through Offline.",

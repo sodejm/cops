@@ -268,12 +268,19 @@ def imported_nested_operations(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, 
     legacy_root = operations._state_dir()
     admitted = OperationsLifecycle(Path.cwd(), legacy_root).start(logging_review.OPERATION, "legacy", REQUEST_TEXT)
 
-    inventory = tmp_path / "operations-inventory.json"
+    _migrate_public_history(tmp_path, capsys, checkout, invocation_root, legacy_root)
+    return checkout, invocation_root, legacy_root, admitted
+
+
+def _migrate_public_history(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], checkout: Path, invocation_root: Path, state_root: Path
+) -> None:
+    inventory = tmp_path / "public-inventory.json"
     inventory.write_text(
         json.dumps(
             [
                 {
-                    "state_root": os.fspath(legacy_root),
+                    "state_root": os.fspath(state_root),
                     "checkout_root": os.fspath(invocation_root),
                     "capacity_scope": os.fspath(checkout),
                 }
@@ -290,7 +297,6 @@ def imported_nested_operations(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, 
         cli.main([*command, "--apply", preview["inventory_digest"], "--confirm-quiesced", "--inventory-complete"]) == 0
     )
     assert json.loads(capsys.readouterr().out)["result"]["requests"] == 1
-    return checkout, invocation_root, legacy_root, admitted
 
 
 def _operations_start(request_id: str) -> dict[str, object]:
@@ -382,6 +388,125 @@ def test_imported_nested_operations_runtime_drift_fences_replay_and_mutation(
         with closing(sqlite3.connect(legacy_root / "reservation-capacity.sqlite3")) as pool:
             assert pool.execute("SELECT request_id, run_id FROM requests").fetchall() == [("legacy", run_id)]
     assert operations.execute("status", status)["result"] == admitted
+
+
+@pytest.fixture
+def imported_nested_triad(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+    checkout = _git_checkout(tmp_path / "triad-checkout")
+    invocation_root = _private(checkout / "nested")
+    monkeypatch.chdir(invocation_root)
+    monkeypatch.setenv("XDG_STATE_HOME", os.fspath(_private(tmp_path / "state")))
+    monkeypatch.delenv("COPS_RUNTIME_CONFIG", raising=False)
+    monkeypatch.setattr(triad_operations, "_snapshot_sha256", lambda: SNAPSHOT)
+    state_root = triad_operations._state_dir()
+    admitted = TriadWorkflow(RunStore(state_root, invocation_root, SNAPSHOT)).start_idempotent("legacy", PLAN, False)
+    _migrate_public_history(tmp_path, capsys, checkout, invocation_root, state_root)
+    return checkout, invocation_root, admitted
+
+
+def _triad_start(request_id: str, *, critical: bool = False) -> dict[str, object]:
+    return triad_operations.execute(
+        "start",
+        {
+            "schema_version": "cops.triad-start-request/v1",
+            "request_id": request_id,
+            "plan_sha256": PLAN,
+            "critical": critical,
+        },
+    )
+
+
+def _triad_status(run_id: str) -> dict[str, object]:
+    return triad_operations.execute("status", {"schema_version": "cops.triad-status-request/v1", "run_id": run_id})
+
+
+def _triad_advance(state: dict) -> dict[str, object]:
+    return triad_operations.execute(
+        "advance",
+        {
+            "schema_version": "cops.triad-advance-request/v1",
+            "run_id": state["run_id"],
+            "expected_version": state["version"],
+            "evidence_json": json.dumps(
+                {
+                    "schema_version": "cops.triad-result/v1",
+                    "run_id": state["run_id"],
+                    "plan_sha256": state["plan_sha256"],
+                    "handoff_id": "review-result",
+                    "predecessor_handoff_id": state["predecessor_handoff_id"],
+                    "role": state["expected_role"],
+                    "revision": state["revision"],
+                    "material_objection": False,
+                    "authorization_expansion": False,
+                    "objections": [],
+                }
+            ),
+        },
+    )
+
+
+def test_imported_nested_triad_routes_only_exact_cwd_and_shares_git_scope(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, imported_nested_triad
+):
+    checkout, invocation_root, admitted = imported_nested_triad
+    run_id = admitted["run_id"]
+    assert _triad_status(run_id)["result"] == admitted
+    assert _triad_start("legacy")["result"] == admitted
+    assert _triad_start("legacy", critical=True) == triad_operations.error_response("conflict")
+
+    current = _triad_start("current")["result"]
+    monkeypatch.setattr(orchestration_store, "_MAX_RESERVATIONS", 2)
+    assert _triad_start("overflow") == triad_operations.error_response("conflict")
+
+    monkeypatch.chdir(_private(checkout / "sibling"))
+    assert _triad_status(run_id) == triad_operations.error_response("not_found")
+    assert _triad_advance(admitted) == triad_operations.error_response("not_found")
+    assert _triad_start("current")["result"] == current
+    assert _triad_start("legacy") == triad_operations.error_response("conflict")
+
+    unrelated = _git_checkout(tmp_path / "other-triad-checkout")
+    monkeypatch.chdir(_private(unrelated / "nested"))
+    assert _triad_start("legacy")["result"]["run_id"] != run_id
+    assert _triad_status(run_id) == triad_operations.error_response("not_found")
+
+    monkeypatch.chdir(invocation_root)
+    completed = _triad_advance(admitted)["result"]
+    assert completed["status"] == "complete"
+    assert _triad_status(run_id)["result"] == completed
+    assert _triad_start("legacy")["result"] == completed
+
+
+def test_imported_nested_triad_snapshot_drift_fails_closed_and_retirement_expires_key(
+    monkeypatch: pytest.MonkeyPatch, imported_nested_triad
+):
+    checkout, invocation_root, admitted = imported_nested_triad
+    run_id = admitted["run_id"]
+    monkeypatch.setattr(triad_operations, "_snapshot_sha256", lambda: "c" * 64)
+    monkeypatch.setattr(orchestration_store, "_MAX_RESERVATIONS", 1)
+    assert _triad_start("legacy") == triad_operations.error_response("integrity_error")
+    assert _triad_status(run_id) == triad_operations.error_response("integrity_error")
+    assert _triad_advance(admitted) == triad_operations.error_response("integrity_error")
+
+    before = "2099-01-01T00:00:00Z"
+    monkeypatch.chdir(_private(checkout / "sibling"))
+    assert retention.retire(before, None, [])["plans"] == []
+
+    monkeypatch.chdir(invocation_root)
+    assert _triad_start("next") == triad_operations.error_response("conflict")
+    with monkeypatch.context() as original:
+        original.setattr(triad_operations, "_snapshot_sha256", lambda: SNAPSHOT)
+        assert _triad_status(run_id)["result"] == admitted
+        assert _triad_advance(admitted)["result"]["status"] == "complete"
+
+    plans = {plan["scope"]: plan for plan in retention.retire(before, None, [])["plans"]}
+    assert plans.keys() == {"triad", "triad-legacy"}
+    assert plans["triad"]["eligible"] == []
+    plan = plans["triad-legacy"]
+    assert plan["snapshot_sha256"] == SNAPSHOT
+    assert [item["run_id"] for item in plan["eligible"]] == [run_id]
+    assert retention.retire(before, plan["plan_digest"], [])["applied"]
+    assert _triad_start("legacy") == triad_operations.error_response("idempotency_expired")
+    assert _triad_start("next")["ok"] is True
 
 
 def test_unmocked_public_surfaces_share_checkout_capacity(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):

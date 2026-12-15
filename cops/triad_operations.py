@@ -274,18 +274,23 @@ def _snapshot_sha256() -> str:
     return digest.hexdigest()
 
 
-def _workflow() -> TriadWorkflow:
+def _workflow(*, request_id: str | None = None, run_id: str | None = None) -> TriadWorkflow:
     from cops.operations_lifecycle import _capacity_scope_root, _ensure_default_state_dir
 
-    capacity_scope = _capacity_scope_root()
-    return TriadWorkflow(
-        RunStore(
-            _state_dir(),
-            capacity_scope,
-            _snapshot_sha256(),
-            capacity_root=_ensure_default_state_dir(),
-            capacity_scope=capacity_scope,
+    invocation_root = Path.cwd()
+    capacity_scope = _capacity_scope_root(invocation_root)
+    state_root = _state_dir()
+    snapshot = _snapshot_sha256()
+    capacity_root = _ensure_default_state_dir()
+    if capacity_scope in invocation_root.parents and (request_id is not None or run_id is not None):
+        historical = RunStore(
+            state_root, invocation_root, snapshot, capacity_root=capacity_root, capacity_scope=capacity_scope
         )
+        # Select only authenticated imports, while keeping the live runtime snapshot.
+        if historical.imported_capacity_snapshot(request_id=request_id, run_id=run_id, immutable=False) is not None:
+            return TriadWorkflow(historical)
+    return TriadWorkflow(
+        RunStore(state_root, capacity_scope, snapshot, capacity_root=capacity_root, capacity_scope=capacity_scope)
     )
 
 
@@ -322,7 +327,7 @@ def execute(operation: str, request: Any = None) -> dict[str, Any]:
         if name not in _DEFINITIONS:
             raise OperationError("invalid_request")
         validated = _validate(name, request)
-        workflow = _workflow()
+        workflow = _workflow(request_id=validated.get("request_id"), run_id=validated.get("run_id"))
         if name == "cops_start":
             state = workflow.start_idempotent(
                 validated["request_id"],

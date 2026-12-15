@@ -266,7 +266,8 @@ def _offline_state_root() -> Path:
 
 
 def _retention_stores() -> list[tuple[str, RunStore]]:
-    capacity_scope = _capacity_scope_root()
+    invocation_root = Path.cwd()
+    capacity_scope = _capacity_scope_root(invocation_root)
     capacity_root = _default_state_dir()
     offline_root = _offline_state_root()
     offline_snapshot = _offline_snapshot()
@@ -277,12 +278,14 @@ def _retention_stores() -> list[tuple[str, RunStore]]:
     if operations_root is not None:
         operations_snapshot = _operations_snapshot()
         sources.append(("operations", operations_root, capacity_scope, operations_snapshot))
-        invocation_root = Path.cwd()
         if capacity_scope in invocation_root.parents:
             sources.append(("operations-legacy", operations_root, invocation_root, operations_snapshot))
     triad_root = _optional_public_state_root(public_triad._state_dir, public_triad.OperationError)
     if triad_root is not None:
-        sources.append(("triad", triad_root, capacity_scope, public_triad._snapshot_sha256()))
+        triad_snapshot = public_triad._snapshot_sha256()
+        sources.append(("triad", triad_root, capacity_scope, triad_snapshot))
+        if capacity_scope in invocation_root.parents:
+            sources.append(("triad-legacy", triad_root, invocation_root, triad_snapshot))
     stores: list[tuple[str, RunStore]] = []
     bindings: set[tuple[str, str]] = set()
     for scope, state_root, bound_checkout, snapshot in sources:
@@ -292,7 +295,7 @@ def _retention_stores() -> list[tuple[str, RunStore]]:
             snapshot,
             capacity_root=capacity_root,
             capacity_scope=capacity_scope,
-            imported=scope in {"offline-legacy", "operations-legacy"},
+            imported=scope in {"offline-legacy", "operations-legacy", "triad-legacy"},
         )
         if store is None:
             continue
