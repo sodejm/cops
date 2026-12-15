@@ -845,7 +845,9 @@ class RunStore:
                 store_key TEXT NOT NULL REFERENCES stores(store_key), request_id TEXT NOT NULL,
                 run_id TEXT NOT NULL, plan_sha256 TEXT NOT NULL, policy_sha256 TEXT NOT NULL,
                 snapshot_sha256 TEXT NOT NULL, created_at_ns INTEGER NOT NULL,
-                state TEXT NOT NULL CHECK (state IN ('pending', 'active')),
+                state TEXT NOT NULL CHECK (state IN ('pending', 'active', 'retiring')),
+                retirement_digest TEXT,
+                CHECK ((state = 'retiring') = (retirement_digest IS NOT NULL)),
                 PRIMARY KEY (store_key, request_id), UNIQUE (store_key, run_id)
             )""")
             db.execute("""CREATE TABLE tombstones (
@@ -884,8 +886,28 @@ class RunStore:
                 (str(self._capacity_root_identity[0]), str(self._capacity_root_identity[1])),
             )
             db.execute("INSERT INTO migration VALUES (1, 'migrating', NULL, NULL, NULL)")
-            db.execute("PRAGMA user_version = 3")
-        elif version != 3:
+            db.execute("PRAGMA user_version = 4")
+        elif version == 3 and db.execute("PRAGMA query_only").fetchone() == (0,):
+            # The v3 pool is already operator attested. Upgrade only under the
+            # caller's write transaction; immutable status reads stay read only.
+            db.execute("""CREATE TABLE requests_v4 (
+                store_key TEXT NOT NULL REFERENCES stores(store_key), request_id TEXT NOT NULL,
+                run_id TEXT NOT NULL, plan_sha256 TEXT NOT NULL, policy_sha256 TEXT NOT NULL,
+                snapshot_sha256 TEXT NOT NULL, created_at_ns INTEGER NOT NULL,
+                state TEXT NOT NULL CHECK (state IN ('pending', 'active', 'retiring')),
+                retirement_digest TEXT,
+                CHECK ((state = 'retiring') = (retirement_digest IS NOT NULL)),
+                PRIMARY KEY (store_key, request_id), UNIQUE (store_key, run_id)
+            )""")
+            db.execute("""INSERT INTO requests_v4
+                (store_key, request_id, run_id, plan_sha256, policy_sha256,
+                 snapshot_sha256, created_at_ns, state, retirement_digest)
+                SELECT store_key, request_id, run_id, plan_sha256, policy_sha256,
+                       snapshot_sha256, created_at_ns, state, NULL FROM requests""")
+            db.execute("DROP TABLE requests")
+            db.execute("ALTER TABLE requests_v4 RENAME TO requests")
+            db.execute("PRAGMA user_version = 4")
+        elif version not in (3, 4):
             raise RunIntegrityError("incompatible capacity schema")
         if db.execute("PRAGMA quick_check(1)").fetchone()[0] != "ok":
             raise RunIntegrityError("capacity integrity check failed")
@@ -990,6 +1012,8 @@ class RunStore:
     def _canonical_capacity_inventory(
         cls, inventory: Sequence[Mapping[str, object]]
     ) -> tuple[dict[str, object], ...]:
+        if len(inventory) > 256:
+            raise RunCapacityExceeded("capacity inventory exceeds 256 stores")
         canonical: list[dict[str, object]] = []
         for raw in inventory:
             if not isinstance(raw, Mapping):
@@ -1243,6 +1267,8 @@ class RunStore:
     ) -> dict[str, object]:
         """Inspect migration inputs without creating paths or recovering SQLite journals."""
 
+        if len(default_state_roots) > 256 or (inventory is not None and len(inventory) > 256):
+            raise RunCapacityExceeded("capacity inventory exceeds 256 stores")
         root = _absolute_path(capacity_root, "capacity_root")
         defaults = tuple(_absolute_path(item, "default_state_root") for item in default_state_roots)
         discovered = cls._reservation_files(tuple(dict.fromkeys(defaults)))
@@ -1283,7 +1309,7 @@ class RunStore:
                 db = sqlite3.connect(uri, uri=True, isolation_level=None, timeout=0.0)
                 try:
                     db.execute("PRAGMA trusted_schema = OFF")
-                    if db.execute("PRAGMA user_version").fetchone() != (3,):
+                    if db.execute("PRAGMA user_version").fetchone()[0] not in (3, 4):
                         raise RunIntegrityError("incompatible capacity schema")
                     binding = db.execute("SELECT root_dev, root_ino FROM binding LIMIT 2").fetchall()
                     if binding != [(str(root_identity[0]), str(root_identity[1]))]:
@@ -1663,7 +1689,12 @@ class RunStore:
                            WHERE stores.capacity_scope_key = ?""",
                         (anchor._capacity_scope_key,),
                     ).fetchone()[0]
-                    if tombstone_count + reclaimed > _MAX_TOMBSTONES:
+                    retiring_count = capacity.execute(
+                        """SELECT COUNT(*) FROM requests JOIN stores USING (store_key)
+                           WHERE stores.capacity_scope_key = ? AND requests.state = 'retiring'""",
+                        (anchor._capacity_scope_key,),
+                    ).fetchone()[0]
+                    if tombstone_count + retiring_count + reclaimed > _MAX_TOMBSTONES:
                         raise RunCapacityExceeded("shared tombstone capacity exceeded")
                 retired_at_ns = time.time_ns()
                 for entry in entries:
@@ -1720,6 +1751,8 @@ class RunStore:
     ) -> dict[str, object]:
         """Import an attested legacy inventory and enable shared admission."""
 
+        if len(default_state_roots) > 256 or len(inventory) > 256:
+            raise RunCapacityExceeded("capacity inventory exceeds 256 stores")
         if quiesced is not True or inventory_complete is not True:
             raise ValueError("quiesced and inventory_complete attestations are required")
         expected_digest = _digest(inventory_digest, "inventory_digest")
@@ -2059,8 +2092,8 @@ class RunStore:
             "tombstones": imported_tombstones,
         }
 
-    def _bind_capacity_store(self, db: sqlite3.Connection) -> None:
-        saved = (
+    def _capacity_store_binding(self) -> tuple[str, ...]:
+        return (
             hashlib.sha256(os.fsencode(self.state_root)).hexdigest(),
             os.fspath(self.state_root),
             str(self._root_identity[0]),
@@ -2072,13 +2105,23 @@ class RunStore:
             str(self._capacity_scope_identity[0]),
             str(self._capacity_scope_identity[1]),
         )
-        row = db.execute(
+
+    def _capacity_store_row(self, db: sqlite3.Connection) -> tuple[str, ...] | None:
+        return db.execute(
             """SELECT state_root_sha256, state_root_path, state_dev, state_ino,
                       checkout_key, checkout_dev, checkout_ino,
                       capacity_scope_key, capacity_scope_dev, capacity_scope_ino
                FROM stores WHERE store_key = ?""",
             (self._capacity_store_key,),
         ).fetchone()
+
+    def _require_bound_capacity_store(self, db: sqlite3.Connection) -> None:
+        if self._capacity_store_row(db) != self._capacity_store_binding():
+            raise RunConflict("shared capacity store is not registered for retirement")
+
+    def _bind_capacity_store(self, db: sqlite3.Connection) -> None:
+        saved = self._capacity_store_binding()
+        row = self._capacity_store_row(db)
         if row is None:
             db.execute(
                 """INSERT INTO stores
@@ -2323,6 +2366,7 @@ class RunStore:
                             created_at_ns,
                         ),
                     )
+                    shared_state = "pending"
                 else:
                     run_id, saved_plan, saved_policy, saved_snapshot, created_at_ns, shared_state = shared
                     if shared_state not in ("pending", "active"):
@@ -2355,6 +2399,8 @@ class RunStore:
             ).fetchone()
             expected = (run_id, plan, policy_digest, self.snapshot_sha256, created_at_ns, "active")
             if local is None:
+                if shared_state == "active":
+                    raise RunIntegrityError("active shared reservation is missing locally")
                 db.execute(
                     """INSERT INTO requests
                        (request_id, run_id, plan_sha256, policy_sha256, snapshot_sha256, created_at_ns)
@@ -2414,17 +2460,123 @@ class RunStore:
             return self._reserve_local(db, request, plan, policy_digest)
         return self._reserve_shared(db, request, plan, policy_digest)
 
-    def _publish_local_retirement(self) -> None:
-        """Release shared slots only after local tombstones are durable."""
+    def _claim_shared_retirement(
+        self,
+        digest: str,
+        expected: dict[str, tuple[str, int, int | None]],
+        bindings: dict[str, tuple[str, str, str, str, int]],
+        retired: dict[str, tuple[str, str]],
+        retired_rows: dict[str, tuple[str, int, str]],
+    ) -> None:
+        """Durably reserve every shared tombstone slot before local cleanup."""
 
         if self._capacity_root is None:
             return
-        with self._capacity_connection() as capacity, self._reservation_connection(read_only=True) as local:
-            self._reservation_schema(local, allow_migration=False)
+        with self._capacity_connection() as capacity:
             capacity.execute("BEGIN IMMEDIATE")
             try:
                 self._capacity_schema(capacity)
-                self._sync_capacity(capacity, local)
+                self._require_capacity_ready(capacity)
+                self._require_bound_capacity_store(capacity)
+                new_intents: list[tuple[str, str]] = []
+                for request, (run_id, _created, _version) in expected.items():
+                    tombstone = capacity.execute(
+                        """SELECT run_id, retired_at_ns, retirement_digest FROM tombstones
+                           WHERE store_key = ? AND request_id = ?""",
+                        (self._capacity_store_key, request),
+                    ).fetchone()
+                    shared = capacity.execute(
+                        """SELECT run_id, plan_sha256, policy_sha256, snapshot_sha256,
+                                  created_at_ns, state, retirement_digest FROM requests
+                           WHERE store_key = ? AND request_id = ?""",
+                        (self._capacity_store_key, request),
+                    ).fetchone()
+                    if retired.get(request) == (run_id, digest):
+                        if tombstone == retired_rows.get(request) and shared is None:
+                            continue
+                        if shared is None or shared[-2:] != ("retiring", digest):
+                            raise RunConflict("shared retirement plan changed")
+                    else:
+                        if tombstone is not None or shared is None:
+                            raise RunConflict("shared retirement plan changed")
+                    binding = bindings.get(request)
+                    if binding is not None and shared[:5] != binding:
+                        raise RunIntegrityError("shared retirement binding changed")
+                    if shared[0] != run_id:
+                        raise RunIntegrityError("shared retirement run changed")
+                    if shared[-2:] == ("active", None):
+                        if retired.get(request) is not None:
+                            raise RunConflict("shared retirement plan changed")
+                        new_intents.append((request, run_id))
+                    elif shared[-2:] != ("retiring", digest):
+                        raise RunConflict("shared retirement digest changed")
+                tombstones = capacity.execute(
+                    """SELECT COUNT(*) FROM tombstones JOIN stores USING (store_key)
+                       WHERE stores.capacity_scope_key = ?""",
+                    (self._capacity_scope_key,),
+                ).fetchone()[0]
+                retiring = capacity.execute(
+                    """SELECT COUNT(*) FROM requests JOIN stores USING (store_key)
+                       WHERE stores.capacity_scope_key = ? AND requests.state = 'retiring'""",
+                    (self._capacity_scope_key,),
+                ).fetchone()[0]
+                if tombstones + retiring + len(new_intents) > _MAX_TOMBSTONES:
+                    raise RunCapacityExceeded("shared tombstone capacity exhausted")
+                for request, run_id in new_intents:
+                    capacity.execute(
+                        """UPDATE requests SET state = 'retiring', retirement_digest = ?
+                           WHERE store_key = ? AND request_id = ? AND run_id = ?""",
+                        (digest, self._capacity_store_key, request, run_id),
+                    )
+                capacity.commit()
+            except BaseException:
+                capacity.rollback()
+                raise
+
+    def _publish_local_retirement(self, request: str, run_id: str, digest: str) -> None:
+        """Publish exactly one preauthorized local tombstone, without importing rows."""
+
+        if self._capacity_root is None:
+            return
+        with self._reservation_connection(read_only=True) as local:
+            self._reservation_schema(local, allow_migration=False)
+            local_tombstone = local.execute(
+                """SELECT run_id, retired_at_ns, retirement_digest FROM tombstones
+                   WHERE request_id = ?""",
+                (request,),
+            ).fetchone()
+        if local_tombstone is None or local_tombstone[0] != run_id or local_tombstone[2] != digest:
+            raise RunConflict("local retirement tombstone changed")
+        with self._capacity_connection() as capacity:
+            capacity.execute("BEGIN IMMEDIATE")
+            try:
+                self._capacity_schema(capacity)
+                self._require_capacity_ready(capacity)
+                self._require_bound_capacity_store(capacity)
+                shared_tombstone = capacity.execute(
+                    """SELECT run_id, retired_at_ns, retirement_digest FROM tombstones
+                       WHERE store_key = ? AND request_id = ?""",
+                    (self._capacity_store_key, request),
+                ).fetchone()
+                if shared_tombstone is not None:
+                    if shared_tombstone != local_tombstone:
+                        raise RunIntegrityError("shared retirement tombstone changed")
+                else:
+                    shared = capacity.execute(
+                        """SELECT run_id, state, retirement_digest FROM requests
+                           WHERE store_key = ? AND request_id = ?""",
+                        (self._capacity_store_key, request),
+                    ).fetchone()
+                    if shared != (run_id, "retiring", digest):
+                        raise RunConflict("shared retirement intent changed")
+                    capacity.execute(
+                        "INSERT INTO tombstones VALUES (?, ?, ?, ?, ?)",
+                        (self._capacity_store_key, request, *local_tombstone),
+                    )
+                    capacity.execute(
+                        "DELETE FROM requests WHERE store_key = ? AND request_id = ? AND run_id = ?",
+                        (self._capacity_store_key, request, run_id),
+                    )
                 capacity.commit()
             except BaseException:
                 capacity.rollback()
@@ -2900,6 +3052,8 @@ class RunStore:
     def retire_reservations(self, retirement_digest: str, candidates: list[dict[str, Any]]) -> dict[str, Any]:
         """Retire an exact digest-bound batch and preserve its request keys forever."""
 
+        if len(candidates) > _MAX_TOMBSTONES:
+            raise RunCapacityExceeded("retention candidate capacity exceeded")
         digest = _digest(retirement_digest, "retirement_digest")
         expected: dict[str, tuple[str, int, int | None]] = {}
         for item in candidates:
@@ -2914,6 +3068,16 @@ class RunStore:
             if version is not None and (type(version) is not int or version < 1):
                 raise ValueError("invalid retention candidate version")
             expected[request] = (run_id, created, version)
+        if self._capacity_root is not None:
+            # Retirement is a shared-capacity writer too.  Require the
+            # operator-attested pool before opening or migrating the local
+            # reservation index so a missing/unready pool cannot turn a
+            # rejected retention apply into local mutation.
+            self._prepare_shared_capacity()
+            with self._capacity_read_connection() as capacity:
+                self._capacity_schema(capacity)
+                self._require_capacity_ready(capacity)
+                self._require_bound_capacity_store(capacity)
         try:
             # Lock each live run before the reservation index. Transitions use
             # the same run -> reservation order, so the version checked here
@@ -2933,6 +3097,19 @@ class RunStore:
                         row[0]: (row[1], row[2])
                         for row in probe.execute(
                             "SELECT request_id, run_id, retirement_digest FROM tombstones"
+                        ).fetchall()
+                    }
+                    retired_rows = {
+                        row[0]: (row[1], row[2], row[3])
+                        for row in probe.execute(
+                            "SELECT request_id, run_id, retired_at_ns, retirement_digest FROM tombstones"
+                        ).fetchall()
+                    }
+                    bindings = {
+                        row[0]: (row[1], row[2], row[3], row[4], row[5])
+                        for row in probe.execute(
+                            """SELECT request_id, run_id, plan_sha256, policy_sha256,
+                                      snapshot_sha256, created_at_ns FROM requests"""
                         ).fetchall()
                     }
                 candidate_stores: dict[str, RunStore] = {}
@@ -2967,6 +3144,11 @@ class RunStore:
                     current = candidate_store._load(run_db, run_id)
                     if current["version"] != version:
                         raise RunConflict("retention plan no longer matches saved run version")
+
+                self._claim_shared_retirement(digest, expected, bindings, retired, retired_rows)
+                if self._capacity_root is not None:
+                    for run_id, _created, _version in expected.values():
+                        self._capacity_checkpoint("retiring", run_id)
 
                 with self._reservation_connection() as db:
                     self._reservation_schema(db)
@@ -3040,7 +3222,9 @@ class RunStore:
                     except BaseException:
                         db.rollback()
                         raise
-                self._publish_local_retirement()
+                if self._capacity_root is not None:
+                    self._capacity_checkpoint("local_retired", run_id)
+                self._publish_local_retirement(request, run_id, digest)
                 self._capacity_checkpoint("retired", run_id)
                 self._retention_checkpoint("finalized", run_id)
             return {"retired": len(expected), "retirement_digest": digest}

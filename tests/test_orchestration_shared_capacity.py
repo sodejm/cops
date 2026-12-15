@@ -169,8 +169,38 @@ def test_first_open_requires_explicit_empty_inventory_migration(tmp_path):
         runs = list(pool.map(lambda pair: _admit(*pair), zip(stores, ("offline:first", "triad:first"))))
     assert len({run["run_id"] for run in runs}) == 2
     with sqlite3.connect(capacity_root / "reservation-capacity.sqlite3") as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (3,)
+        assert db.execute("PRAGMA user_version").fetchone() == (4,)
         assert db.execute("SELECT state FROM migration").fetchone() == ("ready",)
+        assert db.execute("SELECT COUNT(*) FROM requests").fetchone() == (2,)
+
+
+def test_existing_v3_pool_upgrades_atomically_on_next_writer(tmp_path):
+    checkout = _private(tmp_path / "checkout")
+    capacity_root = _private(tmp_path / "capacity")
+    store = RunStore(_private(tmp_path / "state"), checkout, SNAPSHOT, capacity_root=capacity_root, capacity_scope=checkout)
+    _enable_empty_pool(capacity_root, (store.state_root,))
+    original = _admit(store, "offline:original")
+    database = capacity_root / "reservation-capacity.sqlite3"
+    with sqlite3.connect(database) as db:
+        db.execute("ALTER TABLE requests RENAME TO requests_v4")
+        db.execute("""CREATE TABLE requests (
+            store_key TEXT NOT NULL REFERENCES stores(store_key), request_id TEXT NOT NULL,
+            run_id TEXT NOT NULL, plan_sha256 TEXT NOT NULL, policy_sha256 TEXT NOT NULL,
+            snapshot_sha256 TEXT NOT NULL, created_at_ns INTEGER NOT NULL,
+            state TEXT NOT NULL CHECK (state IN ('pending', 'active')),
+            PRIMARY KEY (store_key, request_id), UNIQUE (store_key, run_id)
+        )""")
+        db.execute("""INSERT INTO requests
+            SELECT store_key, request_id, run_id, plan_sha256, policy_sha256,
+                   snapshot_sha256, created_at_ns, state FROM requests_v4""")
+        db.execute("DROP TABLE requests_v4")
+        db.execute("PRAGMA user_version = 3")
+    assert RunStore.capacity_migration_status(capacity_root, (store.state_root,))["state"] == "ready"
+    second = _admit(store, "offline:second")
+    assert second["run_id"] != original["run_id"]
+    assert _admit(store, "offline:original")["run_id"] == original["run_id"]
+    with sqlite3.connect(database) as db:
+        assert db.execute("PRAGMA user_version").fetchone() == (4,)
         assert db.execute("SELECT COUNT(*) FROM requests").fetchone() == (2,)
 
 
