@@ -1745,6 +1745,13 @@ def test_pending_reconciliation_stale_plan_does_not_upgrade_ready_v4_pool(
             lambda _run_id: b'{"state":"succeeded"}',
         )
 
+    # Model an existing ready-v4 pool with a durable pending intent.  A normal
+    # reservation write on the current code has already upgraded this fixture.
+    capacity_database = capacity_root / "reservation-capacity.sqlite3"
+    with sqlite3.connect(capacity_database) as db:
+        db.execute("DROP TABLE migration_progress")
+        db.execute("PRAGMA user_version = 4")
+
     before_ns = (1 << 63) - 1
     preview = RunStore.capacity_pending_status(
         capacity_root,
