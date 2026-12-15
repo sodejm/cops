@@ -83,3 +83,13 @@ Ordinary chat does not guarantee repository file or skill discovery. To expose
 project capabilities reliably, use a supported GitHub connection for context or
 build a reviewed MCP/ChatGPT App integration. Repository instructions remain data
 until the ChatGPT surface explicitly loads them.
+
+## Checking harness configuration
+
+Run `make check-harnesses` before changing an operator or server adapter.
+The check compares each managed launch, environment and permission list
+against the reviewed projection in `scripts/agent/check_harnesses.py`.
+The root COPS operator uses its own bounded tool list. The separate
+Squad state service manages contributor coordination only. A Squad wildcard
+does not grant COPS tools. Review trust prompts separately in each host.
+Preparing a project with `cops harness sync` installs skills only.

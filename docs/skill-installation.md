@@ -1,10 +1,24 @@
+---
+layout: documentation
+title: "Install the offline defensive skill pack"
+---
+
 # Install the offline defensive skill pack
 
-Install the 38 offline defensive skills into a project directory. Choose `codex` or
-`opencode` for a client with native discovery and execution checks.
+Install the 38 offline defensive skills into a project directory. Prepare the
+project before opening a client. See [Harness compatibility](harness-compat.md)
+for scope, migration, native evidence and recovery.
 
 ```sh
-python3.14 -m cops install-skills --client codex --root /absolute/path/to/project --json
+cops harness diff --all --root /absolute/path/to/project
+cops harness sync --all --root /absolute/path/to/project
+cops harness check --all --root /absolute/path/to/project
+```
+
+For one client, the existing installer also works.
+
+```sh
+python3.14 -m cops install-skills --client copilot --root /absolute/path/to/project --json
 ```
 
 The installer reads bundled package assets when installed from a wheel, or the
@@ -20,11 +34,11 @@ The equivalent standalone module command is available from both the installed
 wheel and this checkout:
 
 ```sh
-python3.14 -m cops.skill_install --client codex --root /absolute/path/to/project --json
+python3.14 -m cops.skill_install --client copilot --root /absolute/path/to/project --json
 ```
 
 The standalone module also accepts `--target` as an alias for `--client`:
-`python3.14 -m cops.skill_install --target codex --root /absolute/path/to/project`.
+`python3.14 -m cops.skill_install --target copilot --root /absolute/path/to/project`.
 
 The Python API is
 `cops.skill_install.install_skills(client, destination_root, *, root=ROOT)`.
@@ -33,22 +47,23 @@ root. The result includes `client`, `root`, `skills_root`, and name lists in
 `installed`, `unchanged`, and `skills`. `SkillInstallError` describes unsupported
 clients, unsafe paths, missing assets, and conflicts.
 
+Before syncing the shared pack, check for old COPS skill directories under
+`.github/skills`, `.opencode/skills`, `.cursor/skills` and `.agent/skills`.
+Both installers and read-only checks reject matching IDs there. Use a clean
+project or review and move only the conflicting directories to a backup
+outside the project. Preserve unrelated skills. No automatic migration runs.
+
 ## Client directories
 
-| `--client` | Directory below the project root | Validation on December 4, 2026 |
+| Project clients | Destination | Qualification scope |
 | --- | --- | --- |
-| `codex` | `.agents/skills` | Native discovery and execution with Codex CLI 0.172.0 |
-| `opencode` | `.opencode/skills` | Native discovery and execution with OpenCode 2.4.1 |
-| `claude` | `.claude/skills` | File layout and repeat installation |
-| `copilot` | `.github/skills` | File layout and repeat installation |
-| `cursor` | `.cursor/skills` | File layout and repeat installation |
-| `kiro` | `.kiro/skills` | File layout and repeat installation |
-| `antigravity` | `.agent/skills` | File layout and repeat installation |
+| `copilot`, `cursor`, `antigravity`, `opencode`, `devin` | `.agents/skills` | Shared project skills |
+| `claude` | `.claude/skills` | Claude Code project skills |
+| `codex`, `kiro` | `.agents/skills`, `.kiro/skills` respectively | Additional installer targets outside the six-client gate |
 
-These are project directories, including when `--root` happens to name a home
-directory. The installer does not infer global installation locations. Native
-discovery evidence applies only to the two tested client versions; the remaining
-five layouts have no native acceptance claim.
+The installer always uses project paths. It never infers user-wide locations.
+December 4 OpenCode 2.4.1 evidence used a different destination and does
+not qualify shared discovery.
 
 ## Original 17 skills
 
@@ -154,13 +169,7 @@ existing skill matches the current rendered bytes exactly. An installation from
 an earlier revision can differ even when the operator has made no edits, including
 when bundled Python files receive formatting changes. Such installations must use
 a fresh project directory; the installer neither migrates nor overwrites them.
-Keep the previous directory until its replacement is reviewed. The verified original
-17-skill pack at commit `76fd4582` is byte-identical for those members: installing
-this revision over it adds 21 skills and retains 17 unchanged in all seven layouts;
-a second installation retains all 38 unchanged. Earlier 38-skill revisions
-such as `e72aef1f` and `73c6742e` require a fresh root. The Windows logging
-reader adds a bundled file to `cops-logging-recommendations`.
-The installer rejects symlinked project roots, client directories,
+Keep the previous directory until its replacement is reviewed. The installer rejects symlinked project roots, client directories,
 skill directories, and payload files. It resolves operating-system path aliases
 such as macOS `/var` before checking directories inside the project.
 
@@ -180,10 +189,10 @@ it in a fresh temporary virtual environment. From outside the checkout, the chec
 invokes the installed `cops` console script to verify help, offline diagnostics,
 retired-command rejection, local detection validation and report exports. It
 also runs the bundled detection-quality review and resumes it from its saved
-checkpoint. Each platform then installs all 38 skills into separate Codex and
-OpenCode project layouts, verifies their manifest paths, and runs each copied
+checkpoint. Each platform then installs all 38 skills into six separate
+client projects, verifies their manifest paths, and runs each copied
 launcher with isolated Python from its project directory. The `--help` and
-offline `demo` calls total 152 launcher commands per platform.
+offline `demo` calls total 456 launcher commands per platform.
 
 These checks cover the installed wheel and copied launcher behavior in both
 layouts. Native client discovery and execution use the separate qualification
@@ -207,7 +216,7 @@ python3.14 -m pytest -q tests/test_skill_install.py tests/test_pack_*.py tests/t
 python3.14 tools/qualify_native_skills.py --output /tmp/cops-native-skills.json
 ```
 
-The first command exercises the seven client layouts, conflict handling,
+The first command exercises the client layouts, conflict handling,
 synthetic fixtures and workflow-specific success and failure cases. The
 second needs both client binaries on PATH. It creates a fresh project and
 temporary user configuration for each client, compares the exact discovered

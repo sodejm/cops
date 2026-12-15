@@ -103,3 +103,30 @@ After changing a client projection, run
 `python -m pytest -q tests/test_squad_configuration.py` to check that all six
 MCP client configurations invoke the same pinned CLI with npm install scripts
 disabled. Run `yamllint -s .` after updating optional workflows or templates.
+
+## Harness pickup
+
+Lead reads [the scoped handoff](session-plans/harness-compat.json), reconciles
+milestone #1 and the private workboard, and confirms the current user scope.
+For each independently delegated issue add a routed contract with task ID
+`<run-id>-issue-<number>`, explicit dependencies, isolated branch and worktree.
+Record prerequisite completions only with verified evidence. Retain integrated
+steps with the coordinator where shared files or missing host capabilities
+prevent isolation. Never mark a GitHub issue complete just to enable dispatch.
+
+On start, resume, completion or unblock, refresh board status and run
+
+```sh
+python3 scripts/agent/harness_queue.py --run-id "$RUN_ID" --event resume --authorized-session
+```
+
+Use the actual event. For each returned role verify the live dependencies,
+available capacity and file ownership again. Lead routes design and integration,
+Builder owns independent changes, Documenter owns guides and Validator runs
+acceptance. Request separate Sentinel review of the immutable candidate before
+integration. Bind the routed worker and require its atomic workboard claim.
+A lost claim means stop that assignment and refresh. Reconcile stale or blocked
+owners before reassigning. Validate evidence before downstream pickup. End at
+session close or exhausted ready work. No daemon, cron, autonomous publishing
+or execution of issue text. Squad CLI stays pinned at 2.0.0. Review upgrades
+in a disposable checkout before touching managed sections.

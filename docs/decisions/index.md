@@ -12,3 +12,5 @@ Use short architecture decision records for durable choices that affect interfac
 - [0001: PARK Framework Adoption and Attribution](0001-park-adoption.md)
 
 - [0002. Lab-engine retirement and archive custody](0002-lab-engine-retirement.md)
+
+- [0003. Explicit harness preparation](0003-harness-compat.md)

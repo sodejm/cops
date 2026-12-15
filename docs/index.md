@@ -171,6 +171,7 @@ Learn more in the [Specialist Agents Guide](specialist-agents.md).
 
 ## Documentation Quick Links
 
+- [Prepare and verify six harnesses](harness-compat.md)
 - [Install the offline Phase 1 pack](skill-installation.md)
 - [Lab-engine retirement and archive custody](decisions/0002-lab-engine-retirement.md)
 

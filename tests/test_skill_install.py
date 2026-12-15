@@ -193,7 +193,7 @@ class SkillInstallTests(unittest.TestCase):
             )
             linked_context = away / "linked-context.json"
             linked_context.symlink_to(context)
-            for client, layout in (("codex", ".agents/skills"), ("opencode", ".opencode/skills")):
+            for client, layout in (("codex", ".agents/skills"), ("opencode", ".agents/skills")):
                 project = away.parent / client
                 installed = subprocess.run(
                     [

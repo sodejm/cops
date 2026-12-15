@@ -1352,3 +1352,14 @@ jobs. These changes add no new trust boundary or data flow; dependency supply
 chain and CI execution risks remain covered by the existing dependency and
 release provenance cases. Validate the test suite and hosted CodeQL jobs at
 the updated commit; independent human threat-model validation remains pending.
+
+### Shared harness skills
+
+Five clients can read the same project skills. Treat a change to any shared
+launcher as executable code affecting all five. Prepare a trusted, quiescent
+project, inspect the diff and check the result before opening clients.
+Keep project writers exclusive during setup. Preflight and rollback protect
+against conflicts and ordinary errors. They cannot protect against another
+process racing filesystem updates or an interrupted system. Recover into a
+fresh directory after an interruption. Verify server registration, privileges
+and native discovery separately. Never infer consent from a client directory.

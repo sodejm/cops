@@ -264,3 +264,13 @@ requires its pinned installer; arbitrary packages and registry execution remain
 unsupported. See `docs/SERVICE_LABORATORY.md` for prerequisites and evidence limits.
 
 The [Detection Quality pilot](../docs/detection-quality-pilot.md) completes a two-suite offline review from one request. Copilot chat and the CLI use the same routing and verification. Chat retains the accepted run ID for resuming from verified suite receipts.
+
+## Harness compatibility
+
+Use specs/harness-compat.spec.md, its executable scenarios and the ordered
+docs/session-plans/harness-compat.json handoff for #404. For a disposable
+Spec Kit rehearsal use `uvx --from git+https://github.com/github/spec-kit.git@v1.5.0 specify version`.
+Review specification, plan and tasks together with /speckit.analyze and use
+/speckit.checklist for requirement gaps when the integration is installed.
+Do not initialize over this checkout or use automatic task-to-issue export
+for the existing milestone. Keep contributor tooling out of the runtime.
