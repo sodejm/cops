@@ -2126,20 +2126,21 @@ class RunStore:
         sqlite_before_ns = min(before_ns, (1 << 63) - 1)
         expected_digest = _digest(plan_digest, "plan_digest")
         anchor = cls._capacity_anchor(capacity_root, capacity_scope)
-        with anchor._capacity_connection() as capacity:
-            capacity.execute("BEGIN IMMEDIATE")
-            try:
-                anchor._capacity_schema(capacity)
-                anchor._require_capacity_ready(capacity)
+        with anchor._capacity_read_connection() as capacity:
+            anchor._capacity_schema(capacity)
+            anchor._require_capacity_ready(capacity)
+            has_receipts = capacity.execute(
+                "SELECT 1 FROM sqlite_master "
+                "WHERE type = 'table' AND name = 'pending_reconciliations'"
+            ).fetchone()
+            if has_receipts is not None:
                 receipt = capacity.execute(
                     """SELECT promoted_count, reclaimed_count FROM pending_reconciliations
                        WHERE capacity_scope_key = ? AND before_ns = ? AND plan_digest = ?""",
                     (anchor._capacity_scope_key, sqlite_before_ns, expected_digest),
                 ).fetchone()
-                capacity.commit()
-            except BaseException:
-                capacity.rollback()
-                raise
+            else:
+                receipt = None
         if receipt is not None:
             return {
                 "schema_version": "cops.capacity-pending/v1",
@@ -2993,6 +2994,7 @@ class RunStore:
         digest: str,
         expected: dict[str, tuple[str, int, int | None]],
         bindings: dict[str, tuple[str, str, str, str, int]],
+        reviewed_bindings: dict[str, tuple[str, str, str, str, int]],
         retired: dict[str, tuple[str, str]],
         retired_rows: dict[str, tuple[str, int, str]],
     ) -> None:
@@ -3028,7 +3030,17 @@ class RunStore:
                         if tombstone is not None or shared is None:
                             raise RunConflict("shared retirement plan changed")
                     binding = bindings.get(request)
-                    if binding is not None and shared[:5] != binding:
+                    reviewed_binding = reviewed_bindings.get(request)
+                    if (
+                        binding is not None
+                        and reviewed_binding is not None
+                        and binding != reviewed_binding
+                    ):
+                        raise RunIntegrityError("reviewed retirement binding changed")
+                    binding = binding or reviewed_binding
+                    if binding is None:
+                        raise RunIntegrityError("shared retirement binding unavailable")
+                    if shared[:5] != binding:
                         raise RunIntegrityError("shared retirement binding changed")
                     if shared[0] != run_id:
                         raise RunIntegrityError("shared retirement run changed")
@@ -3592,6 +3604,7 @@ class RunStore:
             raise RunCapacityExceeded("retention candidate capacity exceeded")
         digest = _digest(retirement_digest, "retirement_digest")
         expected: dict[str, tuple[str, int, int | None]] = {}
+        reviewed_bindings: dict[str, tuple[str, str, str, str, int]] = {}
         for item in candidates:
             if not isinstance(item, dict):
                 raise ValueError("retention candidates must be objects")
@@ -3604,6 +3617,22 @@ class RunStore:
             if version is not None and (type(version) is not int or version < 1):
                 raise ValueError("invalid retention candidate version")
             expected[request] = (run_id, created, version)
+            reviewed = tuple(
+                item.get(name)
+                for name in ("plan_sha256", "policy_sha256", "snapshot_sha256")
+            )
+            if any(value is not None for value in reviewed):
+                if any(value is None for value in reviewed):
+                    raise ValueError("incomplete retention candidate binding")
+                plan, policy, snapshot = (
+                    _digest(value, name)
+                    for value, name in zip(
+                        reviewed,
+                        ("plan_sha256", "policy_sha256", "snapshot_sha256"),
+                        strict=True,
+                    )
+                )
+                reviewed_bindings[request] = (run_id, plan, policy, snapshot, created)
         if self._capacity_root is not None:
             # Retirement is a shared-capacity writer too.  Require the
             # operator-attested pool before opening or migrating the local
@@ -3648,7 +3677,10 @@ class RunStore:
                                       snapshot_sha256, created_at_ns FROM requests"""
                         ).fetchall()
                     }
+                    local_tombstones = len(retired)
+                    local_deleting = sum(row[3] == "deleting" for row in saved.values())
                 candidate_stores: dict[str, RunStore] = {}
+                new_local_tombstones = 0
                 for request, (run_id, created, version) in expected.items():
                     if retired.get(request) == (run_id, digest):
                         continue
@@ -3680,8 +3712,22 @@ class RunStore:
                     current = candidate_store._load(run_db, run_id)
                     if current["version"] != version:
                         raise RunConflict("retention plan no longer matches saved run version")
+                    new_local_tombstones += 1
 
-                self._claim_shared_retirement(digest, expected, bindings, retired, retired_rows)
+                if (
+                    local_tombstones + local_deleting + new_local_tombstones
+                    > _MAX_TOMBSTONES
+                ):
+                    raise RunCapacityExceeded("retention tombstone capacity exhausted")
+
+                self._claim_shared_retirement(
+                    digest,
+                    expected,
+                    bindings,
+                    reviewed_bindings,
+                    retired,
+                    retired_rows,
+                )
                 if self._capacity_root is not None:
                     for run_id, _created, _version in expected.values():
                         self._capacity_checkpoint("retiring", run_id)
