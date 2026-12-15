@@ -104,6 +104,26 @@
     {
       "kind": "boundary",
       "entrypoint": "RunStore.retire_reservations",
+      "given": "A ready pool contains 1,023 tombstones and one store requests a two-run retirement batch.",
+      "when": "The batch would require two new retirement intents.",
+      "then": "The pool rejects the entire batch atomically before changing any shared request, local reservation, or run directory.",
+      "paths": ["cops/orchestration_store.py", "tests/test_orchestration_capacity_crash_recovery.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_capacity_crash_recovery.py::test_retirement_batch_refuses_tombstone_overflow_before_local_mutation"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "RunStore.retire_reservations",
+      "given": "A retiring intent is durable and the process crashes either before or after the local tombstone becomes durable.",
+      "when": "The same digest-bound retirement is retried while another store competes for the final tombstone slot.",
+      "then": "The retry finishes exactly once, preserves the retiring slot through the crash, and rejects the competing retirement before local mutation.",
+      "paths": ["cops/orchestration_store.py", "tests/test_orchestration_capacity_crash_recovery.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_capacity_crash_recovery.py::test_retirement_intent_retry_reserves_shared_tombstone_capacity"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "RunStore.retire_reservations",
       "given": "A local legacy store was omitted from a previously attested empty checkout inventory.",
       "when": "That store tries to retire an old reservation into the ready pool.",
       "then": "Retirement rejects the unknown store before any local schema upgrade, tombstone, or shared import.",
@@ -120,6 +140,26 @@
       "paths": ["cops/orchestration_store.py", "tests/test_orchestration_capacity_crash_recovery.py"],
       "runner": "pytest",
       "test": "tests/test_orchestration_capacity_crash_recovery.py::test_capacity_public_apis_reject_oversized_inputs_before_path_access"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "RunStore.retire_reservations",
+      "given": "A direct Python caller supplies more than 1,024 retirement candidates.",
+      "when": "The caller requests retirement without using the CLI.",
+      "then": "The API rejects the batch before reading any candidate or touching a state path.",
+      "paths": ["cops/orchestration_store.py", "tests/test_orchestration_capacity_crash_recovery.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_capacity_crash_recovery.py::test_retirement_rejects_oversized_batch_before_candidate_or_path_access"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "orchestration_retention.run_cli",
+      "given": "A legacy local reservation index has not been explicitly migrated into the checkout pool.",
+      "when": "The public retention apply command receives a retirement digest.",
+      "then": "Preflight rejects the call without upgrading or modifying the local index or creating a pool.",
+      "paths": ["cops/orchestration_store.py", "tests/test_orchestration_retention_capacity.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_retention_capacity.py::test_public_retention_apply_preflight_does_not_migrate_legacy_local_index"
     },
     {
       "kind": "success",
