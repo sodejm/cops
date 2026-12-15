@@ -1508,8 +1508,10 @@ class RunStore:
                         f'"{column_name}"'
                         for column_name, _column_type in expected_columns[name]
                     )
+                    # Both identifiers come from the closed expected schema above;
+                    # table_names is checked against expected_tables before this query.
                     for row in db.execute(
-                        f'SELECT {column_list} FROM "{name}" LIMIT ?',
+                        f'SELECT {column_list} FROM "{name}" LIMIT ?',  # noqa: S608
                         (row_limits[name] + 1,),
                     ):
                         if len(rows) == row_limits[name]:
