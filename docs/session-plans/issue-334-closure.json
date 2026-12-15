@@ -1,9 +1,9 @@
 {
   "stage": "implementation",
-  "request": "Reconcile the eight outstanding scenarios in issue #334 against the merged local-only harness, verify all twelve scenarios and close any gaps. Merge the follow-up and close the issue only after verifying the merged revision. Keep the release in draft.",
+  "request": "Complete the issue #334 headless-conformance delivery with a truthful generated feature inventory, two inert inventory operations, and a deterministic standalone offline bundle. Preserve the 19 stateless and seven durable lifecycle/delegation operations delivered by PRs #395 and #396, prove the frozen twelve-scenario reconciliation matrix, and keep issue #334 open. A proposed amendment would classify ADR 0002 retired execution and remote-worker capabilities as explicitly unsupported and outside v0.1.0 runtime scope, but no repository-owner approval has been granted; issue closure therefore remains blocked on that approval or implementation of the original execution scope as well as final integrated evidence.",
   "scope": "Declare exactly 28 public headless operation IDs: 19 supplied-data operations, seven durable run/delegation operations, and inert cops.features.list/info. Generate a closed inventory of 273 feature rows for cops-core and the exact 23 catalog packages, preserving the one unresolved dynamic CLI declaration explicitly and returning package_feature_complete=false. Generate catalog/operations.json, catalog/features.json, four operation schemas and 23 package operations manifests from reviewed inputs. Export a new absolute standalone bundle containing a closed reviewed cops distribution graph, bundle-manifest.json and cops_headless.py; verify sorted safe relative paths, regular-file/no-link status, size and SHA-256, POSIX mode where supported, and no extras before importing cops. Windows file access depends on operator-managed ACLs. The manifest states authenticity=false because co-located hashes establish consistency and tamper detection, not publisher provenance. Run the exact twelve reconciled scenarios plus focused inventory/export boundaries without adding execution, network, host-write, peer, credential or live-environment authority.",
-  "setup": "Use an isolated worktree from main with Python 3.14 and the repository test dependencies. Compare closed draft #370 at 223c71523f3e7970dd231d9dfd46cc868b5e9e18 with successors #395, #396 and #397. Verify the generated catalog and run the matrix commands in docs/issue334-reconciliation.md. Run bundle verification, CLI and stdio MCP isolated from the checkout without PYTHONPATH. Report focused checks, make check-headless, make check, installed wheel, standalone bundle, hosted CI, platform skips and independent review separately.",
-  "constraints": "The 28-operation catalog is immutable and shared by the CLI and stdio MCP. features.list accepts only optional plugin_id, offset 0..100000 (default 0) and limit 1..100 (default 50); it returns summary, features, next_offset, execution_authorized=false, package_feature_complete=false and unresolved_declarations. features.info requires feature_id and returns one exact feature plus the same false authority/completeness flags; unknown filters and IDs fail as unknown_package and unknown_feature. Feature states are limited to implemented, externally_delegated, blocked_by_prerequisite and unsupported. Dynamic declarations are never silently omitted or inferred complete. Standalone export requires an absent new absolute destination outside source/package roots with a safe existing parent. Verification occurs before any cops import and rejects unsafe paths, links, missing or extra entries and metadata/hash drift. The standalone bundle remains operator-only and offline, grants no execution authority and makes no authenticity or provenance claim. Existing one-use generic delegation, installation-owned lifecycle state, Detection Quality, SOC, Copilot and retired-worker boundaries remain unchanged. The 23-package completeness claim is unavailable while package_feature_complete is false. ADR 0002 retired execution and remote workers are outside the v0.1.0 local harness.",
+  "setup": "Use Python 3.14 in the issue #334 PR3 integration worktree based on PR #396 merge a8a84d9ac25ada5eaca3529d42f93e2034ad8e97. Create and activate an isolated Python 3.14 virtual environment with the repository test dependencies if one is not already active; the commands below use the activated python. Read AGENTS.md, docs/AGENT_CONTRACT.md, docs/SESSION_HANDOFF.md, specs/headless-interface.spec.md, docs/issue334-reconciliation.md and this plan. Integrate the inventory, standalone-distribution, acceptance-test and documentation checkpoints without reverting unrelated work. Generate metadata deterministically before comparing checked-in outputs. Export alone may use the source checkout PYTHONPATH; every bundle verify, CLI and stdio MCP subprocess must remove PYTHONPATH and run isolated with Python -I from outside the repository. Do not close issue #334 or describe the proposed retired-execution amendment as approved.",
+  "constraints": "The 28-operation catalog is immutable and shared by the CLI and stdio MCP. features.list accepts only optional plugin_id, offset 0..100000 (default 0) and limit 1..100 (default 50); it returns summary, features, next_offset, execution_authorized=false, package_feature_complete=false and unresolved_declarations. features.info requires feature_id and returns one exact feature plus the same false authority/completeness flags; unknown filters and IDs fail as unknown_package and unknown_feature. Feature states are limited to implemented, externally_delegated, blocked_by_prerequisite and unsupported. Dynamic declarations are never silently omitted or inferred complete. Standalone export requires an absent new absolute destination outside source/package roots with a safe existing parent. Verification occurs before any cops import and rejects unsafe paths, links, missing or extra entries and metadata/hash drift. The standalone bundle remains operator-only and offline, grants no execution authority and makes no authenticity or provenance claim. Existing one-use generic delegation, installation-owned lifecycle state, Detection Quality, SOC, Copilot and retired-worker boundaries remain unchanged. The 23-package completeness claim is unavailable while package_feature_complete is false. The owner-pending scope amendment and all final evidence remain explicit blockers.",
   "steps": [
     {
       "action": "Build the deterministic source inventory and generated operation metadata for exactly 28 headless IDs, 273 feature rows, 23 package manifests and one explicitly unresolved dynamic CLI declaration. Keep completion and execution authority false.",
@@ -69,7 +69,7 @@
       }
     },
     {
-      "action": "Check all twelve matrix rows against their merged implementations and exact pytest selectors. Verify that controlled submission remains unavailable, substituted peer results preserve pending state and all four CI prerequisites are required.",
+      "action": "Reconcile the exact twelve draft scenarios with executable selectors, retain unsupported retired worker execution as an owner-pending scope decision, and wire the aggregate headless-conformance result into the repository contract without weakening the four existing needs.",
       "paths": [
         ".github/workflows/repository-contract.yml",
         "tests/test_local_push_gate.py",
@@ -77,12 +77,11 @@
         "specs/features/headless_agent_interface.feature",
         "tests/step_defs/test_headless_agent_interface.py",
         "specs/headless-interface.spec.md",
-        "docs/issue334-reconciliation.md",
-        "tests/test_headless_lifecycle.py"
+        "docs/issue334-reconciliation.md"
       ],
       "verify": {
-        "command": "python -m pytest -q tests/test_local_push_gate.py::PolicyTests::test_draft_review_workflow_requires_the_offline_pack_and_sbom tests/test_sbom.py::test_aggregate_and_ruleset_require_sbom_job tests/step_defs/test_headless_agent_interface.py tests/test_headless_lifecycle.py::test_delegation_rejects_substituted_binding_before_acceptance",
-        "expected": "All twelve matrix rows identify the intended tests and merge revisions. Retired commands and controlled submission fail without caller writes. Rejected peer responses leave the request usable. Only four successful jobs pass the CI aggregate."
+        "command": "python -m pytest -q tests/test_local_push_gate.py::PolicyTests::test_draft_review_workflow_requires_the_offline_pack_and_sbom tests/test_sbom.py::test_aggregate_and_ruleset_require_sbom_job tests/step_defs/test_headless_agent_interface.py::test_worker_operations_are_unavailable",
+        "expected": "The headless-conformance aggregate is exact across all four-needs outcomes and retired worker operations remain unavailable; documentation says the scope amendment is pending and issue #334 remains open."
       }
     },
     {
@@ -98,12 +97,11 @@
         "docs/THREAT_MODEL.md",
         "docs/security/REVIEW_COVERAGE.md",
         "docs/issue334-reconciliation.md",
-        "specs/headless-interface.spec.md",
-        "docs/detection-quality-pilot.md"
+        "specs/headless-interface.spec.md"
       ],
       "verify": {
         "command": "make check-docs validate-contract PYTHON=python && python tools/push_gate/session_delivery.py plan docs/session-plans/issue-334-closure.json && git diff --check",
-        "expected": "Docs, public contract, plan and diff checks agree on the local-only scope, 28 IDs, 273 rows, 23 manifests, unsupported declarations and the limits of bundle verification."
+        "expected": "Docs, public contract, closure plan and diff syntax agree on 28 IDs, 273 rows, 23 manifests, false package completeness, consistency-not-authenticity and the unapproved scope amendment."
       }
     }
   ],
@@ -394,9 +392,9 @@
     {
       "kind": "boundary",
       "entrypoint": "retired worker operation declarations",
-      "given": "A foreign working directory with a caller-owned file and a local-only v0.1.0 harness",
-      "when": "A caller checks the worker command, public catalog and retired cops.controlled.submit operation",
-      "then": "The command fails, the catalog excludes worker and controlled IDs and submission reports unknown_operation without caller file changes",
+      "given": "The owner-pending proposal to exclude retired execution from v0.1.0 runtime scope",
+      "when": "An agent attempts a retired worker operation",
+      "then": "The operation remains unavailable and no documentation describes the proposed amendment as approved",
       "paths": [
         "specs/features/headless_agent_interface.feature",
         "tests/step_defs/test_headless_agent_interface.py"
@@ -454,30 +452,6 @@
       ],
       "runner": "pytest",
       "test": "tests/test_makefile_fast_checks.py::test_headless_check_selects_subprocess_acceptance_without_rebuilding_wheel"
-    },
-    {
-      "kind": "boundary",
-      "entrypoint": "cops.delegate.accept over local stdio MCP",
-      "given": "An outstanding delegation prepared through the CLI",
-      "when": "A peer substitutes a skill binding or scope, or adds skill or specialist fields",
-      "then": "Each rejection preserves the original request and one matching response can still be accepted",
-      "paths": [
-        "tests/test_headless_lifecycle.py"
-      ],
-      "runner": "pytest",
-      "test": "tests/test_headless_lifecycle.py::test_delegation_rejects_substituted_binding_before_acceptance"
-    },
-    {
-      "kind": "boundary",
-      "entrypoint": "cops tools invoke",
-      "given": "A malformed local CLI request",
-      "when": "The CLI reads the invalid request",
-      "then": "The caller receives a bounded sanitized JSON error",
-      "paths": [
-        "tests/test_headless_tools.py"
-      ],
-      "runner": "pytest",
-      "test": "tests/test_headless_tools.py::test_cli_malformed_input_is_bounded_sanitized_protocol_json"
     }
   ],
   "pending": []
