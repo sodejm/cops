@@ -238,7 +238,7 @@ do not start a run or grant external-action authority by their presence alone.
 
 ## COPS project conventions
 
-- Use COPS (Copilot Operations Plugins for Security) and COPS Security Logging
+- Use COPS — Cyber Operations Playbook Suite and COPS Security Logging
   Advisor as defined in [naming conventions](../docs/NAMING.md). Preserve existing
   package, command, agent and marketplace IDs unless a migration is authorized.
 - Read `.specify/memory/constitution.md` and the relevant `specs/` before behavior

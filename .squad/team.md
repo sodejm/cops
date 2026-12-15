@@ -1,6 +1,6 @@
 # Squad Team
 
-> COPS (Copilot Operations Plugins for Security)
+> COPS — Cyber Operations Playbook Suite
 
 ## Coordinator
 
@@ -29,5 +29,5 @@
 
 ## Project Context
 
-- **Project:** COPS (Copilot Operations Plugins for Security)
+- **Project:** COPS — Cyber Operations Playbook Suite
 - **Created:** 2026-11-20

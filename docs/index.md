@@ -1,14 +1,14 @@
 ---
 layout: documentation
-title: "COPS — Copilot Operations Plugins for Security"
-description: "Universal catalog of 23 offline-first defensive cybersecurity plugins, 27 specialist AI agent profiles, and deterministic verification tools for GitHub Copilot, Claude Code, and Codex."
+title: "COPS — Cyber Operations Playbook Suite"
+description: "Universal catalog of 23 offline-first defensive cybersecurity plugins, 27 specialist AI agent profiles, and deterministic verification tools for GitHub Copilot, Claude Code, Codex, and Cursor."
 ---
 
 <div class="cops-hero">
-  <img src="assets/cops-logo.png" alt="COPS Shield and Copilot Visor Logo">
+  <img src="assets/cops-logo.png" alt="COPS — Cyber Operations Playbook Suite" width="180">
   <h1 class="cops-hero-title">COPS</h1>
   <p class="cops-hero-tagline">
-    Copilot Operations Plugins for Security: an open-source, universal catalog of 23 defensive cybersecurity plugins, 27 specialist agent profiles, and offline verification tools for AI coding assistants.
+    An open-source catalog of 23 defensive cybersecurity plugins, 27 specialist agent profiles, and offline verification tools for AI coding assistants.
   </p>
   <div class="cops-cta-row">
     <a href="getting-started.html" class="cops-btn cops-btn-primary">5-Minute Quickstart</a>
@@ -21,11 +21,11 @@ description: "Universal catalog of 23 offline-first defensive cybersecurity plug
 
 ## Why COPS?
 
-Whether your engineering and security teams operate in **GitHub Copilot**, **Claude Code**, or **Codex / ChatGPT**, COPS provides bounded, evidence-aware cybersecurity workflows without vendor lock-in.
+Whether your engineering and security teams operate in **GitHub Copilot**, **Claude Code**, **Codex**, or **Cursor**, COPS provides bounded, evidence-aware cybersecurity workflows without vendor lock-in.
 
 - **Offline-First by Default**: Explore tools, run demos, and validate detection logic straight from your local terminal with standard Python. No cloud credentials, assistant installations, or live tenant connections required.
 - **Deterministic Script-First Tooling**: Offloads calculations, graph traversals, and schema validations to standard-library Python scripts. Fast, deterministic, and preserves model tokens.
-- **Universal Multi-Assistant Portability**: A single catalog in `catalog/plugins.json` powers GitHub Copilot, Claude Code, and Codex with zero configuration drift.
+- **Universal Multi-Assistant Portability**: A single catalog in `catalog/plugins.json` powers the GitHub Copilot, Claude Code, Codex, and Cursor integrations.
 - **27 Specialist Agent Profiles**: Security personas spanning detection engineering, threat hunting, DFIR, cloud IAM, Active Directory, AppSec, Kubernetes context, host assessment, API security, cloud posture, network segmentation, secrets remediation, supply-chain security, and TLS/cryptography. Deterministic routing proposes specialists and Triad handoffs; it does not start agents or authorize execution.
 - **Truth-in-Advertising & Evidence Standard**: The schema retains four readiness values (`planned`, `import`, `laboratory`, `live-validated`). Supported capabilities use `planned` or `import`; laboratory and live validation are reserved historical classifications, not current runtime support.
 - **MITRE ATT&CK & Attack Flow Coverage**: Formally mapped against the pinned ATT&CK Enterprise Matrix (v18.0) and MITRE Attack Flow standards.

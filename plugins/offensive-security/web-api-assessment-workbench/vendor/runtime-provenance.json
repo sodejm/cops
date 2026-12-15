@@ -2,7 +2,7 @@
   "files": [
     {
       "path": "catalog/schemas/action-plan.schema.json",
-      "sha256": "a89ca7aaadfabf8c2f3bf6e4c7c998c2e5e1fd4dce05217e4995789c67dd8a46",
+      "sha256": "811b4e69ba69271d024e7191233987835daa511d50c70a85ae55530cb22eb5cd",
       "source": "catalog/schemas/action-plan.schema.json"
     },
     {

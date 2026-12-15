@@ -1,7 +1,7 @@
-# COPS — Copilot Operations Plugins for Security
+# COPS — Cyber Operations Playbook Suite
 
 <p align="center">
-  <img src="docs/assets/cops-logo.png" alt="COPS shield and copilot visor logo" width="260">
+  <img src="docs/assets/cops-logo.png" alt="COPS — Cyber Operations Playbook Suite" width="180">
 </p>
 
 <p align="center">
@@ -10,10 +10,10 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-PolyForm%20Noncommercial-green.svg" alt="License"></a>
   <img src="https://img.shields.io/badge/workflows-offline-success.svg" alt="Offline workflows">
   <a href="docs/COVERAGE_MATRIX.md"><img src="https://img.shields.io/badge/MITRE%20ATT%26CK-v18.0-orange.svg" alt="MITRE ATT&CK v18.0"></a>
-  <img src="https://img.shields.io/badge/assistants-Copilot%20%7C%20Claude%20%7C%20Codex-purple.svg" alt="Universal Portability">
+  <img src="https://img.shields.io/badge/assistants-Copilot%20%7C%20Claude%20%7C%20Codex%20%7C%20Cursor-purple.svg" alt="GitHub Copilot, Claude Code, Codex, and Cursor">
 </p>
 
-Welcome to **COPS (Copilot Operations Plugins for Security)**! COPS is an open-source, universal catalog of 23 defensive cybersecurity plugins, 27 specialist agent profiles, 37 canonical scenarios, and deterministic offline verification tools. The current registries reconcile these sources into 87 capabilities.
+**COPS — Cyber Operations Playbook Suite** is an open-source catalog of 23 defensive cybersecurity plugins, 27 specialist agent profiles, 37 canonical scenarios, and deterministic offline verification tools. The current registries reconcile these sources into 87 capabilities.
 
 The [AI asset inventory](docs/AI_ASSET_INVENTORY.md) documents the bounded, offline evidence graph contract.
 
@@ -30,7 +30,7 @@ Use the [plugin verification playbooks](docs/plugin-verification.md) to test eac
 package end to end, record qualification evidence, and update its maturity status
 after review.
 
-Whether your team works in **GitHub Copilot**, **Claude Code**, or **Codex / ChatGPT**, COPS provides bounded, evidence-aware cybersecurity workflows without ecosystem lock-in. Everything is designed **offline-first**: you can explore tools, run demos, and validate detection logic directly from your local terminal using standard Python—no cloud credentials, assistant installations, or live tenant connections required.
+Whether your team works in **GitHub Copilot**, **Claude Code**, **Codex**, or **Cursor**, COPS provides bounded, evidence-aware cybersecurity workflows without ecosystem lock-in. Everything is designed **offline-first**: you can explore tools, run demos, and validate detection logic directly from your local terminal using standard Python—no cloud credentials, assistant installations, or live tenant connections required.
 
 📖 **Visit the complete [COPS Documentation Website](https://sodejm.github.io/cops/)** for interactive guides, playbooks, and reference architectures.
 

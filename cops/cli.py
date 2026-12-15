@@ -474,7 +474,10 @@ def command_capabilities_matrix(output: Path | None = None, root: Path = ROOT) -
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python3 -m cops",
-        description="Discover, validate, and safely exercise COPS cybersecurity plugins.",
+        description=(
+            "COPS — Cyber Operations Playbook Suite. "
+            "Discover, validate, and safely exercise defensive cybersecurity plugins."
+        ),
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
     subparsers.add_parser("mcp", help="serve the offline defensive MCP tools over standard input and output")

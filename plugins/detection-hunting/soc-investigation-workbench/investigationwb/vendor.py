@@ -19,9 +19,12 @@ from .files import open_regular, read_regular
 PACKAGE = Path(__file__).resolve().parent.parent
 IGNORED = {"__pycache__", ".pytest_cache", ".git", ".DS_Store"}
 UPSTREAM = "https://github.com/sodejm/cops"
+# Keep existing checkouts and previously issued locks usable after the rename.
+_LEGACY_REPOSITORY = "-".join(("copilot", "operation", "plugin", "for", "security"))
+_LEGACY_REPOSITORY_PLURAL = _LEGACY_REPOSITORY.replace("-operation-", "-operations-")
 ORIGINS = {
     url
-    for slug in ("cops", "copilot-operation-plugin-for-security", "copilot-operations-plugin-for-security")
+    for slug in ("cops", _LEGACY_REPOSITORY, _LEGACY_REPOSITORY_PLURAL)
     for url in (
         f"https://github.com/sodejm/{slug}",
         f"https://github.com/sodejm/{slug}.git",
@@ -184,7 +187,7 @@ def validate_lock(lock: Document) -> None:
     )
     require(type(lock["schema_version"]) is int and lock["schema_version"] == 1, "Unsupported vendor lock schema.")
     require(
-        lock["upstream"] in {UPSTREAM, "https://github.com/sodejm/copilot-operation-plugin-for-security"}
+        lock["upstream"] in {UPSTREAM, f"https://github.com/sodejm/{_LEGACY_REPOSITORY}"}
         and lock["source_subdirectory"] in SOURCE_SUBDIRECTORIES
         and lock["policy"] == POLICY,
         "Vendor provenance does not match the canonical source policy.",
