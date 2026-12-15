@@ -120,8 +120,8 @@ Local source and installed-wheel restart tests can demonstrate the closed
 schemas, private storage, one-RunStore fencing, offline dispatch, and CLI/MCP
 parity in their tested environments. They do not qualify native host
 integration, live providers, peer transport, independent identity, same-user
-isolation, or independent human security review. The final PR3 acceptance and
-closure evidence remain pending.
+isolation, or independent human security review. The [#334 matrix](issue334-reconciliation.md)
+lists local regression tests and their limits.
 
 ## Generated feature inventory and standalone export boundary
 
@@ -152,9 +152,8 @@ or trusted transfer. The source or installed COPS graph, Python interpreter,
 operating system, and same-user processes remain trusted. The bundle is an
 offline operator interface, not a sandbox, peer authenticator, live-provider
 qualification, independent human review, or execution-authority mechanism.
-Issue #334 remains open until all twelve final scenarios have verified evidence
-and the repository owner approves the pending retired-execution scope amendment,
-or the original execution scope is implemented. No amendment has been approved.
+The v0.1.0 harness excludes controlled execution and remote workers under
+[ADR 0002](decisions/0002-lab-engine-retirement.md).
 
 ## Local headless Triad review boundary
 
@@ -1072,8 +1071,8 @@ evaluation requires a separately validated adapter and request context.
   independent authorship. PR2 adds an explicit durable wrapper without changing
   those direct-call semantics. The generated inventory and standalone bundle
   add inert discovery and portable offline packaging without changing those
-  authority boundaries. Final PR3 scenario evidence and independent human
-  security review remain pending.
+  authority boundaries. The [scenario matrix](issue334-reconciliation.md)
+  covers offline behavior. Independent human review remains a release requirement.
 
 ### T40: Durable run storage, claim race, or delegation-evidence overclaim
 
@@ -1168,9 +1167,8 @@ evaluation requires a separately validated adapter and request context.
   integrated revision before release.
 - Residual risk / status: The closed manifest provides consistency, not
   authenticity, and does not qualify live providers, native hosts, external
-  execution, peer identity, or independent human review. Final PR3 acceptance is
-  pending; issue #334 also remains open pending owner approval of the proposed
-  retired-execution scope amendment or implementation of the original scope.
+  execution, peer identity, or independent human review. The [#334 matrix](issue334-reconciliation.md)
+  records the disposition of the draft operations and all twelve scenarios.
 
 ## SAFE MCP framework assessment (2026-12-14)
 

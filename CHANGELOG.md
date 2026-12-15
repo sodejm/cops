@@ -34,8 +34,9 @@
   runtime inventory. Bundle digests and metadata provide consistency and
   post-export tamper detection only, with `authenticity=false`; they do not
   establish provenance, source trust, live-provider qualification or execution
-  authority. Final issue #334 closure remains subject to the reconciled
-  twelve-scenario evidence and the unapproved retired-execution scope amendment.
+  authority. The [#334 reconciliation](docs/issue334-reconciliation.md)
+  links all twelve draft scenarios to merged implementations and adds regression
+  tests for delegation binding changes and retired operation rejection.
 - Retire the lab engine, worker entry points and live provider dispatch. The
   offline Phase 1 pack continues to process local evidence. The
   [retirement record](docs/decisions/0002-lab-engine-retirement.md) identifies
