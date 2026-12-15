@@ -7,8 +7,20 @@ import subprocess
 from pathlib import Path
 
 ARCHIVE_EXCLUDES = {
-    ".git", ".venv", "venv", "env", "ENV", "node_modules", "__pycache__",
-    ".pytest_cache", ".mypy_cache", ".ruff_cache", "build", "dist", ".tmp", "tmp",
+    ".git",
+    ".venv",
+    "venv",
+    "env",
+    "ENV",
+    "node_modules",
+    "__pycache__",
+    ".pytest_cache",
+    ".mypy_cache",
+    ".ruff_cache",
+    "build",
+    "dist",
+    ".tmp",
+    "tmp",
 }
 
 
@@ -26,7 +38,7 @@ def repository_files(root: Path, *, tracked_only: bool = False) -> list[Path]:
             command.extend(("--others", "--exclude-standard"))
         try:
             result = subprocess.run(command, cwd=root, capture_output=True, check=True)
-        except (OSError, subprocess.CalledProcessError):
+        except OSError, subprocess.CalledProcessError:
             if not tracked_only:
                 raise
         else:
@@ -35,13 +47,11 @@ def repository_files(root: Path, *, tracked_only: bool = False) -> list[Path]:
         candidates = set()
         for directory, subdirs, filenames in os.walk(root, followlinks=False):
             parent = Path(directory)
-            subdirs[:] = [
-                name for name in subdirs
-                if name not in ARCHIVE_EXCLUDES and not (parent / name).is_symlink()
-            ]
+            subdirs[:] = [name for name in subdirs if name not in ARCHIVE_EXCLUDES and not (parent / name).is_symlink()]
             candidates.update(parent / name for name in filenames)
     return sorted(
-        path for path in candidates
+        path
+        for path in candidates
         if path.is_relative_to(root)
         and not any(part.is_symlink() for part in (path, *path.parents) if part != root)
         and path.is_file()
