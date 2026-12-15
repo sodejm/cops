@@ -204,6 +204,16 @@
     {
       "kind": "boundary",
       "entrypoint": "RunStore.migrate_shared_capacity",
+      "given": "A v5 migration remains in progress with one already imported store, and a pool request row is replaced with different content while the row count stays the same.",
+      "when": "The operator retries the exact reviewed migration digest.",
+      "then": "The retry authenticates the imported local image and the exact pool row contents before another import or ready receipt, and rejects the substitution without mutation.",
+      "paths": ["cops/orchestration_store.py", "tests/test_orchestration_capacity_crash_recovery.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_capacity_crash_recovery.py::test_exact_digest_retry_rejects_same_count_imported_pool_row_substitution"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "RunStore.migrate_shared_capacity",
       "given": "An inventoried local database gains an extra trigger, view, or index after a durable checkpoint while its reservations still look valid.",
       "when": "The operator retries the saved migration digest.",
       "then": "The changed v4 schema semantics are rejected before another import or ready receipt.",
@@ -313,6 +323,16 @@
     },
     {
       "kind": "boundary",
+      "entrypoint": "RunStore.reconcile_shared_capacity_pending",
+      "given": "An operator holds a stale pending-intent reconciliation plan for a ready v4 pool.",
+      "when": "The operator applies that stale plan.",
+      "then": "The pool rejects the plan before schema upgrade or data mutation and leaves the v4 image byte-identical.",
+      "paths": ["cops/orchestration_store.py", "tests/test_orchestration_capacity_crash_recovery.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_capacity_crash_recovery.py::test_pending_reconciliation_stale_plan_does_not_upgrade_ready_v4_pool"
+    },
+    {
+      "kind": "boundary",
       "entrypoint": "RunStore.retire_reservations",
       "given": "A ready checkout pool has 1,024 tombstones, or a two-run batch would exceed its remaining tombstone headroom.",
       "when": "The operator requests retirement.",
@@ -340,6 +360,26 @@
       "paths": ["cops/orchestration_store.py", "tests/test_orchestration_capacity_crash_recovery.py"],
       "runner": "pytest",
       "test": "tests/test_orchestration_capacity_crash_recovery.py::test_retirement_intent_retry_reserves_shared_tombstone_capacity"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "RunStore.retire_reservations",
+      "given": "The local tombstone store is already full but the shared pool has retirement headroom.",
+      "when": "The operator requests retirement.",
+      "then": "The request rejects before a shared retirement intent is committed or local state is changed.",
+      "paths": ["cops/orchestration_store.py", "tests/test_orchestration_capacity_crash_recovery.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_capacity_crash_recovery.py::test_retirement_local_tombstone_overflow_rejects_before_shared_intent_mutation"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "RunStore.retire_reservations",
+      "given": "A retirement reached the durable local_retired checkpoint, then its shared snapshot or plan binding changed before retry.",
+      "when": "The operator retries the exact retirement request after the crash.",
+      "then": "The retry reauthenticates the complete shared binding before finalizing release and rejects a changed binding without mutation.",
+      "paths": ["cops/orchestration_store.py", "tests/test_orchestration_capacity_crash_recovery.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_capacity_crash_recovery.py::test_retirement_retry_reauthenticates_shared_binding_after_local_retired_crash"
     },
     {
       "kind": "boundary",
