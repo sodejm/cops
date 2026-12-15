@@ -382,6 +382,94 @@ def test_inventory_rejects_virtual_printf_column_before_mutation(tmp_path):
     assert not capacity_root.exists()
 
 
+def test_inventory_rejects_binding_view_before_evaluating_its_expression(tmp_path):
+    checkout = _private(tmp_path / "checkout")
+    state_root = _private(tmp_path / "legacy")
+    capacity_root = tmp_path / "state" / "cops-operations"
+    _private(capacity_root.parent)
+    database = _legacy_index(state_root, checkout, 2)
+    with sqlite3.connect(database) as local:
+        local.execute("DROP TABLE binding")
+        local.execute(
+            "CREATE VIEW binding AS SELECT json_extract('invalid', '$.x') AS checkout_key, "
+            "'1' AS checkout_dev, '1' AS checkout_ino, '" + SNAPSHOT + "' AS snapshot_sha256"
+        )
+    before = (_tree_bytes(state_root), _tree_bytes(capacity_root.parent))
+
+    with pytest.raises(RunIntegrityError, match="capacity|database|inventory|schema") as rejected:
+        RunStore.capacity_migration_status(
+            capacity_root,
+            (),
+            _inventory(state_root, checkout),
+        )
+
+    assert not isinstance(rejected.value.__cause__, sqlite3.Error)
+    assert (_tree_bytes(state_root), _tree_bytes(capacity_root.parent)) == before
+    assert not capacity_root.exists()
+
+
+@pytest.mark.parametrize("index_kind", ("expression", "partial"))
+def test_initial_inventory_rejects_expression_or_partial_index_before_mutation(
+    tmp_path,
+    index_kind,
+):
+    checkout = _private(tmp_path / "checkout")
+    state_root = _private(tmp_path / "legacy")
+    capacity_root = tmp_path / "state" / "cops-operations"
+    _private(capacity_root.parent)
+    database = _legacy_index(state_root, checkout, 2)
+    statement = (
+        "CREATE INDEX unexpected_index ON requests(substr(request_id, 1, 4))"
+        if index_kind == "expression"
+        else "CREATE INDEX unexpected_index ON requests(plan_sha256) WHERE plan_sha256 IS NOT NULL"
+    )
+    with sqlite3.connect(database) as local:
+        local.execute(statement)
+        assert local.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+    before = (_tree_bytes(state_root), _tree_bytes(capacity_root.parent))
+
+    with pytest.raises(RunIntegrityError, match="capacity|database|inventory|schema"):
+        RunStore.capacity_migration_status(
+            capacity_root,
+            (),
+            _inventory(state_root, checkout),
+        )
+
+    assert (_tree_bytes(state_root), _tree_bytes(capacity_root.parent)) == before
+    assert not capacity_root.exists()
+
+
+def test_initial_inventory_rejects_unexpected_check_expression_before_evaluation(tmp_path):
+    checkout = _private(tmp_path / "checkout")
+    state_root = _private(tmp_path / "legacy")
+    capacity_root = tmp_path / "state" / "cops-operations"
+    _private(capacity_root.parent)
+    database = _legacy_index(state_root, checkout, 2)
+    with sqlite3.connect(database) as local:
+        local.execute("PRAGMA ignore_check_constraints = ON")
+        local.execute("ALTER TABLE requests RENAME TO prior_requests")
+        local.execute(
+            "CREATE TABLE requests (request_id TEXT PRIMARY KEY, run_id TEXT NOT NULL UNIQUE, "
+            "plan_sha256 TEXT NOT NULL, policy_sha256 TEXT NOT NULL, "
+            "snapshot_sha256 TEXT NOT NULL, CHECK(json_extract('invalid', '$.x')))"
+        )
+        local.execute("INSERT INTO requests SELECT * FROM prior_requests")
+        local.execute("DROP TABLE prior_requests")
+        local.execute("PRAGMA ignore_check_constraints = OFF")
+    before = (_tree_bytes(state_root), _tree_bytes(capacity_root.parent))
+
+    with pytest.raises(RunIntegrityError, match="capacity|database|inventory|schema") as rejected:
+        RunStore.capacity_migration_status(
+            capacity_root,
+            (),
+            _inventory(state_root, checkout),
+        )
+
+    assert not isinstance(rejected.value.__cause__, sqlite3.Error)
+    assert (_tree_bytes(state_root), _tree_bytes(capacity_root.parent)) == before
+    assert not capacity_root.exists()
+
+
 def test_initial_inventory_rejects_extra_index_before_mutation(tmp_path):
     checkout = _private(tmp_path / "checkout")
     state_root = _private(tmp_path / "legacy")
