@@ -10,9 +10,15 @@ from pathlib import Path
 import pytest
 
 from cops import cli
+from cops import operations_lifecycle as lifecycle_module
 from cops import operations_security_logging as logging_review
 from cops import orchestration_retention as retention
-from cops.operations_lifecycle import OperationsLifecycle
+from cops.operations_lifecycle import (
+    OfflineDelegations,
+    OfflineOperationsLifecycle,
+    OperationsLifecycle,
+    OperationsLifecycleError,
+)
 from cops.orchestration_store import RunConflict, RunIntegrityError, RunStore
 from cops.triad_workflow import TriadWorkflow
 
@@ -70,6 +76,30 @@ def _downgrade_local_index_to_v2(state_root: Path, checkout: Path) -> None:
         database.execute("ALTER TABLE requests_v2 RENAME TO requests")
         database.execute("DROP TABLE tombstones")
         database.execute("PRAGMA user_version = 2")
+
+
+def _offline_request(request_id: str) -> dict[str, object]:
+    return {
+        "schema_version": "cops.operation-request/v1",
+        "operation_id": "cops.work.request",
+        "request_id": request_id,
+        "arguments": {
+            "task": "Inspect supplied evidence",
+            "artifacts": ["evidence:case-17"],
+        },
+    }
+
+
+def _configure_offline_public_store(
+    monkeypatch: pytest.MonkeyPatch,
+    checkout: Path,
+    local_root: Path,
+    capacity_root: Path,
+) -> None:
+    monkeypatch.setattr(lifecycle_module, "_offline_config", lambda: local_root)
+    monkeypatch.setattr(lifecycle_module, "_offline_snapshot", lambda: SNAPSHOT)
+    monkeypatch.setattr(lifecycle_module, "_capacity_scope_root", lambda: checkout)
+    monkeypatch.setattr(lifecycle_module, "_ensure_default_state_dir", lambda: capacity_root)
 
 
 def test_public_lifecycle_mutation_refuses_omitted_legacy_store_without_writes(tmp_path):
@@ -166,6 +196,73 @@ def test_triad_submit_refuses_omitted_legacy_store_without_writes(tmp_path):
 
     with pytest.raises((RunConflict, RunIntegrityError), match="capacity|migration|shared|store"):
         pooled.submit(state["run_id"], state["version"], state["expected_role"], evidence)
+
+    assert _tree(state_parent) == before
+
+
+def test_offline_resume_refuses_omitted_legacy_store_without_writes(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+):
+    checkout = _private(tmp_path / "checkout")
+    state_parent = _private(tmp_path / "state")
+    local_root = state_parent / "forgotten-offline"
+    capacity_root = _private(state_parent / "capacity")
+    _configure_offline_public_store(monkeypatch, checkout, local_root, capacity_root)
+    legacy_store = RunStore(local_root, checkout, SNAPSHOT)
+    with monkeypatch.context() as create_context:
+        create_context.setattr(
+            OfflineOperationsLifecycle,
+            "_store",
+            staticmethod(lambda _state_dir, _snapshot: legacy_store),
+        )
+        state = OfflineOperationsLifecycle().create(
+            _offline_request("forgotten-offline"), "forgotten-offline"
+        )
+    _downgrade_local_index_to_v2(local_root, checkout)
+    _ready_empty_pool(capacity_root)
+    before = _tree(state_parent)
+
+    with pytest.raises(
+        OperationsLifecycleError,
+        match="capacity|migration|shared|store|conflict|integrity",
+    ):
+        OfflineOperationsLifecycle().resume(state["run_id"])
+
+    assert _tree(state_parent) == before
+
+
+def test_delegation_accept_refuses_omitted_legacy_store_without_writes(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+):
+    checkout = _private(tmp_path / "checkout")
+    state_parent = _private(tmp_path / "state")
+    local_root = state_parent / "forgotten-delegation"
+    capacity_root = _private(state_parent / "capacity")
+    _configure_offline_public_store(monkeypatch, checkout, local_root, capacity_root)
+    legacy_store = RunStore(local_root, checkout, SNAPSHOT)
+    with monkeypatch.context() as create_context:
+        create_context.setattr(
+            OfflineDelegations,
+            "_store",
+            staticmethod(lambda _state_dir, _snapshot: legacy_store),
+        )
+        prepared = OfflineDelegations().prepare(
+            {"task": "Review supplied evidence", "scope_ref": "tenant-a"}
+        )
+    _downgrade_local_index_to_v2(local_root, checkout)
+    _ready_empty_pool(capacity_root)
+    before = _tree(state_parent)
+    peer_response = {
+        "binding_digest": prepared["binding_digest"],
+        "scope_ref": "tenant-a",
+        "notes": ["Reviewed without execution authority."],
+    }
+
+    with pytest.raises(
+        OperationsLifecycleError,
+        match="capacity|migration|shared|store|conflict|integrity",
+    ):
+        OfflineDelegations().accept(prepared["delegation_id"], peer_response)
 
     assert _tree(state_parent) == before
 
