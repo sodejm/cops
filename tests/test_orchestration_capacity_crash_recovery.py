@@ -24,6 +24,20 @@ class InjectedMigrationCrash(RuntimeError):
     """Simulate process death immediately after a durable checkpoint."""
 
 
+class UnexpectedPathAccess:
+    """Fail if an oversized public input is traversed before its bound check."""
+
+    def __fspath__(self) -> str:
+        raise AssertionError("oversized capacity input was traversed")
+
+
+class UnexpectedCandidateAccess(dict):
+    """Fail if an oversized retirement batch is parsed before its bound check."""
+
+    def get(self, key, default=None):
+        raise AssertionError(f"oversized retirement candidate was traversed: {key}")
+
+
 def _private(path: Path) -> Path:
     path.mkdir(mode=0o700, parents=True)
     path.chmod(0o700)
@@ -473,3 +487,449 @@ def test_pending_reconciliation_refuses_tombstone_overflow_without_mutation(
         checkout,
         before_ns=before_ns,
     ) == preview
+
+
+def test_retirement_refuses_shared_tombstone_overflow_before_local_mutation(tmp_path):
+    state_parent = _private(tmp_path / "state")
+    checkout = _private(tmp_path / "checkout")
+    capacity_root = state_parent / "cops-operations"
+    digest, _ = _preview(capacity_root, [])
+    _apply(capacity_root, [], digest)
+    first = RunStore(
+        state_parent / "first",
+        checkout,
+        SNAPSHOT,
+        capacity_root=capacity_root,
+        capacity_scope=checkout,
+    )
+    second = RunStore(
+        state_parent / "second",
+        checkout,
+        SNAPSHOT,
+        capacity_root=capacity_root,
+        capacity_scope=checkout,
+    )
+    first.create_run_idempotent(
+        "offline:first-store-binding",
+        PLAN,
+        b'{"policy":1}',
+        {"handoff_id": "admit", "from_actor": "caller", "to_actor": "runtime"},
+        lambda _run_id: b'{"state":"succeeded"}',
+    )
+    run = second.create_run_idempotent(
+        "offline:terminal-retirement",
+        PLAN,
+        b'{"policy":1}',
+        {"handoff_id": "admit", "from_actor": "caller", "to_actor": "runtime"},
+        lambda _run_id: b'{"state":"succeeded"}',
+    )
+    capacity_database = capacity_root / "reservation-capacity.sqlite3"
+    with sqlite3.connect(capacity_database) as db:
+        first_key = db.execute(
+            "SELECT store_key FROM requests WHERE request_id = ?",
+            ("offline:first-store-binding",),
+        ).fetchone()[0]
+        db.executemany(
+            "INSERT INTO tombstones VALUES (?, ?, ?, ?, ?)",
+            (
+                (
+                    first_key,
+                    f"offline:retired-{index}",
+                    hashlib.sha256(f"retired-{index}".encode()).hexdigest()[:32],
+                    1,
+                    "e" * 64,
+                )
+                for index in range(1024)
+            ),
+        )
+
+    candidate = {**second.reservation_records()[0], "version": 1}
+    run_directory = second.state_root / second.checkout_key / str(run["run_id"])
+    before_record = second.reservation_records()
+    assert run_directory.is_dir()
+
+    with pytest.raises(RunCapacityExceeded, match="capacity|tombstone"):
+        second.retire_reservations("d" * 64, [candidate])
+
+    assert second.reservation_records() == before_record
+    assert run_directory.is_dir()
+    assert not run_directory.with_name(f".retired-{run['run_id']}").exists()
+    with sqlite3.connect(capacity_database) as db:
+        assert db.execute("SELECT COUNT(*) FROM tombstones").fetchone() == (1024,)
+        assert db.execute(
+            "SELECT state FROM requests WHERE request_id = ?",
+            ("offline:terminal-retirement",),
+        ).fetchone() == ("active",)
+
+
+@pytest.mark.parametrize("checkpoint", ("retiring", "local_retired"))
+def test_retirement_intent_retry_reserves_shared_tombstone_capacity(
+    tmp_path,
+    monkeypatch,
+    checkpoint,
+):
+    state_parent = _private(tmp_path / "state")
+    checkout = _private(tmp_path / "checkout")
+    capacity_root = state_parent / "cops-operations"
+    digest, _ = _preview(capacity_root, [])
+    _apply(capacity_root, [], digest)
+    retiring = RunStore(
+        state_parent / "retiring",
+        checkout,
+        SNAPSHOT,
+        capacity_root=capacity_root,
+        capacity_scope=checkout,
+    )
+    competing = RunStore(
+        state_parent / "competing",
+        checkout,
+        SNAPSHOT,
+        capacity_root=capacity_root,
+        capacity_scope=checkout,
+    )
+    retiring_run = retiring.create_run_idempotent(
+        "offline:retiring-capacity",
+        PLAN,
+        b'{"policy":1}',
+        {"handoff_id": "admit", "from_actor": "caller", "to_actor": "runtime"},
+        lambda _run_id: b'{"state":"succeeded"}',
+    )
+    competing_run = competing.create_run_idempotent(
+        "offline:competing-capacity",
+        PLAN,
+        b'{"policy":1}',
+        {"handoff_id": "admit", "from_actor": "caller", "to_actor": "runtime"},
+        lambda _run_id: b'{"state":"succeeded"}',
+    )
+    retiring_candidate = {**retiring.reservation_records()[0], "version": 1}
+    competing_candidate = {**competing.reservation_records()[0], "version": 1}
+    retirement_digest = "d" * 64
+    crashed = False
+
+    def crash_once(saved_checkpoint: str, _run_id: str) -> None:
+        nonlocal crashed
+        if saved_checkpoint == checkpoint and not crashed:
+            crashed = True
+            raise InjectedMigrationCrash(saved_checkpoint)
+
+    monkeypatch.setattr(retiring, "_capacity_checkpoint", crash_once)
+    with pytest.raises(InjectedMigrationCrash, match=checkpoint):
+        retiring.retire_reservations(retirement_digest, [retiring_candidate])
+
+    capacity_database = capacity_root / "reservation-capacity.sqlite3"
+    retiring_database = (
+        retiring.state_root / retiring.checkout_key / "reservations.sqlite3"
+    )
+    retiring_directory = (
+        retiring.state_root / retiring.checkout_key / str(retiring_run["run_id"])
+    )
+    competing_directory = (
+        competing.state_root / competing.checkout_key / str(competing_run["run_id"])
+    )
+    with sqlite3.connect(capacity_database) as db:
+        assert db.execute(
+            "SELECT state FROM requests WHERE request_id = ?",
+            ("offline:retiring-capacity",),
+        ).fetchone() == ("retiring",)
+        competing_key = db.execute(
+            "SELECT store_key FROM requests WHERE request_id = ?",
+            ("offline:competing-capacity",),
+        ).fetchone()[0]
+
+    with pytest.raises((RunConflict, RunIntegrityError), match="retir|digest|plan"):
+        retiring.retire_reservations("e" * 64, [retiring_candidate])
+    with sqlite3.connect(capacity_database) as db:
+        assert db.execute(
+            "SELECT state FROM requests WHERE request_id = ?",
+            ("offline:retiring-capacity",),
+        ).fetchone() == ("retiring",)
+        assert db.execute("SELECT COUNT(*) FROM tombstones").fetchone() == (0,)
+        db.executemany(
+            "INSERT INTO tombstones VALUES (?, ?, ?, ?, ?)",
+            (
+                (
+                    competing_key,
+                    f"offline:reserved-tombstone-{index}",
+                    hashlib.sha256(f"reserved-tombstone-{index}".encode()).hexdigest()[:32],
+                    1,
+                    "e" * 64,
+                )
+                for index in range(1023)
+            ),
+        )
+
+    with sqlite3.connect(retiring_database) as db:
+        local_request = db.execute(
+            "SELECT retention_state FROM requests WHERE request_id = ?",
+            ("offline:retiring-capacity",),
+        ).fetchone()
+        local_tombstone = db.execute(
+            "SELECT retirement_digest FROM tombstones WHERE request_id = ?",
+            ("offline:retiring-capacity",),
+        ).fetchone()
+    if checkpoint == "retiring":
+        assert local_request == ("active",)
+        assert local_tombstone is None
+        assert retiring_directory.is_dir()
+    else:
+        assert local_request is None
+        assert local_tombstone == (retirement_digest,)
+        assert not retiring_directory.exists()
+
+    competing_before = competing.reservation_records()
+    with pytest.raises(RunCapacityExceeded, match="capacity|tombstone"):
+        competing.retire_reservations("f" * 64, [competing_candidate])
+    assert competing.reservation_records() == competing_before
+    assert competing_directory.is_dir()
+    assert not competing_directory.with_name(
+        f".retired-{competing_run['run_id']}"
+    ).exists()
+
+    assert retiring.retire_reservations(retirement_digest, [retiring_candidate]) == {
+        "retired": 1,
+        "retirement_digest": retirement_digest,
+    }
+    with sqlite3.connect(capacity_database) as db:
+        assert db.execute("SELECT COUNT(*) FROM tombstones").fetchone() == (1024,)
+        assert db.execute(
+            "SELECT state FROM requests WHERE request_id = ?",
+            ("offline:competing-capacity",),
+        ).fetchone() == ("active",)
+        assert db.execute(
+            "SELECT 1 FROM requests WHERE request_id = ?",
+            ("offline:retiring-capacity",),
+        ).fetchone() is None
+    assert not retiring_directory.exists()
+    assert not retiring_directory.with_name(f".retired-{retiring_run['run_id']}").exists()
+
+
+def test_retirement_batch_refuses_tombstone_overflow_before_local_mutation(tmp_path):
+    state_parent = _private(tmp_path / "state")
+    checkout = _private(tmp_path / "checkout")
+    capacity_root = state_parent / "cops-operations"
+    digest, _ = _preview(capacity_root, [])
+    _apply(capacity_root, [], digest)
+    retired = RunStore(
+        state_parent / "retired",
+        checkout,
+        SNAPSHOT,
+        capacity_root=capacity_root,
+        capacity_scope=checkout,
+    )
+    batch = RunStore(
+        state_parent / "batch",
+        checkout,
+        SNAPSHOT,
+        capacity_root=capacity_root,
+        capacity_scope=checkout,
+    )
+    retired.create_run_idempotent(
+        "offline:tombstone-owner",
+        PLAN,
+        b'{"policy":1}',
+        {"handoff_id": "admit", "from_actor": "caller", "to_actor": "runtime"},
+        lambda _run_id: b'{"state":"succeeded"}',
+    )
+    runs = [
+        batch.create_run_idempotent(
+            f"offline:batch-{index}",
+            PLAN,
+            b'{"policy":1}',
+            {"handoff_id": "admit", "from_actor": "caller", "to_actor": "runtime"},
+            lambda _run_id: b'{"state":"succeeded"}',
+        )
+        for index in range(2)
+    ]
+    capacity_database = capacity_root / "reservation-capacity.sqlite3"
+    with sqlite3.connect(capacity_database) as db:
+        owner_key = db.execute(
+            "SELECT store_key FROM requests WHERE request_id = ?",
+            ("offline:tombstone-owner",),
+        ).fetchone()[0]
+        db.executemany(
+            "INSERT INTO tombstones VALUES (?, ?, ?, ?, ?)",
+            (
+                (
+                    owner_key,
+                    f"offline:batch-bound-{index}",
+                    hashlib.sha256(f"batch-bound-{index}".encode()).hexdigest()[:32],
+                    1,
+                    "e" * 64,
+                )
+                for index in range(1023)
+            ),
+        )
+
+    candidates = [{**record, "version": 1} for record in batch.reservation_records()]
+    before_records = batch.reservation_records()
+    run_directories = [
+        batch.state_root / batch.checkout_key / str(run["run_id"]) for run in runs
+    ]
+    with pytest.raises(RunCapacityExceeded, match="capacity|tombstone"):
+        batch.retire_reservations("d" * 64, candidates)
+
+    assert batch.reservation_records() == before_records
+    assert all(directory.is_dir() for directory in run_directories)
+    assert all(
+        not directory.with_name(f".retired-{directory.name}").exists()
+        for directory in run_directories
+    )
+    with sqlite3.connect(capacity_database) as db:
+        assert db.execute("SELECT COUNT(*) FROM tombstones").fetchone() == (1023,)
+        assert db.execute(
+            "SELECT request_id, state FROM requests "
+            "WHERE request_id LIKE 'offline:batch-%' ORDER BY request_id"
+        ).fetchall() == [
+            ("offline:batch-0", "active"),
+            ("offline:batch-1", "active"),
+        ]
+
+
+def test_retirement_refuses_store_omitted_from_ready_migration_inventory(tmp_path):
+    state_parent = _private(tmp_path / "state")
+    checkout = _private(tmp_path / "checkout")
+    forgotten_root = state_parent / "forgotten"
+    local = RunStore(forgotten_root, checkout, SNAPSHOT)
+    run = local.create_run_idempotent(
+        "offline:forgotten-store",
+        PLAN,
+        b'{"policy":1}',
+        {"handoff_id": "admit", "from_actor": "caller", "to_actor": "runtime"},
+        lambda _run_id: b'{"state":"succeeded"}',
+    )
+    local_database = forgotten_root / local.checkout_key / "reservations.sqlite3"
+    with sqlite3.connect(local_database) as db:
+        request_id, run_id, created_at_ns = db.execute(
+            "SELECT request_id, run_id, created_at_ns FROM requests"
+        ).fetchone()
+    candidate = {
+        "request_id": request_id,
+        "run_id": run_id,
+        "created_at_ns": created_at_ns,
+        "version": 1,
+    }
+    run_directory = forgotten_root / local.checkout_key / str(run["run_id"])
+    before_database = local_database.read_bytes()
+
+    capacity_root = state_parent / "cops-operations"
+    digest, preview = _preview(capacity_root, [])
+    assert preview["state"] == "absent"
+    _apply(capacity_root, [], digest)
+    pooled = RunStore(
+        forgotten_root,
+        checkout,
+        SNAPSHOT,
+        capacity_root=capacity_root,
+        capacity_scope=checkout,
+    )
+
+    with pytest.raises((RunConflict, RunIntegrityError), match="capacity|migration|shared|store"):
+        pooled.retire_reservations("d" * 64, [candidate])
+
+    assert local_database.read_bytes() == before_database
+    assert run_directory.is_dir()
+    assert not run_directory.with_name(f".retired-{run['run_id']}").exists()
+    with sqlite3.connect(capacity_root / "reservation-capacity.sqlite3") as db:
+        assert db.execute("SELECT COUNT(*) FROM stores").fetchone() == (0,)
+        assert db.execute("SELECT COUNT(*) FROM requests").fetchone() == (0,)
+        assert db.execute("SELECT COUNT(*) FROM tombstones").fetchone() == (0,)
+
+
+def test_admission_refuses_store_omitted_from_ready_migration_inventory(tmp_path):
+    state_parent = _private(tmp_path / "state")
+    checkout = _private(tmp_path / "checkout")
+    forgotten_root = state_parent / "forgotten"
+    local = RunStore(forgotten_root, checkout, SNAPSHOT)
+    local.create_run_idempotent(
+        "offline:forgotten-existing",
+        PLAN,
+        b'{"policy":1}',
+        {"handoff_id": "admit", "from_actor": "caller", "to_actor": "runtime"},
+        lambda _run_id: b'{"state":"succeeded"}',
+    )
+    local_database = forgotten_root / local.checkout_key / "reservations.sqlite3"
+    before_database = local_database.read_bytes()
+
+    capacity_root = state_parent / "cops-operations"
+    digest, preview = _preview(capacity_root, [])
+    assert preview["state"] == "absent"
+    _apply(capacity_root, [], digest)
+    pooled = RunStore(
+        forgotten_root,
+        checkout,
+        SNAPSHOT,
+        capacity_root=capacity_root,
+        capacity_scope=checkout,
+    )
+
+    with pytest.raises((RunConflict, RunIntegrityError), match="capacity|migration|shared|store"):
+        pooled.create_run_idempotent(
+            "offline:forgotten-new",
+            PLAN,
+            b'{"policy":1}',
+            {"handoff_id": "admit", "from_actor": "caller", "to_actor": "runtime"},
+            lambda _run_id: b'{"state":"succeeded"}',
+        )
+
+    assert local_database.read_bytes() == before_database
+    with sqlite3.connect(capacity_root / "reservation-capacity.sqlite3") as db:
+        assert db.execute("SELECT COUNT(*) FROM stores").fetchone() == (0,)
+        assert db.execute("SELECT COUNT(*) FROM requests").fetchone() == (0,)
+        assert db.execute("SELECT COUNT(*) FROM tombstones").fetchone() == (0,)
+
+
+@pytest.mark.parametrize(
+    "entrypoint",
+    ("status_inventory", "status_defaults", "apply_inventory", "apply_defaults"),
+)
+def test_capacity_public_apis_reject_oversized_inputs_before_path_access(
+    tmp_path, entrypoint
+):
+    capacity_root = tmp_path / "state" / "cops-operations"
+    _private(capacity_root.parent)
+    digest, _ = _preview(capacity_root, [])
+    _apply(capacity_root, [], digest)
+    capacity_database = capacity_root / "reservation-capacity.sqlite3"
+    before_database = capacity_database.read_bytes()
+    bomb = UnexpectedPathAccess()
+    defaults = [bomb] * 257 if entrypoint.endswith("defaults") else []
+    inventory = (
+        [
+            {
+                "state_root": bomb,
+                "checkout_root": bomb,
+                "capacity_scope": bomb,
+            }
+        ]
+        * 257
+        if entrypoint.endswith("inventory")
+        else []
+    )
+
+    with pytest.raises((ValueError, RunCapacityExceeded), match="capacity|256|large|many"):
+        if entrypoint.startswith("status"):
+            RunStore.capacity_migration_status(capacity_root, defaults, inventory)
+        else:
+            RunStore.migrate_shared_capacity(
+                capacity_root,
+                defaults,
+                inventory,
+                digest,
+                quiesced=True,
+                inventory_complete=True,
+            )
+
+    assert capacity_database.read_bytes() == before_database
+
+
+def test_retirement_rejects_oversized_batch_before_candidate_or_path_access(tmp_path):
+    checkout = _private(tmp_path / "checkout")
+    state_root = tmp_path / "state"
+    store = RunStore(state_root, checkout, SNAPSHOT)
+    before_entries = tuple(state_root.iterdir())
+
+    with pytest.raises(RunCapacityExceeded, match="capacity|1024|large|many"):
+        store.retire_reservations("d" * 64, [UnexpectedCandidateAccess()] * 1025)
+
+    assert tuple(state_root.iterdir()) == before_entries
+    assert not (state_root / store.checkout_key / "reservations.sqlite3").exists()
