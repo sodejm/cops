@@ -1714,6 +1714,65 @@ def test_pending_reconciliation_refuses_tombstone_overflow_without_mutation(
     ) == preview
 
 
+def test_pending_reconciliation_stale_plan_does_not_upgrade_ready_v4_pool(
+    tmp_path,
+    monkeypatch,
+):
+    state_parent = _private(tmp_path / "state")
+    checkout = _private(tmp_path / "checkout")
+    capacity_root = state_parent / "cops-operations"
+    digest, _ = _preview(capacity_root, [])
+    _apply(capacity_root, [], digest)
+    store = RunStore(
+        state_parent / "writer",
+        checkout,
+        SNAPSHOT,
+        capacity_root=capacity_root,
+        capacity_scope=checkout,
+    )
+
+    def crash_after_shared_reservation(checkpoint: str, _run_id: str) -> None:
+        if checkpoint == "reserved":
+            raise InjectedMigrationCrash(checkpoint)
+
+    monkeypatch.setattr(store, "_capacity_checkpoint", crash_after_shared_reservation)
+    with pytest.raises(InjectedMigrationCrash, match="reserved"):
+        store.create_run_idempotent(
+            "offline:stale-pending-plan",
+            PLAN,
+            b'{"policy":1}',
+            {"handoff_id": "admit", "from_actor": "caller", "to_actor": "runtime"},
+            lambda _run_id: b'{"state":"succeeded"}',
+        )
+
+    before_ns = (1 << 63) - 1
+    preview = RunStore.capacity_pending_status(
+        capacity_root,
+        checkout,
+        before_ns=before_ns,
+    )
+    assert preview["state"] == "actionable"
+    stale_digest = "f" * 64
+    assert stale_digest != preview["plan_digest"]
+    capacity_database = capacity_root / "reservation-capacity.sqlite3"
+    with sqlite3.connect(capacity_database) as db:
+        assert db.execute("PRAGMA user_version").fetchone() == (4,)
+    before = capacity_database.read_bytes()
+
+    with pytest.raises(RunConflict, match="pending reservation plan changed"):
+        RunStore.reconcile_shared_capacity_pending(
+            capacity_root,
+            checkout,
+            stale_digest,
+            before_ns=before_ns,
+            quiesced=True,
+        )
+
+    assert capacity_database.read_bytes() == before
+    with sqlite3.connect(capacity_database) as db:
+        assert db.execute("PRAGMA user_version").fetchone() == (4,)
+
+
 def test_retirement_refuses_shared_tombstone_overflow_before_local_mutation(tmp_path):
     state_parent = _private(tmp_path / "state")
     checkout = _private(tmp_path / "checkout")
@@ -1926,6 +1985,120 @@ def test_retirement_intent_retry_reserves_shared_tombstone_capacity(
         ).fetchone() is None
     assert not retiring_directory.exists()
     assert not retiring_directory.with_name(f".retired-{retiring_run['run_id']}").exists()
+
+
+def test_retirement_retry_reauthenticates_shared_binding_after_local_retired_crash(
+    tmp_path,
+    monkeypatch,
+):
+    state_parent = _private(tmp_path / "state")
+    checkout = _private(tmp_path / "checkout")
+    capacity_root = state_parent / "cops-operations"
+    digest, _ = _preview(capacity_root, [])
+    _apply(capacity_root, [], digest)
+    store = RunStore(
+        state_parent / "retiring",
+        checkout,
+        SNAPSHOT,
+        capacity_root=capacity_root,
+        capacity_scope=checkout,
+    )
+    store.create_run_idempotent(
+        "offline:binding-retry",
+        PLAN,
+        b'{"policy":1}',
+        {"handoff_id": "admit", "from_actor": "caller", "to_actor": "runtime"},
+        lambda _run_id: b'{"state":"succeeded"}',
+    )
+    candidate = {**store.reservation_records()[0], "version": 1}
+    retirement_digest = "d" * 64
+    crashed = False
+
+    def crash_once(checkpoint: str, _run_id: str) -> None:
+        nonlocal crashed
+        if checkpoint == "local_retired" and not crashed:
+            crashed = True
+            raise InjectedMigrationCrash(checkpoint)
+
+    monkeypatch.setattr(store, "_capacity_checkpoint", crash_once)
+    with pytest.raises(InjectedMigrationCrash, match="local_retired"):
+        store.retire_reservations(retirement_digest, [candidate])
+
+    capacity_database = capacity_root / "reservation-capacity.sqlite3"
+    local_database = store.state_root / store.checkout_key / "reservations.sqlite3"
+    with sqlite3.connect(capacity_database) as db:
+        db.execute(
+            "UPDATE requests SET snapshot_sha256 = ? WHERE request_id = ?",
+            ("f" * 64, "offline:binding-retry"),
+        )
+        assert db.execute(
+            "SELECT state, retirement_digest FROM requests WHERE request_id = ?",
+            ("offline:binding-retry",),
+        ).fetchone() == ("retiring", retirement_digest)
+    before = (capacity_database.read_bytes(), local_database.read_bytes())
+
+    with pytest.raises(RunIntegrityError, match="binding|shared retirement"):
+        store.retire_reservations(retirement_digest, [candidate])
+
+    assert (capacity_database.read_bytes(), local_database.read_bytes()) == before
+    with sqlite3.connect(capacity_database) as db:
+        assert db.execute(
+            "SELECT snapshot_sha256, state FROM requests WHERE request_id = ?",
+            ("offline:binding-retry",),
+        ).fetchone() == ("f" * 64, "retiring")
+
+
+def test_retirement_local_tombstone_overflow_rejects_before_shared_intent_mutation(
+    tmp_path,
+):
+    state_parent = _private(tmp_path / "state")
+    checkout = _private(tmp_path / "checkout")
+    capacity_root = state_parent / "cops-operations"
+    digest, _ = _preview(capacity_root, [])
+    _apply(capacity_root, [], digest)
+    store = RunStore(
+        state_parent / "retiring",
+        checkout,
+        SNAPSHOT,
+        capacity_root=capacity_root,
+        capacity_scope=checkout,
+    )
+    run = store.create_run_idempotent(
+        "offline:local-tombstone-headroom",
+        PLAN,
+        b'{"policy":1}',
+        {"handoff_id": "admit", "from_actor": "caller", "to_actor": "runtime"},
+        lambda _run_id: b'{"state":"succeeded"}',
+    )
+    candidate = {**store.reservation_records()[0], "version": 1}
+    capacity_database = capacity_root / "reservation-capacity.sqlite3"
+    local_database = store.state_root / store.checkout_key / "reservations.sqlite3"
+    with sqlite3.connect(local_database) as db:
+        db.executemany(
+            "INSERT INTO tombstones VALUES (?, ?, ?, ?)",
+            (
+                (
+                    f"offline:local-retired-{index}",
+                    hashlib.sha256(f"local-retired-{index}".encode()).hexdigest()[:32],
+                    1,
+                    "e" * 64,
+                )
+                for index in range(1024)
+            ),
+        )
+    run_directory = store.state_root / store.checkout_key / str(run["run_id"])
+    before = (capacity_database.read_bytes(), local_database.read_bytes())
+
+    with pytest.raises(RunCapacityExceeded, match="capacity|tombstone"):
+        store.retire_reservations("d" * 64, [candidate])
+
+    assert (capacity_database.read_bytes(), local_database.read_bytes()) == before
+    assert run_directory.is_dir()
+    with sqlite3.connect(capacity_database) as db:
+        assert db.execute(
+            "SELECT state, retirement_digest FROM requests WHERE request_id = ?",
+            ("offline:local-tombstone-headroom",),
+        ).fetchone() == ("active", None)
 
 
 def test_retirement_batch_refuses_tombstone_overflow_before_local_mutation(tmp_path):
