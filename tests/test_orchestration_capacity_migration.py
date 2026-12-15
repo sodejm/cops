@@ -133,7 +133,13 @@ os.kill(os.getpid(), signal.SIGKILL)
     assert completed.returncode == -signal.SIGKILL
 
 
-def test_preview_is_default_and_does_not_create_fresh_home(monkeypatch, tmp_path, capsys):
+@pytest.mark.parametrize(
+    ("platform", "relative_state_parent"),
+    [("darwin", ("Library", "Application Support")), ("linux", (".local", "state"))],
+)
+def test_preview_is_default_and_does_not_create_fresh_home(
+    monkeypatch, tmp_path, capsys, platform, relative_state_parent
+):
     home = tmp_path / "home"
     home.mkdir(mode=0o700)
     marker = home / "marker"
@@ -153,7 +159,9 @@ def test_preview_is_default_and_does_not_create_fresh_home(monkeypatch, tmp_path
     monkeypatch.setattr(migration.RunStore, "capacity_migration_status", status, raising=False)
     before = _tree(home)
 
-    assert cli.main(["state", "migrate-capacity"]) == 0
+    with monkeypatch.context() as platform_patch:
+        platform_patch.setattr(sys, "platform", platform)
+        assert cli.main(["state", "migrate-capacity"]) == 0
 
     assert _tree(home) == before
     result = json.loads(capsys.readouterr().out)["result"]
@@ -162,12 +170,10 @@ def test_preview_is_default_and_does_not_create_fresh_home(monkeypatch, tmp_path
     assert "arguments" not in result["next_action"]
     assert "historical custom roots cannot be discovered" in result["next_action"]["description"]
     assert observed["inventory"] is None
-    assert observed["capacity_root"] == home / "Library" / "Application Support" / "cops-operations"
-    assert observed["default_roots"] == (
-        home / "Library" / "Application Support" / "cops-operations",
-        home / "Library" / "Application Support" / "cops-operations" / "offline",
-        home / "Library" / "Application Support" / "cops-triad",
-    )
+    state_parent = home.joinpath(*relative_state_parent)
+    capacity_root = state_parent / "cops-operations"
+    assert observed["capacity_root"] == capacity_root
+    assert observed["default_roots"] == (capacity_root, capacity_root / "offline", state_parent / "cops-triad")
 
 
 def test_real_preview_preserves_fresh_state_tree(monkeypatch, tmp_path, capsys):
