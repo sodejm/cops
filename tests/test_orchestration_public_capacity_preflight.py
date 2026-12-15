@@ -5,11 +5,12 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
+import subprocess
 from pathlib import Path
 
 import pytest
 
-from cops import cli
+from cops import cli, operations, triad_operations
 from cops import operations_lifecycle as lifecycle_module
 from cops import operations_security_logging as logging_review
 from cops import orchestration_retention as retention
@@ -57,6 +58,23 @@ def _ready_empty_pool(capacity_root: Path) -> None:
     assert result["state"] == "ready"
 
 
+def _ready_pool(capacity_root: Path, roots: tuple[Path, ...]) -> None:
+    preview = RunStore.capacity_migration_status(capacity_root, roots, [])
+    digest = preview["inventory_digest"]
+    assert isinstance(digest, str)
+    assert preview["missing_inventory"] == []
+    result = RunStore.migrate_shared_capacity(
+        capacity_root, roots, [], digest, quiesced=True, inventory_complete=True
+    )
+    assert result["state"] == "ready"
+
+
+def _git_checkout(path: Path) -> Path:
+    _private(path)
+    subprocess.run(["git", "init", "-q", os.fspath(path)], check=True)
+    return path
+
+
 def _downgrade_local_index_to_v2(state_root: Path, checkout: Path) -> None:
     store = RunStore(state_root, checkout, SNAPSHOT)
     registry = store.state_root / store.checkout_key / "reservations.sqlite3"
@@ -100,6 +118,133 @@ def _configure_offline_public_store(
     monkeypatch.setattr(lifecycle_module, "_offline_snapshot", lambda: SNAPSHOT)
     monkeypatch.setattr(lifecycle_module, "_capacity_scope_root", lambda: checkout)
     monkeypatch.setattr(lifecycle_module, "_ensure_default_state_dir", lambda: capacity_root)
+
+
+def test_unmocked_public_surfaces_share_checkout_capacity(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+):
+    """Four production entry points share 64 slots without merging checkouts."""
+
+    checkout_a = _git_checkout(tmp_path / "checkout-a")
+    checkout_b = _git_checkout(tmp_path / "checkout-b")
+    state_parent = _private(tmp_path / "state")
+    capacity_root = _private(state_parent / "cops-operations")
+    operations_root = _private(state_parent / "operations-runs")
+    offline_root = _private(state_parent / "offline-runs")
+    triad_root = _private(state_parent / "cops-triad")
+    _ready_pool(capacity_root, (operations_root, offline_root, triad_root))
+    monkeypatch.setattr(lifecycle_module, "_ensure_default_state_dir", lambda: capacity_root)
+    monkeypatch.setattr(lifecycle_module, "_offline_config", lambda: offline_root)
+    monkeypatch.setattr(lifecycle_module, "_offline_snapshot", lambda: SNAPSHOT)
+    monkeypatch.setattr(operations, "_state_dir", lambda: operations_root)
+    monkeypatch.setattr(triad_operations, "_state_dir", lambda: triad_root)
+    monkeypatch.setattr(triad_operations, "_snapshot_sha256", lambda: SNAPSHOT)
+    subdir = _private(checkout_a / "nested")
+    monkeypatch.chdir(subdir)
+    assert lifecycle_module._capacity_scope_root() == checkout_a
+
+    saved_operations: dict[str, dict[str, object]] = {}
+    saved_offline: dict[str, dict[str, object]] = {}
+    saved_triad: dict[str, dict[str, object]] = {}
+    for index in range(16):
+        operations_key = f"operations:{index}"
+        operations_response = operations.execute(
+            "start",
+            {
+                "schema_version": "cops.operations-start-request/v1",
+                "operation": logging_review.OPERATION,
+                "request_id": operations_key,
+                "request_text": REQUEST_TEXT,
+            },
+        )
+        assert operations_response["ok"] is True, operations_response
+        saved_operations[operations_key] = operations_response["result"]
+
+        offline_key = f"offline:{index}"
+        saved_offline[offline_key] = OfflineOperationsLifecycle().create(
+            _offline_request(offline_key), offline_key
+        )
+
+        # Delegation prepare intentionally has no caller-supplied idempotency key.
+        # Exercise it once per slot, but do not pretend a retry contract exists.
+        OfflineDelegations().prepare(
+            {"task": f"Review supplied evidence {index}", "scope_ref": "tenant-a"}
+        )
+
+        triad_key = f"triad:{index}"
+        triad_response = triad_operations.execute(
+            "start",
+            {
+                "schema_version": "cops.triad-start-request/v1",
+                "request_id": triad_key,
+                "plan_sha256": PLAN,
+                "critical": False,
+            },
+        )
+        assert triad_response["ok"] is True, triad_response
+        saved_triad[triad_key] = triad_response["result"]
+
+    overflow = triad_operations.execute(
+        "start",
+        {
+            "schema_version": "cops.triad-start-request/v1",
+            "request_id": "triad:overflow",
+            "plan_sha256": PLAN,
+            "critical": False,
+        },
+    )
+    assert overflow == triad_operations.error_response("conflict")
+    assert os.fspath(checkout_a) not in json.dumps(overflow)
+    assert os.fspath(state_parent) not in json.dumps(overflow)
+
+    operations_key, operations_state = next(iter(saved_operations.items()))
+    operations_retry = operations.execute(
+        "start",
+        {
+            "schema_version": "cops.operations-start-request/v1",
+            "operation": logging_review.OPERATION,
+            "request_id": operations_key,
+            "request_text": REQUEST_TEXT,
+        },
+    )
+    assert operations_retry["result"]["run_id"] == operations_state["run_id"]
+    offline_key, offline_state = next(iter(saved_offline.items()))
+    assert (
+        OfflineOperationsLifecycle().create(_offline_request(offline_key), offline_key)["run_id"]
+        == offline_state["run_id"]
+    )
+    triad_key, triad_state = next(iter(saved_triad.items()))
+    triad_retry = triad_operations.execute(
+        "start",
+        {
+            "schema_version": "cops.triad-start-request/v1",
+            "request_id": triad_key,
+            "plan_sha256": PLAN,
+            "critical": False,
+        },
+    )
+    assert triad_retry["result"]["run_id"] == triad_state["run_id"]
+
+    monkeypatch.chdir(checkout_b)
+    independent = triad_operations.execute(
+        "start",
+        {
+            "schema_version": "cops.triad-start-request/v1",
+            "request_id": "triad:other-checkout",
+            "plan_sha256": PLAN,
+            "critical": False,
+        },
+    )
+    assert independent["ok"] is True, independent
+    with sqlite3.connect(capacity_root / "reservation-capacity.sqlite3") as database:
+        counts = sorted(
+            row[0]
+            for row in database.execute(
+                "SELECT COUNT(*) FROM requests JOIN stores USING (store_key) "
+                "GROUP BY capacity_scope_key"
+            )
+        )
+    assert counts == [1, 64]
 
 
 def test_public_lifecycle_mutation_refuses_omitted_legacy_store_without_writes(tmp_path):
