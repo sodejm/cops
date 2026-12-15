@@ -123,6 +123,16 @@
     },
     {
       "kind": "boundary",
+      "entrypoint": "RunStore.create_run_idempotent",
+      "given": "A local legacy store with an old reservation was omitted from a previously attested empty checkout inventory.",
+      "when": "That store tries to admit a new request into the ready pool.",
+      "then": "Admission rejects the unknown local history before adding a shared intent or local reservation; the old reservation remains unmodified.",
+      "paths": ["cops/orchestration_store.py", "tests/test_orchestration_capacity_crash_recovery.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_capacity_crash_recovery.py::test_admission_refuses_store_omitted_from_ready_migration_inventory"
+    },
+    {
+      "kind": "boundary",
       "entrypoint": "RunStore.retire_reservations",
       "given": "A local legacy store was omitted from a previously attested empty checkout inventory.",
       "when": "That store tries to retire an old reservation into the ready pool.",
