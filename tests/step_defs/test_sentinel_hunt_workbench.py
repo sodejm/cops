@@ -54,8 +54,7 @@ def test_sentinel_contract_schemas_are_canonical_and_parseable():
 
     assert {path.name for path in schema_dir.glob("*.json")} == expected
     canonical_prefix = (
-        "https://raw.githubusercontent.com/sodejm/"
-        "copilot-operation-plugin-for-security/main/"
+        "https://raw.githubusercontent.com/sodejm/cops/main/"
         "plugins/detection-hunting/sentinel-hunt-workbench/schemas/"
     )
     for name in expected:

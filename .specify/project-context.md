@@ -1,6 +1,6 @@
 # COPS project context
 
-**COPS (Copilot Operations Plugins for Security)** is a catalog-driven project for
+**COPS — Cyber Operations Playbook Suite** is a catalog-driven project for
 portable cybersecurity plugins, agents, skills, and deterministic local tools.
 Product packages use the category-first path `plugins/<category>/<plugin-id>/`.
 The current catalog contains Security Logging Advisor, SOC Investigation Workbench,

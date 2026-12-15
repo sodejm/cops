@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://sodejm.github.io/copilot-operation-plugin-for-security/schemas/source-anchor.schema.json",
+  "$id": "https://sodejm.github.io/cops/schemas/source-anchor.schema.json",
   "title": "COPS immutable source anchor",
   "type": "object",
   "additionalProperties": false,

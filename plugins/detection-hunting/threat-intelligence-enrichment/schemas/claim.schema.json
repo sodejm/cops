@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/sodejm/copilot-operation-plugin-for-security/plugins/detection-hunting/threat-intelligence-enrichment/schemas/claim.schema.json",
+  "$id": "https://github.com/sodejm/cops/plugins/detection-hunting/threat-intelligence-enrichment/schemas/claim.schema.json",
   "title": "COPS threat intelligence source claim",
   "type": "object",
   "additionalProperties": false,

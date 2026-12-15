@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/sodejm/copilot-operation-plugin-for-security/catalog/schemas/attack-coverage.schema.json",
+  "$id": "https://github.com/sodejm/cops/catalog/schemas/attack-coverage.schema.json",
   "title": "COPS MITRE ATT&CK and Attack Flow Coverage Schema",
   "type": "object",
   "additionalProperties": false,

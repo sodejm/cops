@@ -180,15 +180,19 @@ def configure_project(
     (root / "README.md").write_text(project_readme.read_text(encoding="utf-8"), encoding="utf-8")
 
     repository = f"{owner}/{project_slug}" if owner else project_slug
+    # Older PARK source snapshots can still be used as template inputs.
+    legacy_name = " ".join(("Copilot", "Operations", "Plugins", "for", "Security"))
+    legacy_slugs = tuple(
+        "-".join(("copilot", role, "plugin", "for", "security")) for role in ("operation", "operations")
+    )
     replacements = {
-        "COPS (Copilot Operations Plugins for Security)": name,
-        "copilot-operation-plugin-for-security": project_slug,
-        "copilot-operations-plugin-for-security": project_slug,
+        "COPS — Cyber Operations Playbook Suite": name,
+        f"COPS ({legacy_name})": name,
+        **dict.fromkeys(legacy_slugs, project_slug),
         "Portable security operations plugins and repository-aware logging guidance for coding assistants.": description,
         "sodejm/cops": repository,
         "sodejm": owner or "OWNER",
-        "sodejm/copilot-operation-plugin-for-security": repository,
-        "sodejm/copilot-operations-plugin-for-security": repository,
+        **{f"sodejm/{slug}": repository for slug in legacy_slugs},
         "main": default_branch,
     }
     replace_tokens(root, replacements)

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/sodejm/copilot-operation-plugin-for-security/main/plugins/detection-hunting/sentinel-hunt-workbench/schemas/external-evidence.schema.json",
+  "$id": "https://raw.githubusercontent.com/sodejm/cops/main/plugins/detection-hunting/sentinel-hunt-workbench/schemas/external-evidence.schema.json",
   "title": "Sentinel Hunt Workbench external evidence envelope",
   "type": "object",
   "additionalProperties": false,

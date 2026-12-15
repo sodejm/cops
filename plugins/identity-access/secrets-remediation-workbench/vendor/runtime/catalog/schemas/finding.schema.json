@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/sodejm/copilot-operation-plugin-for-security/catalog/schemas/finding.schema.json",
+  "$id": "https://github.com/sodejm/cops/catalog/schemas/finding.schema.json",
   "title": "COPS evidence-backed findings",
   "type": "object",
   "additionalProperties": false,

@@ -12,20 +12,26 @@ ARCHIVE_EXCLUDES = {
 }
 
 
-def repository_files(root: Path) -> list[Path]:
-    """Include tracked and new sources, never dereferencing a symlink.
+def repository_files(root: Path, *, tracked_only: bool = False) -> list[Path]:
+    """Include tracked sources and, by default, new sources without following symlinks.
 
     Git remains authoritative for checkouts, including tracked ignored files.
     Source archives use a conservative directory filter without needing Git.
     """
     root = root.resolve()
+    candidates = None
     if (root / ".git").exists():
-        result = subprocess.run(
-            ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
-            cwd=root, capture_output=True, check=True,
-        )
-        candidates = {root / os.fsdecode(name) for name in result.stdout.split(b"\0") if name}
-    else:
+        command = ["git", "ls-files", "-z", "--cached"]
+        if not tracked_only:
+            command.extend(("--others", "--exclude-standard"))
+        try:
+            result = subprocess.run(command, cwd=root, capture_output=True, check=True)
+        except (OSError, subprocess.CalledProcessError):
+            if not tracked_only:
+                raise
+        else:
+            candidates = {root / os.fsdecode(name) for name in result.stdout.split(b"\0") if name}
+    if candidates is None:
         candidates = set()
         for directory, subdirs, filenames in os.walk(root, followlinks=False):
             parent = Path(directory)

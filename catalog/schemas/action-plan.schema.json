@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/sodejm/copilot-operation-plugin-for-security/catalog/schemas/action-plan.schema.json",
+  "$id": "https://github.com/sodejm/cops/catalog/schemas/action-plan.schema.json",
   "title": "COPS Action Plan Contract",
   "type": "object",
   "additionalProperties": false,

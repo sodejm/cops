@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 INSTALLED_RUNTIME_CASE = "test_installed_runtimes_are_self_contained"
 INSTALLED_TRIAD_CASE = "test_installed_wheel_cross_transport_workflow"
 OFFLINE_MODULES = (
+    "tests/test_branding_drift.py",
     "tests/test_pack_artifacts.py",
     "tests/test_governance_evidence_package.py",
     "tests/test_pack_inventory.py",

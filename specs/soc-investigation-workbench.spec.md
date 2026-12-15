@@ -59,10 +59,8 @@ of tenant or cross-host validation are included.
   and disables Git filesystem-monitor hooks and content
   filters during status inspection. This verifies
   configured identity, not remote authenticity or approval of local edits.
-  New locks identify `sodejm/cops`; source
-  origins may also use the former `sodejm/copilot-operation-plugin-for-security` and
-  `sodejm/copilot-operations-plugin-for-security`
-  names so existing checkouts remain usable after the repository rename.
+  New locks identify `sodejm/cops`. Source origins may also use either former
+  repository slug so existing checkouts remain usable after the rename.
   Inventory paths reject Windows-invalid characters, reserved device names,
   trailing dots/spaces, and case-insensitive file/directory collisions on every
   host. The development gate skips only absent vendor entries; dangling junctions
