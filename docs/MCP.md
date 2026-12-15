@@ -57,8 +57,9 @@ enforces a 64-reservation limit and checks exact-key replay before capacity
 rejection. Its named shared-cap tests use one store with namespace-like ID
 prefixes. Production offline/delegation, operations, and Triad callers currently
 resolve to separate indexes, so that evidence does not establish one
-checkout-wide production cap. A source correction and production-entrypoint
-regressions remain pending. Oversized unfinished frames terminate each local MCP
+checkout-wide production cap. Production-entrypoint regressions and the source
+correction are committed on the current correction branch, but that branch is not merged or
+delivery-qualified. Oversized unfinished frames terminate each local MCP
 reader after a bounded prefix. Hosts should still enforce process
 deadlines and output-consumption limits for a misbehaving peer. A remote bridge or
 live provider requires its own identity, authorization, endpoint, and data-flow
@@ -69,7 +70,7 @@ The two review transports below currently use reservation indexes separate from
 the offline/delegation index. Each index has the same 64-row bound, and exact-key
 replay is checked before capacity rejection within that index, but the split
 production roots permit aggregate reservations above the intended checkout-wide
-limit. Until the pending source correction is qualified, restrict callers and
+limit. Until the correction branch is merged and qualified, restrict callers and
 monitor every state root rather than treating PR #401's single-store evidence as
 production-topology coverage. The correction contract under qualification keeps quota
 per authenticated checkout scope in a pool under the canonical operations state
@@ -97,10 +98,11 @@ same inventory. Reconciliation uses
 `--apply <PLAN_DIGEST> --confirm-quiesced` for the exact plan. Pending admission
 intents never expire automatically. Preview must remain noncreating and
 nonrecovering, and aggregate migration must refuse before pool or local-index
-mutation at 65 active reservations or 1,025 tombstones. These are required
-correction semantics, not claims of delivery on main: the exact reviewed head,
-merge revision, named selectors, package/bundle evidence, hosted checks, and
-security review remain pending.
+mutation at 65 active reservations or 1,025 tombstones. These semantics and
+their named source regressions are committed on the current correction branch;
+they are not claims of delivery on
+main. Merge revision, exact-head full-gate results, package/bundle evidence,
+hosted checks, and security review remain pending.
 The correction must also bound item count, bytes, paths, and work in its
 direct Python APIs, not only in CLI parsing. A known legacy store omitted from the
 attested inventory must block admission and retirement before either the pool or
@@ -160,8 +162,10 @@ site `49396709425`. This establishes merged source, merged-main CI, and exact-he
 qualification is still required.
 Transport PR #400 and capacity PR #401 have merged to main at the exact revisions
 above; retention PR #402 is also merged. PR #401 remains historical single-index
-evidence rather than proof of a shared production pool; the source correction
-and its migration/upgrade qualification remain pending. Issue #399 records documentation
+evidence rather than proof of a shared production pool. The current correction
+branch commits the shared production pool
+and migration/upgrade regressions, but merge and delivery qualification remain
+pending. Issue #399 records documentation
 merge evidence. Exact-head wheel and standalone-bundle checks passed as described
 above, but live hosted deployment remains unqualified. The classifier
 verifies Detection Quality `completed`/`cancelled` and Triad
@@ -186,8 +190,10 @@ migration or commit local state after headless reconciliation deletes an intent.
 Historical custom roots and old-writer quiescence therefore remain operator
 inventory and deployment residuals. The operator CLI is the only retention and
 reconciliation surface; no MCP retention method is added. These shared-pool
-semantics remain pending exact source-head, merge, regression, package/bundle,
-hosted, and security-review evidence.
+semantics and named regressions are committed on the current correction branch.
+Its merge revision, exact-head full
+gate, installed-package and bundle qualification, hosted checks, and security
+review remain pending.
 
 ## General operations transport
 
