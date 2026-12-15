@@ -78,10 +78,13 @@ home. All four public surfaces derive the same capacity scope and production
 `RunStore.checkout_dir` local namespace from the canonical authenticated
 physical Git checkout root. Offline/delegation continues to bind runtime
 evidence to `INSTALLATION_ROOT`; that evidence input is not the production
-checkout namespace. For an
-installed wheel outside a Git worktree, the physical current directory may be
-the capacity scope; a root and its subdirectory cannot be treated as equivalent
-without a Git marker or explicit trusted root. Adopting the pool also requires a census
+checkout namespace. On POSIX, an installed wheel outside a Git worktree may
+use the physical current directory as the capacity scope; a root and its
+subdirectory cannot be treated as equivalent without a Git marker or explicit
+trusted root. Native Windows is unsupported for this shared-capacity path and
+fails closed because its private-state and Git-scope trust checks do not yet
+provide a DACL-backed equivalent to the POSIX owner/mode boundary. Adopting the
+pool also requires a census
 and recoverable migration of existing indexes, quiescence of old writers, and an
 operator-attested inventory of historical custom offline roots, including an
 explicit attestation when that inventory is empty. Pending shared reservations

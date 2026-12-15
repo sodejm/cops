@@ -37,9 +37,12 @@ under the canonical operations state home while deriving one capacity scope
 from the canonical authenticated physical Git checkout root across all four
 public surfaces. The production `RunStore.checkout_dir` namespace uses that same
 root; offline and delegation retain `INSTALLATION_ROOT` only as a distinct
-runtime-evidence input. Outside a Git worktree, an installed wheel may
-use physical cwd; root/subdirectory equivalence requires a Git marker or an
-explicit root. Delivery also requires a fail-closed census and recoverable
+runtime-evidence input. On POSIX, outside a Git worktree, an installed wheel
+may use physical cwd; root/subdirectory equivalence requires a Git marker or an
+explicit root. Native Windows is unsupported for this shared-capacity path and
+fails closed because its private-state and Git-scope trust checks do not yet
+provide a DACL-backed equivalent to the POSIX owner/mode boundary. Delivery
+also requires a fail-closed census and recoverable
 migration of existing indexes, quiescence of old writers, operator-attested
 inventory for historical custom offline roots including explicit empty
 inventory, and visible, authorized reclamation of crash-pending shared admission

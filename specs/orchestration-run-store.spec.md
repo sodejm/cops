@@ -43,15 +43,19 @@ offline, delegation, Detection Quality, and Triad identifiers in one index. The
 production entry points currently resolve separate indexes, so that evidence does
 not establish one checkout-wide production limit.
 
-The pending shared-capacity correction must derive both `checkout_dir` and a
+The current unmerged shared-capacity correction derives both `checkout_dir` and a
 separate capacity scope from the same canonical, authenticated physical Git
 checkout root for all four production entry points. Offline and delegation may
 continue to use `INSTALLATION_ROOT` as a runtime-evidence input, but not as their
-production local-store namespace or capacity scope. A non-Git installed-wheel
-caller may use its physical current working directory as an explicitly bounded
-scope; root/subdirectory equivalence must not be inferred without a Git marker or
-an explicit trusted root. These shared production semantics are proposed, not
-implemented by the revision described here.
+production local-store namespace or capacity scope. On POSIX, a non-Git
+installed-wheel caller may use its physical current working directory as an
+explicitly bounded scope; root/subdirectory equivalence must not be inferred
+without a Git marker or an explicit trusted root. Native Windows is unsupported
+for this shared-capacity path and fails closed until private-state and Git-scope
+trust have a DACL-backed equivalent to the POSIX owner/mode boundary. These
+shared production semantics and named regressions are implemented on the current
+unmerged correction branch, but they are not delivered on
+`main`; merge revision and exact-head qualification remain pending.
 
 ## Storage and limits
 
@@ -76,13 +80,15 @@ The reservation capacity count and insertion execute within the same `BEGIN
 IMMEDIATE` transaction inside one reservation index, so concurrent requests
 racing for that index's final slot cannot both commit.
 
-The pending correction introduces a shared capacity pool beneath the canonical
-operations state home, partitioned by authenticated physical checkout scope while
-leaving each surface's private run and reservation records in its local namespace.
-Shared admission must use a bounded durable intent so a crash cannot make a slot
-both invisible and unavailable. The final shared-pool paths, schema, permissions,
-locking order, and recovery rules must be copied from the reviewed source and tests
-after that correction merges; this specification does not claim them yet.
+The current unmerged correction implements a shared capacity pool beneath the
+canonical operations state home, partitioned by authenticated physical checkout
+scope while leaving each surface's private run and reservation records in its
+local namespace.
+Shared admission uses a bounded durable intent so a crash cannot make a slot
+both invisible and unavailable. The correction source and tests define the
+shared-pool paths, schema, permissions, locking order, and recovery rules; this
+specification records those unmerged source semantics without claiming delivery
+on `main`.
 Admission through either a public caller or a direct Python API must use the same
 bounded pool protocol. If an attested migration inventory omits a known legacy
 local store, the checkout scope is not ready: admission and retirement must refuse
@@ -107,18 +113,20 @@ schema contents. Synthetic evidence proves local consistency, not source
 authenticity or execution authority. Platform qualification is reported
 separately for each host.
 
-Acceptance for the pending shared-capacity correction additionally requires
+Acceptance for the unmerged shared-capacity correction additionally requires
 production-entrypoint regressions proving one 64-active-reservation limit for the
 same authenticated checkout across offline, delegation, Detection Quality, and
 Triad; isolation between different checkout scopes; Git root/subdirectory
-equivalence; and the documented non-Git fallback. It also requires exact migration,
+equivalence; the documented POSIX non-Git fallback; and native-Windows
+fail-closed behavior. It also requires exact migration,
 reconciliation, crash, lost-acknowledgement, tamper, physical-alias, hot-journal,
 65-active, 1,025-tombstone, omitted-legacy-store, direct-API-bound,
 whole-batch-tombstone-headroom, crash-safe-retiring-intent, retention-preflight,
 and retirement-ordering regressions. Installed-wheel,
 standalone-bundle, supported-platform, hosted, and security-review evidence must
-all identify the exact reviewed correction revision. None of those pending
-acceptance results is established by the current single-store selectors.
+all identify the exact reviewed correction revision. Named correction-branch
+source regressions cover these semantics, but the current single-store selectors
+do not establish them and merge/package/hosted delivery evidence remains pending.
 
 ## Operator retention
 
@@ -194,8 +202,8 @@ visible to the operator and must never expire or reclaim capacity automatically.
 `cops state reconcile-capacity` must bind an absolute authenticated checkout
 scope, an RFC3339 cutoff, a reviewed plan digest, and a `quiesced` attestation.
 Apply must be exactly retryable after a lost acknowledgement; any changed plan
-requires a new preview. The source correction must define and test which durable
-local reservation evidence authorizes reclamation.
+requires a new preview. The unmerged source correction defines and tests which
+durable local reservation evidence authorizes reclamation.
 
 A crash can likewise leave a bounded retiring intent after shared preflight and
 before all local tombstones and shared releases complete. It must remain visible,
@@ -211,5 +219,5 @@ writer, so a writer that violates quiescence can commit local state after the
 operator's census or after a headless shared-pool change. Operators must quiesce
 old writers and inventory historical custom roots before apply. Non-Git scope
 equivalence remains limited to an explicit trusted root; physical current working
-directories are otherwise distinct. These are residual boundaries, not claims
-that the pending correction enforces host-wide writer exclusion.
+directories are otherwise distinct. These are residual boundaries; the
+unmerged correction does not enforce host-wide writer exclusion.

@@ -80,30 +80,35 @@ partitioned by a capacity scope derived from the canonical authenticated
 physical Git checkout root across offline, delegation, Detection
 Quality/operations, and Triad. Production `RunStore.checkout_dir` local
 namespaces use that same authenticated physical root; offline/delegation keeps
-`INSTALLATION_ROOT` only as its separate runtime-evidence input. Installed-
-wheel operation outside a Git worktree may use the physical current directory
-as capacity scope; root/subdirectory equivalence is not inferable without a Git
-marker or explicit root. Existing-index census and recoverable migration, old-
-writer quiescence, operator-attested historical custom-root inventory
-(including an explicit empty inventory), and operator-visible, authorized
-reclamation of pending shared reservations after a crash remain unimplemented
-pending exact source and test evidence. The proposed migration requires an
+`INSTALLATION_ROOT` only as its separate runtime-evidence input. On POSIX, an
+installed-wheel operation outside a Git worktree may use the physical current
+directory as capacity scope; root/subdirectory equivalence is not inferable
+without a Git marker or explicit root. Native Windows is intentionally
+unsupported for this shared-capacity path and fails closed because its private
+state and Git-scope trust checks do not yet implement a DACL-backed equivalent
+to the POSIX owner/mode boundary. The current unmerged shared-capacity
+correction branch implements existing-index census and recoverable migration,
+old-writer quiescence attestation,
+operator-attested historical custom-root inventory (including an explicit
+empty inventory), and operator-visible, authorized reclamation of pending
+shared reservations after a crash. The migration requires an
 explicit private inventory, digest-bound apply, and both inventory-completeness
-and quiescence attestations, including explicit empty inventory. Proposed
-reconciliation requires an absolute capacity scope, cutoff, digest-bound apply,
+and quiescence attestations, including explicit empty inventory. Reconciliation
+requires an absolute capacity scope, cutoff, digest-bound apply,
 and quiescence attestation; pending admission intents never expire
 automatically. Preview remains noncreating and nonrecovering, and aggregate
 migration refuses before pool or local-index mutation above 64 active
 reservations or 1,024 tombstones.
-The pending correction must also make admission and retirement refuse before
+That unmerged correction also makes admission and retirement refuse before
 mutation when an attested inventory omits a known legacy store, enforce explicit
 item/byte/path/work bounds in direct Python APIs as well as the CLI, and preflight
 public retirement before opening a local store through migration or recovery.
 Retirement must reserve tombstone headroom for the whole reviewed batch, persist
 a crash-recoverable retiring intent, write each local tombstone, and only then
 release its matching shared slot. Exact retry must not partially retire a batch
-or double-release capacity. These requirements remain unimplemented pending exact
-source and regression evidence.
+or double-release capacity. These source semantics and named regressions are
+committed on the correction branch; they are not delivered on `main`, and their
+merge revision and exact-head delivery qualification remain pending.
 Exact reviewed-head installed-
 wheel, standalone-bundle, and hosted checks passed; documentation merge evidence is tracked in #399, while live-deployment
 qualification remains pending. Operator retention is exposed
@@ -116,9 +121,12 @@ key reuse is forbidden. Capacity exhaustion requires a separately designed and
 reviewed safe-compaction follow-up. Retention PR #402 merged at
 `4436224985df349e83f5e6a4e43f8f15988b7725` from reviewed head
 `16ce1f89805596fa8c14bfe79f1f0cb794e9003e`; issue #399 records the documentation merge and closure evidence.
-This documentation distinguishes merged source from live-deployment qualification. Independent human threat-model validation
-remains a separate ongoing review item, not an additional #399 gate absent a
-blocking risk. Interim retention review head
+This documentation distinguishes merged source from live-deployment
+qualification. Independent human threat-model validation does not block an
+already authorized implementation merge, but it is a hard issue #399 closure
+gate: the issue must remain open until the user records the independent
+reviewer, date, accepted final integrated revision, and disposition of every
+finding. Interim retention review head
 `e1b0afcc1fee7efd6ee240e59167143d9e96c08b`, saved-runtime-binding fix
 `72b7fb05da407b5ff4b70188f247dd7ba9a31dd4` (delivery cherry-pick
 `930b086`), and hot-run-journal fix
