@@ -9,13 +9,17 @@
       "action": "Reconcile architecture, operator, threat-model, per-technique, review-coverage, and session-plan documents with merged SAFE MCP implementation evidence and explicit residuals.",
       "paths": [
         ".specify/project-context.md",
+        "ARCHITECTURE.md",
+        "docs/HEADLESS_AGENT_WORKFLOWS.md",
         "docs/MCP.md",
+        "docs/SECURITY_MODEL.md",
         "docs/THREAT_MODEL.md",
         "docs/security/REVIEW_COVERAGE.md",
         "docs/security/SAF_MCP_TRACEABILITY.md",
-        "specs/orchestration-run-store.spec.md",
+        "docs/session-plans/safe-mcp-docs-delivery.json",
         "docs/session-plans/safe-mcp-threat-model.json",
-        "docs/session-plans/safe-mcp-docs-delivery.json"
+        "specs/headless-interface.spec.md",
+        "specs/orchestration-run-store.spec.md"
       ],
       "verify": {
         "command": "make check-docs && python3 tools/push_gate/session_delivery.py plan docs/session-plans/safe-mcp-threat-model.json && python3 tools/push_gate/session_delivery.py plan docs/session-plans/safe-mcp-docs-delivery.json && git diff --check",
@@ -32,13 +36,17 @@
       "then": "The behavior documented for the merged implementation is exercised: dry-run and digest-bound apply, followed by idempotency_expired without replay.",
       "paths": [
         ".specify/project-context.md",
+        "ARCHITECTURE.md",
+        "docs/HEADLESS_AGENT_WORKFLOWS.md",
         "docs/MCP.md",
+        "docs/SECURITY_MODEL.md",
         "docs/THREAT_MODEL.md",
         "docs/security/REVIEW_COVERAGE.md",
         "docs/security/SAF_MCP_TRACEABILITY.md",
-        "specs/orchestration-run-store.spec.md",
+        "docs/session-plans/safe-mcp-docs-delivery.json",
         "docs/session-plans/safe-mcp-threat-model.json",
-        "docs/session-plans/safe-mcp-docs-delivery.json"
+        "specs/headless-interface.spec.md",
+        "specs/orchestration-run-store.spec.md"
       ],
       "runner": "pytest",
       "test": "tests/test_orchestration_retention.py::test_dry_run_then_exact_apply_releases_reservation_and_expires_key"
@@ -51,13 +59,17 @@
       "then": "Retirement refuses before mutation, preserving durable expired-key history as documented in the threat model.",
       "paths": [
         ".specify/project-context.md",
+        "ARCHITECTURE.md",
+        "docs/HEADLESS_AGENT_WORKFLOWS.md",
         "docs/MCP.md",
+        "docs/SECURITY_MODEL.md",
         "docs/THREAT_MODEL.md",
         "docs/security/REVIEW_COVERAGE.md",
         "docs/security/SAF_MCP_TRACEABILITY.md",
-        "specs/orchestration-run-store.spec.md",
+        "docs/session-plans/safe-mcp-docs-delivery.json",
         "docs/session-plans/safe-mcp-threat-model.json",
-        "docs/session-plans/safe-mcp-docs-delivery.json"
+        "specs/headless-interface.spec.md",
+        "specs/orchestration-run-store.spec.md"
       ],
       "runner": "pytest",
       "test": "tests/test_orchestration_retention.py::test_exact_tombstone_limit_rejects_before_mutation_and_preserves_expired_keys"
@@ -70,9 +82,13 @@
       "then": "The 64-slot bound applies across all four entry points, a supported replay consumes no additional reservation, and the independent checkout has its own capacity.",
       "paths": [
         ".specify/project-context.md",
+        "ARCHITECTURE.md",
+        "docs/HEADLESS_AGENT_WORKFLOWS.md",
         "docs/MCP.md",
+        "docs/SECURITY_MODEL.md",
         "docs/THREAT_MODEL.md",
         "docs/security/SAF_MCP_TRACEABILITY.md",
+        "specs/headless-interface.spec.md",
         "specs/orchestration-run-store.spec.md"
       ],
       "runner": "pytest",
@@ -86,9 +102,13 @@
       "then": "Retirement releases one shared reservation and the next run is admitted.",
       "paths": [
         ".specify/project-context.md",
+        "ARCHITECTURE.md",
+        "docs/HEADLESS_AGENT_WORKFLOWS.md",
         "docs/MCP.md",
+        "docs/SECURITY_MODEL.md",
         "docs/THREAT_MODEL.md",
         "docs/security/SAF_MCP_TRACEABILITY.md",
+        "specs/headless-interface.spec.md",
         "specs/orchestration-run-store.spec.md"
       ],
       "runner": "pytest",

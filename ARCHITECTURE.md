@@ -146,9 +146,12 @@ registry.
 executes that preserved request through its existing stateless handler. Status,
 cancellation and bounded recovery read or transition the same verified record
 across processes. A single RunStore event model provides atomic content-bound
-payloads, process-safe claims, terminal cancellation fencing, restart recovery,
-and a shared capacity of 64 run and delegation records. Callers provide only a
-run ID to status, resume, cancel or recover; they cannot select a state path.
+payloads, process-safe claims, terminal cancellation fencing, and restart
+recovery. Offline and delegation requests consume the same 64 active-or-pending
+slots per authenticated checkout as public Detection Quality, Security Logging,
+and Triad. See [shared lifecycle capacity](docs/MCP.md#shared-lifecycle-capacity).
+Callers provide a run ID to status, resume, cancel, or recover. The host selects
+the state path.
 
 Creation also binds a bounded runtime snapshot of installed `cops` Python
 sources and the implementation-selected packaged or declared runtime asset

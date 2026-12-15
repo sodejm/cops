@@ -78,10 +78,10 @@ The seven PR2 lifecycle operations wrap the same 19 supplied-data operations in
 one installation-owned `RunStore`. `cops.run.create` validates and queues a
 closed request; `cops.run.resume` claims it through a durable store event,
 executes the existing offline handler, and commits one verified result. Status,
-cancellation, and abandoned-claim recovery read or mutate the same event model.
-There is no second guard database or caller-selected state path. Cancellation
-can fence a late result, while competing resume and recovery claims fail closed
-rather than establishing two winners.
+cancellation, and abandoned-claim recovery use the same local event model.
+A separate checkout-scoped pool governs shared admission and retirement.
+The host selects the state path. Cancellation can fence a late result, and
+competing resume and recovery claims fail closed.
 
 Creation binds a bounded runtime snapshot of installed `cops` Python sources
 and packaged or declared runtime asset roots. Each later lifecycle operation
@@ -102,8 +102,10 @@ local operating-system identity, installation, and same-user processes remain
 trusted; file permissions and integrity digests are not multi-user isolation
 or author authentication.
 
-Run and delegation records share a maximum of 64 `offline:` and `delegation:`
-records. Capacity is a denial-of-service bound, not a fairness guarantee.
+Offline run and delegation requests use the same 64 active-or-pending slots
+per authenticated checkout as public Detection Quality, Security Logging,
+and Triad. The [shared lifecycle capacity guide](MCP.md#shared-lifecycle-capacity)
+describes scope and replay. A busy surface can consume the available slots.
 Delegation preparation stores task-only binding evidence. Acceptance checks the
 binding digest and scope and records peer-supplied content as
 `untrusted_peer_claims_only`; specialist, skill, operation, scope, and actor
@@ -1077,20 +1079,25 @@ evaluation requires a separately validated adapter and request context.
 
 - Attack path / prerequisite: A caller substitutes runtime configuration or
   stored payload bytes, exploits competing resume/cancel/recover processes,
-  exhausts one production reservation index or uses the split indexes to exceed
-  the intended checkout-wide capacity, replays a delegation response, or presents
-  an untrusted label or peer claim as authenticated execution evidence.
+  occupies all available reservations in a checkout, replays a delegation
+  response, or presents an untrusted label or peer claim as authenticated
+  execution evidence.
 - Inherent impact: High; likelihood: Medium; priority: P1 before release or
   real-data use.
 - Existing evidence / limitation: PR2 uses one private `RunStore` event model
   for request/result binding, claim, cancellation, and abandoned-claim recovery.
   Owner-only absolute configuration, no-symlink state, content digests, atomic
-  store events, terminal-state fencing, and a 64-record bound within each
-  `RunStore` index constrain
-  tampering, races, and local exhaustion. A bounded snapshot of installed COPS
+  store events, and terminal-state fencing constrain tampering and races.
+  [#417](https://github.com/sodejm/cops/pull/417) replaced the separate
+  production quotas with one atomic 64-reservation limit shared by offline,
+  delegation, Detection Quality, Security Logging, and Triad. The production
+  factories use the same canonical capacity database and key the quota by the
+  authenticated physical Git checkout. Offline and delegation runtime evidence
+  remains bound to `INSTALLATION_ROOT`. A bounded snapshot of installed COPS
   Python sources and packaged or declared runtime assets rejects drift before
-  handler execution. Recovery and terminal-slot reservation prevent an
-  interrupted boundary claim from stranding a nonterminal run. A cancellation
+  handler execution.
+  Recovery and terminal-slot reservation prevent an interrupted boundary
+  claim from stranding a nonterminal run. A cancellation
   recorded during active evaluation also survives a worker crash: recovery
   produces a terminal cancelled record without rerunning the handler, and
   repeated recovery appends no event. Delegation acceptance binds the recorded
@@ -1102,25 +1109,21 @@ evaluation requires a separately validated adapter and request context.
   any external action.
 - Proposed mitigation and validation: Retain all-19 durable wrapper coverage,
   cross-process resume/cancel/recover races, legacy-state rejection, unsafe
-  configuration and symlink tests, capacity checks shared by offline run and
-  delegation records, production-entrypoint coverage for the intended shared
-  checkout-wide limit, strict one-use delegation substitution and replay cases, combined
-  active-cancellation/worker-crash recovery, interrupted boundary-claim
-  recovery, installed-runtime drift rejection before execution, and installed-
-  wheel CLI/MCP restart acceptance. Independently review the exact integrated
-  revision before release and qualify native/live behavior separately.
+  configuration and symlink tests, production-entrypoint coverage for the
+  shared checkout-wide limit and slot release after retirement, strict one-use
+  delegation substitution and replay cases, combined active-cancellation and
+  worker-crash recovery, interrupted boundary-claim recovery, installed-runtime
+  drift rejection before execution, and installed-wheel CLI/MCP restart
+  acceptance. Independently review the exact integrated revision before
+  release and qualify native and live behavior separately.
 - Residual risk / status: A same-user process or compromised installation can
   still observe or interfere with local state within the host trust boundary.
-  The current 64-record bound is per production index: offline/delegation,
-  operations, and Triad can collectively exceed the intended checkout-wide
-  limit, while any one index can reject new work under load. It does not provide
-  scheduling fairness. The required correction derives one capacity scope
-  from the canonical authenticated physical Git checkout root for all four
-  public surfaces while leaving offline/delegation runtime evidence bound to
-  `INSTALLATION_ROOT`. On POSIX, outside a Git worktree, an installed wheel may
-  scope by physical current directory; root/subdirectory equivalence requires a
-  Git marker or explicit root. Native Windows is unsupported for this
-  shared-capacity path and fails closed because its private-state and Git-scope
+  A busy surface can consume the shared capacity and cause new requests on
+  other surfaces in the same checkout to be rejected. Scheduling fairness
+  remains outside the capacity control. On POSIX, outside a Git worktree, an
+  installed wheel may scope by physical current directory. Root/subdirectory
+  equivalence requires a Git marker or explicit root. Native Windows fails
+  closed on this shared-capacity path because its private-state and Git-scope
   trust checks do not yet provide a DACL-backed equivalent to the POSIX
   owner/mode boundary.
   [The correction delivery evidence](security/SAF_MCP_TRACEABILITY.md#correction-delivery-evidence-ledger)
@@ -1131,8 +1134,8 @@ evaluation requires a separately validated adapter and request context.
   installed-environment attestation. Offline and installed-wheel evidence
   establishes no authenticated peer identity, live service behavior, native
   integration, or independent human review. The separate generated inventory
-  and standalone bundle do not widen lifecycle authority; final scenario parity
-  remains pending.
+  and standalone bundle do not widen lifecycle authority. Final scenario
+  parity remains pending.
 
 ### T41: Generated inventory omission or standalone-bundle authenticity overclaim
 

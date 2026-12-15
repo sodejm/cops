@@ -186,10 +186,12 @@ The configuration file must be mode `0600`, its state directory must be
 absolute, and the request cannot override either location. Unsafe or legacy
 dispatch settings are rejected before a state directory is created. Symlinked
 state paths, incompatible legacy worker records, tampered payloads and unsafe
-storage fail closed without rewriting the suspect material. The shared store
-admits at most 64 combined run and delegation records. Atomic content-bound
-records and process locks preserve one durable winner across separate CLI and
-MCP processes and restart.
+storage fail closed without rewriting the suspect material. Offline and
+delegation admission MUST consume the same 64 active-or-pending slots per
+authenticated checkout as public Detection Quality, Security Logging, and
+Triad under the [run-store contract](orchestration-run-store.spec.md#storage-and-limits).
+Atomic content-bound records and process locks preserve one durable winner
+across separate CLI and MCP processes and restart.
 
 Creation MUST bind a bounded deterministic runtime snapshot covering installed
 `cops` Python sources plus the packaged or declared runtime asset roots selected
