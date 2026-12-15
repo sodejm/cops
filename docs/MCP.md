@@ -161,8 +161,7 @@ threads were resolved before PR #402 merged at
 `4436224985df349e83f5e6a4e43f8f15988b7725`, with no current-head Codex review
 response. Post-merge main workflows also passed at `4436224`: repository checks
 `49396709302`, security/quality `49396709335`, CodeQL `49396709349`, and docs
-site `49396709425`. This establishes merged source, merged-main CI, and exact-head package/bundle evidence. Documentation merge evidence is tracked in #399; live-deployment
-qualification is still required.
+site `49396709425`. This establishes merged source, merged-main CI, and exact-head package/bundle evidence. Documentation merge evidence is tracked in #399. Qualification of a future live provider or bridge deployment is separate scope and does not block this local source/stdio/package assessment.
 Transport PR #400 and capacity PR #401 have merged to main at the exact revisions
 above; retention PR #402 is also merged. PR #401 remains historical single-index
 evidence rather than proof of a shared production pool. The current correction
