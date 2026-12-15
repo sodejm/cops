@@ -10,6 +10,7 @@ from contextlib import closing
 from pathlib import Path
 
 import pytest
+from test_orchestration_immutable_read_sidecars import _leave_hot_rollback_journal
 
 from cops import cli, operations, orchestration_store, triad_operations
 from cops import operations_lifecycle as lifecycle_module
@@ -255,6 +256,23 @@ def test_imported_offline_status_reads_committed_rows_during_live_rollback_journ
         assert capacity_index.with_name(capacity_index.name + "-journal").exists()
         assert local_index.with_name(local_index.name + "-journal").exists()
         assert OfflineOperationsLifecycle().status(admitted["run_id"]) == admitted
+
+
+@pytest.mark.skipif(os.name != "posix", reason="deterministic SIGKILL rollback-journal fixture requires POSIX")
+def test_imported_offline_status_recovers_hot_local_rollback_journal(capsys, imported_offline_store):
+    _, _, legacy, _, admitted, _ = imported_offline_store
+    local_index = legacy.state_root / legacy.checkout_key / "reservations.sqlite3"
+    journal = _leave_hot_rollback_journal(local_index, schema="local")
+    interrupted = (local_index.read_bytes(), journal.read_bytes())
+
+    assert cli.main(["state", "retire", "--before", "2099-01-01T00:00:00Z"]) == 1
+    assert json.loads(capsys.readouterr().out) == {"error": {"code": "conflict"}, "ok": False}
+    assert (local_index.read_bytes(), journal.read_bytes()) == interrupted
+
+    assert OfflineOperationsLifecycle().status(admitted["run_id"]) == admitted
+    assert not journal.exists()
+    with closing(sqlite3.connect(local_index.as_uri() + "?mode=ro", uri=True)) as database:
+        assert database.execute("SELECT COUNT(*) FROM tombstones").fetchone() == (0,)
 
 
 @pytest.fixture

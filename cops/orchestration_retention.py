@@ -95,7 +95,7 @@ def _classify(store: RunStore, reservation: dict[str, Any]) -> tuple[str, bool, 
         name = state["state"]
         return name, name in {"succeeded", "failed", "cancelled"}, name == "queued", run["version"]
     if first.get("event") == "prepared" and policy_schema == "cops.delegation-policy/v1":
-        state, _request, _response = _delegation_replay(scoped, run_id)
+        state, _request, _response = _delegation_replay(scoped, run_id, immutable=True)
         if not request.startswith("delegation:"):
             raise OperationsLifecycleError("delegation_integrity_error")
         name = state["state"]

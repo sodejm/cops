@@ -714,7 +714,8 @@ def test_terminal_operation_preview_rejects_tampered_saved_runtime_binding(tmp_p
     ]
 
 
-def test_delegation_classifier_uses_authenticated_persisted_version(tmp_path, monkeypatch):
+@pytest.mark.parametrize("pending_recovery", [False, True], ids=["ready", "pending-recovery"])
+def test_delegation_classifier_uses_authenticated_persisted_version(tmp_path, monkeypatch, pending_recovery):
     checkout = tmp_path / "checkout"
     checkout.mkdir(mode=0o700)
     state_root = tmp_path / "offline"
@@ -735,10 +736,28 @@ def test_delegation_classifier_uses_authenticated_persisted_version(tmp_path, mo
         SNAPSHOT,
         capacity_root=capacity_root,
         capacity_scope=checkout,
+        recover_reads=False,
     )
     reservation = store.reservation_records()[0]
 
     assert prepared["state"] == "prepared"
+    if pending_recovery:
+        database = capacity_root / "reservation-capacity.sqlite3"
+        before = database.read_bytes()
+        journal = database.with_name(database.name + "-journal")
+        # The marker is enough to exercise the nonrecovering sidecar check.
+        marker = b"simulated pending rollback"
+        journal.write_bytes(marker)
+        journal.chmod(0o600)
+
+        plan = retention.build_plan(store, BEFORE, [reservation["run_id"]])
+
+        assert plan["eligible"] == []
+        assert plan["blocked"] == [
+            {"request_id": reservation["request_id"], "run_id": reservation["run_id"], "reason": "verification_failed"}
+        ]
+        assert (database.read_bytes(), journal.read_bytes()) == (before, marker)
+        return
     assert retention._classify(store, reservation) == ("prepared", False, True, 1)
 
 

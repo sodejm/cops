@@ -1819,9 +1819,11 @@ def _validated_peer_response(
         raise OperationsLifecycleError(code) from error
 
 
-def _delegation_replay(store: RunStore, run_id: str) -> tuple[dict[str, Any], dict[str, Any], bytes | None]:
+def _delegation_replay(
+    store: RunStore, run_id: str, *, immutable: bool = False
+) -> tuple[dict[str, Any], dict[str, Any], bytes | None]:
     try:
-        store.preflight_bound_capacity_store(immutable=False)
+        store.preflight_bound_capacity_store(immutable=immutable)
         run = store.read_run(run_id)
         if len(run["history"]) not in {1, 2}:
             raise OperationsLifecycleError("delegation_integrity_error")

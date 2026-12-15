@@ -662,10 +662,16 @@ class RunStore:
 
     @contextmanager
     def _reservation_connection(
-        self, *, read_only: bool = False, allow_journal: bool = False, missing_is_not_found: bool = False
+        self,
+        *,
+        read_only: bool = False,
+        allow_journal: bool = False,
+        recover_journal: bool = False,
+        missing_is_not_found: bool = False,
     ) -> Iterator[sqlite3.Connection]:
         """Open the private checkout reservation index with the run-store safeguards."""
 
+        accepts_journal = allow_journal or recover_journal or not read_only
         self._check_checkout()
         root_fd = namespace_fd = file_fd = -1
         try:
@@ -716,8 +722,9 @@ class RunStore:
                     file_fd = os.open(_RESERVATIONS_NAME, _OPEN_FLAGS, dir_fd=namespace_fd)
             original = os.fstat(file_fd)
             _file_metadata(original)
-            self._check_sidecars(namespace_fd, _RESERVATIONS_NAME, allow_journal=allow_journal or not read_only)
-            mode = "ro" if read_only else "rw"
+            self._check_sidecars(namespace_fd, _RESERVATIONS_NAME, allow_journal=accepts_journal)
+            # SQLite needs a writable handle to roll back interrupted transactions under query_only.
+            mode = "ro" if read_only and not recover_journal else "rw"
             uri = (namespace_path / _RESERVATIONS_NAME).as_uri() + f"?mode={mode}&nofollow=1"
             db = sqlite3.connect(uri, uri=True, isolation_level=None, timeout=5.0)
             try:
@@ -745,7 +752,7 @@ class RunStore:
                 yield db
             finally:
                 db.close()
-                self._check_sidecars(namespace_fd, _RESERVATIONS_NAME, allow_journal=allow_journal or not read_only)
+                self._check_sidecars(namespace_fd, _RESERVATIONS_NAME, allow_journal=accepts_journal)
                 check_namespace()
                 self._check_checkout()
                 current = os.stat(_RESERVATIONS_NAME, dir_fd=namespace_fd, follow_symlinks=False)
@@ -1144,6 +1151,7 @@ class RunStore:
 
         A store-only check or a tombstone has no reservation snapshot. Both use
         the caller's snapshot after authenticating the migration and store bindings.
+        Runtime reads can recover a rollback journal. Immutable previews reject journals.
         """
 
         if self._capacity_root is None:
@@ -1195,7 +1203,7 @@ class RunStore:
                         raise RunIntegrityError("imported capacity reservation snapshot is malformed") from error
 
         try:
-            with self._reservation_connection(read_only=True, allow_journal=not immutable) as local:
+            with self._reservation_connection(read_only=True, recover_journal=not immutable) as local:
                 self._reservation_schema(local, allow_migration=False)
         except sqlite3.Error as error:
             raise _sqlite_failure(error, "reservation index is malformed") from error
