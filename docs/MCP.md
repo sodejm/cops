@@ -71,7 +71,7 @@ replay is checked before capacity rejection within that index, but the split
 production roots permit aggregate reservations above the intended checkout-wide
 limit. Until the pending source correction is qualified, restrict callers and
 monitor every state root rather than treating PR #401's single-store evidence as
-production-topology coverage. The approved but still pending design keeps quota
+production-topology coverage. The correction contract under qualification keeps quota
 per authenticated checkout scope in a pool under the canonical operations state
 home. All four public surfaces derive the same capacity scope and production
 `RunStore.checkout_dir` local namespace from the canonical authenticated
@@ -80,26 +80,28 @@ evidence to `INSTALLATION_ROOT`; that evidence input is not the production
 checkout namespace. For an
 installed wheel outside a Git worktree, the physical current directory may be
 the capacity scope; a root and its subdirectory cannot be treated as equivalent
-without a Git marker or explicit root. Adopting the pool also requires a census
+without a Git marker or explicit trusted root. Adopting the pool also requires a census
 and recoverable migration of existing indexes, quiescence of old writers, and an
 operator-attested inventory of historical custom offline roots, including an
 explicit attestation when that inventory is empty. Pending shared reservations
 left by a crash must remain visible and reclaimable through an authorized
-recovery path rather than being hidden or silently dropped. The proposed
+recovery path rather than being hidden or silently dropped. The correction's
 operator migration requires a private inventory file, digest-bound apply, and
 both quiescence and inventory-completeness attestations; even an empty census
-must be explicit. Its proposed entry point is
+must be explicit. Its operator entry point is
 `cops state migrate-capacity --inventory-file <ABSOLUTE_PRIVATE_JSON>`, followed
 by `--apply <INVENTORY_DIGEST> --confirm-quiesced --inventory-complete` for the
-same inventory. Proposed reconciliation uses
+same inventory. Reconciliation uses
 `cops state reconcile-capacity --capacity-scope <ABSOLUTE_CHECKOUT_SCOPE>
 --before <RFC3339>` for preview and adds
 `--apply <PLAN_DIGEST> --confirm-quiesced` for the exact plan. Pending admission
 intents never expire automatically. Preview must remain noncreating and
 nonrecovering, and aggregate migration must refuse before pool or local-index
-mutation at 65 active reservations or 1,025 tombstones. None of these correction
-or upgrade behaviors is claimed by the current implementation.
-The pending correction must also bound item count, bytes, paths, and work in its
+mutation at 65 active reservations or 1,025 tombstones. These are required
+correction semantics, not claims of delivery on main: the exact reviewed head,
+merge revision, named selectors, package/bundle evidence, hosted checks, and
+security review remain pending.
+The correction must also bound item count, bytes, paths, and work in its
 direct Python APIs, not only in CLI parsing. A known legacy store omitted from the
 attested inventory must block admission and retirement before either the pool or
 a local index changes.
@@ -169,7 +171,7 @@ verifies Detection Quality `completed`/`cancelled` and Triad
 refusal before mutation and a crash-state `deleting` row reserving the last
 tombstone slot.
 
-The pending shared-pool correction also couples public retirement to shared
+The shared-pool correction contract also couples public retirement to shared
 capacity: a ready migrated pool must be preflighted before opening a local store
 through migration or recovery. Apply must reserve tombstone headroom for the
 entire reviewed batch, durably persist crash-recoverable retiring intent, write
@@ -182,8 +184,10 @@ operator reconciliation. Quiescence is an operator stop-the-world attestation,
 not an OS or database fence; a same-user writer that violates it can race
 migration or commit local state after headless reconciliation deletes an intent.
 Historical custom roots and old-writer quiescence therefore remain operator
-inventory and deployment residuals. These shared-pool semantics are pending
-until the correction is merged and qualified.
+inventory and deployment residuals. The operator CLI is the only retention and
+reconciliation surface; no MCP retention method is added. These shared-pool
+semantics remain pending exact source-head, merge, regression, package/bundle,
+hosted, and security-review evidence.
 
 ## General operations transport
 
