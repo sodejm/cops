@@ -17,6 +17,7 @@ import pytest
 from cops import operations_security_logging as logging_review
 from cops.operations import discovery, execute
 from cops.operations_lifecycle import OperationsLifecycle, OperationsLifecycleError
+from cops.orchestration_capacity_migration import migrate_capacity
 from cops.orchestration_store import RunConflict, RunIdempotencyExpired, RunIntegrityError
 
 REQUEST = "Review both bundled logging examples and recommend what to log in production."
@@ -36,6 +37,13 @@ def state_dir(tmp_path: Path) -> Path:
     state = tmp_path.resolve() / "state"
     state.mkdir(mode=0o700)
     return state
+
+
+def _empty_capacity_inventory(state_dir: Path) -> Path:
+    inventory_file = state_dir / "empty-capacity-inventory.json"
+    inventory_file.write_text("[]", encoding="utf-8")
+    inventory_file.chmod(0o600)
+    return inventory_file
 
 
 def admitted(
@@ -92,6 +100,19 @@ def test_public_path_completes_two_deterministic_offline_stages(
 ) -> None:
     monkeypatch.chdir(repository)
     monkeypatch.setenv("XDG_STATE_HOME", str(state_dir))
+    inventory_file = _empty_capacity_inventory(state_dir)
+    preview = migrate_capacity(inventory_file, None, confirm_quiesced=False, inventory_complete=False)
+    assert preview["state"] == "absent"
+    assert preview["inventory"] == []
+    assert preview["missing_inventory"] == []
+    applied = migrate_capacity(
+        inventory_file,
+        preview["inventory_digest"],
+        confirm_quiesced=True,
+        inventory_complete=True,
+    )
+    assert applied["state"] == "ready"
+    assert applied["applied"] is True
     start = execute(
         "cops_start",
         {
@@ -424,6 +445,37 @@ def test_installed_wheel_completes_security_logging_lifecycle(
     assert installed.returncode == 0, installed.stderr
     environment = {key: value for key, value in os.environ.items() if key not in {"PYTHONPATH", "PYTHONHOME"}}
     environment.update({"XDG_STATE_HOME": str(state_dir), "PYTHONDONTWRITEBYTECODE": "1"})
+
+    inventory_file = _empty_capacity_inventory(state_dir)
+    migration_command = [str(entry), "state", "migrate-capacity", "--inventory-file", str(inventory_file)]
+    preview_process = subprocess.run(
+        migration_command,
+        text=True,
+        capture_output=True,
+        cwd=repository,
+        env=environment,
+        timeout=30,
+        check=False,
+    )
+    assert preview_process.returncode == 0, (preview_process.stdout, preview_process.stderr)
+    preview = json.loads(preview_process.stdout)["result"]
+    assert preview["state"] == "absent"
+    assert preview["inventory"] == []
+    assert preview["missing_inventory"] == []
+    apply_process = subprocess.run(
+        [*migration_command, "--apply", preview["inventory_digest"], "--confirm-quiesced", "--inventory-complete"],
+        text=True,
+        capture_output=True,
+        cwd=repository,
+        env=environment,
+        timeout=30,
+        check=False,
+    )
+    assert apply_process.returncode == 0, (apply_process.stdout, apply_process.stderr)
+    receipt = json.loads(apply_process.stdout)["result"]
+    assert receipt["state"] == "ready"
+    assert receipt["applied"] is True
+    assert receipt["inventory_digest"] == preview["inventory_digest"]
 
     def call(action: str, request: dict) -> dict:
         result = subprocess.run(

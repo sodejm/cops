@@ -504,6 +504,34 @@ def build_parser() -> argparse.ArgumentParser:
     retire.add_argument("--before", required=True, help="retire eligible state created before this RFC3339 time")
     retire.add_argument("--apply", metavar="PLAN_DIGEST", help="apply the exact current dry-run plan")
     retire.add_argument("--abandon-run", action="append", default=[], help="explicitly abandon one safe inactive run")
+    migrate_capacity = state_sub.add_parser(
+        "migrate-capacity", help="preview or apply migration into the checkout-wide capacity pool"
+    )
+    migrate_capacity.add_argument(
+        "--inventory-file",
+        type=Path,
+        help="absolute private JSON file containing additional legacy-store inventory entries",
+    )
+    migrate_capacity.add_argument("--apply", metavar="INVENTORY_DIGEST", help="apply the exact current inventory")
+    migrate_capacity.add_argument(
+        "--confirm-quiesced", action="store_true", help="attest that every legacy writer is stopped"
+    )
+    migrate_capacity.add_argument(
+        "--inventory-complete", action="store_true", help="attest that the reviewed inventory is complete"
+    )
+    reconcile_capacity = state_sub.add_parser(
+        "reconcile-capacity", help="preview or reconcile old shared-capacity pending intents"
+    )
+    reconcile_capacity.add_argument(
+        "--capacity-scope", type=Path, required=True, help="absolute checkout-wide capacity scope"
+    )
+    reconcile_capacity.add_argument(
+        "--before", required=True, help="consider only pending intents created before this RFC3339 time"
+    )
+    reconcile_capacity.add_argument("--apply", metavar="PLAN_DIGEST", help="apply the exact current plan")
+    reconcile_capacity.add_argument(
+        "--confirm-quiesced", action="store_true", help="attest that every writer for this scope is stopped"
+    )
     listing = subparsers.add_parser("list", help="list plugins, or runnable offline skills with --skills")
     listing.add_argument("--skills", action="store_true", help="list runnable offline skills and flows")
     listing.add_argument("--json", action="store_true", help="JSON output (requires --skills)")
@@ -870,9 +898,25 @@ def main(argv: list[str] | None = None, *, root: Path = ROOT) -> int:
             request=getattr(args, "request", None),
         )
     if args.command == "state":
-        from .orchestration_retention import command_retire
+        if args.state_command == "retire":
+            from .orchestration_retention import command_retire
 
-        return command_retire(args.before, args.apply, args.abandon_run)
+            return command_retire(args.before, args.apply, args.abandon_run)
+        from .orchestration_capacity_migration import command_migrate_capacity, command_reconcile_capacity
+
+        if args.state_command == "migrate-capacity":
+            return command_migrate_capacity(
+                args.inventory_file,
+                args.apply,
+                confirm_quiesced=args.confirm_quiesced,
+                inventory_complete=args.inventory_complete,
+            )
+        return command_reconcile_capacity(
+            args.capacity_scope,
+            args.before,
+            args.apply,
+            confirm_quiesced=args.confirm_quiesced,
+        )
     if args.command == "list" and args.json and not args.skills:
         parser.error("list --json requires --skills")
     if args.command in {"run", "resume"} or (args.command == "list" and args.skills):

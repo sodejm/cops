@@ -7,7 +7,9 @@ import json
 import os
 import re
 import secrets
+import shutil
 import stat
+import subprocess
 import sys
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
@@ -62,7 +64,106 @@ def _default_state_dir() -> Path:
     return parent / "cops-operations"
 
 
-def _ensure_default_state_dir() -> Path:
+def _trusted_git_binary() -> str:
+    """Resolve Git only from the platform's fixed, absolute system path."""
+
+    # RunStore's private-state checks currently require POSIX owner and mode
+    # semantics.  Do not imply partial native-Windows support by authenticating
+    # Git without an equivalent DACL-backed trust decision.
+    if os.name != "posix":
+        raise RunStoreError("shared capacity scope is unavailable")
+    trusted_search = os.pathsep.join(
+        entry for entry in os.defpath.split(os.pathsep) if entry and Path(entry).is_absolute()
+    )
+    if not trusted_search:
+        raise RunStoreError("shared capacity scope is unavailable")
+    candidate = shutil.which("git", path=trusted_search)
+    if candidate is None or not Path(candidate).is_absolute():
+        raise RunStoreError("shared capacity scope is unavailable")
+    try:
+        resolved = Path(candidate).resolve(strict=True)
+        metadata = resolved.stat()
+        if not stat.S_ISREG(metadata.st_mode) or metadata.st_mode & 0o022:
+            raise RunStoreError("shared capacity scope is unavailable")
+        getuid = getattr(os, "getuid", None)
+        if getuid is not None and metadata.st_uid != 0:
+            raise RunStoreError("shared capacity scope is unavailable")
+        for parent in resolved.parents:
+            parent_metadata = parent.stat()
+            if parent_metadata.st_mode & 0o022:
+                raise RunStoreError("shared capacity scope is unavailable")
+            if getuid is not None and parent_metadata.st_uid != 0:
+                raise RunStoreError("shared capacity scope is unavailable")
+    except (OSError, RuntimeError) as error:
+        raise RunStoreError("shared capacity scope is unavailable") from error
+    return os.fspath(resolved)
+
+
+def _capacity_scope_root(start: Path | None = None) -> Path:
+    """Return one physical checkout scope for every public lifecycle surface."""
+
+    if os.name != "posix":
+        raise RunStoreError("shared capacity scope is unavailable")
+    try:
+        current = (start if start is not None else Path.cwd()).resolve(strict=True)
+    except (OSError, RuntimeError) as error:
+        raise RunStoreError("shared capacity scope is unavailable") from error
+    if not current.is_dir():
+        raise RunStoreError("shared capacity scope is unavailable")
+    marker_root: Path | None = None
+    for candidate in (current, *current.parents):
+        marker = candidate / ".git"
+        try:
+            metadata = os.lstat(marker)
+        except FileNotFoundError:
+            continue
+        except OSError as error:
+            raise RunStoreError("shared capacity scope is unavailable") from error
+        if stat.S_ISDIR(metadata.st_mode) or stat.S_ISREG(metadata.st_mode):
+            marker_root = candidate
+            break
+        raise RunStoreError("shared capacity scope is unavailable")
+    if marker_root is not None:
+        # A marker alone is not a checkout identity: an untrusted nested
+        # directory could plant an empty .git file/directory and split the
+        # quota.  Ask Git to authenticate its own metadata, then require the
+        # reported physical root to be the marker-bearing ancestor we found.
+        try:
+            git_binary = _trusted_git_binary()
+            completed = subprocess.run(
+                [git_binary, "-C", os.fspath(current), "rev-parse", "--show-toplevel"],
+                check=False,
+                capture_output=True,
+                text=True,
+                timeout=5,
+                env={
+                    "PATH": os.path.dirname(git_binary),
+                    "LANG": "C",
+                    "LC_ALL": "C",
+                    "HOME": os.fspath(current),
+                    "GIT_CONFIG_NOSYSTEM": "1",
+                    "GIT_CONFIG_GLOBAL": os.devnull,
+                },
+            )
+            if completed.returncode != 0 or len(completed.stdout) > 4096:
+                raise RunStoreError("shared capacity scope is unavailable")
+            reported = Path(completed.stdout.strip()).resolve(strict=True)
+        except (OSError, RuntimeError, subprocess.SubprocessError) as error:
+            raise RunStoreError("shared capacity scope is unavailable") from error
+        if reported != marker_root or not reported.is_dir():
+            raise RunStoreError("shared capacity scope is unavailable")
+        metadata = reported.stat()
+        getuid = getattr(os, "getuid", None)
+        if (getuid is not None and metadata.st_uid != getuid()) or metadata.st_mode & 0o022:
+            raise RunStoreError("shared capacity scope is unavailable")
+        return reported
+    # Installed-wheel use outside Git has no stronger checkout marker.  The
+    # authenticated physical invocation directory is therefore the explicit
+    # scope, while Git callers converge on their worktree root above.
+    return current
+
+
+def _ensure_default_state_dir(*, expected_path: Path | None = None) -> Path:
     """Create only installation-owned default state components without links."""
     configured = os.environ.get("XDG_STATE_HOME")
     if configured is not None:
@@ -79,13 +180,16 @@ def _ensure_default_state_dir() -> Path:
         base = Path.home()
         components = (".local", "state", "cops-operations")
 
+    target = base.joinpath(*components)
+    if expected_path is not None and target != expected_path:
+        raise OperationsLifecycleError("unsafe_state")
+
     descriptor = -1
     try:
         descriptor = open_directory_no_symlinks(base)
         base_metadata = os.fstat(descriptor)
         if base_metadata.st_uid != os.getuid() or base_metadata.st_mode & 0o022:
             raise OperationsLifecycleError("unsafe_state")
-        current = base
         flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
         for component in components:
             try:
@@ -99,7 +203,6 @@ def _ensure_default_state_dir() -> Path:
                 raise OperationsLifecycleError("unsafe_state")
             os.close(descriptor)
             descriptor = child
-            current /= component
     except OperationsLifecycleError:
         raise
     except OSError as error:
@@ -108,11 +211,10 @@ def _ensure_default_state_dir() -> Path:
         if descriptor >= 0:
             os.close(descriptor)
 
-    expected = _default_state_dir()
-    if current != expected:
+    if target != _default_state_dir():
         raise OperationsLifecycleError("unsafe_state")
-    _safe_state_root(current)
-    return current
+    _safe_state_root(target)
+    return target
 
 
 _ADAPTERS = (quality, logging_review)
@@ -384,16 +486,45 @@ def _verified_state(adapter: Any, store: RunStore, run: dict[str, Any], checkout
 class OperationsLifecycle:
     """Manage fixed offline specialist reviews over the shared checkout-bound run store."""
 
-    def __init__(self, checkout_root: Path, state_dir: Path | None = None) -> None:
+    def __init__(
+        self,
+        checkout_root: Path,
+        state_dir: Path | None = None,
+        *,
+        capacity_root: Path | None = None,
+        capacity_scope: Path | None = None,
+    ) -> None:
         self._checkout_root = checkout_root
         self._state_dir = state_dir
+        self._capacity_root = capacity_root
+        self._capacity_scope = capacity_scope
 
     def _store(self, adapter: Any, snapshot_sha256: str | None = None) -> RunStore:
         return RunStore(
             self._state_dir if self._state_dir is not None else _default_state_dir(),
             self._checkout_root,
             snapshot_sha256 if snapshot_sha256 is not None else adapter.snapshot_sha256(),
+            capacity_root=self._capacity_root,
+            capacity_scope=self._capacity_scope,
         )
+
+    def _for_imported_checkout(
+        self, invocation_root: Path, *, request_id: str | None = None, run_id: str | None = None
+    ) -> OperationsLifecycle:
+        """Keep existing reservations in the exact original invocation namespace."""
+
+        if self._checkout_root not in invocation_root.parents:
+            return self
+        historical = OperationsLifecycle(
+            invocation_root,
+            self._state_dir,
+            capacity_root=self._capacity_root,
+            capacity_scope=self._capacity_scope,
+        )
+        store = historical._store(_ADAPTERS[0])
+        if store.imported_capacity_snapshot(request_id=request_id, run_id=run_id, immutable=False) is not None:
+            return historical
+        return self
 
     def start(self, operation: str, request_id: str, request_text: str) -> dict[str, Any]:
         if (
@@ -451,6 +582,7 @@ class OperationsLifecycle:
         expected_version: int | None = None,
     ) -> dict[str, Any]:
         try:
+            store.preflight_bound_capacity_store(immutable=False)
             run = store.read_run(run_id)
         except RunStoreError as error:
             source = error.__cause__
@@ -1238,22 +1370,70 @@ def _replay_offline_run(
         raise OperationsLifecycleError("run_integrity_error") from error
 
 
+def _offline_store(state_dir: Path, snapshot_sha256: str) -> RunStore:
+    _safe_state_root(state_dir)
+    try:
+        scope = _capacity_scope_root()
+        return RunStore(
+            state_dir,
+            scope,
+            snapshot_sha256,
+            capacity_root=_ensure_default_state_dir(),
+            capacity_scope=scope,
+        )
+    except RunStoreError as error:
+        raise _store_error(error) from error
+
+
+def _offline_continuation_store(
+    store: RunStore,
+    *,
+    request_id: str | None = None,
+    run_id: str | None = None,
+) -> RunStore:
+    if store._capacity_root is None:
+        return store
+    legacy = store
+    if store.checkout_dir != INSTALLATION_ROOT:
+        legacy = RunStore(
+            store.state_root,
+            INSTALLATION_ROOT,
+            store.snapshot_sha256,
+            capacity_root=store._capacity_root,
+            capacity_scope=store._capacity_scope,
+        )
+    snapshot = legacy.imported_capacity_snapshot(request_id=request_id, run_id=run_id, immutable=False)
+    if snapshot is None:
+        return store
+    if snapshot == legacy.snapshot_sha256:
+        return legacy
+    return RunStore(
+        legacy.state_root,
+        legacy.checkout_dir,
+        snapshot,
+        capacity_root=legacy._capacity_root,
+        capacity_scope=legacy._capacity_scope,
+    )
+
+
+def _offline_store_for_run(store: RunStore, run_id: str) -> RunStore:
+    try:
+        return _offline_continuation_store(store, run_id=run_id)
+    except RunStoreError as error:
+        raise _store_error(error) from error
+
+
 class OfflineOperationsLifecycle:
     """Durable adapter for the fixed reviewed headless operation catalog."""
 
-    @staticmethod
-    def _store(state_dir: Path, snapshot_sha256: str) -> RunStore:
-        _safe_state_root(state_dir)
-        try:
-            return RunStore(state_dir, INSTALLATION_ROOT, snapshot_sha256)
-        except RunStoreError as error:
-            raise _store_error(error) from error
+    _store = staticmethod(_offline_store)
 
     @staticmethod
     def _verified(
         store: RunStore, run_id: str
     ) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any], dict[str, Any] | None]:
         try:
+            store.preflight_bound_capacity_store(immutable=False)
             return _replay_offline_run(store, store.read_run(run_id))
         except RunStoreError as error:
             raise _store_error(error) from error
@@ -1278,10 +1458,12 @@ class OfflineOperationsLifecycle:
         state_dir = _offline_config()
         snapshot = _offline_snapshot()
         store = self._store(state_dir, snapshot)
-        policy = _run_policy(normalized["operation_id"], request_digest, snapshot)
+        request_id = "offline:" + key
         try:
+            store = _offline_continuation_store(store, request_id=request_id)
+            policy = _run_policy(normalized["operation_id"], request_digest, store.snapshot_sha256)
             run = store.create_run_idempotent(
-                "offline:" + key,
+                request_id,
                 digest(policy),
                 _encode(policy),
                 _offline_handoff(1),
@@ -1303,8 +1485,7 @@ class OfflineOperationsLifecycle:
 
     def status(self, run_id: Any) -> dict[str, Any]:
         clean_id = _run_id(run_id)
-        state_dir = _offline_config()
-        store = self._store(state_dir, _offline_snapshot())
+        store = _offline_store_for_run(self._store(_offline_config(), _offline_snapshot()), clean_id)
         state, _request, _run, _claim = self._verified(store, clean_id)
         return state
 
@@ -1312,13 +1493,16 @@ class OfflineOperationsLifecycle:
         from cops import headless_operations as headless
 
         clean_id = _run_id(run_id)
-        state_dir = _offline_config()
-        store = self._store(state_dir, _offline_snapshot())
+        snapshot = _offline_snapshot()
+        store = _offline_store_for_run(self._store(_offline_config(), snapshot), clean_id)
         state, _request, _run, _claim = self._verified(store, clean_id)
         if state["state"] in {"succeeded", "failed", "cancelled"}:
             return state
         if state["state"] == "running":
             raise OperationsLifecycleError("run_busy")
+        if store.snapshot_sha256 != snapshot:
+            # Historical binding authenticates replay, never a new evaluation.
+            raise OperationsLifecycleError("run_integrity_error")
         try:
             with _evaluation_lock(store, clean_id) as check_lock:
                 state, request, run, _claim = self._verified(store, clean_id)
@@ -1459,8 +1643,7 @@ class OfflineOperationsLifecycle:
 
     def cancel(self, run_id: Any) -> dict[str, Any]:
         clean_id = _run_id(run_id)
-        state_dir = _offline_config()
-        store = self._store(state_dir, _offline_snapshot())
+        store = _offline_store_for_run(self._store(_offline_config(), _offline_snapshot()), clean_id)
         for _ in range(8):
             state, _request, run, active = self._verified(store, clean_id)
             if state["state"] in {"succeeded", "failed", "cancelled"}:
@@ -1491,8 +1674,7 @@ class OfflineOperationsLifecycle:
 
     def recover(self, run_id: Any) -> dict[str, Any]:
         clean_id = _run_id(run_id)
-        state_dir = _offline_config()
-        store = self._store(state_dir, _offline_snapshot())
+        store = _offline_store_for_run(self._store(_offline_config(), _offline_snapshot()), clean_id)
         state, _request, _run, _claim = self._verified(store, clean_id)
         if state["state"] != "running":
             return state
@@ -1637,8 +1819,11 @@ def _validated_peer_response(
         raise OperationsLifecycleError(code) from error
 
 
-def _delegation_replay(store: RunStore, run_id: str) -> tuple[dict[str, Any], dict[str, Any], bytes | None]:
+def _delegation_replay(
+    store: RunStore, run_id: str, *, immutable: bool = False
+) -> tuple[dict[str, Any], dict[str, Any], bytes | None]:
     try:
+        store.preflight_bound_capacity_store(immutable=immutable)
         run = store.read_run(run_id)
         if len(run["history"]) not in {1, 2}:
             raise OperationsLifecycleError("delegation_integrity_error")
@@ -1695,13 +1880,7 @@ def _delegation_replay(store: RunStore, run_id: str) -> tuple[dict[str, Any], di
 class OfflineDelegations:
     """Prepare and verify bounded, untrusted peer handoffs without authority."""
 
-    @staticmethod
-    def _store(state_dir: Path, snapshot_sha256: str) -> RunStore:
-        _safe_state_root(state_dir)
-        try:
-            return RunStore(state_dir, INSTALLATION_ROOT, snapshot_sha256)
-        except RunStoreError as error:
-            raise _store_error(error) from error
+    _store = staticmethod(_offline_store)
 
     def prepare(self, arguments: dict[str, Any]) -> dict[str, Any]:
         binding = _delegation_binding(arguments)
@@ -1743,9 +1922,8 @@ class OfflineDelegations:
     def accept(self, delegation_id: Any, peer_response: Any) -> dict[str, Any]:
         if not isinstance(delegation_id, str) or (match := _DELEGATION_ID.fullmatch(delegation_id)) is None:
             raise OperationsLifecycleError("invalid_delegation_id")
-        state_dir = _offline_config()
-        store = self._store(state_dir, _offline_snapshot())
         run_id = match.group(1)
+        store = _offline_store_for_run(self._store(_offline_config(), _offline_snapshot()), run_id)
         _, request, saved_response = _delegation_replay(store, run_id)
         if saved_response is not None:
             raise OperationsLifecycleError("delegation_replayed")

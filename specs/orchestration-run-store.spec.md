@@ -75,11 +75,21 @@ exists. Preview is read-only and does not create the capacity root or pool,
 recover a rollback journal, upgrade a local index, or otherwise mutate an
 inventory entry. Apply re-censuses known roots while holding the pool lock and
 rejects a missing, unexpected, unsafe, changed, or oversubscribed inventory before
-pool or local mutation. A durable manifest and receipt let an exact-digest retry
-resume safely after an uncertain acknowledgement; a different digest fails
-closed. On a fresh POSIX installation, the operator apply can create the
+pool or local mutation. Before upgrading a legacy index, inventory inspection
+validates reservation and tombstone identifiers, digests, timestamps, and
+retirement state. Within a saved namespace, a request key or run ID can
+identify only one reservation or tombstone, even across identifier columns.
+A durable manifest and receipt let an exact-digest retry resume safely after
+an uncertain acknowledgement. A different digest fails closed. On a fresh
+POSIX installation, the operator apply can create the
 default private state path after validating the inventory digest and both
 attestations. Preview and rejected digests leave that path absent.
+
+For an existing v4 local index, capture verifies the saved shared pool, scope,
+and store key against current physical identities before any write. A verified
+empty version-zero pool left by an interrupted initial write can be initialized
+only by exact attested apply. A nonempty or malformed version-zero pool and
+SQLite sidecars fail closed.
 
 The shared pool uses schema v5 to retain one migration-progress record per
 ordered inventory entry. The record binds the original database identity and
@@ -183,9 +193,11 @@ without being created; malformed existing namespaces fail closed.
 
 Public continuation of an authenticated imported run can recover valid rollback
 journals in the shared capacity database and the existing local reservation
-index. Continuation lookup does not create a missing local index. Retirement
-preview refuses pending recovery and preserves the databases and sidecars,
-including during delegation classification.
+index. Canonical Triad status and advance recover an interrupted shared-pool
+write through the same runtime read mode. Continuation lookup does not create
+a missing local index. Retirement
+preview leaves databases and sidecars unchanged when recovery is pending. During
+candidate classification, it marks the affected reservation as `verification_failed`.
 
 For a capacity-bound store, retirement first verifies the ready pool and claims a
 shared `retiring` intent for every candidate while reserving the entire batch's
@@ -198,7 +210,10 @@ carrying the original digest recover those boundaries; another digest fails
 closed. Same-key start and run transitions fail closed after the shared
 retiring intent commits, including before the local deleting marker. Exact
 operator retry authenticates each committed local tombstone against its shared
-intent or matching published tombstone before reporting success.
+intent or matching published tombstone before reporting success. A matching
+durable shared intent can resume an interrupted retirement even if separate
+reservations have changed the current preview. Recovery revalidates the intent
+under the shared transaction before deletion.
 Local and shared tombstones never evict: each bounded table holds at most 1,024
 entries and rejects the whole retirement or headless-reconciliation batch before
 mutation when insufficient headroom remains, so an expired idempotency key cannot

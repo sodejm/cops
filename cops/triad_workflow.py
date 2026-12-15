@@ -132,7 +132,6 @@ class TriadWorkflow:
 
     def start(self, plan_sha256: str, *, critical: bool, revision_limit: int | None = None) -> dict[str, Any]:
         limit = self._start_policy(plan_sha256, critical, revision_limit)
-
         run = self.store.create_run(plan_sha256)
         policy = {
             "schema_version": "cops.triad-policy/v1",
@@ -261,6 +260,7 @@ class TriadWorkflow:
             state.update(status="complete", expected_role=None)
 
     def resume(self, run_id: str) -> dict[str, Any]:
+        self.store.preflight_bound_capacity_store()
         run = self.store.read_run(run_id)
         if run["version"] < 1 or len(run["history"]) != len(run["handoffs"]):
             raise RunIntegrityError("Triad policy transition is missing")

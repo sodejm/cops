@@ -18,6 +18,7 @@ from cops.operations_lifecycle import (
     _ADAPTER_BY_OPERATION,
     INSTALLATION_ROOT,
     OperationsLifecycleError,
+    _capacity_scope_root,
     _default_state_dir,
     _delegation_replay,
     _offline_config,
@@ -73,6 +74,8 @@ def _classify(store: RunStore, reservation: dict[str, Any]) -> tuple[str, bool, 
         store.checkout_dir,
         reservation["snapshot_sha256"],
         recover_reads=False,
+        capacity_root=store._capacity_root,
+        capacity_scope=store._capacity_scope,
     )
     run = scoped.read_run(run_id)
     try:
@@ -92,7 +95,7 @@ def _classify(store: RunStore, reservation: dict[str, Any]) -> tuple[str, bool, 
         name = state["state"]
         return name, name in {"succeeded", "failed", "cancelled"}, name == "queued", run["version"]
     if first.get("event") == "prepared" and policy_schema == "cops.delegation-policy/v1":
-        state, _request, _response = _delegation_replay(scoped, run_id)
+        state, _request, _response = _delegation_replay(scoped, run_id, immutable=True)
         if not request.startswith("delegation:"):
             raise OperationsLifecycleError("delegation_integrity_error")
         name = state["state"]
@@ -181,7 +184,15 @@ def _build_plan(
     return {**body, "plan_digest": hashlib.sha256(_canonical(body)).hexdigest()}
 
 
-def _existing_store(state_root: Path, checkout: Path, snapshot: str) -> RunStore | None:
+def _existing_store(
+    state_root: Path,
+    checkout: Path,
+    snapshot: str,
+    *,
+    capacity_root: Path,
+    capacity_scope: Path,
+    imported: bool = False,
+) -> RunStore | None:
     """Open an existing checkout namespace without creating state during preview."""
 
     try:
@@ -190,7 +201,16 @@ def _existing_store(state_root: Path, checkout: Path, snapshot: str) -> RunStore
         return None
     except OSError as error:
         raise RunStoreError("private run storage is unavailable") from error
-    store = RunStore(state_root, checkout, snapshot)
+    store = RunStore(
+        state_root,
+        checkout,
+        snapshot,
+        recover_reads=False,
+        capacity_root=capacity_root,
+        capacity_scope=capacity_scope,
+    )
+    if imported:
+        return store if store.imported_capacity_snapshot() is not None else None
     namespace = store.state_root / store.checkout_key
     try:
         os.lstat(namespace)
@@ -246,18 +266,37 @@ def _offline_state_root() -> Path:
 
 
 def _retention_stores() -> list[tuple[str, RunStore]]:
-    checkout = Path.cwd()
-    sources = [("offline", _offline_state_root(), INSTALLATION_ROOT, _offline_snapshot())]
+    invocation_root = Path.cwd()
+    capacity_scope = _capacity_scope_root(invocation_root)
+    capacity_root = _default_state_dir()
+    offline_root = _offline_state_root()
+    offline_snapshot = _offline_snapshot()
+    sources = [("offline", offline_root, capacity_scope, offline_snapshot)]
+    if capacity_scope != INSTALLATION_ROOT:
+        sources.append(("offline-legacy", offline_root, INSTALLATION_ROOT, offline_snapshot))
     operations_root = _optional_public_state_root(public_operations._state_dir, public_operations.OperationError)
     if operations_root is not None:
-        sources.append(("operations", operations_root, checkout, _operations_snapshot()))
+        operations_snapshot = _operations_snapshot()
+        sources.append(("operations", operations_root, capacity_scope, operations_snapshot))
+        if capacity_scope in invocation_root.parents:
+            sources.append(("operations-legacy", operations_root, invocation_root, operations_snapshot))
     triad_root = _optional_public_state_root(public_triad._state_dir, public_triad.OperationError)
     if triad_root is not None:
-        sources.append(("triad", triad_root, checkout, public_triad._snapshot_sha256()))
+        triad_snapshot = public_triad._snapshot_sha256()
+        sources.append(("triad", triad_root, capacity_scope, triad_snapshot))
+        if capacity_scope in invocation_root.parents:
+            sources.append(("triad-legacy", triad_root, invocation_root, triad_snapshot))
     stores: list[tuple[str, RunStore]] = []
     bindings: set[tuple[str, str]] = set()
     for scope, state_root, bound_checkout, snapshot in sources:
-        store = _existing_store(state_root, bound_checkout, snapshot)
+        store = _existing_store(
+            state_root,
+            bound_checkout,
+            snapshot,
+            capacity_root=capacity_root,
+            capacity_scope=capacity_scope,
+            imported=scope in {"offline-legacy", "operations-legacy", "triad-legacy"},
+        )
         if store is None:
             continue
         binding = (os.path.abspath(store.state_root), store.checkout_key)
@@ -277,7 +316,14 @@ def _scoped_plans(
     snapshot_by_request = {record["request_id"]: record["snapshot_sha256"] for record in records}
     result: list[tuple[RunStore, dict[str, Any]]] = []
     for snapshot in snapshots:
-        snapshot_store = RunStore(store.state_root, store.checkout_dir, snapshot)
+        snapshot_store = RunStore(
+            store.state_root,
+            store.checkout_dir,
+            snapshot,
+            recover_reads=False,
+            capacity_root=store._capacity_root,
+            capacity_scope=store._capacity_scope,
+        )
         scoped = scope if len(snapshots) == 1 else f"{scope}:{snapshot[:12]}"
         body = {
             **{key: value for key, value in plan.items() if key not in {"plan_digest", "eligible", "blocked"}},
@@ -294,22 +340,26 @@ def _scoped_plans(
 
 def retire(before: str, apply_digest: str | None, abandon_runs: list[str]) -> dict[str, Any]:
     stores = _retention_stores()
+    if apply_digest is not None:
+        stores = [
+            (scope, store)
+            for scope, store in stores
+            if store.preflight_bound_capacity_store(immutable=True, skip_empty_unregistered=True)
+        ]
     if apply_digest is not None and _DIGEST.fullmatch(apply_digest) is not None:
         recovery = [(store, store.retirement_progress(apply_digest)) for _scope, store in stores]
         recovery = [(store, progress) for store, progress in recovery if progress["pending"] or progress["retired"]]
         if len(recovery) > 1:
             raise ValueError("--apply digest is ambiguous across state scopes")
         if recovery:
-            store, progress = recovery[0]
-            if progress["pending"]:
-                store.retire_reservations(apply_digest, progress["pending"])
-                progress = store.retirement_progress(apply_digest)
+            store, _progress = recovery[0]
+            retired = store.recover_retirement(apply_digest)
             return {
                 "schema_version": "cops.retention-recovery/v1",
                 "plan_digest": apply_digest,
                 "applied": True,
                 "recovered": True,
-                "retired": progress["retired"],
+                "retired": retired,
                 "retirement_digest": apply_digest,
             }
     scoped_plans = [item for scope, store in stores for item in _scoped_plans(scope, store, before, abandon_runs)]

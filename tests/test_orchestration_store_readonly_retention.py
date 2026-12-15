@@ -143,7 +143,7 @@ def test_hot_journal_preview_fails_sanitized_without_recovery_mutation(tmp_path,
     monkeypatch.setattr(retention, "_retention_stores", lambda: [("offline", store)])
     assert retention.command_retire(datetime.now(UTC).isoformat(), None, []) == 1
     assert json.loads(capsys.readouterr().out) == {
-        "error": {"code": "integrity_error"},
+        "error": {"code": "conflict"},
         "ok": False,
     }
     assert registry.read_bytes() == before_database
