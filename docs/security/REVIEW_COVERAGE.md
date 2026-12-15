@@ -35,14 +35,22 @@ these subsystem entries are prioritization, not proof of exhaustive review.
 The approved but unimplemented R-SAFE-MCP capacity target places the shared pool
 under the canonical operations state home while deriving one capacity scope
 from the canonical authenticated physical Git checkout root across all four
-public surfaces. Offline and delegation retain `INSTALLATION_ROOT` as a distinct
-runtime-evidence `checkout_dir`. Outside a Git worktree, an installed wheel may
+public surfaces. The production `RunStore.checkout_dir` namespace uses that same
+root; offline and delegation retain `INSTALLATION_ROOT` only as a distinct
+runtime-evidence input. Outside a Git worktree, an installed wheel may
 use physical cwd; root/subdirectory equivalence requires a Git marker or an
 explicit root. Delivery also requires a fail-closed census and recoverable
 migration of existing indexes, quiescence of old writers, operator-attested
 inventory for historical custom offline roots including explicit empty
-inventory, and visible, authorized reclamation of crash-pending shared
-reservations.
+inventory, and visible, authorized reclamation of crash-pending shared admission
+intents. The pending operator contract uses private explicit inventory,
+digest-bound migration with completeness and quiescence attestations, and
+digest-bound reconciliation with an absolute scope, cutoff, and quiescence
+attestation. Preview is noncreating and nonrecovering; pending intents do not
+expire automatically. Public retirement requires a ready migrated pool, writes
+the durable local tombstone before releasing one same-scope slot, and fails
+closed without local mutation otherwise. Quiescence is operator attestation,
+not a same-user writer fence.
 
 For R-SAFE-MCP, reviewed PR #402 head
 `16ce1f89805596fa8c14bfe79f1f0cb794e9003e` merged as

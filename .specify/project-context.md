@@ -78,15 +78,23 @@ production-entrypoint regressions remain pending. The approved target keeps the
 checkout-wide contract: a pool under the canonical operations state home is
 partitioned by a capacity scope derived from the canonical authenticated
 physical Git checkout root across offline, delegation, Detection
-Quality/operations, and Triad. Offline/delegation still uses
-`INSTALLATION_ROOT` as its separate runtime-evidence `checkout_dir`. Installed-
+Quality/operations, and Triad. Production `RunStore.checkout_dir` local
+namespaces use that same authenticated physical root; offline/delegation keeps
+`INSTALLATION_ROOT` only as its separate runtime-evidence input. Installed-
 wheel operation outside a Git worktree may use the physical current directory
 as capacity scope; root/subdirectory equivalence is not inferable without a Git
 marker or explicit root. Existing-index census and recoverable migration, old-
 writer quiescence, operator-attested historical custom-root inventory
 (including an explicit empty inventory), and operator-visible, authorized
 reclamation of pending shared reservations after a crash remain unimplemented
-pending exact source and test evidence.
+pending exact source and test evidence. The proposed migration requires an
+explicit private inventory, digest-bound apply, and both inventory-completeness
+and quiescence attestations, including explicit empty inventory. Proposed
+reconciliation requires an absolute capacity scope, cutoff, digest-bound apply,
+and quiescence attestation; pending admission intents never expire
+automatically. Preview remains noncreating and nonrecovering, and aggregate
+migration refuses before pool or local-index mutation above 64 active
+reservations or 1,024 tombstones.
 Exact reviewed-head installed-
 wheel, standalone-bundle, and hosted checks passed; documentation merge evidence is tracked in #399, while live-deployment
 qualification remains pending. Operator retention is exposed
@@ -150,6 +158,12 @@ preserves that contract with a durable tombstone and explicit
 `idempotency_expired` response rather than raw reservation deletion. The
 1,024-tombstone limit fails
 closed; restoring capacity requires a separately reviewed safe-compaction design.
+The pending shared-pool correction requires an existing ready pool before public
+retirement mutates local state, writes the durable local tombstone before
+releasing exactly one same-scope capacity slot, and fails closed with local bytes
+unchanged when the pool is missing or unmigrated. Quiescence is an operator
+stop-the-world attestation rather than a same-user writer fence; historical
+custom roots and writers that violate it remain deployment residuals.
 
 PARK-derived contributor workflows live under `.agents/`, with generated
 `.claude/skills/` copies. Root `AGENTS.md` is canonical across environments.

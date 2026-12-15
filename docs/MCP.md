@@ -73,9 +73,11 @@ limit. Until the pending source correction is qualified, restrict callers and
 monitor every state root rather than treating PR #401's single-store evidence as
 production-topology coverage. The approved but still pending design keeps quota
 per authenticated checkout scope in a pool under the canonical operations state
-home. All four public surfaces derive the same capacity scope from the canonical
-authenticated physical Git checkout root. Offline/delegation continues to use
-`INSTALLATION_ROOT` as the distinct runtime-evidence `checkout_dir`. For an
+home. All four public surfaces derive the same capacity scope and production
+`RunStore.checkout_dir` local namespace from the canonical authenticated
+physical Git checkout root. Offline/delegation continues to bind runtime
+evidence to `INSTALLATION_ROOT`; that evidence input is not the production
+checkout namespace. For an
 installed wheel outside a Git worktree, the physical current directory may be
 the capacity scope; a root and its subdirectory cannot be treated as equivalent
 without a Git marker or explicit root. Adopting the pool also requires a census
@@ -83,8 +85,20 @@ and recoverable migration of existing indexes, quiescence of old writers, and an
 operator-attested inventory of historical custom offline roots, including an
 explicit attestation when that inventory is empty. Pending shared reservations
 left by a crash must remain visible and reclaimable through an authorized
-recovery path rather than being hidden or silently dropped. None of these
-correction or upgrade behaviors is claimed by the current implementation.
+recovery path rather than being hidden or silently dropped. The proposed
+operator migration requires a private inventory file, digest-bound apply, and
+both quiescence and inventory-completeness attestations; even an empty census
+must be explicit. Its proposed entry point is
+`cops state migrate-capacity --inventory-file <ABSOLUTE_PRIVATE_JSON>`, followed
+by `--apply <INVENTORY_DIGEST> --confirm-quiesced --inventory-complete` for the
+same inventory. Proposed reconciliation uses
+`cops state reconcile-capacity --capacity-scope <ABSOLUTE_CHECKOUT_SCOPE>
+--before <RFC3339>` for preview and adds
+`--apply <PLAN_DIGEST> --confirm-quiesced` for the exact plan. Pending admission
+intents never expire automatically. Preview must remain noncreating and
+nonrecovering, and aggregate migration must refuse before pool or local-index
+mutation at 65 active reservations or 1,025 tombstones. None of these correction
+or upgrade behaviors is claimed by the current implementation.
 
 Issue [#399](https://github.com/sodejm/cops/issues/399) tracks ordered transport,
 atomic-reservation, retention, and documentation changes for these gaps. The
@@ -150,6 +164,18 @@ verifies Detection Quality `completed`/`cancelled` and Triad
 `prepared` records are explicitly abandonable. Documentation merge evidence for this expiry coverage is tracked in #399. Exact-limit regressions cover
 refusal before mutation and a crash-state `deleting` row reserving the last
 tombstone slot.
+
+The pending shared-pool correction also couples public retirement to shared
+capacity: a ready migrated pool must exist before local mutation, the durable
+local tombstone is written before exactly one slot in the same checkout scope is
+released, and a missing or unmigrated pool fails closed with the local database
+unchanged. Crash-pending admission intents remain visible until explicit
+operator reconciliation. Quiescence is an operator stop-the-world attestation,
+not an OS or database fence; a same-user writer that violates it can race
+migration or commit local state after headless reconciliation deletes an intent.
+Historical custom roots and old-writer quiescence therefore remain operator
+inventory and deployment residuals. These shared-pool semantics are pending
+until the correction is merged and qualified.
 
 ## General operations transport
 
