@@ -71,10 +71,11 @@ reservation-store behavior at `5e7c84cdd9451ef357972442960d46b0394eb6f5`.
 Oversized unfinished frames terminate after a bounded prefix. Within one
 `RunStore` reservation index, PR #401 enforces an atomic limit of 64 request
 rows and checks exact-key replay before rejection. Its named tests use one store
-with namespace-like ID prefixes; production offline/delegation, operations, and
-Triad callers currently resolve to separate reservation indexes, so they do not
-yet establish one checkout-wide production limit. A source correction and
-production-entrypoint regressions remain pending. The approved target keeps the
+with namespace-like ID prefixes; the PR #401 production baseline resolves
+offline/delegation, operations, and Triad callers to separate reservation indexes,
+so it does not establish one checkout-wide production limit. The required source
+correction and production-entrypoint regressions must preserve the approved
+checkout-wide contract. The approved target keeps the
 checkout-wide contract: a pool under the canonical operations state home is
 partitioned by a capacity scope derived from the canonical authenticated
 physical Git checkout root across offline, delegation, Detection
@@ -86,9 +87,9 @@ directory as capacity scope; root/subdirectory equivalence is not inferable
 without a Git marker or explicit root. Native Windows is intentionally
 unsupported for this shared-capacity path and fails closed because its private
 state and Git-scope trust checks do not yet implement a DACL-backed equivalent
-to the POSIX owner/mode boundary. The current unmerged shared-capacity
-correction branch implements existing-index census and recoverable migration,
-old-writer quiescence attestation,
+to the POSIX owner/mode boundary. The required shared-capacity correction must
+implement existing-index census and recoverable migration, old-writer quiescence
+attestation,
 operator-attested historical custom-root inventory (including an explicit
 empty inventory), and operator-visible, authorized reclamation of pending
 shared reservations after a crash. The migration requires an
@@ -99,18 +100,21 @@ and quiescence attestation; pending admission intents never expire
 automatically. Preview remains noncreating and nonrecovering, and aggregate
 migration refuses before pool or local-index mutation above 64 active
 reservations or 1,024 tombstones.
-That unmerged correction also makes admission and retirement refuse before
+That correction contract also makes admission and retirement refuse before
 mutation when an attested inventory omits a known legacy store, enforce explicit
 item/byte/path/work bounds in direct Python APIs as well as the CLI, and preflight
 public retirement before opening a local store through migration or recovery.
 Retirement must reserve tombstone headroom for the whole reviewed batch, persist
 a crash-recoverable retiring intent, write each local tombstone, and only then
 release its matching shared slot. Exact retry must not partially retire a batch
-or double-release capacity. These source semantics and named regressions are
-committed on the correction branch; they are not delivered on `main`, and their
-merge revision and exact-head delivery qualification remain pending.
-Exact reviewed-head installed-
-wheel, standalone-bundle, and hosted checks passed; documentation merge evidence is tracked in #399, while live-deployment
+or double-release capacity. These semantics and named regressions are delivery
+requirements, not current evidence. The correction PR, exact reviewed head,
+merge SHA, containing-main SHA, local/package/bundle gate, hosted run IDs,
+CodeQL/security/Snyk results, and review-thread disposition are all **PENDING**.
+Exact-digest retry must be authenticated at every durable migration and upgrade
+checkpoint; changed valid database content, same-path replacement, upgraded
+local-binding tamper, and saved manifest tamper must fail closed. Documentation
+merge evidence is tracked in #399, while live-deployment
 qualification for any future provider or bridge remains separately scoped and is
 not an issue #399 closure gate. Operator retention is exposed
 only through `cops state retire --before`; there is no MCP retention method. Its
@@ -178,7 +182,7 @@ preserves that contract with a durable tombstone and explicit
 `idempotency_expired` response rather than raw reservation deletion. The
 1,024-tombstone limit fails
 closed; restoring capacity requires a separately reviewed safe-compaction design.
-The pending shared-pool correction requires preflight of an existing ready pool
+The required shared-pool correction requires preflight of an existing ready pool
 before public retirement opens a local store through migration or recovery. It
 must reserve whole-batch tombstone headroom, persist crash-recoverable retiring
 intent, write each local tombstone before releasing its matching same-scope slot,

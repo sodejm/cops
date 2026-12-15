@@ -55,24 +55,27 @@ single-index reservation behavior at
 `5e7c84cdd9451ef357972442960d46b0394eb6f5`. Within one `RunStore` index it
 enforces a 64-reservation limit and checks exact-key replay before capacity
 rejection. Its named shared-cap tests use one store with namespace-like ID
-prefixes. Production offline/delegation, operations, and Triad callers currently
-resolve to separate indexes, so that evidence does not establish one
-checkout-wide production cap. Production-entrypoint regressions and the source
-correction are committed on the current correction branch, but that branch is not merged or
-delivery-qualified. Oversized unfinished frames terminate each local MCP
+prefixes. The PR #401 production baseline resolved offline/delegation,
+operations, and Triad callers to separate indexes, so that evidence does not
+establish one checkout-wide production cap. The correction delivery must supply
+the four-surface contract below. Its PR, exact reviewed head, merge revision,
+combined-main revision, local/package/bundle gates, hosted/security checks, and
+review disposition are all **PENDING**; this description is not delivery
+evidence. Oversized unfinished frames terminate each local MCP
 reader after a bounded prefix. Hosts should still enforce process
 deadlines and output-consumption limits for a misbehaving peer. A remote bridge or
 live provider requires its own identity, authorization, endpoint, and data-flow
 review. See the [SAFE MCP framework assessment](THREAT_MODEL.md#safe-mcp-framework-assessment-2026-12-14)
 for the current source-based risk mapping and remaining validation.
 
-The two review transports below currently use reservation indexes separate from
-the offline/delegation index. Each index has the same 64-row bound, and exact-key
-replay is checked before capacity rejection within that index, but the split
-production roots permit aggregate reservations above the intended checkout-wide
-limit. Until the correction branch is merged and qualified, restrict callers and
-monitor every state root rather than treating PR #401's single-store evidence as
-production-topology coverage. The correction contract under qualification keeps quota
+The baseline two review transports used reservation indexes separate from the
+offline/delegation index. Each index had the same 64-row bound, and exact-key
+replay was checked before capacity rejection within that index, but the split
+production roots permitted aggregate reservations above the intended
+checkout-wide limit. Until the correction delivery fields above are filled,
+restrict callers and monitor every state root rather than treating PR #401's
+single-store evidence as production-topology coverage. The required correction
+contract keeps quota
 per authenticated checkout scope in a pool under the canonical operations state
 home. All four public surfaces derive the same capacity scope and production
 `RunStore.checkout_dir` local namespace from the canonical authenticated
@@ -101,11 +104,9 @@ same inventory. Reconciliation uses
 `--apply <PLAN_DIGEST> --confirm-quiesced` for the exact plan. Pending admission
 intents never expire automatically. Preview must remain noncreating and
 nonrecovering, and aggregate migration must refuse before pool or local-index
-mutation at 65 active reservations or 1,025 tombstones. These semantics and
-their named source regressions are committed on the current correction branch;
-they are not claims of delivery on
-main. Merge revision, exact-head full-gate results, package/bundle evidence,
-hosted checks, and security review remain pending.
+mutation at 65 active reservations or 1,025 tombstones. These are required
+semantics, not claims of delivery. Their exact source selectors and all
+correction delivery fields remain **PENDING**.
 The correction must also bound item count, bytes, paths, and work in its
 direct Python APIs, not only in CLI parsing. A known legacy store omitted from the
 attested inventory must block admission and retirement before either the pool or
@@ -164,10 +165,9 @@ response. Post-merge main workflows also passed at `4436224`: repository checks
 site `49396709425`. This establishes merged source, merged-main CI, and exact-head package/bundle evidence. Documentation merge evidence is tracked in #399. Qualification of a future live provider or bridge deployment is separate scope and does not block this local source/stdio/package assessment.
 Transport PR #400 and capacity PR #401 have merged to main at the exact revisions
 above; retention PR #402 is also merged. PR #401 remains historical single-index
-evidence rather than proof of a shared production pool. The current correction
-branch commits the shared production pool
-and migration/upgrade regressions, but merge and delivery qualification remain
-pending. Issue #399 records documentation
+evidence rather than proof of a shared production pool. The correction delivery
+must establish the shared production pool and migration/upgrade regressions;
+all correction source and qualification fields remain **PENDING**. Issue #399 records documentation
 merge evidence. Exact-head wheel and standalone-bundle checks passed as described
 above, but live hosted deployment remains unqualified. The classifier
 verifies Detection Quality `completed`/`cancelled` and Triad
@@ -192,10 +192,10 @@ migration or commit local state after headless reconciliation deletes an intent.
 Historical custom roots and old-writer quiescence therefore remain operator
 inventory and deployment residuals. The operator CLI is the only retention and
 reconciliation surface; no MCP retention method is added. These shared-pool
-semantics and named regressions are committed on the current correction branch.
-Its merge revision, exact-head full
-gate, installed-package and bundle qualification, hosted checks, and security
-review remain pending.
+semantics and named regressions are the correction acceptance contract. The
+correction PR, exact reviewed head, merge revision, combined-main revision,
+exact-head full gate, installed-package and bundle qualification,
+hosted/security checks, and review disposition remain **PENDING**.
 
 ## General operations transport
 

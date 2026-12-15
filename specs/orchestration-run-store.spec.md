@@ -40,10 +40,10 @@ capacity, an exact request-key retry with the same plan, policy, snapshot, and
 initial payload binding returns the previously reserved run; a new request key
 raises `RunCapacityExceeded`. The merged single-store tests exercise namespace-like
 offline, delegation, Detection Quality, and Triad identifiers in one index. The
-production entry points currently resolve separate indexes, so that evidence does
+PR #401 production entry points resolve separate indexes, so that evidence does
 not establish one checkout-wide production limit.
 
-The current unmerged shared-capacity correction derives both `checkout_dir` and a
+The required shared-capacity correction derives both `checkout_dir` and a
 separate capacity scope from the same canonical, authenticated physical Git
 checkout root for all four production entry points. Offline and delegation may
 continue to use `INSTALLATION_ROOT` as a runtime-evidence input, but not as their
@@ -53,9 +53,10 @@ explicitly bounded scope; root/subdirectory equivalence must not be inferred
 without a Git marker or an explicit trusted root. Native Windows is unsupported
 for this shared-capacity path and fails closed until private-state and Git-scope
 trust have a DACL-backed equivalent to the POSIX owner/mode boundary. These
-shared production semantics and named regressions are implemented on the current
-unmerged correction branch, but they are not delivered on
-`main`; merge revision and exact-head qualification remain pending.
+shared production semantics remain a delivery requirement, not evidence of a
+delivered implementation. The correction PR, exact reviewed head, merge SHA,
+containing-main SHA, local/package/bundle gate, hosted run IDs, security scans,
+and review-thread disposition are all **PENDING**.
 
 ## Storage and limits
 
@@ -80,15 +81,15 @@ The reservation capacity count and insertion execute within the same `BEGIN
 IMMEDIATE` transaction inside one reservation index, so concurrent requests
 racing for that index's final slot cannot both commit.
 
-The current unmerged correction implements a shared capacity pool beneath the
+The required correction establishes a shared capacity pool beneath the
 canonical operations state home, partitioned by authenticated physical checkout
 scope while leaving each surface's private run and reservation records in its
 local namespace.
 Shared admission uses a bounded durable intent so a crash cannot make a slot
-both invisible and unavailable. The correction source and tests define the
-shared-pool paths, schema, permissions, locking order, and recovery rules; this
-specification records those unmerged source semantics without claiming delivery
-on `main`.
+both invisible and unavailable. The delivered correction source and tests must
+define the shared-pool paths, schema, permissions, locking order, and recovery
+rules. This specification records the intended contract without claiming
+delivery before the pending evidence fields above are populated.
 Admission through either a public caller or a direct Python API must use the same
 bounded pool protocol. If an attested migration inventory omits a known legacy
 local store, the checkout scope is not ready: admission and retirement must refuse
@@ -113,7 +114,7 @@ schema contents. Synthetic evidence proves local consistency, not source
 authenticity or execution authority. Platform qualification is reported
 separately for each host.
 
-Acceptance for the unmerged shared-capacity correction additionally requires
+Acceptance for shared-capacity correction delivery additionally requires
 production-entrypoint regressions proving one 64-active-reservation limit for the
 same authenticated checkout across offline, delegation, Detection Quality, and
 Triad; isolation between different checkout scopes; Git root/subdirectory
@@ -124,9 +125,12 @@ reconciliation, crash, lost-acknowledgement, tamper, physical-alias, hot-journal
 whole-batch-tombstone-headroom, crash-safe-retiring-intent, retention-preflight,
 and retirement-ordering regressions. Installed-wheel,
 standalone-bundle, supported-platform, hosted, and security-review evidence must
-all identify the exact reviewed correction revision. Named correction-branch
-source regressions cover these semantics, but the current single-store selectors
-do not establish them and merge/package/hosted delivery evidence remains pending.
+all identify the exact reviewed correction revision. Exact-digest retry must be
+authenticated at every durable migration and upgrade checkpoint; changed valid
+database content, same-path replacement, upgraded local-binding tamper, and saved
+manifest tamper must fail closed. The current single-store selectors do not
+establish these properties. Correction PR/head/merge, package, hosted, scan, and
+review-thread evidence remains **PENDING**.
 
 ## Operator retention
 
@@ -164,7 +168,7 @@ so an expired idempotency key cannot silently execute again. Retired entries do
 not consume the active reservation limit. A bounded legacy reservation listing
 permits recovery of stores that predate the shared 64-reservation limit.
 
-Under the pending shared-pool correction, public retirement must preflight a ready,
+Under the required shared-pool correction, public retirement must preflight a ready,
 migrated pool before opening a local store through any migration or recovery path.
 It must prove tombstone headroom for the complete reviewed batch before mutating
 any member, create a durable crash-recoverable retiring intent, persist each local
@@ -173,11 +177,14 @@ checkout scope. An exact retry must finish or recover that sequence without a
 partial batch or double release. If the pool is missing, unmigrated, inconsistent,
 or known incomplete because an attested inventory omitted a legacy store,
 retirement must fail with a sanitized error and leave pool and local database
-bytes unchanged. The reviewed source must define whether this is one transaction
-or an intent-mediated recovery protocol; this pending specification does not claim
-an implementation. Retention remains an operator CLI; it does not become an MCP method.
+bytes unchanged. The delivered source must implement and test an intent-mediated
+recovery protocol; this pending specification does not claim that implementation
+is delivered. Retention remains an operator CLI; it does not become an MCP method.
 The 1,024 durable-tombstone bound remains fail closed, with no automatic eviction
-or key reuse; safe compaction requires a separate reviewed design.
+or key reuse; safe compaction requires a separate reviewed design. The correction
+contract does not itself fence a same-user writer that violates the operator's
+hard stop-the-world `quiesced=True` attestation; historical custom roots and such
+writers remain explicit operator-owned residuals.
 
 ## Pending shared-capacity migration and reconciliation
 
@@ -202,7 +209,7 @@ visible to the operator and must never expire or reclaim capacity automatically.
 `cops state reconcile-capacity` must bind an absolute authenticated checkout
 scope, an RFC3339 cutoff, a reviewed plan digest, and a `quiesced` attestation.
 Apply must be exactly retryable after a lost acknowledgement; any changed plan
-requires a new preview. The unmerged source correction defines and tests which
+requires a new preview. The delivered correction must define and test which
 durable local reservation evidence authorizes reclamation.
 
 A crash can likewise leave a bounded retiring intent after shared preflight and
@@ -220,4 +227,4 @@ operator's census or after a headless shared-pool change. Operators must quiesce
 old writers and inventory historical custom roots before apply. Non-Git scope
 equivalence remains limited to an explicit trusted root; physical current working
 directories are otherwise distinct. These are residual boundaries; the
-unmerged correction does not enforce host-wide writer exclusion.
+correction contract does not enforce host-wide writer exclusion.
