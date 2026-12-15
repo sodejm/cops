@@ -180,7 +180,7 @@
     "Deliver the documentation PR and record its exact revision; do not infer documentation delivery or issue closure from the merged implementation PRs.",
     "Record the final combined-main documentation revision and qualify live-deployment behavior separately; exact-head #402 wheel, standalone-bundle, hosted conformance, and security jobs have passed.",
     "Resolve or explicitly disposition the plugin scan gap separately from the merged retention evidence; implementation gates do not by themselves establish plugin-distribution qualification.",
-    "Record the residual threat-model disposition before issue closure; implementation security review was recorded before the three implementation merges.",
-    "Track independent human threat-model validation separately; require human acceptance as a #399 blocker only if review identifies a blocking risk."
+    "Record the residual threat-model disposition before issue closure; implementation security review was recorded before the three currently merged implementation PRs, while the shared-capacity correction remains pending review, merge, and qualification.",
+    "Keep issue #399 open until the user personally reviews the final integrated residual threat model and records the reviewer, date, exact accepted revision, and disposition of every finding. This acceptance record is mandatory even when the reviewer finds no blocking risk; it is separate from implementation merge authorization and from any pending retroactive independent human code review."
   ]
 }
