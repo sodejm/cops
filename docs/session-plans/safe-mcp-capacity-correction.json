@@ -470,6 +470,46 @@
       "paths": ["tests/test_orchestration_store_retirement_review.py"],
       "runner": "pytest",
       "test": "tests/test_orchestration_store_retirement_review.py::test_retirement_uses_each_reservations_saved_operation_snapshot"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "OperationsLifecycle.cancel",
+      "given": "A legacy local reservation index was omitted from an attested empty shared-capacity inventory.",
+      "when": "A capacity-bound public lifecycle tries to cancel an existing run.",
+      "then": "The call refuses the omitted store before opening the run or local index for writes.",
+      "paths": ["tests/test_orchestration_public_capacity_preflight.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_public_capacity_preflight.py::test_public_lifecycle_mutation_refuses_omitted_legacy_store_without_writes"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "state retire --apply",
+      "given": "A public legacy reservation index was omitted from an attested empty shared-capacity inventory.",
+      "when": "The operator applies a retirement digest.",
+      "then": "The command rejects the omitted store without upgrading its local index or changing shared state.",
+      "paths": ["tests/test_orchestration_public_capacity_preflight.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_public_capacity_preflight.py::test_public_retention_apply_refuses_omitted_legacy_store_without_writes"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "TriadWorkflow.start",
+      "given": "A Triad RunStore is capacity-bound but no shared pool exists.",
+      "when": "A direct Python caller starts a non-idempotent review.",
+      "then": "The call refuses to create a run before explicit capacity migration.",
+      "paths": ["tests/test_orchestration_public_capacity_preflight.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_public_capacity_preflight.py::test_capacity_bound_triad_start_requires_pool_before_creating_run"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "TriadWorkflow.start",
+      "given": "An explicitly unbound legacy Triad RunStore is configured.",
+      "when": "A direct Python caller starts a non-idempotent review.",
+      "then": "The legacy workflow remains available and its run replays from durable state.",
+      "paths": ["tests/test_orchestration_public_capacity_preflight.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_public_capacity_preflight.py::test_legacy_unbound_triad_start_remains_available"
     }
   ],
   "pending": []

@@ -1,0 +1,140 @@
+"""Public API regressions for omitted stores and capacity-bound Triad starts."""
+
+from __future__ import annotations
+
+import os
+import sqlite3
+from pathlib import Path
+
+import pytest
+
+from cops import cli
+from cops import operations_security_logging as logging_review
+from cops import orchestration_retention as retention
+from cops.operations_lifecycle import OperationsLifecycle
+from cops.orchestration_store import RunConflict, RunIntegrityError, RunStore
+from cops.triad_workflow import TriadWorkflow
+
+
+PLAN = "a" * 64
+SNAPSHOT = "b" * 64
+REQUEST_TEXT = "Review both bundled logging examples and recommend what to log in production."
+
+
+def _private(path: Path) -> Path:
+    path.mkdir(mode=0o700, parents=True)
+    path.chmod(0o700)
+    return path
+
+
+def _tree(root: Path) -> dict[str, tuple[str, bytes | None]]:
+    result: dict[str, tuple[str, bytes | None]] = {}
+    for path in sorted(root.rglob("*")):
+        relative = os.fspath(path.relative_to(root))
+        if path.is_symlink():
+            result[relative] = ("symlink", os.fsencode(os.readlink(path)))
+        elif path.is_dir():
+            result[relative] = ("directory", None)
+        else:
+            result[relative] = ("file", path.read_bytes())
+    return result
+
+
+def _ready_empty_pool(capacity_root: Path) -> None:
+    preview = RunStore.capacity_migration_status(capacity_root, (), [])
+    digest = preview["inventory_digest"]
+    assert isinstance(digest, str)
+    result = RunStore.migrate_shared_capacity(
+        capacity_root, (), [], digest, quiesced=True, inventory_complete=True
+    )
+    assert result["state"] == "ready"
+
+
+def _downgrade_local_index_to_v2(state_root: Path, checkout: Path) -> None:
+    store = RunStore(state_root, checkout, SNAPSHOT)
+    registry = store.state_root / store.checkout_key / "reservations.sqlite3"
+    with sqlite3.connect(registry) as database:
+        database.execute(
+            """CREATE TABLE requests_v2 (
+                request_id TEXT PRIMARY KEY, run_id TEXT NOT NULL UNIQUE,
+                plan_sha256 TEXT NOT NULL, policy_sha256 TEXT NOT NULL,
+                snapshot_sha256 TEXT NOT NULL
+            )"""
+        )
+        database.execute(
+            """INSERT INTO requests_v2
+               SELECT request_id, run_id, plan_sha256, policy_sha256, snapshot_sha256 FROM requests"""
+        )
+        database.execute("DROP TABLE requests")
+        database.execute("ALTER TABLE requests_v2 RENAME TO requests")
+        database.execute("DROP TABLE tombstones")
+        database.execute("PRAGMA user_version = 2")
+
+
+def test_public_lifecycle_mutation_refuses_omitted_legacy_store_without_writes(tmp_path):
+    checkout = _private(tmp_path / "checkout")
+    state_parent = _private(tmp_path / "state")
+    local_root = state_parent / "forgotten"
+    capacity_root = _private(state_parent / "capacity")
+    legacy = OperationsLifecycle(checkout, local_root)
+    run = legacy.start(logging_review.OPERATION, "forgotten-request", REQUEST_TEXT)
+    _downgrade_local_index_to_v2(local_root, checkout)
+    _ready_empty_pool(capacity_root)
+    before = _tree(state_parent)
+
+    pooled = OperationsLifecycle(
+        checkout, local_root, capacity_root=capacity_root, capacity_scope=checkout
+    )
+    with pytest.raises((RunConflict, RunIntegrityError), match="capacity|migration|shared|store"):
+        pooled.cancel(run["run_id"], run["version"])
+
+    assert _tree(state_parent) == before
+    assert legacy.status(run["run_id"])["status"] == "ready"
+
+
+def test_public_retention_apply_refuses_omitted_legacy_store_without_writes(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+):
+    checkout = _private(tmp_path / "checkout")
+    state_parent = _private(tmp_path / "state")
+    state_root = state_parent / "cops-operations"
+    legacy = OperationsLifecycle(checkout, state_root)
+    legacy.start(logging_review.OPERATION, "forgotten-retirement", REQUEST_TEXT)
+    _downgrade_local_index_to_v2(state_root, checkout)
+    _ready_empty_pool(state_root)
+    before = _tree(state_parent)
+    monkeypatch.chdir(checkout)
+    monkeypatch.setenv("XDG_STATE_HOME", os.fspath(state_parent))
+    monkeypatch.delenv("COPS_RUNTIME_CONFIG", raising=False)
+    monkeypatch.setattr(retention, "_offline_state_root", lambda: tmp_path / "absent-offline")
+    monkeypatch.setattr(retention, "_offline_snapshot", lambda: "f" * 64)
+
+    assert cli.main([
+        "state", "retire", "--before", "2999-01-01T00:00:00Z", "--apply", "d" * 64
+    ]) == 1
+    assert '"ok": false' in capsys.readouterr().out
+    assert _tree(state_parent) == before
+
+
+def test_capacity_bound_triad_start_requires_pool_before_creating_run(tmp_path):
+    checkout = _private(tmp_path / "checkout")
+    state_parent = _private(tmp_path / "state")
+    capacity_root = _private(state_parent / "capacity")
+    store = RunStore(
+        state_parent / "triad", checkout, SNAPSHOT,
+        capacity_root=capacity_root, capacity_scope=checkout,
+    )
+    before = _tree(state_parent)
+
+    with pytest.raises((RunConflict, RunIntegrityError), match="capacity|migration|shared"):
+        TriadWorkflow(store).start(PLAN, critical=False)
+
+    assert _tree(state_parent) == before
+
+
+def test_legacy_unbound_triad_start_remains_available(tmp_path):
+    checkout = _private(tmp_path / "checkout")
+    store = RunStore(tmp_path / "triad", checkout, SNAPSHOT)
+    run = TriadWorkflow(store).start(PLAN, critical=False)
+    assert run["version"] == 1
+    assert TriadWorkflow(store).resume(run["run_id"]) == run
