@@ -499,6 +499,118 @@ def test_initial_inventory_rejects_unexpected_default_expression_before_evaluati
     assert not capacity_root.exists()
 
 
+@pytest.mark.parametrize("version", (1, 2, 3))
+def test_canonical_legacy_schema_versions_remain_previewable(tmp_path, version):
+    checkout = _private(tmp_path / "checkout")
+    state_root = _private(tmp_path / "legacy")
+    capacity_root = tmp_path / "state" / "cops-operations"
+    _private(capacity_root.parent)
+    _legacy_index(state_root, checkout, version)
+    before = (_tree_bytes(state_root), _tree_bytes(capacity_root.parent))
+
+    preview = RunStore.capacity_migration_status(
+        capacity_root, (), _inventory(state_root, checkout)
+    )
+
+    assert preview["state"] == "absent"
+    assert isinstance(preview["inventory_digest"], str)
+    assert (_tree_bytes(state_root), _tree_bytes(capacity_root.parent)) == before
+    assert not capacity_root.exists()
+
+
+def test_upgraded_v4_schema_remains_previewable(tmp_path):
+    checkout = _private(tmp_path / "checkout")
+    state_root = _private(tmp_path / "legacy")
+    capacity_root = tmp_path / "state" / "cops-operations"
+    _private(capacity_root.parent)
+    database = _legacy_index(state_root, checkout, 3)
+    inventory = _inventory(state_root, checkout)
+    digest, _ = _preview(capacity_root, inventory)
+    _apply(capacity_root, inventory, digest)
+    with sqlite3.connect(database) as local:
+        assert local.execute("PRAGMA user_version").fetchone() == (4,)
+    before = (_tree_bytes(state_root), _tree_bytes(capacity_root.parent))
+
+    preview = RunStore.capacity_migration_status(capacity_root, (), inventory)
+
+    assert isinstance(preview["inventory_digest"], str)
+    assert (_tree_bytes(state_root), _tree_bytes(capacity_root.parent)) == before
+
+
+def test_inventory_rejects_binding_singleton_two_without_check_constraint(tmp_path):
+    checkout = _private(tmp_path / "checkout")
+    state_root = _private(tmp_path / "legacy")
+    capacity_root = tmp_path / "state" / "cops-operations"
+    _private(capacity_root.parent)
+    database = _legacy_index(state_root, checkout, 2)
+    with sqlite3.connect(database) as local:
+        local.execute("UPDATE binding SET singleton = 2")
+        assert local.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+    before = (_tree_bytes(state_root), _tree_bytes(capacity_root.parent))
+
+    with pytest.raises(RunIntegrityError, match="binding|capacity|inventory|schema"):
+        RunStore.capacity_migration_status(
+            capacity_root, (), _inventory(state_root, checkout)
+        )
+
+    assert (_tree_bytes(state_root), _tree_bytes(capacity_root.parent)) == before
+    assert not capacity_root.exists()
+
+
+def test_inventory_rejects_invalid_retention_state_despite_ignored_check(tmp_path):
+    checkout = _private(tmp_path / "checkout")
+    state_root = _private(tmp_path / "legacy")
+    capacity_root = tmp_path / "state" / "cops-operations"
+    _private(capacity_root.parent)
+    database = _legacy_index(state_root, checkout, 3)
+    with sqlite3.connect(database) as local:
+        local.execute("PRAGMA ignore_check_constraints = ON")
+        local.execute("UPDATE requests SET retention_state = 'evil'")
+        local.execute("PRAGMA ignore_check_constraints = OFF")
+    before = (_tree_bytes(state_root), _tree_bytes(capacity_root.parent))
+
+    with pytest.raises(RunIntegrityError, match="capacity|inventory|retention|schema"):
+        RunStore.capacity_migration_status(
+            capacity_root, (), _inventory(state_root, checkout)
+        )
+
+    assert (_tree_bytes(state_root), _tree_bytes(capacity_root.parent)) == before
+    assert not capacity_root.exists()
+
+
+@pytest.mark.parametrize(
+    "table_option",
+    ("ON CONFLICT REPLACE", "ON CONFLICT IGNORE", "ON CONFLICT FAIL", "STRICT"),
+)
+def test_inventory_rejects_unsupported_sqlite_table_options(tmp_path, table_option):
+    checkout = _private(tmp_path / "checkout")
+    state_root = _private(tmp_path / "legacy")
+    capacity_root = tmp_path / "state" / "cops-operations"
+    _private(capacity_root.parent)
+    database = _legacy_index(state_root, checkout, 2)
+    option = table_option if table_option.startswith("ON") else ""
+    suffix = " STRICT" if table_option == "STRICT" else ""
+    with sqlite3.connect(database) as local:
+        local.execute("ALTER TABLE binding RENAME TO prior_binding")
+        local.execute(
+            "CREATE TABLE binding (singleton INTEGER PRIMARY KEY " + option + ", "
+            "checkout_key TEXT, checkout_dev TEXT, checkout_ino TEXT, "
+            "snapshot_sha256 TEXT)" + suffix
+        )
+        local.execute("INSERT INTO binding SELECT * FROM prior_binding")
+        local.execute("DROP TABLE prior_binding")
+        assert local.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+    before = (_tree_bytes(state_root), _tree_bytes(capacity_root.parent))
+
+    with pytest.raises(RunIntegrityError, match="capacity|inventory|schema"):
+        RunStore.capacity_migration_status(
+            capacity_root, (), _inventory(state_root, checkout)
+        )
+
+    assert (_tree_bytes(state_root), _tree_bytes(capacity_root.parent)) == before
+    assert not capacity_root.exists()
+
+
 def test_initial_inventory_rejects_extra_index_before_mutation(tmp_path):
     checkout = _private(tmp_path / "checkout")
     state_root = _private(tmp_path / "legacy")
