@@ -334,8 +334,11 @@ def _scoped_plans(
 def retire(before: str, apply_digest: str | None, abandon_runs: list[str]) -> dict[str, Any]:
     stores = _retention_stores()
     if apply_digest is not None:
-        for _scope, store in stores:
-            store.preflight_bound_capacity_store()
+        stores = [
+            (scope, store)
+            for scope, store in stores
+            if store.preflight_bound_capacity_store(skip_empty_unregistered=True)
+        ]
     if apply_digest is not None and _DIGEST.fullmatch(apply_digest) is not None:
         recovery = [(store, store.retirement_progress(apply_digest)) for _scope, store in stores]
         recovery = [(store, progress) for store, progress in recovery if progress["pending"] or progress["retired"]]

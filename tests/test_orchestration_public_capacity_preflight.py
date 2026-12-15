@@ -223,6 +223,26 @@ def test_imported_offline_namespace_keeps_replay_delegation_and_retention_checko
     assert {plan["scope"] for plan in retention.retire(before, None, [])["plans"]} == {"offline", "offline-legacy"}
 
 
+def test_imported_offline_retirement_can_free_full_scope_after_denied_first_admission(
+    monkeypatch: pytest.MonkeyPatch, imported_offline_store
+):
+    _, _, _, _, admitted, _ = imported_offline_store
+    operation = OfflineOperationsLifecycle()
+    assert operation.cancel(admitted["run_id"])["state"] == "cancelled"
+    monkeypatch.setattr(orchestration_store, "_MAX_RESERVATIONS", 2)
+    request = _offline_request("modern-work")
+    with pytest.raises(OperationsLifecycleError, match="^state_capacity_exhausted$"):
+        operation.create(request, "modern-key")
+
+    before = "2099-01-01T00:00:00Z"
+    plans = {plan["scope"]: plan for plan in retention.retire(before, None, [])["plans"]}
+    assert not plans["offline"]["eligible"]
+    legacy_plan = plans["offline-legacy"]
+    assert [item["run_id"] for item in legacy_plan["eligible"]] == [admitted["run_id"]]
+    assert retention.retire(before, legacy_plan["plan_digest"], [])["applied"]
+    assert operation.create(request, "modern-key")["run_id"] != admitted["run_id"]
+
+
 def test_imported_offline_status_reads_committed_rows_during_live_rollback_journals(imported_offline_store):
     _, capacity_root, legacy, _, admitted, _ = imported_offline_store
     capacity_index = capacity_root / "reservation-capacity.sqlite3"

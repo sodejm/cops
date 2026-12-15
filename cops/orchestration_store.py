@@ -1067,16 +1067,36 @@ class RunStore:
             self._capacity_schema(capacity)
             self._require_capacity_ready(capacity)
 
-    def preflight_bound_capacity_store(self, *, immutable: bool = True) -> None:
-        """Verify this store belongs to the ready shared pool without local writes."""
+    def preflight_bound_capacity_store(self, *, immutable: bool = True, skip_empty_unregistered: bool = False) -> bool:
+        """Verify shared membership, or skip a fresh empty index during retirement apply."""
 
         if self._capacity_root is None:
-            return
+            return True
         self._prepare_shared_capacity(immutable=immutable)
         with self._capacity_read_connection(immutable=immutable) as capacity:
             self._capacity_schema(capacity)
             self._require_capacity_ready(capacity)
-            self._require_bound_capacity_store(capacity)
+            binding = self._capacity_store_row(capacity)
+            if binding == self._capacity_store_binding():
+                return True
+            if (
+                not skip_empty_unregistered
+                or binding is not None
+                or self.checkout_dir != self._capacity_scope
+                or self._checkout_identity != self._capacity_scope_identity
+            ):
+                raise RunConflict("shared capacity store is not registered for retirement")
+        try:
+            with self._reservation_connection(read_only=True, allow_journal=not immutable) as local:
+                self._reservation_schema(local, allow_migration=False)
+                if (
+                    local.execute("SELECT 1 FROM requests UNION ALL SELECT 1 FROM tombstones LIMIT 1").fetchone()
+                    is None
+                ):
+                    return False
+        except sqlite3.Error as error:
+            raise _sqlite_failure(error, "reservation index is malformed") from error
+        raise RunConflict("shared capacity store is not registered for retirement")
 
     def imported_capacity_snapshot(
         self,
@@ -1116,7 +1136,7 @@ class RunStore:
                 "SELECT inventory_digest FROM imports WHERE store_key = ?",
                 (self._capacity_store_key,),
             ).fetchone()
-            if receipt is None and self.checkout_key == self._capacity_scope_key:
+            if receipt is None and self.checkout_dir == self._capacity_scope:
                 return None
             if inventory_digest is None or receipt != (inventory_digest,) or binding != self._capacity_store_binding():
                 raise RunIntegrityError("imported capacity store binding changed")
