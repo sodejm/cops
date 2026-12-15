@@ -3,7 +3,7 @@
   "request": "Correct issue #399 by enforcing one crash-safe checkout-wide reservation pool across every production orchestration state root, with explicit legacy migration and guarded pending-intent recovery.",
   "scope": "Introduce a shared checkout-scoped capacity registry, bind each local reservation index to it, require digest-bound operator attestation before legacy import, preserve idempotent retries at the 64-slot boundary, reconcile crash-left pending intents, reserve tombstone headroom before local retirement, and wire offline, delegation, operations, Triad, and retention to the same authenticated physical checkout scope.",
   "setup": "Run from the isolated codex/safe-mcp-capacity-correction worktree with repository test dependencies installed. Tests use private temporary state and checkout roots and require no network access.",
-  "constraints": "Migration preview is non-mutating and does not recover SQLite journals. Apply requires exact inventory, quiescence, and completeness attestations. Direct Python entrypoints enforce the same finite inventory and root bounds as the CLI before path access. Admission never holds local and pool write transactions simultaneously. Pending and retiring intents count against capacity until same-key repair or digest-bound operator reconciliation. Retirement requires an authenticated ready-pool store binding and active reservation, and reserves tombstone headroom for the entire batch before any local mutation. Existing reservations are never truncated; an oversubscribed legacy inventory is rejected before pool or local mutation so the operator can retire legacy rows and submit a new reviewed inventory.",
+  "constraints": "Migration preview is non-mutating and does not recover SQLite journals. One bounded physical SQLite image supplies each inventory hash, binding, and aggregate count; path replacement, hardlink aliases, and sidecar races fail before mutation. Semantic inspection bounds schema objects, table rows, and value sizes before materialization so a valid small SQLite file cannot amplify work beyond the migration budget. Apply requires exact inventory, quiescence, and completeness attestations. Direct Python entrypoints enforce the same finite inventory and root bounds as the CLI before path access. A v5 pool records per-store original and upgraded identity, content, and expected v4 semantics durably; retries validate that progress against the ordered manifest and imports before mutation or ready. A v4 migrating pool with imported entries fails closed before schema DDL. Admission never holds local and pool write transactions simultaneously. Pending and retiring intents count against capacity until same-key repair or digest-bound operator reconciliation. Retirement requires an authenticated ready-pool store binding and active reservation, and reserves tombstone headroom for the entire batch before any local mutation. Existing reservations are never truncated; an oversubscribed legacy inventory is rejected before pool or local mutation so the operator can retire legacy rows and submit a new reviewed inventory.",
   "steps": [
     {
       "action": "Implement the shared registry, local binding, bounded synchronization, durable migration manifest, pending-intent recovery, and retiring-intent protocol that reserves tombstone headroom before local retirement and releases capacity only after durable completion.",
@@ -130,6 +130,106 @@
       "paths": ["cops/orchestration_store.py", "tests/test_orchestration_capacity_crash_recovery.py"],
       "runner": "pytest",
       "test": "tests/test_orchestration_capacity_crash_recovery.py::test_saved_manifest_tamper_fails_closed_before_import"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "RunStore capacity migration preview and apply",
+      "given": "A reviewed legacy SQLite image exceeds the 64 MiB per-store bound.",
+      "when": "The operator previews or applies the inventory.",
+      "then": "The input fails before pool creation or source mutation, without loading the oversized database into memory.",
+      "paths": ["cops/orchestration_store.py", "tests/test_orchestration_capacity_crash_recovery.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_capacity_crash_recovery.py::test_oversized_legacy_image_fails_before_pool_or_source_mutation"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "RunStore capacity inventory",
+      "given": "A reviewed SQLite file is replaced at the same path after its bounded image is captured.",
+      "when": "The inventory authenticates the path and reads its reservation semantics.",
+      "then": "The changed directory entry is rejected before mutation; inventory digest and counts are derived from the same captured image.",
+      "paths": ["cops/orchestration_store.py", "tests/test_orchestration_capacity_crash_recovery.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_capacity_crash_recovery.py::test_inventory_rejects_same_path_replacement_during_image_validation"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "RunStore capacity inventory",
+      "given": "A private SQLite file has a second physical directory name through a hardlink.",
+      "when": "The operator previews the migration inventory.",
+      "then": "Inventory rejects the aliased database before pool or source mutation, even when the database content and schema are valid.",
+      "paths": ["cops/orchestration_store.py", "tests/test_orchestration_capacity_crash_recovery.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_capacity_crash_recovery.py::test_inventory_rejects_hardlinked_database_without_mutation"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "RunStore capacity inventory",
+      "given": "A valid SQLite image contains a semantic value larger than the 8 MiB inspection budget.",
+      "when": "The operator previews the migration inventory.",
+      "then": "Inventory rejects the value before materializing the row or mutating the pool or source, even when the physical database fits the image limit.",
+      "paths": ["cops/orchestration_store.py", "tests/test_orchestration_capacity_crash_recovery.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_capacity_crash_recovery.py::test_inventory_rejects_oversized_semantic_value_before_mutation"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "RunStore capacity inventory",
+      "given": "A WAL sidecar appears after the reviewed SQLite image is captured.",
+      "when": "The inventory completes its final source validation.",
+      "then": "Preview and apply fail closed before mutation instead of trusting a stale image or recovering the sidecar.",
+      "paths": ["cops/orchestration_store.py", "tests/test_orchestration_capacity_crash_recovery.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_capacity_crash_recovery.py::test_inventory_rejects_new_wal_after_image_capture_without_mutation"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "RunStore.migrate_shared_capacity",
+      "given": "A v1 or v2 reservation lacks a stored creation timestamp and migration stops after a durable checkpoint.",
+      "when": "The same attested inventory is retried after the clock changes.",
+      "then": "The original synthesized timestamp remains stable and does not change the expected v4 semantic digest.",
+      "paths": ["cops/orchestration_store.py", "tests/test_orchestration_capacity_crash_recovery.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_capacity_crash_recovery.py::test_legacy_created_at_is_stable_across_retry_after_clock_change"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "RunStore.migrate_shared_capacity",
+      "given": "A v5 pool has saved per-store migration progress that is altered, missing, swapped, or orphaned relative to its manifest and imports.",
+      "when": "The operator retries the exact reviewed migration digest.",
+      "then": "The pool refuses import and ready before changing local or shared state; the ordered manifest, progress, and imported rows must agree.",
+      "paths": ["cops/orchestration_store.py", "tests/test_orchestration_capacity_crash_recovery.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_capacity_crash_recovery.py::test_exact_digest_retry_rejects_tampered_store_progress"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "RunStore.migrate_shared_capacity",
+      "given": "An inventoried local database gains an extra trigger, view, or index after a durable checkpoint while its reservations still look valid.",
+      "when": "The operator retries the saved migration digest.",
+      "then": "The changed v4 schema semantics are rejected before another import or ready receipt.",
+      "paths": ["cops/orchestration_store.py", "tests/test_orchestration_capacity_crash_recovery.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_capacity_crash_recovery.py::test_exact_digest_retry_rejects_extra_schema_semantics_before_import"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "RunStore.migrate_shared_capacity",
+      "given": "A v4 migrating pool has an imported entry but no v5 progress evidence.",
+      "when": "The operator retries that inventory against the older pool.",
+      "then": "The retry fails before migration DDL, import, or ready because the imported entry cannot be authenticated with the new progress record.",
+      "paths": ["cops/orchestration_store.py", "tests/test_orchestration_capacity_crash_recovery.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_capacity_crash_recovery.py::test_migrating_v4_pool_with_imported_entry_fails_closed_on_retry"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "RunStore.migrate_shared_capacity",
+      "given": "A ready pool has already returned its durable migration receipt and a bound store later accepts a valid local reservation write.",
+      "when": "The operator repeats the exact migration request.",
+      "then": "The ready receipt remains idempotent after valid post-migration writes while manifest, progress, and import provenance stay authenticated.",
+      "paths": ["cops/orchestration_store.py", "tests/test_orchestration_capacity_crash_recovery.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_capacity_crash_recovery.py::test_exact_digest_retry_after_ready_accepts_authenticated_local_write"
     },
     {
       "kind": "boundary",
