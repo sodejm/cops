@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/sodejm/copilot-operation-plugin-for-security/catalog/schemas/execution-authorization.schema.json",
+  "$id": "https://github.com/sodejm/cops/catalog/schemas/execution-authorization.schema.json",
   "title": "COPS Execution Authorization Contract",
   "description": "Cryptographically bound, operator-authenticated approval envelope for immutable action plans.",
   "type": "object",

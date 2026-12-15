@@ -1,4 +1,4 @@
-# copilot-operations-plugin-for-security detailed threat-model baseline
+# COPS detailed threat-model baseline
 
 ## Offline pack after lab-engine retirement
 

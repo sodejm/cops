@@ -4,7 +4,7 @@
 
 Adopt Portable Agent Repository Kit (PARK) revision
 `bfc41923fb497b495e95dc7dee644313b51b368b` as a configured project foundation.
-Use **COPS (Copilot Operations Plugins for Security)** for the repository and
+Use **COPS — Cyber Operations Playbook Suite** for the repository and
 **COPS Security Logging Advisor** for the existing plugin's display name.
 Keep the `security-logging-advisor` package, command, agent and marketplace IDs
 stable. Preserve the existing project license and scanner behavior.

@@ -53,9 +53,8 @@ forms are `https://github.com/sodejm/cops`
 (with or without `.git`),
 `git@github.com:sodejm/cops.git`, and
 `ssh://git@github.com/sodejm/cops.git`.
-The same forms using the former `copilot-operation-plugin-for-security` and
-`copilot-operations-plugin-for-security` names
-remain accepted for existing source checkouts. New locks always identify the
+The same forms using either former repository slug remain accepted for existing
+source checkouts. New locks always identify the
 current repository name. Fork origins, other aliases, missing origins, and
 multiple origin URLs are rejected.
 Git filesystem-monitor hooks and configured content filters are disabled during
