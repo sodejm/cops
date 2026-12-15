@@ -570,6 +570,36 @@
       "paths": ["cops/triad_workflow.py", "tests/test_orchestration_public_capacity_preflight.py"],
       "runner": "pytest",
       "test": "tests/test_orchestration_public_capacity_preflight.py::test_legacy_unbound_triad_start_remains_available"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "RunStore.retire_reservations",
+      "given": "The shared capacity database has a hot rollback journal after a writer crash.",
+      "when": "A bound store attempts a reviewed retirement using an immutable capacity read.",
+      "then": "The request refuses the hot journal without recovering or changing either the database or its sidecar.",
+      "paths": ["tests/test_orchestration_immutable_read_sidecars.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_immutable_read_sidecars.py::test_retirement_rejects_hot_capacity_rollback_journal_without_mutation"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "RunStore.capacity_pending_status and reconcile_shared_capacity_pending",
+      "given": "A pending store's local reservation index has a hot rollback journal after a writer crash.",
+      "when": "The operator previews or applies a pending-intent reconciliation.",
+      "then": "Both paths refuse the hot journal without recovering or changing the local database and sidecar.",
+      "paths": ["tests/test_orchestration_immutable_read_sidecars.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_immutable_read_sidecars.py::test_pending_reconciliation_rejects_hot_local_rollback_journal_without_mutation"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "RunStore.capacity_migration_status",
+      "given": "A capacity WAL sidecar appears after an immutable-read precheck.",
+      "when": "A caller requests migration status against the ready pool.",
+      "then": "Status rejects the late sidecar and leaves the database and sidecar unchanged.",
+      "paths": ["tests/test_orchestration_immutable_read_sidecars.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_immutable_read_sidecars.py::test_capacity_migration_status_rejects_sidecar_inserted_after_precheck_without_mutation"
     }
   ],
   "pending": []
