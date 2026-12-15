@@ -15,7 +15,6 @@ from cops.operations_lifecycle import OperationsLifecycle
 from cops.orchestration_store import RunConflict, RunIntegrityError, RunStore
 from cops.triad_workflow import TriadWorkflow
 
-
 PLAN = "a" * 64
 SNAPSHOT = "b" * 64
 REQUEST_TEXT = "Review both bundled logging examples and recommend what to log in production."
