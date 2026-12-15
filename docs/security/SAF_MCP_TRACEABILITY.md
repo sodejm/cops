@@ -12,8 +12,9 @@ was reconciled at immutable integration revision
 `06a1c15c9a88dc568b9cf6a1e6409f868cd7498d`, and capacity PR #401 merged at
 `5e7c84cdd9451ef357972442960d46b0394eb6f5`. PR #401 proves single-index
 capacity and replay ordering, but a production review found separate
-offline/delegation, operations, and Triad reservation indexes; the source
-correction and migration/upgrade qualification remain pending. Retention PR #402 merged at
+offline/delegation, operations, and Triad reservation indexes. The correction
+and migration qualification are tracked in the delivery ledger below. Retention
+PR #402 merged at
 `4436224985df349e83f5e6a4e43f8f15988b7725` from exact reviewed head
 `16ce1f89805596fa8c14bfe79f1f0cb794e9003e`; documentation merge evidence is tracked in #399.
 Interim retention review head `e1b0afcc1fee7efd6ee240e59167143d9e96c08b`
@@ -74,48 +75,64 @@ Squad lead named by [issue #399](https://github.com/sodejm/cops/issues/399); the
 issue currently records no individual assignee. Deployment and bridge residuals
 remain with the operator that enables those boundaries.
 
-The final reviewer must evaluate each of the 76 rows together with its linked
-B1-B9 boundary and the corresponding
-[B1-B9 disposition worksheet](../THREAT_MODEL.md#b1-b9-disposition-worksheet-for-all-76-pinned-techniques).
-That worksheet makes the inherited status, evidence, owner, and residual
-decision explicit. Its correction-dependent evidence cells are **PENDING**;
-they must be replaced with the delivered source revision and exact selectors
-before the user's #399 closure review. This inheritance preserves an individual
-disposition for every SAF-T row without pretending that one source selector
-proves every technique assigned to the same boundary.
+The final reviewer must evaluate each technique with its linked boundary and
+the [B1-B9 disposition worksheet](../THREAT_MODEL.md#b1-b9-disposition-worksheet-for-all-76-pinned-techniques).
+The [issue record](https://github.com/sodejm/cops/issues/399) carries the
+documentation merge, exact combined-main SHA, and human dispositions.
 
 ### Correction delivery evidence ledger
 
-This ledger separates historical predecessor evidence from the evidence still
-required for the shared-capacity correction and final documentation delivery.
-No `PENDING` cell is evidence that a control was delivered, tested, scanned, or
-merged. The final personal review must use immutable identifiers and results
-recorded here or in the linked issue #399 closure record.
-
-| Evidence item | Exact value and status |
+| Evidence | Exact result or artifact |
 | --- | --- |
-| Historical retention predecessor | PR #402 reviewed head `16ce1f89805596fa8c14bfe79f1f0cb794e9003e`, merge `4436224985df349e83f5e6a4e43f8f15988b7725`, local full-profile gate, and hosted suite `49395668594` are historical retention evidence only; they do **not** qualify the shared-capacity correction. |
-| Shared-capacity correction PR | **PENDING — record PR URL and number.** |
-| Exact reviewed correction source | **PENDING — record the full source head SHA reviewed and tested.** |
-| Correction merge | **PENDING — record the full merge SHA.** |
-| Documentation delivery | **PENDING — record PR #403 exact head and full merge SHA.** |
-| Final combined-main revision | **PENDING — record the full implementation-plus-documentation SHA reviewed for #399 closure.** |
-| Correction selectors and results | **PENDING — record exact test selectors, counts, results, and the source SHA they exercised.** |
-| Local exact-head qualification | **PENDING — record command/profile, conclusion, duration, and exact SHA.** |
-| Installed-wheel artifact | **PENDING — record artifact identity, command/selectors, result, and exact source SHA.** |
-| Standalone-bundle artifact | **PENDING — record artifact identity, command/selectors, result, and exact source SHA.** |
-| Hosted qualification | **PENDING — record run IDs, job/platform names, conclusions, artifacts where relevant, and exact SHA.** |
-| Required security checks | **PENDING — record CodeQL, security/quality, Snyk or other required check identifiers, conclusions, and exact SHA.** |
-| Daybreak scan | **PENDING — record scan ID, exact revision and configuration, environment, result, findings, and disposition; scanner availability is not scan evidence.** |
-| Review-thread disposition | **PENDING — record the disposition of the production shared-capacity review finding and any other unresolved findings at the exact docs head.** |
-| Personal residual threat-model review | **PENDING — after both merges, record reviewer, date, exact combined-main SHA, B1-B9 residual decisions, findings, blockers, and closure decision. This gates issue #399 closure only.** |
+| Initial transport and single-index cap | [#400](https://github.com/sodejm/cops/pull/400) merged at 06a1c15c9a88dc568b9cf6a1e6409f868cd7498d and [#401](https://github.com/sodejm/cops/pull/401) at 5e7c84cdd9451ef357972442960d46b0394eb6f5. #401 tested one store with namespace-like IDs. The production topology finding is addressed by #417. |
+| Initial retention qualification | [#402](https://github.com/sodejm/cops/pull/402) merged at 4436224985df349e83f5e6a4e43f8f15988b7725 from 16ce1f89805596fa8c14bfe79f1f0cb794e9003e. Exact-head full local profile, wheel, bundle, and [hosted repository checks](https://github.com/sodejm/cops/actions/runs/49395668594) passed. |
+| Shared-capacity correction | [#417](https://github.com/sodejm/cops/pull/417). [#399](https://github.com/sodejm/cops/issues/399) records the source squash and combined-main revisions. |
+| Predecessor local qualification | Draft push gate passed on a84885c91bb3b6694ebeaf2dfc4e2ad69b47627e in 121.2 seconds, including installed-wheel and standalone-bundle acceptance, security regressions, the pinned formatter, and pip-audit. Follow-up review superseded that revision with migration compatibility, retirement recovery, and test portability corrections. See the [correction PR](https://github.com/sodejm/cops/pull/417) and [issue](https://github.com/sodejm/cops/issues/399) for the delivered revision and checks. |
+| Hosted predecessor workflows | [Repository checks](https://github.com/sodejm/cops/actions/runs/49535802977), [CodeQL](https://github.com/sodejm/cops/actions/runs/49535759495), and [security and issue coverage](https://github.com/sodejm/cops/actions/runs/49535759528) target predecessor `a84885c91bb3b6694ebeaf2dfc4e2ad69b47627e`. [#399](https://github.com/sodejm/cops/issues/399) records the observed outcomes, review dispositions, and workflows at combined main. |
+| Historical namespace review | [Public capacity regressions](../../tests/test_orchestration_public_capacity_preflight.py) verify same-checkout routing of imported request and run identities, changed runtime snapshots, checkout isolation, delegation acceptance, historical retention after denied first admission at full capacity, and committed reads while another writer holds rollback journals. They also verify same-directory legacy Operations continuation and retirement. [Shared capacity regressions](../../tests/test_orchestration_shared_capacity.py) cover a checkout that is also the installation root. |
+| Late retirement review | [Run transition regression](../../tests/test_orchestration_store_retirement_review.py) fences a committed shared intent before the local marker with explicit and persisted capacity bindings. [Operator retry regression](../../tests/test_orchestration_retention_capacity.py) requires publication and slot release for an authenticated local tombstone already committed before interruption. |
+| Crash recovery and first setup | [Sidecar regressions](../../tests/test_orchestration_immutable_read_sidecars.py) verify runtime recovery of a hot shared-pool rollback journal while operator preview preserves its bytes. [Migration tests](../../tests/test_orchestration_capacity_migration.py) cover private first-time POSIX state creation after digest and attestation validation. [Crash recovery tests](../../tests/test_orchestration_capacity_crash_recovery.py) verify preservation of imported retirement intents and their tombstone headroom. |
+| Standard Codex Security scan | Complete, zero reportable findings in the four reviewed surfaces. Scan 6f85163a-0612-4728-9290-7135badab902 ran on a local-directory snapshot of functional source fb33ac8b86e7299fff6f1352483513cceb000d83 using extension 0.1.34 on 2026-12-15. The four surfaces were stdio framing and dispatch, supplied inputs and evidence output, capacity migration and crash retry, and retention preflight. Snapshot sha256:0a129a2fe9ef282ede64b3caf4495da84b228227d89e1d10f70d4d068d05b247. Manifest seal sha256:e6e638f627dea6d6d5b0d7ed157fc069f06fb9ec1fe7d1fb954c7fdef80a17ed. |
+| Documentation and human disposition | [#403](https://github.com/sodejm/cops/pull/403) integrates the worksheet and operator guidance. [#399](https://github.com/sodejm/cops/issues/399) records the exact documentation and containing-main revisions. The user's independent residual review is required for issue closure. |
+
+**Correction source and regression selectors**
+
+- [Run-store contract](../../specs/orchestration-run-store.spec.md) explains
+  physical scope, v5 progress with original and upgraded identities and content
+  digests, ready-v4 compatibility, private storage, and recovery.
+- [Public capacity preflight](../../tests/test_orchestration_public_capacity_preflight.py)
+  includes tests for unmocked shared checkout admission, omitted legacy stores
+  on public lifecycle mutation and retention apply, capacity-bound Triad
+  refusal before run creation, and explicitly unbound legacy Triad. [Triad
+  workflow regressions](../../tests/test_triad_workflow.py) cover ordinary reopen
+  with a persisted capacity binding and rejection of an unreadable index.
+- [Shared capacity](../../tests/test_orchestration_shared_capacity.py) and the
+  [native Windows guard](../../tests/test_orchestration_capacity_scope_windows.py)
+  cover cross-root scope, final-slot races, partitioning and fail-closed scope
+  handling.
+- [Crash recovery](../../tests/test_orchestration_capacity_crash_recovery.py)
+  includes exact-digest retry at durable checkpoints, valid-content mutation,
+  same-path replacement, ready v4, partially imported migrating v4, empty
+  lost-acknowledgement retry, preserved hot rollback journal, new WAL,
+  hard-link and generated-column refusal, whole-batch tombstone headroom,
+  and bounded public API input.
+- [Capacity migration and reconciliation](../../tests/test_orchestration_capacity_migration.py)
+  exercise the real operator path, exact-digest recovery, and reclamation of a
+  headless pending admission intent. [Retention
+  regressions](../../tests/test_orchestration_retention.py) cover crash-safe
+  tombstones, authorization, saved-state classification, and read-only preview.
+- Admission caps scope at 64 active or pending keys and 1,024 replay tombstones.
+  Preflight bounds capture to 256 stores, 64 MiB per database image, 256 MiB
+  total, 32 schema objects, and 8 MiB semantic material. The implementation
+  bounds public entry payloads at 64 KiB. Limits and exact test names are
+  linked from the source and tests at the correction head.
 
 ### B1: Supply, installation, and server identity
 
-- **Status:** Partial. Historical #402 source, installed-wheel, standalone-bundle, and hosted consistency gates passed; correction-specific and final combined-revision qualification remains **PENDING**, and deployment-specific provenance remains residual.
-- **Evidence:** [`cops/headless_export.py`](../../cops/headless_export.py), [`tests/test_headless_distribution.py`](../../tests/test_headless_distribution.py), and threat-model controls T40-T41 establish bounded snapshot and bundle consistency at the assessed source baseline.
-- **Owner and residual:** The repository owner / COPS Squad lead owns exact-revision qualification. Package provenance, hostile same-user isolation, and the installed host remain operator residuals.
-- **Closure gate:** Populate the correction delivery evidence ledger with exact reviewed-head package, bundle, hosted, and required security-review evidence. Record documentation merge evidence in #399; deployment-specific provenance remains open. Independent human threat-model validation is separate from the implementation and documentation merge gates, but the user must record reviewer, date, accepted revision, and findings disposition before issue #399 closes.
+- **Status.** Partial. Local package, bundle, and declared runtime-input consistency are qualified.
+- **Evidence.** The delivery ledger records exact-head package and bundle evidence. Review the [run-store trust contract](../../specs/orchestration-run-store.spec.md) and [inventory tests](../../tests/test_headless_inventory.py).
+- **Owner and residual.** The package and deployment owner owns delivery provenance, binary identity, and same-user trust.
+- **Closure gate.** Record the independent disposition in [#399](https://github.com/sodejm/cops/issues/399) and reassess when the boundary changes.
 
 ### B2: Discovery metadata and content
 
@@ -133,24 +150,24 @@ recorded here or in the linked issue #399 closure record.
 
 ### B4: Request-to-authority binding
 
-- **Status:** Partial; local closed dispatch and no-execution declarations exist, while peer identity and host authority remain external.
-- **Evidence:** [`cops/headless_operations.py`](../../cops/headless_operations.py), [`tests/test_headless_tools.py`](../../tests/test_headless_tools.py), and [`tests/test_headless_lifecycle.py`](../../tests/test_headless_lifecycle.py) exercise exact local bindings and untrusted peer labels.
-- **Owner and residual:** The repository owner owns local dispatch and the #399 reservation control; the host operator owns caller identity and action approval. PR #401 proves atomic capacity and replay ordering within one index, but its production baseline resolved offline/delegation, operations, and Triad callers to separate indexes, so that evidence does not establish the intended checkout-wide bound.
-- **Closure gate:** Integrated transport evidence is recorded. The required correction places a pool under the canonical operations state home with quota and the production `RunStore.checkout_dir` namespace scoped by the canonical authenticated physical Git checkout root across all four public surfaces; offline/delegation retains `INSTALLATION_ROOT` only as a separate runtime-evidence input. Required regressions cover production entrypoints, recoverable census and migration/upgrade, explicit empty and historical-root inventory, phase-bound digest retry, valid-content and same-path replacement rejection, bounded refusal, visible reconciliation, omitted-store refusal before an implicit `_ensure_run_active` mutation path can open or migrate local state, retirement apply-preflight authorization before progress or plan inspection, and fail-closed shared admission before capacity-bound Triad reaches legacy `create_run`. Rejected mutation and retirement requests must leave local and shared state unchanged; explicitly unbound Triad legacy mode remains a separately tested compatibility path. On POSIX, a non-Git installed wheel may use physical cwd, and root/subdirectory equivalence requires a Git marker or explicit trusted root. Native Windows is unsupported for this shared-capacity path and fails closed because its private-state and Git-scope trust checks do not yet provide a DACL-backed equivalent to the POSIX owner/mode boundary. Quiescence remains an operator attestation rather than a writer fence. Correction PR, exact reviewed head, merge and combined-main revisions, exact selectors, local/package/bundle qualification, hosted/security checks, and review disposition are **PENDING**; documentation merge and deployment-specific caller authority remain open.
+- **Status.** Partial. Local schemas and dispatch bind requests. Checkout-scoped admission and replay are qualified.
+- **Evidence.** [Public preflight regressions](../../tests/test_orchestration_public_capacity_preflight.py), [migration and reconciliation](../../tests/test_orchestration_capacity_migration.py), and the [delivery ledger](#correction-delivery-evidence-ledger).
+- **Owner and residual.** The repository owner owns local request binding and admission. The host owner owns stdio peer authority and bridge authorization.
+- **Closure gate.** Record the independent disposition in [#399](https://github.com/sodejm/cops/issues/399) and reassess when the boundary changes.
 
 ### B5: Process, file, and secret input
 
-- **Status:** Partial; the reviewed local MCP request schemas and dispatch paths do not expose arbitrary shell commands or caller-selected host paths. This claim does not cover installed code, future tools or bridges, or hostile same-user file and process access.
-- **Evidence:** [`cops/headless_operations.py`](../../cops/headless_operations.py), [`cops/operations_mcp.py`](../../cops/operations_mcp.py), and [`tests/test_headless_tools_mcp.py`](../../tests/test_headless_tools_mcp.py) cover the current closed requests and local framing behavior.
-- **Owner and residual:** The repository owner owns bounded framing and exact distribution evidence. The operator owns installed-code and same-user process exposure.
-- **Closure gate:** Existing transport evidence is historical input to #399. Exact correction and final combined-revision evidence remains **PENDING**. This appendix does not claim deployment-specific qualification, live-host validation, or general secret isolation.
+- **Status.** Partial. Reviewed local request schemas and dispatch bound file and process input.
+- **Evidence.** [Transport regressions](../../tests/test_mcp_transport.py), [run-store contract](../../specs/orchestration-run-store.spec.md), and [protected inventory preflight](../../tests/test_orchestration_capacity_crash_recovery.py).
+- **Owner and residual.** The host owner owns installed-code integrity, secret and process isolation, and hostile same-user access.
+- **Closure gate.** Record the independent disposition in [#399](https://github.com/sodejm/cops/issues/399) and reassess when the boundary changes.
 
 ### B6: Responses, peer content, and consumer context
 
-- **Status:** Partial; the reviewed local transports apply documented framing, final-response, and sanitized-error controls. Exact all-surface and packaged-distribution evidence remains **PENDING**, and successful content can remain sensitive or adversarial.
-- **Evidence:** [`cops/operations_mcp.py`](../../cops/operations_mcp.py), [`cops/triad_mcp.py`](../../cops/triad_mcp.py), and [`tests/test_headless_tools_mcp.py`](../../tests/test_headless_tools_mcp.py) cover response envelopes and current large-result behavior.
-- **Owner and residual:** The repository owner owns #399 final-response and retention controls; the consumer/host owner owns truth, prompt injection, log, and downstream-use risk.
-- **Closure gate:** Historical transport qualification is recorded, but correction-specific selectors and final combined-revision evidence remain **PENDING**. Deployment-specific consumer controls remain open. The user's final independent residual review is tracked separately and gates issue #399 closure, not the already authorized PR merges.
+- **Status.** Partial. Bounded response envelopes and sanitized protocol errors are qualified locally.
+- **Evidence.** [Headless response regressions](../../tests/test_headless_tools_mcp.py), [transport regressions](../../tests/test_mcp_transport.py), and the [distribution ledger](#correction-delivery-evidence-ledger).
+- **Owner and residual.** The consumer and host owner owns content trust, prompt injection, log handling, and downstream use.
+- **Closure gate.** Record the independent disposition in [#399](https://github.com/sodejm/cops/issues/399) and reassess when the boundary changes.
 
 ### B7: Enumeration and collection
 
@@ -161,18 +178,17 @@ recorded here or in the linked issue #399 closure record.
 
 ### B8: Outbound action, exfiltration, and impact
 
-- **Status:** Partial; the reviewed direct local operations do not themselves invoke samples or declare outbound network actions. This does not establish host network isolation, compromised-installation safety, or the behavior of a future bridge or provider.
-- **Evidence:** [`cops/headless_operations.py`](../../cops/headless_operations.py), [`tests/test_headless_tools.py`](../../tests/test_headless_tools.py), and the no-execution contract in [`specs/headless-interface.spec.md`](../../specs/headless-interface.spec.md).
-- **Owner and residual:** The repository owner owns current declarations and lifecycle-state handling. The deployment owner owns network isolation, stdout, logging, and any bridge or compromised-installation exposure.
-- **Closure gate:** Existing local no-execution evidence is historical input to #399; it is not deployment network-isolation evidence. Final correction and combined-revision evidence remains **PENDING**, and any outbound-capable integration requires a separate review before support.
+- **Status.** Partial. Direct operations use supplied data with declared no-execution and no-outbound behavior.
+- **Evidence.** [Headless operation tests](../../tests/test_headless_tools.py) and the [headless interface contract](../../specs/headless-interface.spec.md).
+- **Owner and residual.** The deployment owner owns network isolation, stdout and logging exposure, and any provider or bridge.
+- **Closure gate.** Record the independent disposition in [#399](https://github.com/sodejm/cops/issues/399) and reassess when the boundary changes.
 
 ### B9: Persistent metadata, memory, and model corpus
 
-- **Status:** Partial; transport PR #400, capacity PR #401, and retention PR #402 have merged to main. PR #401's capacity evidence is limited to one `RunStore` with namespace-like ID prefixes, and its production baseline used separate indexes. The required shared production path and migration/recovery contract remains a delivery dependency. PR #402 merged at `4436224985df349e83f5e6a4e43f8f15988b7725` from reviewed head `16ce1f89805596fa8c14bfe79f1f0cb794e9003e`, which includes predecessor retention review head `e1b0afc`, saved-runtime-binding fix `72b7fb0`/`930b086`, and hot run-journal fix `6fbb367`/`16ce1f8`. At that exact retention head, the 533.8-second local full-profile gate passed, including installed-wheel, standalone-bundle, 80% coverage, Ruff, and pip-audit checks. Hosted suite `49395668594` passed Headless conformance, Linux, macOS, Windows, lab, SBOM, and validate; current-head CodeQL/security and Snyk also passed. Those retention results do not qualify the correction delivery. All 11 retention review threads were resolved before merge, with no current-head Codex review response. Post-merge main workflows passed at `4436224`: repository checks `49396709302`, security/quality `49396709335`, CodeQL `49396709349`, and docs site `49396709425`. Correction PR, exact reviewed head, merge and combined-main revisions, exact selectors, local/package/bundle qualification, hosted/security checks, and review disposition are **PENDING**. Documentation merge evidence and residual disposition are tracked in #399. The user's final integrated residual threat-model review remains an explicit #399 issue-closure gate. Live provider or bridge qualification remains a separate future-scope review. Final sealed Daybreak scan evidence (scan identifier, exact revision and configuration, environment, result, findings, and disposition) is **PENDING**; scanner availability alone is not evidence of a completed scan.
-- **Evidence:** The immutable integration revision pins [`cops/orchestration_retention.py`](https://github.com/sodejm/cops/blob/55556c1ccdbd8fc72848c83522623c6a3cb403e3/cops/orchestration_retention.py), [`cops/orchestration_store.py`](https://github.com/sodejm/cops/blob/55556c1ccdbd8fc72848c83522623c6a3cb403e3/cops/orchestration_store.py), and [`tests/test_orchestration_retention.py`](https://github.com/sodejm/cops/blob/55556c1ccdbd8fc72848c83522623c6a3cb403e3/tests/test_orchestration_retention.py), which implement and exercise the operator retention boundary. Interim review head `e1b0afc` additionally covers mutation-free rejection of legacy reservation schema v2 and a hot reservation rollback journal during preview, a clean fresh-HOME preview, complete 64-item apply under `RLIMIT_NOFILE=256`, and bundled-schema acceptance of `idempotency_expired`. Saved-binding regressions are `test_terminal_operation_preview_uses_authenticated_saved_runtime_binding` and `test_terminal_operation_preview_rejects_tampered_saved_runtime_binding`. Hot run-journal regressions are `test_retention_preview_preserves_hot_run_database_and_journal`, `test_retention_apply_preflight_preserves_hot_run_database_and_journal`, and `test_ordinary_read_still_recovers_hot_run`. Other exact selectors include `test_legacy_v2_retention_preview_requires_explicit_migration_without_mutation`, `test_hot_journal_preview_fails_sanitized_without_recovery_mutation`, `test_empty_preview_skips_absent_implicit_default_state_parent`, `test_retirement_holds_64_run_locks_under_constrained_descriptor_limit`, and `test_versioned_payloads_match_bundled_schemas`; the previously named exact-limit and cross-surface selectors remain required.
-- **Owner and residual:** The repository owner / COPS Squad lead owns delivery qualification; operators own backups and sensitive stored content. The current split production indexes can collectively exceed the intended checkout-wide 64-row capacity. Moving to a shared pool requires a recoverable census and migration of existing local indexes while old writers are quiesced. Operators must attest the inventory of historical custom offline roots, including an explicit empty inventory, and crash-pending shared admission intents must remain visible until bounded, authorized `reconcile-capacity`; they do not expire automatically. These are required correction semantics, not claims of delivery on main. Quiescence is a stop-the-world operator attestation, not an enforced writer fence, so a same-user writer that violates it can commit after migration or headless reconciliation deletion. The correction must block admission and retirement if inventory omits a known legacy store, including implicit public mutations that reach `_ensure_run_active`; that authorization must occur before a reservation connection can open, upgrade, migrate, or use the omitted index. It must also bound direct APIs independently of the CLI and authorize public retirement before retirement-progress recovery or plan inspection can touch legacy state. Capacity-bound Triad start must fail closed before legacy `create_run` unless shared admission succeeds; explicitly unbound legacy mode remains a separate compatibility path. Rejected mutation, digest, or plan requests must leave local and shared state unchanged. Retirement must reserve whole-batch tombstone headroom, persist crash-recoverable retiring intent and authenticated per-entry progress, and write every local tombstone before its matching same-scope slot release. A successful response must cover the whole batch; exact same-digest `retire` retry resumes progress without double release. Retirement progress cannot be discarded through admission reconciliation. Missing, inconsistent, or known-incomplete state must leave pool and local bytes unchanged. The durable tombstone set is capped at exactly 1,024: retirement refuses before mutation at the limit, a crash-state `deleting` row reserves the last slot, retired keys continue to return `idempotency_expired`, and there is no automatic eviction or key reuse. Reaching the cap requires a separately designed, reviewed, and proven safe-compaction follow-up. Detection Quality `completed`/`cancelled` and Triad `complete`/`escalated` are verified terminal; Detection Quality `ready`/`evaluating` and Triad `waiting` remain guarded. Explicit abandonment is limited to offline `queued` and delegation `prepared`. Triad has no cancellation operation.
-- **Closure gate:** For correction delivery, record exact correction PR/main/wheel/bundle/hosted evidence for canonical authenticated physical Git-root capacity scope and `RunStore.checkout_dir` namespace across all four surfaces, the distinct offline/delegation `INSTALLATION_ROOT` evidence input, POSIX non-Git physical-cwd and explicit-root behavior, native-Windows fail-closed behavior, recoverable existing-index census/migration, old-writer quiescence, operator-attested historical custom-root inventory including explicit empty inventory, and visible, authorized reconciliation of crash-pending shared admission intents. Migration must accept a private inventory and bind exact retry to its digest plus completeness and quiescence attestations; reconciliation must bind absolute scope, cutoff, digest, and quiescence attestation. Separately preserve the proven operator-only `cops state retire --before <RFC3339>` dry-run, digest-bound `--apply <PLAN_DIGEST>`, guarded repeatable `--abandon-run <RUN_ID>`, crash-safe deletion, exact 1,024-entry fail-closed limit, durable `idempotency_expired` replay, and no eviction. This is an operator CLI, not an MCP retention method. Record classification and expiry evidence separately for all four namespaces, security-review findings before each merge, and residual disposition before issue closure. Owner authorization for the named five-PR delivery sequence is durable. Independent human threat-model validation does not block already authorized implementation merges; the user will perform it personally against the final integrated revision and must record the reviewer, date, accepted revision, and findings disposition before #399 closes.
-- **Pending correction qualification:** Required regressions cover omitted-store refusal before implicit `_ensure_run_active` access, public-retirement authorization before progress or plan inspection, capacity-bound Triad fail-closed admission before legacy `create_run` with separate explicitly unbound compatibility coverage, mutation-free rejection of mismatched digests and plans, direct-API bounds, whole-batch tombstone headroom, durable retiring intents and authenticated per-entry progress, successful whole-batch completion, exact same-digest retry without double release, separation from admission reconciliation, and phase-bound authentication that rejects valid-content mutation or same-path replacement across legacy upgrade checkpoints. The intended v5 acceptance target captures each listed legacy database once through a private file-descriptor-bound path; derives physical identity, byte and semantic digests, and bounded counts from that image; and revalidates database/root/namespace identities plus sidecar state before use. Its provisional bounds are 256 stores, 64 MiB per image, 256 MiB total image data, 32 schema objects, 8 MiB individual/cumulative/serialized semantic material, 64 active requests, 1,024 tombstones, one binding record, and 64 KiB per public manifest entry. A confirmed P2 remains in legacy SQLite preflight: evaluating an attacker-controlled generated-column expression during semantic capture can consume resources before the bounded result is available. The proposed mitigation is exact validation of the expected legacy schema before any content query, rejecting generated or virtual columns and unexpected tables, indexes, triggers, views, or expressions; the correction and adversarial regression evidence remain **PENDING**. Before any DDL, bounded semantic validation must also reject a cross-table or cross-column identifier alias when one value is used as a `request_id` in one legacy request/tombstone row and as a `run_id` in another. The required adversarial regression must prove rejection leaves both captured source and shared-pool bytes unchanged; its source and selector evidence remain **PENDING**. An ordered digest-bound manifest must precede local upgrade, and durable per-store progress must authenticate original and upgraded identity/content, original version, stable legacy creation time, expected v4 semantics, and import state. Exact retry must validate manifest/progress/import agreement before mutation or `ready`, reject missing/extra/reordered/tampered progress, hardlink aliases, path replacement, and new or changed rollback-journal, WAL, or SHM sidecars. A genuine hot rollback journal must be rejected and preserved without recovery mutation. A migrating v4 pool with imports but no authenticated v5 progress must fail closed before DDL, while an existing ready v4 pool remains readable and ready until an atomic next-writer upgrade. Evidence must also cover empty-inventory lost acknowledgement and a ready receipt after an authenticated legitimate local write. The evidence must name the delivered schema, constants, identity/digest mechanism, and exact selectors rather than treating this intended design as delivered. Correction PR, exact reviewed head, merge and combined-main revisions, exact selectors, local/package/bundle qualification, hosted/security checks, and review disposition are **PENDING**.
+- **Status.** Partial. Checkout-wide capacity, authenticated v5 migration and retry, reconciliation, and crash-safe retirement are qualified in local and hosted fixture tests.
+- **Evidence.** See the [delivery ledger](#correction-delivery-evidence-ledger), [run-store contract](../../specs/orchestration-run-store.spec.md) and [operator procedures](../MCP.md#shared-lifecycle-capacity).
+- **Owner and residual.** The repository owner owns state and replay integrity. Operators own scope, inventory custody and completeness, quiescence, backups, and the 1,024-tombstone availability limit.
+- **Closure gate.** Record the independent disposition in [#399](https://github.com/sodejm/cops/issues/399) and reassess when the boundary changes.
 
 ## Individual technique crosswalk
 
@@ -278,19 +294,10 @@ applied. They are paraphrases of the pinned technique records, not new taxonomy.
 
 ## Closure semantics
 
-This crosswalk closes only the documentation reconciliation acceptance item in
-#399, subject to exact-revision review. It does not prove that a technique is
-impossible, qualify a live deployment, or accept residual risk. Transport PR
-#400, capacity PR #401, and retention PR #402 have merged. The capacity
-acceptance gate remains open because PR #401's one-store evidence does not prove
-shared production topology. The required correction source and
-migration/upgrade regressions remain a delivery dependency. Issue #399 must
-record the correction PR, exact reviewed head, merge revision, exact
-qualification, documentation
-merge, final combined-main evidence, and residual dispositions.
-Issue #334 remains independently governed by its own acceptance matrix, 12 scenarios,
-distribution evidence, and human-review gate. Independent human threat-model
-validation remains pending as a separate ongoing review item; neither this table,
-automated validation, nor agent review accepts residual risk. It is separate from
-implementation merge authorization and does not block already authorized implementation merges, but issue #399 remains open until the user
-records the reviewer, date, accepted revision, and disposition of any findings.
+The crosswalk supports the local stdio, source, and installed distribution
+assessment. Deployment-specific risks require their own human review. Issue
+[#399](https://github.com/sodejm/cops/issues/399) records the exact source,
+documentation, and combined-main revisions, qualification, and residual
+dispositions. The user must record the reviewer, date, accepted full revision,
+and the disposition of every finding before #399 closes. Issue #334 keeps its
+own acceptance, scenario, distribution, and review gates.

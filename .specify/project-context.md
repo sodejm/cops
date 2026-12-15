@@ -63,73 +63,22 @@ scenarios and repository-owner approval of the proposed retired-execution scope
 amendment, or implementation of the original execution scope. No amendment has
 been approved.
 
-The local MCP lifecycle boundary has integrated-source hardening evidence under
-issue #399 at immutable revision `55556c1ccdbd8fc72848c83522623c6a3cb403e3`.
-PR #400 merged bounded stdio transport to main at
-`06a1c15c9a88dc568b9cf6a1e6409f868cd7498d`, and PR #401 merged the shared
-reservation-store behavior at `5e7c84cdd9451ef357972442960d46b0394eb6f5`.
-Oversized unfinished frames terminate after a bounded prefix. Within one
-`RunStore` reservation index, PR #401 enforces an atomic limit of 64 request
-rows and checks exact-key replay before rejection. Its named tests use one store
-with namespace-like ID prefixes; the PR #401 production baseline resolves
-offline/delegation, operations, and Triad callers to separate reservation indexes,
-so it does not establish one checkout-wide production limit. The required source
-correction and production-entrypoint regressions must preserve the approved
-checkout-wide contract. The approved target keeps the
-checkout-wide contract: a pool under the canonical operations state home is
-partitioned by a capacity scope derived from the canonical authenticated
-physical Git checkout root across offline, delegation, Detection
-Quality/operations, and Triad. Production `RunStore.checkout_dir` local
-namespaces use that same authenticated physical root; offline/delegation keeps
-`INSTALLATION_ROOT` only as its separate runtime-evidence input. On POSIX, an
-installed-wheel operation outside a Git worktree may use the physical current
-directory as capacity scope; root/subdirectory equivalence is not inferable
-without a Git marker or explicit root. Native Windows is intentionally
-unsupported for this shared-capacity path and fails closed because its private
-state and Git-scope trust checks do not yet implement a DACL-backed equivalent
-to the POSIX owner/mode boundary. The required shared-capacity correction must
-implement existing-index census and recoverable migration, old-writer quiescence
-attestation,
-operator-attested historical custom-root inventory (including an explicit
-empty inventory), and operator-visible, authorized reclamation of pending
-shared reservations after a crash. The migration requires an
-explicit private inventory, digest-bound apply, and both inventory-completeness
-and quiescence attestations, including explicit empty inventory. Reconciliation
-requires an absolute capacity scope, cutoff, digest-bound apply,
-and quiescence attestation; pending admission intents never expire
-automatically. Preview remains noncreating and nonrecovering, and aggregate
-migration refuses before pool or local-index mutation above 64 active
-reservations or 1,024 tombstones.
-That correction contract also makes admission and retirement refuse before
-mutation when an attested inventory omits a known legacy store, enforce explicit
-item/byte/path/work bounds in direct Python APIs as well as the CLI, and preflight
-public retirement before opening a local store through migration or recovery.
-Retirement must reserve tombstone headroom for the whole reviewed batch, persist
-a crash-recoverable retiring intent, write each local tombstone, and only then
-release its matching shared slot. A crash may leave durable authenticated
-per-entry progress, but no successful response may report a partially completed
-batch. Exact retry with the same retirement digest must resume that progress
-without double-releasing capacity. Admission intents are recovered through the
-bounded operator `reconcile-capacity` path; retirement intents are recovered
-only by exact `retire` retry and cannot be discarded by admission reconciliation.
-These semantics and named regressions are delivery
-requirements, not current evidence. The correction PR, exact reviewed head,
-merge SHA, containing-main SHA, local/package/bundle gate, hosted run IDs,
-CodeQL/security/Snyk results, and review-thread disposition are all **PENDING**.
-Exact-digest retry must be authenticated at every durable migration and upgrade
-checkpoint; changed valid database content, same-path replacement, upgraded
-local-binding tamper, and saved manifest tamper must fail closed. Documentation
-must repin the delivered capacity-state/migration schema and identity/digest
-mechanism rather than assuming the proposed v5 design. Final evidence must cover
-an existing ready v4 pool that remains readable and ready until an atomic
-next-writer upgrade, a migrating v4 pool with imported entries but no v5 progress
-that fails closed before DDL, phase-bound retry, physical aliases, and new or
-changed WAL/rollback-journal/SHM sidecars. A genuine hot rollback journal must be
-rejected and preserved without recovery mutation. Those claims remain **PENDING** until
-the exact correction revision and named regressions are available. Documentation
-merge evidence is tracked in #399, while live-deployment
-qualification for any future provider or bridge remains separately scoped and is
-not an issue #399 closure gate. Operator retention is exposed
+The local MCP lifecycle boundary has initial integrated-source hardening
+evidence under issue #399 at immutable revision `55556c1ccdbd8fc72848c83522623c6a3cb403e3`.
+The local stdio transports bound reads and encoded replies. Offline operations,
+delegation, public Detection Quality and Security Logging, and public Triad
+share one 64-slot admission pool per authenticated physical Git checkout.
+POSIX outside Git uses physical cwd. Native Windows shared-capacity paths fail
+closed. Migration requires a reviewed inventory digest, completeness, and
+quiescence. New migrations persist authenticated v5 progress and support exact
+retry. Ready v4 pools retain their schema during routine writes. Reconciliation
+uses an authenticated digest and operator quiescence. Pending intents require
+explicit recovery. Public lifecycle writes and retention preflight reject
+known omitted stores before local reservation access. See the [MCP operator
+commands](../docs/MCP.md#shared-lifecycle-capacity) and [#399 evidence
+ledger](../docs/security/SAF_MCP_TRACEABILITY.md#correction-delivery-evidence-ledger).
+
+Operator retention is exposed
 only through `cops state retire --before`; there is no MCP retention method. Its
 dry-run, digest-bound apply, and explicit-abandon contract preserves retired-key
 replay with at most 1,024 durable tombstones: retirement refuses before

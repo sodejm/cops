@@ -30,104 +30,27 @@ these subsystem entries are prioritization, not proof of exhaustive review.
 | R236 | Foundry Agent Harness signed MCP authorization batch, peer/target fixtures, bounded JSON, canary evidence, portable integration, contracts and tests for issue #236 | Pending independent human security review of the exact revision before delivery, as required by issue #236; batch merge authorization does not waive this gate | Maintainer assignment pending | Before affected release; triage within 30 days, first pass within 90 days |
 | R-EXPANSION | Routing features/classifier and context/preview, workflow contracts/runtime and purple-team rules, artifact assessors, raw forensic import/shared descriptor file boundaries, and API replay, report exporters, service laboratories, playbook generation and portable runtime vendoring, with associated schemas, catalog, fixtures and tests | Pending independent human security review of the exact integrated revision | Maintainer assignment pending | Before affected release; triage within 30 days, first pass within 90 days |
 | R-WEBSOCKET | `cops/web_api/websocket.py`, shared pinned TCP/TLS/deadline and approval integration in `replay.py`, budget/metrics models, vendored equivalents, offline/acceptance gate separation and WebSocket fixtures/regressions | Pending independent human security review of the exact integrated revision | Maintainer assignment pending | Before affected release; triage within 30 days, first pass within 90 days |
-| R-SAFE-MCP | All local MCP surfaces, the SAFE/SAF-MCP assessment in `docs/THREAT_MODEL.md`, and the 76-item `docs/security/SAF_MCP_TRACEABILITY.md` crosswalk at COPS source baseline `0045a67b6450a6662d65f89a49462c36d1118e70`, initial docs revision `e54a6a9b6e9290f989f7b9a1fbdfdae69b949bba`, issue #399 integration revision `55556c1ccdbd8fc72848c83522623c6a3cb403e3`, predecessor retention review head `e1b0afcc1fee7efd6ee240e59167143d9e96c08b`, saved-binding fix `72b7fb05da407b5ff4b70188f247dd7ba9a31dd4` (delivery cherry-pick `930b086`), hot-journal fix `6fbb367cc6ff8d87f5db5fdca39b77b5c17da79f` (delivery cherry-pick `16ce1f8`), retention merge `4436224985df349e83f5e6a4e43f8f15988b7725`, transport merge `06a1c15c9a88dc568b9cf6a1e6409f868cd7498d`, capacity merge `5e7c84cdd9451ef357972442960d46b0394eb6f5`, the required shared-capacity correction delivery, and SAF-MCP registry v2 revision `d3d40297c478d2680d315399b6aaf317e5aa15b8` | Source-based exact-set reconciliation is documented, including per-ID inherited evidence, owner, residual and closure gates plus upstream maturity and local/host/bridge boundaries. PR #400 merged bounded framing. PR #401 merged an atomic 64-row cap and replay-before-rejection within one `RunStore`; its named tests use one store with namespace-like prefixes and do not establish shared production topology. The PR #401 production baseline resolved offline/delegation, operations, and Triad to separate reservation indexes. The required correction contract calls for shared physical-checkout scope, explicit recoverable census/migration, operator-attested inventory including explicit empty inventory, crash-pending intent reconciliation, retirement ordering, direct-API bounds, and public-entrypoint regressions; it is not delivered evidence. Correction PR, exact reviewed head, merge and combined-main revisions, exact selectors, local/package/bundle qualification, hosted/security checks, and review disposition are **PENDING**. Integrated source also implements operator-only retention; there is no MCP retention method, and retention PR #402 merged from reviewed head `16ce1f89805596fa8c14bfe79f1f0cb794e9003e`; documentation merge evidence is tracked in #399. The interim source head discovers existing offline and public lifecycle roots by default, skips a valid absent optional XDG parent, creates no state directories for an empty dry-run, freezes one reservation snapshot against concurrent inserts, applies each reservation through its saved snapshot, classifies public IDs from persisted evidence, checks the persisted delegation version, uses an integer cutoff, and recovers the evaluation lock after a quarantine rename crash. It also leaves legacy reservation schema v2 and a hot reservation rollback journal unchanged during sanitized dry-run rejection, leaves a clean fresh HOME untouched, retires all 64 candidates with `RLIMIT_NOFILE=256`, and validates `idempotency_expired` against the bundled public response schema. Saved admission replay preserves terminal Detection Quality and Security Logging classification across runtime snapshot upgrades and rejects tampering as `verification_failed`. Nonrecovering preview and apply preflight preserve genuine hot run database and rollback-journal bytes, existence, and directory entries while ordinary reads retain recovery. The saved-binding handoff reports eight focused cases passing plus Ruff and plan validation; the hot-journal handoff reports 35 retention, 17 store, and seven BDD tests passing. The retention boundary uses at most 1,024 durable tombstones, refuses before mutation at the limit, counts a crash-state `deleting` row against the ceiling, preserves `idempotency_expired` without eviction, and requires a separately reviewed safe-compaction follow-up. Named exact-limit regressions and cross-surface classifiers cover Detection Quality `completed`/`cancelled`, Triad `complete`/`escalated`, guarded nonterminal states, and explicit abandonment only for offline `queued` and delegation `prepared`. The 533.8-second exact-head local full-profile gate passed, including installed wheel, standalone bundle, 80% coverage, Ruff, and audit. Hosted suite `49395668594` passed Headless conformance, Linux, macOS, Windows, lab, SBOM, and validate; current-head CodeQL/security and Snyk also passed. These retention gates do not qualify the pending capacity correction delivery. All 11 review threads were resolved before merge, with no current-head Codex review response. Documentation merge evidence is tracked in #399; live provider or bridge qualification remains a separate future-scope review. Final sealed Daybreak scan evidence (scan identifier, exact revision and configuration, environment, result, findings, and disposition) is **PENDING**; capability availability alone is not scan evidence. Residual disposition is recorded before issue closure. | Repository owner / COPS Squad lead as named by #399; no individual assignee recorded. Deployment operators own host, backup, bridge and consumer residuals. | The owner-authorized named five-PR delivery sequence records implementation security review before each merge but does not establish independent human code review. Retroactive human code review remains pending for any batch merge that lacked it. That review record is separate from the user's final independent review of the integrated residual threat model. The correction delivery evidence, documentation merge evidence, and recorded residual disposition are required for issue closure. Issue #399 remains open until the user personally reviews the final integrated revision and records the reviewer, date, accepted revision, and disposition of any findings. |
-
+| R-SAFE-MCP | Local COPS stdio transport, shared lifecycle capacity and retirement, and the pinned 76-technique assessment. [Delivery evidence](SAF_MCP_TRACEABILITY.md#correction-delivery-evidence-ledger) | Independent human code review remains pending wherever an owner-authorized merge has no recorded human review. Automated evidence is recorded by exact revision. | Repository owner | Record findings and disposition by reviewed SHA. |
 | R-SAFE-MCP-RESIDUAL | Final integrated SAFE/SAF-MCP residual threat model in `docs/THREAT_MODEL.md` and the 76-item worksheet in `docs/security/SAF_MCP_TRACEABILITY.md`, pinned to the combined implementation-and-documentation revision after both deliveries merge | **Pending** the user's independent human validation. Automated security review, CodeQL, scanners, tests and hosted checks are supporting evidence but do not satisfy this review. This pending validation does not block the already authorized implementation or documentation merges; it is the remaining issue #399 closure gate. | User / repository owner; personal review is confirmed but not yet performed | After implementation and documentation merge, and before issue #399 closure. Record reviewer, date, exact combined-main revision, residual dispositions and any blocking findings. |
 
-The required R-SAFE-MCP correction places the shared pool
-under the canonical operations state home while deriving one capacity scope
-from the canonical authenticated physical Git checkout root across all four
-public surfaces. The production `RunStore.checkout_dir` namespace uses that same
-root; offline and delegation retain `INSTALLATION_ROOT` only as a distinct
-runtime-evidence input. On POSIX, outside a Git worktree, an installed wheel
-may use physical cwd; root/subdirectory equivalence requires a Git marker or an
-explicit root. Native Windows is unsupported for this shared-capacity path and
-fails closed because its private-state and Git-scope trust checks do not yet
-provide a DACL-backed equivalent to the POSIX owner/mode boundary. Delivery
-also requires a fail-closed census and recoverable
-migration of existing indexes, quiescence of old writers, operator-attested
-inventory for historical custom offline roots including explicit empty
-inventory, and visible, authorized reclamation of crash-pending shared admission
-intents. The required operator contract uses private explicit inventory,
-digest-bound migration with completeness and quiescence attestations, and
-digest-bound reconciliation with an absolute scope, cutoff, and quiescence
-attestation. Preview is noncreating and nonrecovering; pending intents do not
-expire automatically. The correction must refuse admission and
-retirement when a known legacy store is omitted from inventory and must enforce
-item, byte, path, and work bounds in direct APIs. Public retirement must preflight
-the pool before local migration/recovery, reserve whole-batch tombstone headroom,
-persist a crash-recoverable retiring intent and authenticated per-entry progress,
-write each local tombstone before its matching slot release, and report success
-only for the complete batch. An exact same-digest `retire` retry must resume that
-progress without double release; admission-intent `reconcile-capacity` must not
-discard retirement progress. Missing, inconsistent, or known-incomplete state fails closed
-without pool or local mutation. Quiescence is operator attestation, not a same-user
-writer fence. Every public mutation path that reaches `_ensure_run_active` must
-authorize the ready, complete inventory before its reservation connection can
-open, upgrade, migrate, or use an omitted legacy index. Public retirement apply
-preflight must authorize the same inventory before retirement-progress recovery
-or plan inspection. Capacity-bound `TriadWorkflow.start()` must fail closed before
-legacy `create_run` unless shared admission succeeds; explicitly unbound legacy
-mode remains a separately tested compatibility path. Exact source and regression
-evidence for these three public-path controls remains **PENDING**. Required
-regressions in `tests/test_orchestration_shared_capacity.py`,
-`tests/test_orchestration_capacity_migration.py`, and
-`tests/test_orchestration_capacity_crash_recovery.py` must exercise these
-source semantics; their exact selectors and results remain part of the pending
-correction evidence. Correction PR, exact reviewed head, merge and combined-main
-revisions, exact selectors, local/package/bundle qualification,
-hosted/security checks, and review disposition are **PENDING**; this section
-does not present provisional source as delivered evidence.
-The final correction repin must additionally name the delivered
-capacity-state/migration schema and identity/digest mechanism. Evidence must
-prove that an existing ready v4 pool remains readable and ready until an atomic
-next-writer upgrade, while a migrating v4 pool with imported entries but no
-authenticated v5 progress fails closed before DDL. It must also cover ambiguous
-or interrupted legacy migration state, phase-bound lost-ack retry,
-valid-content mutation, same-path replacement, physical aliases, and new or
-changed WAL/rollback-journal/SHM sidecars, while separately proving that a genuine
-hot rollback journal is rejected and preserved without recovery mutation.
-Proposed v5 behavior is not review
-evidence until an exact source revision and named regressions establish it.
+PRs [#400](https://github.com/sodejm/cops/pull/400),
+[#401](https://github.com/sodejm/cops/pull/401), and
+[#402](https://github.com/sodejm/cops/pull/402) delivered the initial transport,
+per-store reservation cap, and retirement controls. The [shared-capacity
+correction](https://github.com/sodejm/cops/pull/417) resolves the production
+topology finding. See its exact revision, selectors, distribution gates, and
+Codex Security scan record in the [delivery
+ledger](SAF_MCP_TRACEABILITY.md#correction-delivery-evidence-ledger).
+The user will independently review the final integrated residual model for
+[#399](https://github.com/sodejm/cops/issues/399). The [review
+worksheet](../THREAT_MODEL.md#final-399-human-review-packet) gives the boundaries,
+residuals, and dispositions to record. Any outstanding independent human code
+review for owner-authorized delivery remains a separate review item.
 
-For R-SAFE-MCP, reviewed PR #402 head
-`16ce1f89805596fa8c14bfe79f1f0cb794e9003e` merged as
-`4436224985df349e83f5e6a4e43f8f15988b7725`. Its 533.8-second local full-profile
-gate passed, including installed-wheel, standalone-bundle, 80% coverage, Ruff,
-and pip-audit checks. Hosted suite `49395668594` passed Headless conformance,
-Linux, macOS, Windows, lab, SBOM, and validate; current-head CodeQL/security and
-Snyk checks also passed. All 11 review threads were resolved before merge, with
-no current-head Codex review response. Post-merge main workflows passed at
-`4436224`: repository checks `49396709302`, security/quality `49396709335`,
-CodeQL `49396709349`, and docs site `49396709425`. Documentation merge evidence and residual disposition are tracked in #399.
-Live provider/bridge deployment qualification remains a separate future-scope
-review. Final sealed Daybreak scan evidence remains **PENDING** and applies only
-to its recorded revision, configuration and environment; scanner availability is
-not a result. Independent human threat-model validation remains
-an explicit #399 closure gate. Automated security review,
-CodeQL, Snyk, and hosted conformance evidence do not substitute for independent
-human threat-model validation. The user will perform that independent review
-personally against the final integrated revision; it is an issue-closure gate,
-not a blocker for already authorized implementation merges. Deployment operators own the live-host and
-bridge/OAuth boundary, prompt/content handling, and quiescence attestation;
-their dispositions are to keep unsupported remote bridges out of the assessed
-local-stdio scope, treat peer content as untrusted, and stop all same-user
-writers before migration or reconciliation. These deployment controls remain
-explicit residuals rather than delivered local-runtime claims. Issue #399 remains
-open until the exact correction and documentation evidence is recorded and the
-user records the independent human threat-model reviewer, date, accepted
-revision, and disposition of any findings.
-The closure packet must also pin the correction PR/reviewed head/merge,
-documentation PR/merge, final combined-main SHA, local wheel/bundle and focused
-regressions, hosted and security run identifiers, review-thread disposition,
-the 76-row/B1–B9 validation, and the residual worksheet in the threat model.
-
-For each reviewed row add exact paths, reviewed SHA, reviewer identity/date,
-checks/evidence, findings, disposition, residual risk acceptance/expiry and next
-review trigger. Record third-party provenance and review separately. Changed
-behavior invalidates prior scope approval. Follow the
-[engineering review policy](../ENGINEERING_REVIEW.md). No automated result or
-threat-model entry closes this human-review backlog.
+For each reviewed row, record exact paths, reviewed SHA, reviewer identity and
+date, checks and evidence, findings, disposition, residual acceptance and expiry,
+and the next review trigger. Record third-party provenance and review separately.
+Review changed behavior under the [engineering review policy](../ENGINEERING_REVIEW.md).
 
 ## Squad tooling inventory
 

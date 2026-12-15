@@ -35,41 +35,97 @@ decide whether to retry from its observed version.
 exclusive. This contract does not implement an MCP transport.
 
 `create_run_idempotent(...)` reserves a request key before initializing its run.
-One reservation index retains at most 64 active request-key reservations. At
-capacity, an exact request-key retry with the same plan, policy, snapshot, and
-initial payload binding returns the previously reserved run; a new request key
-raises `RunCapacityExceeded`. The merged single-store tests exercise namespace-like
-offline, delegation, Detection Quality, and Triad identifiers in one index. The
-PR #401 production entry points resolve separate indexes, so that evidence does
-not establish one checkout-wide production limit.
+Offline operations, delegation, Detection Quality, Security Logging, and Triad
+stores bind their local reservation indexes to one shared capacity pool for the
+authenticated physical checkout. All state roots and runtime snapshots in that
+checkout share its 64 active-or-pending slots; a different authenticated physical
+checkout has an independent 64-slot scope even when it uses the same capacity
+database. At capacity, an exact request-key retry with the same plan, policy,
+snapshot, and initial payload binding returns the previously reserved run; a new
+request key raises `RunCapacityExceeded`.
 
-The required shared-capacity correction derives both `checkout_dir` and a
-separate capacity scope from the same canonical, authenticated physical Git
-checkout root for all four production entry points. Offline and delegation may
-continue to use `INSTALLATION_ROOT` as a runtime-evidence input, but not as their
-production local-store namespace or capacity scope. On POSIX, a non-Git
-installed-wheel caller may use its physical current working directory as an
-explicitly bounded scope; root/subdirectory equivalence must not be inferred
-without a Git marker or an explicit trusted root. Native Windows is unsupported
-for this shared-capacity path and fails closed until private-state and Git-scope
-trust have a DACL-backed equivalent to the POSIX owner/mode boundary. These
-shared production semantics remain a delivery requirement, not evidence of a
-delivered implementation. The correction PR, exact reviewed head, merge SHA,
-containing-main SHA, local/package/bundle gate, hosted run IDs, security scans,
-and review-thread disposition are all **PENDING**.
+`create_run` supports direct starts on an unbound legacy store. It rejects
+explicit capacity configuration, a persisted capacity binding on an ordinary
+reopen, or an unreadable reservation index before creating a run. Capacity-bound
+callers use `create_run_idempotent`.
 
 ## Storage and limits
 
-Storage is `<state-root>/<checkout-key>/<run-id>/run.sqlite3`, with idempotency
-reservations in `<state-root>/<checkout-key>/reservations.sqlite3`; the checkout
-key is a SHA-256 of the physical checkout path. Raw paths and device/inode values
-are private binding metadata, omitted from public documents and errors. Private
-directories are 0700 and the database and rollback journal are 0600, regular,
-single-link files owned by the effective user. POSIX descriptor-relative,
-no-follow traversal checks the path and its identity before and after SQLite
-opens. The trust boundary assumes an honest same-user host and a local filesystem
-with working SQLite locking; same-user hostile races cannot be fully prevented
-by Python's path-based SQLite binding.
+Storage is `<state-root>/<checkout-key>/<run-id>/run.sqlite3`, with a local
+idempotency index in `<state-root>/<checkout-key>/reservations.sqlite3`. A
+capacity-bound local index is identity-bound to the canonical shared pool at
+`<capacity-root>/reservation-capacity.sqlite3` and to its authenticated physical
+checkout scope. The checkout key is a SHA-256 of the physical checkout path. Raw
+paths and device/inode values are private binding metadata, omitted from public
+documents and errors. Private directories are 0700 and the database and rollback
+journal are 0600, regular, single-link files owned by the effective user. POSIX
+descriptor-relative, no-follow traversal checks the path and its identity before
+and after SQLite opens. The trust boundary assumes an honest same-user host and a
+local filesystem with working SQLite locking; same-user hostile races cannot be
+fully prevented by Python's path-based SQLite binding.
+
+### Shared-capacity admission and migration
+
+The shared pool is an admission authority, not a best-effort cache. A new writer
+fails closed until an operator has reviewed a canonical inventory and explicitly
+applied its SHA-256 digest with both quiescence and inventory-complete
+attestations. This includes an explicit empty inventory: absence of a reservation
+index in known default roots does not prove that no custom historical state root
+exists. Preview is read-only and does not create the capacity root or pool,
+recover a rollback journal, upgrade a local index, or otherwise mutate an
+inventory entry. Apply re-censuses known roots while holding the pool lock and
+rejects a missing, unexpected, unsafe, changed, or oversubscribed inventory before
+pool or local mutation. A durable manifest and receipt let an exact-digest retry
+resume safely after an uncertain acknowledgement; a different digest fails
+closed. On a fresh POSIX installation, the operator apply can create the
+default private state path after validating the inventory digest and both
+attestations. Preview and rejected digests leave that path absent.
+
+The shared pool uses schema v5 to retain one migration-progress record per
+ordered inventory entry. The record binds the original database identity and
+SHA-256, a stable timestamp for legacy row upgrades, the expected v4 content,
+and the upgraded database identity and SHA-256 after import. An exact-digest
+retry authenticates every pending and imported local index and compares each
+imported pool row with its local source before it writes. A local deleting
+row imports as retiring with its original retirement digest. The inventory
+counts committed tombstones and in-progress deletions together against the
+replay tombstone bound before apply. Apply repeats the authentication
+check under the final pool transaction before marking the migration ready. A
+partially imported v4 pool without those progress records fails closed; it
+requires operator recovery from a verified pre-migration state.
+An already-ready v4 pool keeps its v4 schema during routine writes because its
+legacy manifest cannot be backfilled with authenticated progress. Its exact
+saved-inventory retry remains a read-only success after those writes.
+
+A historical offline or delegation reservation can reside in the
+installation-root namespace. Continuation requires a ready pool, the import
+receipt for its recorded inventory, and the exact local store identity bound to
+the current physical checkout. An exact request or run selector uses the saved
+snapshot and checks the local reservation and journal. A changed runtime cannot
+resume a historical evaluation. A terminal result can be replayed, and status,
+cancel, and recovery remain available. An existing delegation still requires
+its reviewed request binding when accepting a response. Authenticated historical
+stores participate in operator retention and replay tombstones continue to
+expire their original keys. Runtime reads honor SQLite locks and can recover
+an interrupted transaction in the shared pool. Operator preview uses immutable
+reads and refuses a rollback journal.
+
+Legacy public Operations records used the exact physical working directory
+as their namespace. From that directory, an authenticated import can route
+the exact saved Detection Quality or Security Logging request or run in the
+current checkout. The current runtime must match the saved snapshot for
+public Operations actions. Operator retention can authenticate a terminal
+historical record using its saved snapshot. New requests use the checkout
+root namespace.
+
+Admission first records a shared `pending` intent that counts toward the 64-slot
+scope, then materializes the local reservation and promotes the shared row to
+`active`. An exact same-key writer retry repairs its own interrupted pending
+intent. Older unresolved intents require an operator preview bound to the
+physical checkout, cutoff, classifications, and digest. With explicit quiescence,
+the exact plan promotes a materialized intent or tombstones and removes a headless
+intent. Reconciliation is bounded to 64 intents, is receipt-backed for safe retry,
+and never treats age alone as authorization to expire a key.
 
 SQLite uses schema version 1, `trusted_schema=OFF`, foreign keys, DELETE rollback
 journals, FULL sync, and finite lock waits. Creation and append use `BEGIN
@@ -77,24 +133,9 @@ IMMEDIATE`; reads use a transaction for a coherent multipart snapshot. A read
 may open the database read-write to permit SQLite to recover a valid crash
 journal before switching to query-only mode. Incompatible schema versions,
 inconsistent rows, invalid evidence hashes, or unsafe storage fail closed.
-The reservation capacity count and insertion execute within the same `BEGIN
-IMMEDIATE` transaction inside one reservation index, so concurrent requests
-racing for that index's final slot cannot both commit.
-
-The required correction contract calls for a shared capacity pool beneath the
-canonical operations state home, partitioned by authenticated physical checkout
-scope while leaving each surface's private run and reservation records in its
-local namespace.
-Shared admission uses a bounded durable intent so a crash cannot make a slot
-both invisible and unavailable. The delivered correction source and tests must
-define the shared-pool paths, schema, permissions, locking order, and recovery
-rules. This specification records the intended contract without claiming
-delivery before the pending evidence fields above are populated.
-Admission through either a public caller or a direct Python API must use the same
-bounded pool protocol. If an attested migration inventory omits a known legacy
-local store, the checkout scope is not ready: admission and retirement must refuse
-before changing the pool or any local index rather than treating the omitted store
-as empty.
+The shared checkout-scope capacity count and insertion execute within the same
+`BEGIN IMMEDIATE` transaction, so concurrent state roots racing for the final
+slot cannot both commit.
 
 At most 1,024 transitions and distinct evidence values are retained per run.
 Each evidence value is at most 65,536 bytes, with at most 16 nested levels and
@@ -105,62 +146,15 @@ before persistence and on read.
 ## Acceptance
 
 The executable feature covers restart persistence, two-writer compare-and-swap,
-interrupted transaction rollback, checkout/snapshot drift, and a concurrent
-final-slot reservation race with same-key replay at capacity inside one
-`RunStore`. Unit cases cover source schemas; invalid IDs and payloads; unsafe
-paths, permissions and links; corruption and incompatible versions; and effective
-SQLite controls. A separate isolated wheel check verifies installed API and
-schema contents. Synthetic evidence proves local consistency, not source
+interrupted transaction rollback, checkout/snapshot drift, a concurrent
+cross-root final-slot race with checkout isolation, explicit empty-inventory
+migration, headless pending-intent recovery, and retirement at the shared
+tombstone boundary. Unit cases cover source schemas; invalid IDs and payloads;
+unsafe paths, permissions and links; corruption and incompatible versions; and
+effective SQLite controls. A separate isolated wheel check verifies installed API
+and schema contents. Synthetic evidence proves local consistency, not source
 authenticity or execution authority. Platform qualification is reported
 separately for each host.
-
-Acceptance for shared-capacity correction delivery additionally requires
-production-entrypoint regressions proving one 64-active-reservation limit for the
-same authenticated checkout across offline, delegation, Detection Quality, and
-Triad; isolation between different checkout scopes; Git root/subdirectory
-equivalence; the documented POSIX non-Git fallback; and native-Windows
-fail-closed behavior. It also requires exact migration,
-reconciliation, crash, lost-acknowledgement, tamper, physical-alias, hot-journal,
-65-active, 1,025-tombstone, omitted-legacy-store, direct-API-bound,
-whole-batch-tombstone-headroom, crash-safe-retiring-intent, retention-preflight,
-and retirement-ordering regressions. Installed-wheel,
-standalone-bundle, supported-platform, hosted, and security-review evidence must
-all identify the exact reviewed correction revision. Exact-digest retry must be
-authenticated at every durable migration and upgrade checkpoint; changed valid
-database content, same-path replacement, upgraded local-binding tamper, and saved
-manifest tamper must fail closed. The current single-store selectors do not
-establish these properties. Correction PR/head/merge, package, hosted, scan, and
-review-thread evidence remains **PENDING**.
-
-The correction acceptance target is a v5 migration-progress protocol, but
-delivery evidence must identify the actual capacity-state and migration schema
-rather than infer delivery from this specification. Inventory captures each
-listed legacy database exactly once through a private file-descriptor-bound path
-and derives its physical identity, byte digest, bounded row counts, and semantic
-digest from that captured image. Before use, the implementation revalidates the
-database, state-root, and namespace identities and rejects a new or changed
-rollback journal, WAL, or SHM sidecar. Direct inspection admits no more than 256
-stores, 64 MiB per image, 256 MiB total image data, 32 schema objects, and 8 MiB
-for an individual SQLite value and cumulative or serialized semantic material.
-Reservation rows remain bounded by 64 active requests, 1,024 tombstones, and
-one binding record; each public manifest entry is at most 64 KiB.
-
-An ordered, digest-bound manifest is committed before any legacy local upgrade.
-Durable per-store progress authenticates original and upgraded database identity
-and content, original schema version, stable legacy creation timestamp, expected
-v4 semantics, and import state. Every exact-digest retry validates manifest,
-progress, and imported-pool agreement before mutation or `ready`. Missing,
-extra, reordered, or tampered progress; changed valid content; same-path
-replacement; hardlink aliases; and sidecar races fail closed. A migrating v4
-pool with imported entries but no v5 progress fails closed before DDL. Delivery
-must separately prove that an existing ready v4 pool remains readable and ready
-and upgrades atomically on the next writer, that a genuine hot rollback journal
-is rejected and preserved without recovery mutation, and that a new or changed
-rollback journal, WAL, or SHM sidecar fails closed. It must also prove an idempotent
-empty-inventory lost-acknowledgement retry, and a ready exact retry that returns
-the durable receipt after an authenticated legitimate local write. Exact field
-names, constants, source revision, and regression selectors remain **PENDING**
-until the correction is delivered and pinned.
 
 ## Operator retention
 
@@ -188,78 +182,21 @@ applying one reviewed digest cannot partially retire another state root or a
 run written by a different runtime snapshot. Missing namespaces are ignored
 without being created; malformed existing namespaces fail closed.
 
-In the current per-index implementation, retirement first marks the reservation
-as deleting, removes its private run database, then atomically replaces the
-reservation with a durable local tombstone.
-Retries carrying the original digest recover those boundaries. Same-key start
-or transition attempts fail closed once the mark commits. Tombstones never
-evict: the bounded table holds at most 1,024 entries and fails closed when full,
-so an expired idempotency key cannot silently execute again. Retired entries do
-not consume the active reservation limit. A bounded legacy reservation listing
-permits recovery of stores that predate the shared 64-reservation limit.
-
-Under the required shared-pool correction, public retirement must preflight a ready,
-migrated pool before opening a local store through any migration or recovery path.
-It must prove tombstone headroom for the complete reviewed batch before mutating
-any member, create a durable crash-recoverable retiring intent, persist each local
-tombstone, and only then release the one matching slot in the authenticated
-checkout scope. A crash may leave durable authenticated per-entry progress, but
-no successful response may report a partially completed batch. An exact retry
-with the same retirement digest must resume that progress without double release.
-Admission intents are recoverable through the bounded operator
-`reconcile-capacity` path. Retirement intents are recoverable only by exact
-`retire` retry and cannot be discarded by admission reconciliation. If the pool
-is missing, unmigrated, inconsistent,
-or known incomplete because an attested inventory omitted a legacy store,
-retirement must fail with a sanitized error and leave pool and local database
-bytes unchanged. The delivered source must implement and test an intent-mediated
-recovery protocol; this pending specification does not claim that implementation
-is delivered. Retention remains an operator CLI; it does not become an MCP method.
-The 1,024 durable-tombstone bound remains fail closed, with no automatic eviction
-or key reuse; safe compaction requires a separate reviewed design. The correction
-contract does not itself fence a same-user writer that violates the operator's
-hard stop-the-world `quiesced=True` attestation; historical custom roots and such
-writers remain explicit operator-owned residuals.
-
-## Pending shared-capacity migration and reconciliation
-
-The correction requires an explicit operator migration rather than silently
-combining historical indexes. `cops state migrate-capacity` must preview a private,
-absolute inventory of every known local index, including an explicit empty
-inventory, without creating or recovering state. Apply must bind the inventory
-digest, require inventory-completeness and `quiesced` attestations, and produce a
-durable result that an exact retry can recover after a lost acknowledgement. It
-must refuse before pool or local mutation when the aggregate would contain 65
-active reservations or 1,025 tombstones. Historical custom offline roots remain
-the operator's inventory responsibility. Final file-ownership, symlink,
-physical-alias, manifest-tamper, legacy-schema, and hot-journal behavior must match
-the reviewed correction tests before this paragraph is changed to implemented.
-Migration, reconciliation, admission, and retirement Python APIs must enforce
-their own explicit item, byte, path, and work bounds; the CLI is not the sole
-resource-control boundary. A known local store omitted from the attested inventory
-makes the scope incomplete and blocks both admission and retirement before mutation.
-
-A crash can leave a bounded shared admission intent pending. Such intents must be
-visible to the operator and must never expire or reclaim capacity automatically.
-`cops state reconcile-capacity` must bind an absolute authenticated checkout
-scope, an RFC3339 cutoff, a reviewed plan digest, and a `quiesced` attestation.
-Apply must be exactly retryable after a lost acknowledgement; any changed plan
-requires a new preview. The delivered correction must define and test which
-durable local reservation evidence authorizes reclamation.
-
-A crash can likewise leave a bounded retiring intent after shared preflight and
-before all local tombstones and shared releases complete. It must remain visible,
-capacity-conservative, and exactly retryable until recovery proves every local
-tombstone and its corresponding single-slot release. Neither reconciliation nor
-ordinary admission may discard it. Batch retirement must reserve enough tombstone
-headroom for every selected local index before creating the first retiring intent
-or mutating any local store.
-
-Both migration and reconciliation treat `quiesced=True` as an operator
-stop-the-world attestation. The code does not fence another same-user legacy
-writer, so a writer that violates quiescence can commit local state after the
-operator's census or after a headless shared-pool change. Operators must quiesce
-old writers and inventory historical custom roots before apply. Non-Git scope
-equivalence remains limited to an explicit trusted root; physical current working
-directories are otherwise distinct. These are residual boundaries; the
-correction contract does not enforce host-wide writer exclusion.
+For a capacity-bound store, retirement first verifies the ready pool and claims a
+shared `retiring` intent for every candidate while reserving the entire batch's
+tombstone headroom. Those checks precede any local schema upgrade, deletion, or
+capacity release. It then marks the local reservation as deleting, removes its
+private run database, atomically creates the local tombstone, and finally replaces
+the shared request with a shared tombstone. A shared retiring intent continues to
+consume its active slot until durable local retirement can be published. Retries
+carrying the original digest recover those boundaries; another digest fails
+closed. Same-key start and run transitions fail closed after the shared
+retiring intent commits, including before the local deleting marker. Exact
+operator retry authenticates each committed local tombstone against its shared
+intent or matching published tombstone before reporting success.
+Local and shared tombstones never evict: each bounded table holds at most 1,024
+entries and rejects the whole retirement or headless-reconciliation batch before
+mutation when insufficient headroom remains, so an expired idempotency key cannot
+silently execute again. Successfully retired entries do not consume the active
+reservation limit. A bounded legacy reservation listing permits recovery of
+stores that predate the shared 64-reservation limit.
