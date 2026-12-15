@@ -489,12 +489,14 @@ class RunStore:
                     os.close(fd)
 
     @staticmethod
-    def _check_sidecars(run_fd: int, name: str = _DB_NAME) -> None:
+    def _check_sidecars(run_fd: int, name: str = _DB_NAME, *, allow_journal: bool = True) -> None:
         for suffix in ("-journal", "-wal", "-shm"):
             try:
                 metadata = os.stat(name + suffix, dir_fd=run_fd, follow_symlinks=False)
             except FileNotFoundError:
                 continue
+            if suffix == "-journal" and not allow_journal:
+                raise RunStoreBusy("SQLite database has pending recovery")
             if suffix != "-journal":
                 raise RunStoreError("unexpected SQLite sidecar")
             _file_metadata(metadata)
@@ -506,7 +508,7 @@ class RunStore:
         db_fd = -1
         with self._directory(run_id) as run_fd:
             try:
-                self._check_sidecars(run_fd)
+                self._check_sidecars(run_fd, allow_journal=write or self._recover_reads)
                 db_fd = os.open(_DB_NAME, _OPEN_FLAGS, dir_fd=run_fd)
                 original = os.fstat(db_fd)
                 _file_metadata(original)
@@ -540,7 +542,7 @@ class RunStore:
                     yield db
                 finally:
                     db.close()
-                    self._check_sidecars(run_fd)
+                    self._check_sidecars(run_fd, allow_journal=write or self._recover_reads)
                     self._check_run_path(run_id, run_fd)
                     current = os.stat(_DB_NAME, dir_fd=run_fd, follow_symlinks=False)
                     _file_metadata(current)
@@ -680,7 +682,7 @@ class RunStore:
                     file_fd = os.open(_RESERVATIONS_NAME, _OPEN_FLAGS, dir_fd=namespace_fd)
             original = os.fstat(file_fd)
             _file_metadata(original)
-            self._check_sidecars(namespace_fd, _RESERVATIONS_NAME)
+            self._check_sidecars(namespace_fd, _RESERVATIONS_NAME, allow_journal=not read_only)
             mode = "ro" if read_only else "rw"
             uri = (namespace_path / _RESERVATIONS_NAME).as_uri() + f"?mode={mode}&nofollow=1"
             db = sqlite3.connect(uri, uri=True, isolation_level=None, timeout=5.0)
@@ -709,7 +711,7 @@ class RunStore:
                 yield db
             finally:
                 db.close()
-                self._check_sidecars(namespace_fd, _RESERVATIONS_NAME)
+                self._check_sidecars(namespace_fd, _RESERVATIONS_NAME, allow_journal=not read_only)
                 check_namespace()
                 self._check_checkout()
                 current = os.stat(_RESERVATIONS_NAME, dir_fd=namespace_fd, follow_symlinks=False)
@@ -793,7 +795,7 @@ class RunStore:
             _private_dir(root_fd)
             if _identity(os.fstat(root_fd)) != self._capacity_root_identity:
                 raise RunIntegrityError("shared capacity root changed")
-            self._check_sidecars(root_fd, _CAPACITY_NAME)
+            self._check_sidecars(root_fd, _CAPACITY_NAME, allow_journal=False)
             file_fd = os.open(_CAPACITY_NAME, _OPEN_FLAGS, dir_fd=root_fd)
             original = os.fstat(file_fd)
             _file_metadata(original)
@@ -815,7 +817,7 @@ class RunStore:
                 yield db
             finally:
                 db.close()
-                self._check_sidecars(root_fd, _CAPACITY_NAME)
+                self._check_sidecars(root_fd, _CAPACITY_NAME, allow_journal=False)
                 current = os.stat(_CAPACITY_NAME, dir_fd=root_fd, follow_symlinks=False)
                 _file_metadata(current)
                 if _identity(current) != _identity(original):
@@ -1039,6 +1041,17 @@ class RunStore:
         with self._capacity_read_connection() as capacity:
             self._capacity_schema(capacity)
             self._require_capacity_ready(capacity)
+
+    def preflight_bound_capacity_store(self) -> None:
+        """Verify this store belongs to the ready shared pool without local writes."""
+
+        if self._capacity_root is None:
+            return
+        self._prepare_shared_capacity()
+        with self._capacity_read_connection() as capacity:
+            self._capacity_schema(capacity)
+            self._require_capacity_ready(capacity)
+            self._require_bound_capacity_store(capacity)
 
     @staticmethod
     def _require_capacity_ready(db: sqlite3.Connection) -> None:
@@ -1833,6 +1846,7 @@ class RunStore:
                     state = row[0]
                 finally:
                     db.close()
+                    cls._check_sidecars(root_fd, _CAPACITY_NAME, allow_journal=False)
                 if (
                     _identity(os.fstat(pool_fd)) != pool_identity
                     or _identity(os.stat(_CAPACITY_NAME, dir_fd=root_fd, follow_symlinks=False)) != pool_identity
@@ -1933,7 +1947,7 @@ class RunStore:
                 return "headless"
             original = os.fstat(file_fd)
             _file_metadata(original)
-            self._check_sidecars(namespace_fd, _RESERVATIONS_NAME)
+            self._check_sidecars(namespace_fd, _RESERVATIONS_NAME, allow_journal=False)
             database = state_root / checkout_key / _RESERVATIONS_NAME
             uri = database.as_uri() + "?mode=ro&immutable=1&nofollow=1"
             db = sqlite3.connect(uri, uri=True, isolation_level=None, timeout=0.0)
@@ -1988,7 +2002,7 @@ class RunStore:
                 return "materialized"
             finally:
                 db.close()
-                self._check_sidecars(namespace_fd, _RESERVATIONS_NAME)
+                self._check_sidecars(namespace_fd, _RESERVATIONS_NAME, allow_journal=False)
                 current = os.stat(_RESERVATIONS_NAME, dir_fd=namespace_fd, follow_symlinks=False)
                 _file_metadata(current)
                 if _identity(current) != _identity(original):
@@ -3467,8 +3481,7 @@ class RunStore:
         """Return bounded durable progress for one digest-bound retirement."""
 
         digest = _digest(retirement_digest, "retirement_digest")
-        if self._capacity_root is not None:
-            self._prepare_shared_capacity()
+        self.preflight_bound_capacity_store()
         try:
             with self._reservation_connection() as db:
                 self._reservation_schema(db)
@@ -3978,6 +3991,7 @@ class RunStore:
         clean_handoff = _handoff(handoff)
         digest, _source = _evidence(evidence)
         clean_payloads = _payloads(payloads)
+        self.preflight_bound_capacity_store()
         try:
             with self._connection(run_id, write=True) as db:
                 db.execute("BEGIN IMMEDIATE")
