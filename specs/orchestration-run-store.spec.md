@@ -181,6 +181,12 @@ applying one reviewed digest cannot partially retire another state root or a
 run written by a different runtime snapshot. Missing namespaces are ignored
 without being created; malformed existing namespaces fail closed.
 
+Public continuation of an authenticated imported run can recover valid rollback
+journals in the shared capacity database and the existing local reservation
+index. Continuation lookup does not create a missing local index. Retirement
+preview refuses pending recovery and preserves the databases and sidecars,
+including during delegation classification.
+
 For a capacity-bound store, retirement first verifies the ready pool and claims a
 shared `retiring` intent for every candidate while reserving the entire batch's
 tombstone headroom. Those checks precede any local schema upgrade, deletion, or
