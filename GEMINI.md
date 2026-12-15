@@ -6,6 +6,6 @@ This project uses Squad. Run `agy --agent squad` to work with the team defined i
 
 ## Automatic Squad routing
 
-For implementation work, follow the automatic Squad orchestration section of
+Read `docs/AGENT_CONTRACT.md` before work. Follow the routing policy in
 `AGENTS.md` and `docs/SQUAD.md`; load the roster and route independent work
 automatically. Root policy takes precedence over generated Squad defaults.

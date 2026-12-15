@@ -611,7 +611,7 @@ def _assert_headless_tools(command: list[str], cwd: Path, state_home: Path) -> N
 
 
 def _assert_skill_tree(root: Path, client: str, expected: set[str]) -> list[Path]:
-    paths = root / (".agents/skills" if client == "codex" else ".opencode/skills")
+    paths = root / (".claude/skills" if client == "claude" else ".agents/skills")
     discovered = {path.name for path in paths.iterdir() if path.is_dir() and not path.is_symlink()}
     if discovered != expected:
         raise AcceptanceError(f"{client} discovery mismatch: expected {len(expected)}, found {len(discovered)}")
@@ -790,9 +790,16 @@ def check(wheel_directory: Path) -> dict[str, object]:
         expected = _installed_skill_names(python, run_root)
         if len(expected) != 38:
             raise AcceptanceError(f"expected exactly 38 retained Phase 1 skills, found {len(expected)}")
+        clients = ["copilot", "cursor", "antigravity", "opencode", "devin", "claude"]
+        for operation, count in (("sync", 38), ("sync", 0), ("check", 0)):
+            result = _require_success(
+                [str(cops), "harness", operation, "--all", "--root", str(work / "mixed"), "--json"], cwd=run_root
+            )
+            report = json.loads(result.stdout)
+            if report["drift"] or [len(row["installed"]) for row in report["layouts"]] != [count, count]:
+                raise AcceptanceError(f"mixed project {operation} failed")
         actions = sum(
-            _install_and_playback(cops, python, run_root, client, work / client, expected)
-            for client in ("codex", "opencode")
+            _install_and_playback(cops, python, run_root, client, work / client, expected) for client in clients
         )
     return {
         "wheel": wheel.name,
@@ -816,7 +823,7 @@ def check(wheel_directory: Path) -> dict[str, object]:
         "local_detection_review": True,
         "local_report_export": True,
         "retired_execution_rejected": True,
-        "clients": ["codex", "opencode"],
+        "clients": clients,
         "skill_count_per_client": len(expected),
         "launcher_actions": actions,
         "network_or_host_service": "not invoked",

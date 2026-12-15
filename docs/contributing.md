@@ -216,7 +216,7 @@ If an administrative change, refactor, or typo fix requires an exemption, provid
 8. **Host Marketplace Synchronization** (`python3 -m cops generate --check`): Verifies that `.github/`, `.claude-plugin/`, and `.agents/` marketplace files match `catalog/plugins.json`.
 9. **ATT&CK Coverage Check** (`python3 -m cops coverage --check`): Validates MITRE ATT&CK matrix mappings.
 10. **Retained Offline Tests**: Runs the [named pytest selections shared with CI](../scripts/agent/check_offline_pack.py) for offline evidence workflows, installation, historical readers, Triad CLI/MCP behavior, and rejection of retired execution. It does not run unrestricted pytest discovery. The full coverage gate selects these Triad cases while excluding the separate installed-wheel subprocess case.
-11. **Built-Wheel Smoke**: Builds the wheel, installs it outside the checkout, and checks CLI help and offline diagnostics, Codex and OpenCode skill layouts, representative local review and report export, Triad CLI/MCP restart recovery, and rejection of retired execution.
+11. **Built-Wheel Smoke**: Builds the wheel, installs it outside the checkout, and checks CLI help and offline diagnostics, six [client installations](harness-compat.md), representative local review and report export, Triad CLI/MCP restart recovery, and rejection of retired execution.
 12. **Git Diff Check**: Confirms no trailing whitespace or corrupt line endings exist.
 
 ---
