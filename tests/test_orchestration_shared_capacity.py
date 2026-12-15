@@ -158,7 +158,13 @@ def test_first_open_requires_explicit_empty_inventory_migration(tmp_path):
     checkout = _private(tmp_path / "checkout")
     capacity_root = _private(tmp_path / "capacity")
     stores = [
-        RunStore(_private(tmp_path / f"state-{index}"), checkout, SNAPSHOT, capacity_root=capacity_root, capacity_scope=checkout)
+        RunStore(
+            _private(tmp_path / f"state-{index}"),
+            checkout,
+            SNAPSHOT,
+            capacity_root=capacity_root,
+            capacity_scope=checkout,
+        )
         for index in range(2)
     ]
     with pytest.raises(RunConflict, match="migration required"):
@@ -177,7 +183,9 @@ def test_first_open_requires_explicit_empty_inventory_migration(tmp_path):
 def test_existing_v3_pool_upgrades_to_v4_atomically_on_next_writer(tmp_path):
     checkout = _private(tmp_path / "checkout")
     capacity_root = _private(tmp_path / "capacity")
-    store = RunStore(_private(tmp_path / "state"), checkout, SNAPSHOT, capacity_root=capacity_root, capacity_scope=checkout)
+    store = RunStore(
+        _private(tmp_path / "state"), checkout, SNAPSHOT, capacity_root=capacity_root, capacity_scope=checkout
+    )
     _enable_empty_pool(capacity_root, (store.state_root,))
     original = _admit(store, "offline:original")
     database = capacity_root / "reservation-capacity.sqlite3"

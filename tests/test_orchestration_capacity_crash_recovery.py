@@ -195,21 +195,15 @@ def _replace_valid_v4_database(database: Path) -> None:
 
 def _pool_state(capacity_root: Path) -> tuple[str, str | None, int, int]:
     with sqlite3.connect(capacity_root / "reservation-capacity.sqlite3") as db:
-        state, digest = db.execute(
-            "SELECT state, inventory_digest FROM migration WHERE singleton = 1"
-        ).fetchone()
+        state, digest = db.execute("SELECT state, inventory_digest FROM migration WHERE singleton = 1").fetchone()
         manifest_entries = db.execute("SELECT COUNT(*) FROM migration_entries").fetchone()[0]
-        imported_entries = db.execute(
-            "SELECT COUNT(*) FROM migration_entries WHERE state = 'imported'"
-        ).fetchone()[0]
+        imported_entries = db.execute("SELECT COUNT(*) FROM migration_entries WHERE state = 'imported'").fetchone()[0]
     return state, digest, manifest_entries, imported_entries
 
 
 def _pool_progress(capacity_root: Path) -> tuple[int, int, int]:
     with sqlite3.connect(capacity_root / "reservation-capacity.sqlite3") as db:
-        imported_entries = db.execute(
-            "SELECT COUNT(*) FROM migration_entries WHERE state = 'imported'"
-        ).fetchone()[0]
+        imported_entries = db.execute("SELECT COUNT(*) FROM migration_entries WHERE state = 'imported'").fetchone()[0]
         imported_requests = db.execute("SELECT COUNT(*) FROM requests").fetchone()[0]
         imports = db.execute("SELECT COUNT(*) FROM imports").fetchone()[0]
     return imported_entries, imported_requests, imports
@@ -369,9 +363,7 @@ def test_inventory_rejects_virtual_printf_column_before_mutation(tmp_path):
             "GENERATED ALWAYS AS (printf('%.*c', 262144, 'x')) VIRTUAL"
         )
         assert local.execute("PRAGMA integrity_check").fetchone() == ("ok",)
-        assert local.execute(
-            "SELECT length(generated_payload) FROM requests"
-        ).fetchone() == (262144,)
+        assert local.execute("SELECT length(generated_payload) FROM requests").fetchone() == (262144,)
     assert database.stat().st_size < 1024 * 1024
     before = (_tree_bytes(state_root), _tree_bytes(capacity_root.parent))
 
@@ -508,9 +500,7 @@ def test_canonical_legacy_schema_versions_remain_previewable(tmp_path, version):
     _legacy_index(state_root, checkout, version)
     before = (_tree_bytes(state_root), _tree_bytes(capacity_root.parent))
 
-    preview = RunStore.capacity_migration_status(
-        capacity_root, (), _inventory(state_root, checkout)
-    )
+    preview = RunStore.capacity_migration_status(capacity_root, (), _inventory(state_root, checkout))
 
     assert preview["state"] == "absent"
     assert isinstance(preview["inventory_digest"], str)
@@ -549,9 +539,7 @@ def test_inventory_rejects_binding_singleton_two_without_check_constraint(tmp_pa
     before = (_tree_bytes(state_root), _tree_bytes(capacity_root.parent))
 
     with pytest.raises(RunIntegrityError, match="binding|capacity|inventory|schema"):
-        RunStore.capacity_migration_status(
-            capacity_root, (), _inventory(state_root, checkout)
-        )
+        RunStore.capacity_migration_status(capacity_root, (), _inventory(state_root, checkout))
 
     assert (_tree_bytes(state_root), _tree_bytes(capacity_root.parent)) == before
     assert not capacity_root.exists()
@@ -570,9 +558,7 @@ def test_inventory_rejects_invalid_retention_state_despite_ignored_check(tmp_pat
     before = (_tree_bytes(state_root), _tree_bytes(capacity_root.parent))
 
     with pytest.raises(RunIntegrityError, match="capacity|inventory|retention|schema"):
-        RunStore.capacity_migration_status(
-            capacity_root, (), _inventory(state_root, checkout)
-        )
+        RunStore.capacity_migration_status(capacity_root, (), _inventory(state_root, checkout))
 
     assert (_tree_bytes(state_root), _tree_bytes(capacity_root.parent)) == before
     assert not capacity_root.exists()
@@ -603,9 +589,7 @@ def test_inventory_rejects_unsupported_sqlite_table_options(tmp_path, table_opti
     before = (_tree_bytes(state_root), _tree_bytes(capacity_root.parent))
 
     with pytest.raises(RunIntegrityError, match="capacity|inventory|schema"):
-        RunStore.capacity_migration_status(
-            capacity_root, (), _inventory(state_root, checkout)
-        )
+        RunStore.capacity_migration_status(capacity_root, (), _inventory(state_root, checkout))
 
     assert (_tree_bytes(state_root), _tree_bytes(capacity_root.parent)) == before
     assert not capacity_root.exists()
@@ -826,9 +810,7 @@ def test_legacy_created_at_is_stable_across_retry_after_clock_change(
     assert _apply(capacity_root, inventory, digest)["state"] == "ready"
 
     with sqlite3.connect(database) as db:
-        assert db.execute("SELECT created_at_ns FROM requests").fetchone() == (
-            created_at_ns,
-        )
+        assert db.execute("SELECT created_at_ns FROM requests").fetchone() == (created_at_ns,)
 
 
 def test_saved_progress_state_tamper_cannot_skip_import_and_mark_ready(
@@ -970,9 +952,7 @@ def test_exact_digest_retry_rejects_swapped_store_progress(
 
     capacity_database = capacity_root / "reservation-capacity.sqlite3"
     with sqlite3.connect(capacity_database) as pool:
-        rows = pool.execute(
-            "SELECT store_key, original_sha256 FROM migration_progress ORDER BY ordinal"
-        ).fetchall()
+        rows = pool.execute("SELECT store_key, original_sha256 FROM migration_progress ORDER BY ordinal").fetchall()
         assert len(rows) == 2
         assert rows[0][1] != rows[1][1]
         pool.execute(
@@ -1016,10 +996,7 @@ def test_exact_digest_retry_rejects_extra_schema_semantics_before_import(
     with pytest.raises(InjectedMigrationCrash, match="local_upgrade"):
         _apply(capacity_root, inventory, digest)
     with sqlite3.connect(database) as local:
-        local.execute(
-            "CREATE TRIGGER unexpected_request_trigger "
-            "AFTER UPDATE ON requests BEGIN SELECT 1; END"
-        )
+        local.execute("CREATE TRIGGER unexpected_request_trigger AFTER UPDATE ON requests BEGIN SELECT 1; END")
         assert local.execute("PRAGMA integrity_check").fetchone() == ("ok",)
 
     with pytest.raises(RunIntegrityError, match="capacity|database|inventory|migration|schema"):
@@ -1224,14 +1201,12 @@ def test_exact_digest_retry_reauthenticates_imported_entry_before_ready(
     assert len([call for call in calls if call[0] == "local_upgrade"]) == 2
     assert _pool_state(capacity_root) == ("migrating", digest, 2, 1)
     with sqlite3.connect(capacity_root / "reservation-capacity.sqlite3") as pool:
-        manifest_json = pool.execute(
-            "SELECT manifest_json FROM migration_entries WHERE state = 'imported'"
-        ).fetchone()[0]
+        manifest_json = pool.execute("SELECT manifest_json FROM migration_entries WHERE state = 'imported'").fetchone()[
+            0
+        ]
     imported_manifest = json.loads(manifest_json)
     imported_database = (
-        Path(imported_manifest["state_root"])
-        / imported_manifest["checkout_key"]
-        / "reservations.sqlite3"
+        Path(imported_manifest["state_root"]) / imported_manifest["checkout_key"] / "reservations.sqlite3"
     )
     assert imported_database in {first_database, second_database}
     if tamper == "content":
@@ -1294,9 +1269,7 @@ def test_exact_digest_retry_rejects_imported_pool_row_count_mismatch(
 
     capacity_database = capacity_root / "reservation-capacity.sqlite3"
     with sqlite3.connect(capacity_database) as pool:
-        imported_store = pool.execute(
-            "SELECT store_key FROM migration_entries WHERE state = 'imported'"
-        ).fetchone()[0]
+        imported_store = pool.execute("SELECT store_key FROM migration_entries WHERE state = 'imported'").fetchone()[0]
         assert pool.execute(
             "SELECT request_count FROM imports WHERE store_key = ?",
             (imported_store,),
@@ -1349,9 +1322,7 @@ def test_exact_digest_retry_rejects_same_count_imported_pool_row_substitution(
 
     capacity_database = capacity_root / "reservation-capacity.sqlite3"
     with sqlite3.connect(capacity_database) as pool:
-        imported_store = pool.execute(
-            "SELECT store_key FROM migration_entries WHERE state = 'imported'"
-        ).fetchone()[0]
+        imported_store = pool.execute("SELECT store_key FROM migration_entries WHERE state = 'imported'").fetchone()[0]
         before_count = pool.execute(
             "SELECT COUNT(*) FROM requests WHERE store_key = ?",
             (imported_store,),
@@ -1422,12 +1393,11 @@ def test_migrating_v4_pool_with_imported_entry_fails_closed_on_retry(
     ) == before
     with sqlite3.connect(capacity_database) as pool:
         assert pool.execute("PRAGMA user_version").fetchone() == (4,)
-        assert pool.execute(
-            "SELECT state, inventory_digest FROM migration WHERE singleton = 1"
-        ).fetchone() == ("migrating", digest)
-        assert pool.execute(
-            "SELECT COUNT(*) FROM migration_entries WHERE state = 'imported'"
-        ).fetchone() == (1,)
+        assert pool.execute("SELECT state, inventory_digest FROM migration WHERE singleton = 1").fetchone() == (
+            "migrating",
+            digest,
+        )
+        assert pool.execute("SELECT COUNT(*) FROM migration_entries WHERE state = 'imported'").fetchone() == (1,)
 
 
 def test_exact_digest_retry_after_ready_accepts_authenticated_local_write(tmp_path):
@@ -1603,9 +1573,7 @@ def test_empty_inventory_manifest_rejects_later_nonempty_inventory(tmp_path, mon
     "tamper_target",
     ("migration_digest", "entry_digest", "capacity_scope_binding"),
 )
-def test_saved_manifest_tamper_fails_closed_before_import(
-    tmp_path, monkeypatch, tamper_target
-):
+def test_saved_manifest_tamper_fails_closed_before_import(tmp_path, monkeypatch, tamper_target):
     checkout = _private(tmp_path / "checkout")
     state_root = _private(tmp_path / "legacy")
     capacity_root = tmp_path / "state" / "cops-operations"
@@ -1627,9 +1595,7 @@ def test_saved_manifest_tamper_fails_closed_before_import(
         elif tamper_target == "entry_digest":
             db.execute("UPDATE migration_entries SET inventory_digest = ?", ("d" * 64,))
         else:
-            manifest_json = db.execute(
-                "SELECT manifest_json FROM migration_entries"
-            ).fetchone()[0]
+            manifest_json = db.execute("SELECT manifest_json FROM migration_entries").fetchone()[0]
             manifest = json.loads(manifest_json)
             manifest["capacity_scope_key"] = "d" * 64
             db.execute(
@@ -1776,11 +1742,14 @@ def test_pending_reconciliation_refuses_tombstone_overflow_without_mutation(
     assert before == after
     assert before[0] == 1024
     assert before[2] == 0
-    assert RunStore.capacity_pending_status(
-        capacity_root,
-        checkout,
-        before_ns=before_ns,
-    ) == preview
+    assert (
+        RunStore.capacity_pending_status(
+            capacity_root,
+            checkout,
+            before_ns=before_ns,
+        )
+        == preview
+    )
 
 
 def test_pending_reconciliation_stale_plan_does_not_upgrade_ready_v4_pool(
@@ -1977,15 +1946,9 @@ def test_retirement_intent_retry_reserves_shared_tombstone_capacity(
         retiring.retire_reservations(retirement_digest, [retiring_candidate])
 
     capacity_database = capacity_root / "reservation-capacity.sqlite3"
-    retiring_database = (
-        retiring.state_root / retiring.checkout_key / "reservations.sqlite3"
-    )
-    retiring_directory = (
-        retiring.state_root / retiring.checkout_key / str(retiring_run["run_id"])
-    )
-    competing_directory = (
-        competing.state_root / competing.checkout_key / str(competing_run["run_id"])
-    )
+    retiring_database = retiring.state_root / retiring.checkout_key / "reservations.sqlite3"
+    retiring_directory = retiring.state_root / retiring.checkout_key / str(retiring_run["run_id"])
+    competing_directory = competing.state_root / competing.checkout_key / str(competing_run["run_id"])
     with sqlite3.connect(capacity_database) as db:
         assert db.execute(
             "SELECT state FROM requests WHERE request_id = ?",
@@ -2041,9 +2004,7 @@ def test_retirement_intent_retry_reserves_shared_tombstone_capacity(
         competing.retire_reservations("f" * 64, [competing_candidate])
     assert competing.reservation_records() == competing_before
     assert competing_directory.is_dir()
-    assert not competing_directory.with_name(
-        f".retired-{competing_run['run_id']}"
-    ).exists()
+    assert not competing_directory.with_name(f".retired-{competing_run['run_id']}").exists()
 
     assert retiring.retire_reservations(retirement_digest, [retiring_candidate]) == {
         "retired": 1,
@@ -2055,10 +2016,13 @@ def test_retirement_intent_retry_reserves_shared_tombstone_capacity(
             "SELECT state FROM requests WHERE request_id = ?",
             ("offline:competing-capacity",),
         ).fetchone() == ("active",)
-        assert db.execute(
-            "SELECT 1 FROM requests WHERE request_id = ?",
-            ("offline:retiring-capacity",),
-        ).fetchone() is None
+        assert (
+            db.execute(
+                "SELECT 1 FROM requests WHERE request_id = ?",
+                ("offline:retiring-capacity",),
+            ).fetchone()
+            is None
+        )
     assert not retiring_directory.exists()
     assert not retiring_directory.with_name(f".retired-{retiring_run['run_id']}").exists()
 
@@ -2236,23 +2200,17 @@ def test_retirement_batch_refuses_tombstone_overflow_before_local_mutation(tmp_p
 
     candidates = [{**record, "version": 1} for record in batch.reservation_records()]
     before_records = batch.reservation_records()
-    run_directories = [
-        batch.state_root / batch.checkout_key / str(run["run_id"]) for run in runs
-    ]
+    run_directories = [batch.state_root / batch.checkout_key / str(run["run_id"]) for run in runs]
     with pytest.raises(RunCapacityExceeded, match="capacity|tombstone"):
         batch.retire_reservations("d" * 64, candidates)
 
     assert batch.reservation_records() == before_records
     assert all(directory.is_dir() for directory in run_directories)
-    assert all(
-        not directory.with_name(f".retired-{directory.name}").exists()
-        for directory in run_directories
-    )
+    assert all(not directory.with_name(f".retired-{directory.name}").exists() for directory in run_directories)
     with sqlite3.connect(capacity_database) as db:
         assert db.execute("SELECT COUNT(*) FROM tombstones").fetchone() == (1023,)
         assert db.execute(
-            "SELECT request_id, state FROM requests "
-            "WHERE request_id LIKE 'offline:batch-%' ORDER BY request_id"
+            "SELECT request_id, state FROM requests WHERE request_id LIKE 'offline:batch-%' ORDER BY request_id"
         ).fetchall() == [
             ("offline:batch-0", "active"),
             ("offline:batch-1", "active"),
@@ -2356,9 +2314,7 @@ def test_admission_refuses_store_omitted_from_ready_migration_inventory(tmp_path
     "entrypoint",
     ("status_inventory", "status_defaults", "apply_inventory", "apply_defaults"),
 )
-def test_capacity_public_apis_reject_oversized_inputs_before_path_access(
-    tmp_path, entrypoint
-):
+def test_capacity_public_apis_reject_oversized_inputs_before_path_access(tmp_path, entrypoint):
     capacity_root = tmp_path / "state" / "cops-operations"
     _private(capacity_root.parent)
     digest, _ = _preview(capacity_root, [])

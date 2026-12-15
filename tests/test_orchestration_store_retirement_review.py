@@ -33,14 +33,17 @@ def _migrate_legacy_store(store: RunStore, snapshot: str) -> RunStore:
     preview = RunStore.capacity_migration_status(store.state_root, roots, inventory)
     digest = preview["inventory_digest"]
     assert isinstance(digest, str)
-    assert RunStore.migrate_shared_capacity(
-        store.state_root,
-        roots,
-        inventory,
-        digest,
-        quiesced=True,
-        inventory_complete=True,
-    )["state"] == "ready"
+    assert (
+        RunStore.migrate_shared_capacity(
+            store.state_root,
+            roots,
+            inventory,
+            digest,
+            quiesced=True,
+            inventory_complete=True,
+        )["state"]
+        == "ready"
+    )
     return RunStore(
         store.state_root,
         store.checkout_dir,

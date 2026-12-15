@@ -935,15 +935,17 @@ class RunStore:
             # Upgrading its schema would make a retry appear safe after local
             # indexes may already have changed.  Only an already-ready pool or
             # an untouched, empty v4 pool can advance to v5.
-            migration_row = db.execute(
-                "SELECT state, inventory_digest FROM migration WHERE singleton = 1"
-            ).fetchone()
-            if migration_row is None or migration_row[0] not in {"migrating", "ready", "failed"} or (
-                migration_row[0] == "migrating"
-                and (
-                    migration_row[1] is not None
-                    or db.execute("SELECT 1 FROM migration_entries LIMIT 1").fetchone()
-                    or db.execute("SELECT 1 FROM imports LIMIT 1").fetchone()
+            migration_row = db.execute("SELECT state, inventory_digest FROM migration WHERE singleton = 1").fetchone()
+            if (
+                migration_row is None
+                or migration_row[0] not in {"migrating", "ready", "failed"}
+                or (
+                    migration_row[0] == "migrating"
+                    and (
+                        migration_row[1] is not None
+                        or db.execute("SELECT 1 FROM migration_entries LIMIT 1").fetchone()
+                        or db.execute("SELECT 1 FROM imports LIMIT 1").fetchone()
+                    )
                 )
             ):
                 raise RunIntegrityError("unverifiable v4 capacity migration progress")
@@ -1157,28 +1159,22 @@ class RunStore:
             try:
                 reopened_root_fd = open_directory_no_symlinks(state_root)
                 _private_dir(reopened_root_fd)
-                reopened_namespace_fd = os.open(
-                    checkout_key, _DIR_FLAGS, dir_fd=reopened_root_fd
-                )
+                reopened_namespace_fd = os.open(checkout_key, _DIR_FLAGS, dir_fd=reopened_root_fd)
                 _private_dir(reopened_namespace_fd)
-                if (
-                    _identity(os.fstat(reopened_root_fd)) != _identity(os.fstat(root_fd))
-                    or _identity(os.fstat(reopened_namespace_fd))
-                    != _identity(os.fstat(namespace_fd))
-                ):
+                if _identity(os.fstat(reopened_root_fd)) != _identity(os.fstat(root_fd)) or _identity(
+                    os.fstat(reopened_namespace_fd)
+                ) != _identity(os.fstat(namespace_fd)):
                     raise RunIntegrityError("capacity inventory state root changed")
             except (OSError, SecureDirectoryError, RunStoreError) as error:
                 raise RunIntegrityError("capacity inventory state root changed") from error
             cls._inventory_sidecars(namespace_fd, captured=True)
             return image, _identity(before), before
-        except (RunStoreError, RunCapacityExceeded):
+        except RunStoreError, RunCapacityExceeded:
             raise
         except (OSError, SecureDirectoryError) as error:
             raise RunStoreError("capacity inventory is unavailable") from error
         finally:
-            for fd in (
-                file_fd, namespace_fd, root_fd, reopened_namespace_fd, reopened_root_fd
-            ):
+            for fd in (file_fd, namespace_fd, root_fd, reopened_namespace_fd, reopened_root_fd):
                 if fd >= 0:
                     os.close(fd)
 
@@ -1323,10 +1319,9 @@ class RunStore:
                     if len(schema) == _MAX_INVENTORY_SCHEMA_OBJECTS:
                         raise RunCapacityExceeded("capacity inventory schema is too large")
                     item_type, name, table_name, sql = schema_row
-                    if not all(
-                        isinstance(value, str)
-                        for value in (item_type, name, table_name)
-                    ) or (sql is not None and not isinstance(sql, str)):
+                    if not all(isinstance(value, str) for value in (item_type, name, table_name)) or (
+                        sql is not None and not isinstance(sql, str)
+                    ):
                         raise RunIntegrityError("capacity inventory is malformed")
                     if item_type == "table":
                         if name not in expected_tables or table_name != name:
@@ -1338,21 +1333,14 @@ class RunStore:
                             sql,
                             flags=re.IGNORECASE,
                         )
-                        if len(check_clauses) != len(
-                            re.findall(r"\bCHECK\b", sql, flags=re.IGNORECASE)
-                        ):
+                        if len(check_clauses) != len(re.findall(r"\bCHECK\b", sql, flags=re.IGNORECASE)):
                             raise RunIntegrityError("capacity inventory has unexpected schema")
-                        normalized_checks = {
-                            re.sub(r"\s+", "", clause).upper()
-                            for clause in check_clauses
-                        }
+                        normalized_checks = {re.sub(r"\s+", "", clause).upper() for clause in check_clauses}
                         approved_checks: set[str] = set()
                         if name == "capacity_binding":
                             approved_checks.add("CHECK(SINGLETON=1)")
                         if name == "requests" and version >= 3:
-                            approved_checks.add(
-                                "CHECK(RETENTION_STATEIN('ACTIVE','DELETING'))"
-                            )
+                            approved_checks.add("CHECK(RETENTION_STATEIN('ACTIVE','DELETING'))")
                         if name == "binding":
                             # Pre-retention indexes did not consistently carry
                             # the later singleton CHECK. The authenticated row
@@ -1382,31 +1370,19 @@ class RunStore:
                     else:
                         raise RunIntegrityError("capacity inventory has unexpected schema")
                     schema.append(schema_row)
-                schema.sort(
-                    key=lambda row: tuple("" if value is None else str(value) for value in row)
-                )
-                schema_semantic.extend(
-                    tuple(bounded_value(value) for value in schema_row)
-                    for schema_row in schema
-                )
+                schema.sort(key=lambda row: tuple("" if value is None else str(value) for value in row))
+                schema_semantic.extend(tuple(bounded_value(value) for value in schema_row) for schema_row in schema)
                 if table_names != expected_tables:
                     raise RunIntegrityError("capacity inventory has incomplete schema")
                 for table_name in sorted(table_names):
-                    columns = db.execute(
-                        f'PRAGMA table_xinfo("{table_name}")'
-                    ).fetchall()
+                    columns = db.execute(f'PRAGMA table_xinfo("{table_name}")').fetchall()
                     expected = expected_columns[table_name]
                     observed = tuple((row[1], str(row[2]).upper()) for row in columns)
                     if observed != expected or any(row[6] != 0 for row in columns):
                         raise RunIntegrityError("capacity inventory has unexpected schema")
                     primary_keys = expected_primary_keys[table_name]
                     for cid, name, _type, not_null, default, primary_key, hidden in columns:
-                        if (
-                            cid < 0
-                            or hidden != 0
-                            or primary_key != primary_keys.get(name, 0)
-                            or not_null not in (0, 1)
-                        ):
+                        if cid < 0 or hidden != 0 or primary_key != primary_keys.get(name, 0) or not_null not in (0, 1):
                             raise RunIntegrityError("capacity inventory has unexpected schema")
                         allowed_not_null = {1}
                         if name in primary_keys or table_name == "binding":
@@ -1426,37 +1402,22 @@ class RunStore:
                             allowed_defaults.add("0")
                         if table_name == "requests" and name == "retention_state":
                             allowed_defaults.add("'active'")
-                        normalized_default = (
-                            None
-                            if default is None
-                            else re.sub(r"\s+", "", str(default)).lower()
-                        )
+                        normalized_default = None if default is None else re.sub(r"\s+", "", str(default)).lower()
                         if normalized_default not in allowed_defaults:
                             raise RunIntegrityError("capacity inventory has unexpected schema")
-                    if db.execute(
-                        f'PRAGMA foreign_key_list("{table_name}")'
-                    ).fetchone() is not None:
+                    if db.execute(f'PRAGMA foreign_key_list("{table_name}")').fetchone() is not None:
                         raise RunIntegrityError("capacity inventory has unexpected schema")
                     observed_indexes: list[tuple[str, str]] = []
                     for index_row in db.execute(f'PRAGMA index_list("{table_name}")'):
                         _seq, index_name, unique, origin, partial = index_row[:5]
-                        if (
-                            not isinstance(index_name, str)
-                            or unique != 1
-                            or origin not in {"pk", "u"}
-                            or partial != 0
-                        ):
+                        if not isinstance(index_name, str) or unique != 1 or origin not in {"pk", "u"} or partial != 0:
                             raise RunIntegrityError("capacity inventory has unexpected schema")
                         key_columns = []
-                        for index_column in db.execute(
-                            f'PRAGMA index_xinfo("{index_name}")'
-                        ):
+                        for index_column in db.execute(f'PRAGMA index_xinfo("{index_name}")'):
                             _seqno, cid, column_name, descending, collation, key = index_column[:6]
                             if key == 0:
                                 if cid != -1:
-                                    raise RunIntegrityError(
-                                        "capacity inventory has unexpected schema"
-                                    )
+                                    raise RunIntegrityError("capacity inventory has unexpected schema")
                                 continue
                             if (
                                 cid < 0
@@ -1464,22 +1425,17 @@ class RunStore:
                                 or descending != 0
                                 or str(collation).upper() != "BINARY"
                             ):
-                                raise RunIntegrityError(
-                                    "capacity inventory has unexpected schema"
-                                )
+                                raise RunIntegrityError("capacity inventory has unexpected schema")
                             key_columns.append(column_name)
                         if len(key_columns) != 1:
                             raise RunIntegrityError("capacity inventory has unexpected schema")
                         observed_indexes.append((origin, key_columns[0]))
-                    if tuple(sorted(observed_indexes)) != tuple(
-                        sorted(expected_unique_indexes[table_name])
-                    ):
+                    if tuple(sorted(observed_indexes)) != tuple(sorted(expected_unique_indexes[table_name])):
                         raise RunIntegrityError("capacity inventory has unexpected schema")
                 if db.execute("PRAGMA quick_check(1)").fetchone() != ("ok",):
                     raise RunIntegrityError("capacity inventory integrity check failed")
                 binding = db.execute(
-                    "SELECT singleton, checkout_key, checkout_dev, checkout_ino, snapshot_sha256 "
-                    "FROM binding LIMIT 2"
+                    "SELECT singleton, checkout_key, checkout_dev, checkout_ino, snapshot_sha256 FROM binding LIMIT 2"
                 ).fetchall()
                 if (
                     len(binding) != 1
@@ -1504,10 +1460,7 @@ class RunStore:
                 counts: dict[str, int] = {}
                 for name in sorted(table_names):
                     rows: list[tuple[tuple[str, object], ...]] = []
-                    column_list = ", ".join(
-                        f'"{column_name}"'
-                        for column_name, _column_type in expected_columns[name]
-                    )
+                    column_list = ", ".join(f'"{column_name}"' for column_name, _column_type in expected_columns[name])
                     # Both identifiers come from the closed expected schema above;
                     # table_names is checked against expected_tables before this query.
                     for row in db.execute(
@@ -1516,14 +1469,8 @@ class RunStore:
                     ):
                         if len(rows) == row_limits[name]:
                             raise RunCapacityExceeded("capacity inventory row limit exceeded")
-                        if (
-                            name == "requests"
-                            and version >= 3
-                            and row[-2] not in {"active", "deleting"}
-                        ):
-                            raise RunIntegrityError(
-                                "capacity inventory retention state is invalid"
-                            )
+                        if name == "requests" and version >= 3 and row[-2] not in {"active", "deleting"}:
+                            raise RunIntegrityError("capacity inventory retention state is invalid")
                         rows.append(tuple(bounded_value(value) for value in row))
                     counts[name] = len(rows)
                     rows.sort(key=lambda row: json.dumps(row, separators=(",", ":")))
@@ -1548,13 +1495,9 @@ class RunStore:
                 raise RunCapacityExceeded("capacity inventory exceeds memory budget") from error
             except sqlite3.Error as error:
                 if getattr(error, "sqlite_errorcode", None) == sqlite3.SQLITE_TOOBIG:
-                    raise RunCapacityExceeded(
-                        "capacity inventory semantic data is too large"
-                    ) from error
+                    raise RunCapacityExceeded("capacity inventory semantic data is too large") from error
                 if getattr(error, "sqlite_errorcode", None) == sqlite3.SQLITE_INTERRUPT:
-                    raise RunCapacityExceeded(
-                        "capacity inventory inspection work limit exceeded"
-                    ) from error
+                    raise RunCapacityExceeded("capacity inventory inspection work limit exceeded") from error
                 raise _sqlite_failure(error, "capacity inventory is malformed") from error
         finally:
             db.set_progress_handler(None, 0)
@@ -1571,15 +1514,10 @@ class RunStore:
     def _public_capacity_inventory(
         canonical: Sequence[Mapping[str, object]],
     ) -> tuple[dict[str, object], ...]:
-        return tuple(
-            {key: value for key, value in item.items() if not key.startswith("_")}
-            for item in canonical
-        )
+        return tuple({key: value for key, value in item.items() if not key.startswith("_")} for item in canonical)
 
     @classmethod
-    def _canonical_capacity_inventory(
-        cls, inventory: Sequence[Mapping[str, object]]
-    ) -> tuple[dict[str, object], ...]:
+    def _canonical_capacity_inventory(cls, inventory: Sequence[Mapping[str, object]]) -> tuple[dict[str, object], ...]:
         if len(inventory) > 256:
             raise RunCapacityExceeded("capacity inventory exceeds 256 stores")
         canonical: list[dict[str, object]] = []
@@ -1603,9 +1541,7 @@ class RunStore:
                 except (OSError, SecureDirectoryError) as error:
                     raise RunStoreError("capacity inventory is unavailable") from error
             checkout_key = hashlib.sha256(os.fsencode(checkout_root)).hexdigest()
-            store_key = hashlib.sha256(
-                os.fsencode(state_root) + b"\0" + checkout_key.encode("ascii")
-            ).hexdigest()
+            store_key = hashlib.sha256(os.fsencode(state_root) + b"\0" + checkout_key.encode("ascii")).hexdigest()
             image, database_identity, _metadata = cls._inventory_image(
                 state_root,
                 checkout_key,
@@ -1619,9 +1555,7 @@ class RunStore:
                 checkout_key=checkout_key,
                 checkout_identity=identities[1],
             )
-            for path, expected in zip(
-                (state_root, checkout_root, capacity_scope), identities, strict=True
-            ):
+            for path, expected in zip((state_root, checkout_root, capacity_scope), identities, strict=True):
                 try:
                     fd = open_directory_no_symlinks(path)
                     try:
@@ -1669,9 +1603,7 @@ class RunStore:
         return tuple(canonical)
 
     @classmethod
-    def _validate_capacity_inventory_bounds(
-        cls, canonical: Sequence[Mapping[str, object]]
-    ) -> None:
+    def _validate_capacity_inventory_bounds(cls, canonical: Sequence[Mapping[str, object]]) -> None:
         """Reject an aggregate legacy inventory before creating or mutating the pool."""
 
         requests_by_scope: dict[str, int] = {}
@@ -1683,9 +1615,7 @@ class RunStore:
                 raise RunIntegrityError("capacity inventory is malformed")
             scope_key = str(item["capacity_scope_key"])
             requests_by_scope[scope_key] = requests_by_scope.get(scope_key, 0) + request_count
-            tombstones_by_scope[scope_key] = (
-                tombstones_by_scope.get(scope_key, 0) + tombstone_count
-            )
+            tombstones_by_scope[scope_key] = tombstones_by_scope.get(scope_key, 0) + tombstone_count
             if requests_by_scope[scope_key] > _MAX_RESERVATIONS:
                 raise RunCapacityExceeded("shared reservation capacity exceeded")
             if tombstones_by_scope[scope_key] > _MAX_TOMBSTONES:
@@ -1701,10 +1631,21 @@ class RunStore:
         """Authenticate the durable retry manifest without rehashing upgraded databases."""
 
         manifest_keys = {
-            "state_root", "state_dev", "state_ino", "checkout_root", "checkout_key",
-            "checkout_dev", "checkout_ino", "snapshot_sha256", "capacity_scope",
-            "capacity_scope_key", "capacity_scope_dev", "capacity_scope_ino",
-            "database_dev", "database_ino", "database_sha256",
+            "state_root",
+            "state_dev",
+            "state_ino",
+            "checkout_root",
+            "checkout_key",
+            "checkout_dev",
+            "checkout_ino",
+            "snapshot_sha256",
+            "capacity_scope",
+            "capacity_scope_key",
+            "capacity_scope_dev",
+            "capacity_scope_ino",
+            "database_dev",
+            "database_ino",
+            "database_sha256",
         }
         canonical: list[dict[str, object]] = []
         seen_stores: set[tuple[str, str]] = set()
@@ -1739,8 +1680,14 @@ class RunStore:
                 if os.fspath(_absolute_path(item[key], key)) != item[key]:
                     raise RunIntegrityError("invalid capacity migration manifest")
             for key in (
-                "state_dev", "state_ino", "checkout_dev", "checkout_ino",
-                "capacity_scope_dev", "capacity_scope_ino", "database_dev", "database_ino",
+                "state_dev",
+                "state_ino",
+                "checkout_dev",
+                "checkout_ino",
+                "capacity_scope_dev",
+                "capacity_scope_ino",
+                "database_dev",
+                "database_ino",
             ):
                 try:
                     number = int(item[key])
@@ -1749,13 +1696,16 @@ class RunStore:
                 if number < 0 or str(number) != item[key]:
                     raise RunIntegrityError("invalid capacity migration manifest")
             for key in (
-                "checkout_key", "snapshot_sha256", "capacity_scope_key", "database_sha256",
+                "checkout_key",
+                "snapshot_sha256",
+                "capacity_scope_key",
+                "database_sha256",
             ):
                 if _DIGEST.fullmatch(item[key]) is None:
                     raise RunIntegrityError("invalid capacity migration manifest")
             checkout_key = hashlib.sha256(os.fsencode(item["checkout_root"])).hexdigest()
             scope_key = hashlib.sha256(
-                f'{item["capacity_scope_dev"]}:{item["capacity_scope_ino"]}'.encode("ascii")
+                f"{item['capacity_scope_dev']}:{item['capacity_scope_ino']}".encode("ascii")
             ).hexdigest()
             computed_store_key = hashlib.sha256(
                 os.fsencode(item["state_root"]) + b"\0" + checkout_key.encode("ascii")
@@ -1775,10 +1725,7 @@ class RunStore:
             item["_store_key"] = store_key
             item["_entry_state"] = entry_state
             canonical.append(item)
-        public = tuple(
-            {key: value for key, value in item.items() if not key.startswith("_")}
-            for item in canonical
-        )
+        public = tuple({key: value for key, value in item.items() if not key.startswith("_")} for item in canonical)
         encoded = json.dumps(public, sort_keys=True, separators=(",", ":")).encode("utf-8")
         if hashlib.sha256(encoded).hexdigest() != saved_digest:
             raise RunIntegrityError("invalid capacity migration manifest")
@@ -1791,8 +1738,7 @@ class RunStore:
             for raw in inventory
         )
         bound = sorted(
-            (str(item["state_root"]), str(item["checkout_root"]), str(item["capacity_scope"]))
-            for item in canonical
+            (str(item["state_root"]), str(item["checkout_root"]), str(item["capacity_scope"])) for item in canonical
         )
         if supplied != bound:
             raise RunConflict("capacity inventory changed")
@@ -1813,9 +1759,7 @@ class RunStore:
         clone = sqlite3.connect(":memory:", isolation_level=None)
         try:
             clone.deserialize(image)
-            store._reservation_schema(
-                clone, allow_migration=True, legacy_created_at_ns=legacy_created_at_ns
-            )
+            store._reservation_schema(clone, allow_migration=True, legacy_created_at_ns=legacy_created_at_ns)
             upgraded = clone.serialize()
         except sqlite3.Error as error:
             raise RunIntegrityError("invalid capacity migration inventory") from error
@@ -1855,18 +1799,19 @@ class RunStore:
                 key != item["_store_key"]
                 or digest != saved_digest
                 or saved_ordinal != ordinal
-                or (dev, ino, sha)
-                != (item["database_dev"], item["database_ino"], item["database_sha256"])
-                or type(version) is not int or version not in (1, 2, 3, 4)
-                or type(timestamp) is not int or timestamp < 0
-                or not isinstance(semantic, str) or _DIGEST.fullmatch(semantic) is None
+                or (dev, ino, sha) != (item["database_dev"], item["database_ino"], item["database_sha256"])
+                or type(version) is not int
+                or version not in (1, 2, 3, 4)
+                or type(timestamp) is not int
+                or timestamp < 0
+                or not isinstance(semantic, str)
+                or _DIGEST.fullmatch(semantic) is None
                 or ((up_dev is None) != (up_ino is None))
                 or ((up_dev is None) != (up_sha is None))
             ):
                 raise RunIntegrityError("invalid capacity migration progress")
             if up_dev is not None and (
-                (up_dev, up_ino) != (dev, ino)
-                or not isinstance(up_sha, str) or _DIGEST.fullmatch(up_sha) is None
+                (up_dev, up_ino) != (dev, ino) or not isinstance(up_sha, str) or _DIGEST.fullmatch(up_sha) is None
             ):
                 raise RunIntegrityError("invalid capacity migration progress")
             progress[str(key)] = row
@@ -1881,11 +1826,15 @@ class RunStore:
     ) -> dict[str, object]:
         """Authenticate a pending or imported local image against durable progress."""
 
-        current = cls._canonical_capacity_inventory(({
-            "state_root": item["state_root"],
-            "checkout_root": item["checkout_root"],
-            "capacity_scope": item["capacity_scope"],
-        },))[0]
+        current = cls._canonical_capacity_inventory(
+            (
+                {
+                    "state_root": item["state_root"],
+                    "checkout_root": item["checkout_root"],
+                    "capacity_scope": item["capacity_scope"],
+                },
+            )
+        )[0]
         original_public = {key: value for key, value in item.items() if not key.startswith("_")}
         current_public = {key: value for key, value in current.items() if not key.startswith("_")}
         for key in original_public:
@@ -1937,16 +1886,19 @@ class RunStore:
             local.close()
         import_row = capacity.execute(
             """SELECT inventory_digest, request_count, tombstone_count
-               FROM imports WHERE store_key = ?""", (key,)
+               FROM imports WHERE store_key = ?""",
+            (key,),
         ).fetchall()
         pooled_requests = capacity.execute(
             """SELECT request_id, run_id, plan_sha256, policy_sha256,
                       snapshot_sha256, created_at_ns, state, retirement_digest
-               FROM requests WHERE store_key = ? ORDER BY request_id""", (key,)
+               FROM requests WHERE store_key = ? ORDER BY request_id""",
+            (key,),
         ).fetchall()
         pooled_tombstones = capacity.execute(
             """SELECT request_id, run_id, retired_at_ns, retirement_digest
-               FROM tombstones WHERE store_key = ? ORDER BY request_id""", (key,)
+               FROM tombstones WHERE store_key = ? ORDER BY request_id""",
+            (key,),
         ).fetchall()
         if (
             import_row != [(digest, len(requests), len(tombstones))]
@@ -1972,7 +1924,9 @@ class RunStore:
         discovered = cls._reservation_files(tuple(dict.fromkeys(defaults)))
         canonical = cls._canonical_capacity_inventory(inventory or ())
         public_inventory = cls._public_capacity_inventory(canonical)
-        supplied = {Path(str(item["state_root"])) / str(item["checkout_key"]) / _RESERVATIONS_NAME for item in public_inventory}
+        supplied = {
+            Path(str(item["state_root"])) / str(item["checkout_key"]) / _RESERVATIONS_NAME for item in public_inventory
+        }
         missing = tuple(os.fspath(path) for path in discovered if path not in supplied)
         encoded = json.dumps(public_inventory, sort_keys=True, separators=(",", ":")).encode("utf-8")
         digest = hashlib.sha256(encoded).hexdigest() if not missing else None
@@ -2013,9 +1967,7 @@ class RunStore:
                     binding = db.execute("SELECT root_dev, root_ino FROM binding LIMIT 2").fetchall()
                     if binding != [(str(root_identity[0]), str(root_identity[1]))]:
                         raise RunIntegrityError("shared capacity binding changed")
-                    row = db.execute(
-                        "SELECT state, inventory_digest FROM migration WHERE singleton = 1"
-                    ).fetchone()
+                    row = db.execute("SELECT state, inventory_digest FROM migration WHERE singleton = 1").fetchone()
                     if (
                         row is None
                         or row[0] not in {"migrating", "ready", "failed"}
@@ -2138,8 +2090,7 @@ class RunStore:
                 if db.execute("PRAGMA quick_check(1)").fetchone() != ("ok",):
                     raise RunIntegrityError("pending reservation local index failed integrity checks")
                 binding = db.execute(
-                    "SELECT checkout_key, checkout_dev, checkout_ino, snapshot_sha256 "
-                    "FROM binding LIMIT 2"
+                    "SELECT checkout_key, checkout_dev, checkout_ino, snapshot_sha256 FROM binding LIMIT 2"
                 ).fetchall()
                 if (
                     len(binding) != 1
@@ -2163,9 +2114,7 @@ class RunStore:
                 )
                 if capacity_binding != [expected_capacity]:
                     raise RunIntegrityError("pending reservation capacity binding changed")
-                tombstone = db.execute(
-                    "SELECT run_id FROM tombstones WHERE request_id = ?", (request_id,)
-                ).fetchone()
+                tombstone = db.execute("SELECT run_id FROM tombstones WHERE request_id = ?", (request_id,)).fetchone()
                 local = db.execute(
                     """SELECT run_id, plan_sha256, policy_sha256, snapshot_sha256,
                               created_at_ns, retention_state
@@ -2239,7 +2188,9 @@ class RunStore:
                 or not request_id
                 or not isinstance(run_id, str)
                 or _RUN_ID.fullmatch(run_id) is None
-                or any(not isinstance(value, str) or _DIGEST.fullmatch(value) is None for value in (plan, policy, snapshot))
+                or any(
+                    not isinstance(value, str) or _DIGEST.fullmatch(value) is None for value in (plan, policy, snapshot)
+                )
                 or type(created_at_ns) is not int
                 or created_at_ns < 0
             ):
@@ -2323,8 +2274,7 @@ class RunStore:
             anchor._capacity_schema(capacity)
             anchor._require_capacity_ready(capacity)
             has_receipts = capacity.execute(
-                "SELECT 1 FROM sqlite_master "
-                "WHERE type = 'table' AND name = 'pending_reconciliations'"
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'pending_reconciliations'"
             ).fetchone()
             if has_receipts is not None:
                 receipt = capacity.execute(
@@ -2349,8 +2299,7 @@ class RunStore:
         promoted = sum(entry["classification"] == "materialized" for entry in entries)
         reclaimed = sum(entry["classification"] == "headless" for entry in entries)
         expected_rows = {
-            (entry["store"][0], entry["reservation"][0]): tuple(entry["reservation"][1:])
-            for entry in entries
+            (entry["store"][0], entry["reservation"][0]): tuple(entry["reservation"][1:]) for entry in entries
         }
         with anchor._capacity_connection() as capacity:
             capacity.execute("BEGIN IMMEDIATE")
@@ -2379,9 +2328,7 @@ class RunStore:
                 for locked_row, entry in zip(locked, entries, strict=True):
                     locked_store = (locked_row[0], *locked_row[7:])
                     locked_reservation = tuple(locked_row[1:7])
-                    locked_classification = anchor._pending_local_observation(
-                        locked_store, locked_reservation
-                    )
+                    locked_classification = anchor._pending_local_observation(locked_store, locked_reservation)
                     if locked_classification != entry["classification"]:
                         raise RunCapacityPlanChanged("pending reservation plan changed")
                 if reclaimed:
@@ -2458,9 +2405,7 @@ class RunStore:
             raise ValueError("quiesced and inventory_complete attestations are required")
         expected_digest = _digest(inventory_digest, "inventory_digest")
         capacity_path = _absolute_path(capacity_root, "capacity_root")
-        defaults = tuple(
-            dict.fromkeys(_absolute_path(item, "default_state_root") for item in default_state_roots)
-        )
+        defaults = tuple(dict.fromkeys(_absolute_path(item, "default_state_root") for item in default_state_roots))
 
         # A durable manifest, rather than mutable post-upgrade database bytes,
         # is the retry authority.  Inspect it before canonicalizing the caller's
@@ -2502,18 +2447,20 @@ class RunStore:
                     )
                     if len(saved_entries) > _MAX_JSON_ITEMS:
                         raise RunIntegrityError("capacity migration manifest is too large")
-                    if saved_version == 4 and saved_state == "migrating" and (
-                        saved_digest is not None
-                        or saved_entries
-                        or capacity.execute("SELECT 1 FROM imports LIMIT 1").fetchone()
+                    if (
+                        saved_version == 4
+                        and saved_state == "migrating"
+                        and (
+                            saved_digest is not None
+                            or saved_entries
+                            or capacity.execute("SELECT 1 FROM imports LIMIT 1").fetchone()
+                        )
                     ):
                         raise RunIntegrityError("unverifiable v4 capacity migration progress")
             except (OSError, SecureDirectoryError) as error:
                 raise RunStoreError("shared capacity storage is unavailable") from error
             if saved_digest is not None:
-                canonical = cls._validate_saved_capacity_manifest(
-                    saved_digest, saved_entries, inventory
-                )
+                canonical = cls._validate_saved_capacity_manifest(saved_digest, saved_entries, inventory)
             elif saved_entries or saved_state == "ready":
                 raise RunIntegrityError("invalid shared capacity migration state")
             if saved_digest is not None and saved_digest != expected_digest:
@@ -2528,13 +2475,9 @@ class RunStore:
                     return {
                         "state": "ready",
                         "inventory_digest": expected_digest,
-                        "stores": capacity.execute(
-                            "SELECT COUNT(*) FROM migration_entries"
-                        ).fetchone()[0],
+                        "stores": capacity.execute("SELECT COUNT(*) FROM migration_entries").fetchone()[0],
                         "requests": capacity.execute("SELECT COUNT(*) FROM requests").fetchone()[0],
-                        "tombstones": capacity.execute(
-                            "SELECT COUNT(*) FROM tombstones"
-                        ).fetchone()[0],
+                        "tombstones": capacity.execute("SELECT COUNT(*) FROM tombstones").fetchone()[0],
                     }
 
         if saved_digest != expected_digest:
@@ -2552,16 +2495,12 @@ class RunStore:
             public_inventory = cls._public_capacity_inventory(canonical)
             if public_inventory != tuple(preview["inventory"]):
                 raise RunConflict("capacity inventory changed")
-            encoded_inventory = json.dumps(
-                public_inventory, sort_keys=True, separators=(",", ":")
-            ).encode("utf-8")
+            encoded_inventory = json.dumps(public_inventory, sort_keys=True, separators=(",", ":")).encode("utf-8")
             if hashlib.sha256(encoded_inventory).hexdigest() != expected_digest:
                 raise RunConflict("capacity inventory changed")
             discovered = cls._reservation_files(defaults)
             supplied = {
-                Path(str(item["state_root"]))
-                / str(item["checkout_key"])
-                / _RESERVATIONS_NAME
+                Path(str(item["state_root"])) / str(item["checkout_key"]) / _RESERVATIONS_NAME
                 for item in public_inventory
             }
             if any(path not in supplied for path in discovered):
@@ -2572,7 +2511,7 @@ class RunStore:
         # been validated.
         try:
             capacity_fd = open_directory_no_symlinks(capacity_path)
-        except (FileNotFoundError, SecureDirectoryError):
+        except FileNotFoundError, SecureDirectoryError:
             try:
                 os.lstat(capacity_path)
             except FileNotFoundError:
@@ -2623,13 +2562,22 @@ class RunStore:
         if saved_digest != expected_digest:
             legacy_created_at_ns = time.time_ns()
             for ordinal, (store, item) in enumerate(zip(stores, canonical, strict=True)):
-                initial_progress.append((
-                    store._capacity_store_key, expected_digest, ordinal,
-                    item["database_dev"], item["database_ino"], item["database_sha256"],
-                    item["_database_version"], legacy_created_at_ns,
-                    cls._expected_v4_inventory_semantic(store, item, legacy_created_at_ns),
-                    None, None, None,
-                ))
+                initial_progress.append(
+                    (
+                        store._capacity_store_key,
+                        expected_digest,
+                        ordinal,
+                        item["database_dev"],
+                        item["database_ino"],
+                        item["database_sha256"],
+                        item["_database_version"],
+                        legacy_created_at_ns,
+                        cls._expected_v4_inventory_semantic(store, item, legacy_created_at_ns),
+                        None,
+                        None,
+                        None,
+                    )
+                )
         else:
             # Authenticate every saved entry before opening any writable pool
             # or local connection.  A skipped imported entry is still evidence.
@@ -2643,9 +2591,7 @@ class RunStore:
                     if item["_entry_state"] == "imported":
                         if row[11] is None or current["_database_version"] != 4:
                             raise RunIntegrityError("invalid imported capacity progress")
-                        cls._validate_imported_capacity_content(
-                            capacity, store, current, expected_digest
-                        )
+                        cls._validate_imported_capacity_content(capacity, store, current, expected_digest)
                     elif (
                         capacity.execute("SELECT 1 FROM imports WHERE store_key = ?", (key,)).fetchone()
                         or capacity.execute("SELECT 1 FROM stores WHERE store_key = ?", (key,)).fetchone()
@@ -2662,9 +2608,7 @@ class RunStore:
             capacity.execute("BEGIN IMMEDIATE")
             try:
                 anchor._capacity_schema(capacity)
-                row = capacity.execute(
-                    "SELECT state, inventory_digest FROM migration WHERE singleton = 1"
-                ).fetchone()
+                row = capacity.execute("SELECT state, inventory_digest FROM migration WHERE singleton = 1").fetchone()
                 empty_digest = hashlib.sha256(b"[]").hexdigest()
                 if row == ("ready", empty_digest):
                     occupied = sum(
@@ -2723,9 +2667,7 @@ class RunStore:
                             ),
                             str(item.get("_entry_state", "pending")),
                         )
-                        for ordinal, (store, item) in enumerate(
-                            zip(stores, canonical, strict=True)
-                        )
+                        for ordinal, (store, item) in enumerate(zip(stores, canonical, strict=True))
                     ]
                     if existing != expected_entries:
                         raise RunIntegrityError("invalid capacity migration manifest")
@@ -2771,9 +2713,7 @@ class RunStore:
             version = current["_database_version"]
             if version in (1, 2, 3):
                 with store._reservation_connection() as local:
-                    store._reservation_schema(
-                        local, allow_migration=True, legacy_created_at_ns=int(row[7])
-                    )
+                    store._reservation_schema(local, allow_migration=True, legacy_created_at_ns=int(row[7]))
                 cls._capacity_migration_checkpoint("local_upgrade", store._capacity_store_key)
             elif version != 4:
                 raise RunIntegrityError("reservation schema migration required")
@@ -2800,8 +2740,10 @@ class RunStore:
                            SET upgraded_dev = ?, upgraded_ino = ?, upgraded_sha256 = ?
                            WHERE store_key = ?""",
                         (
-                            current["database_dev"], current["database_ino"],
-                            current["database_sha256"], key,
+                            current["database_dev"],
+                            current["database_ino"],
+                            current["database_sha256"],
+                            key,
                         ),
                     )
                     with store._reservation_connection(read_only=True) as local:
@@ -2830,9 +2772,7 @@ class RunStore:
                         "UPDATE migration_entries SET state = 'imported' WHERE store_key = ?",
                         (store._capacity_store_key,),
                     )
-                    cls._validate_imported_capacity_content(
-                        capacity, store, current, expected_digest
-                    )
+                    cls._validate_imported_capacity_content(capacity, store, current, expected_digest)
                     capacity.commit()
                 except BaseException:
                     capacity.rollback()
@@ -2841,8 +2781,7 @@ class RunStore:
 
         discovered = set(cls._reservation_files(defaults))
         supplied = {
-            Path(str(item["state_root"])) / str(item["checkout_key"]) / _RESERVATIONS_NAME
-            for item in canonical
+            Path(str(item["state_root"])) / str(item["checkout_key"]) / _RESERVATIONS_NAME for item in canonical
         }
         if not discovered.issubset(supplied):
             raise RunConflict("capacity inventory changed")
@@ -2850,9 +2789,10 @@ class RunStore:
             capacity.execute("BEGIN IMMEDIATE")
             try:
                 anchor._capacity_schema(capacity)
-                if capacity.execute(
-                    "SELECT state, inventory_digest FROM migration WHERE singleton = 1"
-                ).fetchone() != ("migrating", expected_digest):
+                if capacity.execute("SELECT state, inventory_digest FROM migration WHERE singleton = 1").fetchone() != (
+                    "migrating",
+                    expected_digest,
+                ):
                     raise RunConflict("shared capacity migration state changed")
                 # The earliest imported entry may have changed while later
                 # entries were upgraded.  Check all imported images and pool
@@ -3143,10 +3083,13 @@ class RunStore:
                 self._capacity_schema(capacity)
                 self._require_capacity_ready(capacity)
                 self._bind_capacity_store(capacity)
-                if capacity.execute(
-                    "SELECT 1 FROM tombstones WHERE store_key = ? AND request_id = ?",
-                    (self._capacity_store_key, request),
-                ).fetchone() is not None:
+                if (
+                    capacity.execute(
+                        "SELECT 1 FROM tombstones WHERE store_key = ? AND request_id = ?",
+                        (self._capacity_store_key, request),
+                    ).fetchone()
+                    is not None
+                ):
                     raise RunIdempotencyExpired("request_id belongs to a retired run")
                 shared = capacity.execute(
                     """SELECT run_id, plan_sha256, policy_sha256, snapshot_sha256,
@@ -3318,11 +3261,7 @@ class RunStore:
                             raise RunConflict("shared retirement plan changed")
                     binding = bindings.get(request)
                     reviewed_binding = reviewed_bindings.get(request)
-                    if (
-                        binding is not None
-                        and reviewed_binding is not None
-                        and binding != reviewed_binding
-                    ):
+                    if binding is not None and reviewed_binding is not None and binding != reviewed_binding:
                         raise RunIntegrityError("reviewed retirement binding changed")
                     binding = binding or reviewed_binding
                     if binding is None:
@@ -3426,9 +3365,7 @@ class RunStore:
                 raise RunIntegrityError("reservation schema migration required")
             if not allow_migration and version == 0 and not allow_fresh:
                 raise RunIntegrityError("reservation schema initialization required")
-            initialize_shared = self._capacity_root is not None and (
-                allow_migration or (version == 0 and allow_fresh)
-            )
+            initialize_shared = self._capacity_root is not None and (allow_migration or (version == 0 and allow_fresh))
             if version == 0:
                 if db.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone() is not None:
                     raise RunIntegrityError("incomplete reservation schema")
@@ -3903,10 +3840,7 @@ class RunStore:
             if version is not None and (type(version) is not int or version < 1):
                 raise ValueError("invalid retention candidate version")
             expected[request] = (run_id, created, version)
-            reviewed = tuple(
-                item.get(name)
-                for name in ("plan_sha256", "policy_sha256", "snapshot_sha256")
-            )
+            reviewed = tuple(item.get(name) for name in ("plan_sha256", "policy_sha256", "snapshot_sha256"))
             if any(value is not None for value in reviewed):
                 if any(value is None for value in reviewed):
                     raise ValueError("incomplete retention candidate binding")
@@ -4000,10 +3934,7 @@ class RunStore:
                         raise RunConflict("retention plan no longer matches saved run version")
                     new_local_tombstones += 1
 
-                if (
-                    local_tombstones + local_deleting + new_local_tombstones
-                    > _MAX_TOMBSTONES
-                ):
+                if local_tombstones + local_deleting + new_local_tombstones > _MAX_TOMBSTONES:
                     raise RunCapacityExceeded("retention tombstone capacity exhausted")
 
                 self._claim_shared_retirement(

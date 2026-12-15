@@ -52,9 +52,7 @@ def _ready_empty_pool(capacity_root: Path) -> None:
     preview = RunStore.capacity_migration_status(capacity_root, (), [])
     digest = preview["inventory_digest"]
     assert isinstance(digest, str)
-    result = RunStore.migrate_shared_capacity(
-        capacity_root, (), [], digest, quiesced=True, inventory_complete=True
-    )
+    result = RunStore.migrate_shared_capacity(capacity_root, (), [], digest, quiesced=True, inventory_complete=True)
     assert result["state"] == "ready"
 
 
@@ -63,9 +61,7 @@ def _ready_pool(capacity_root: Path, roots: tuple[Path, ...]) -> None:
     digest = preview["inventory_digest"]
     assert isinstance(digest, str)
     assert preview["missing_inventory"] == []
-    result = RunStore.migrate_shared_capacity(
-        capacity_root, roots, [], digest, quiesced=True, inventory_complete=True
-    )
+    result = RunStore.migrate_shared_capacity(capacity_root, roots, [], digest, quiesced=True, inventory_complete=True)
     assert result["state"] == "ready"
 
 
@@ -120,9 +116,7 @@ def _configure_offline_public_store(
     monkeypatch.setattr(lifecycle_module, "_ensure_default_state_dir", lambda: capacity_root)
 
 
-def test_unmocked_public_surfaces_share_checkout_capacity(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-):
+def test_unmocked_public_surfaces_share_checkout_capacity(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     """Four production entry points share 64 slots without merging checkouts."""
 
     checkout_a = _git_checkout(tmp_path / "checkout-a")
@@ -161,15 +155,11 @@ def test_unmocked_public_surfaces_share_checkout_capacity(
         saved_operations[operations_key] = operations_response["result"]
 
         offline_key = f"offline:{index}"
-        saved_offline[offline_key] = OfflineOperationsLifecycle().create(
-            _offline_request(offline_key), offline_key
-        )
+        saved_offline[offline_key] = OfflineOperationsLifecycle().create(_offline_request(offline_key), offline_key)
 
         # Delegation prepare intentionally has no caller-supplied idempotency key.
         # Exercise it once per slot, but do not pretend a retry contract exists.
-        OfflineDelegations().prepare(
-            {"task": f"Review supplied evidence {index}", "scope_ref": "tenant-a"}
-        )
+        OfflineDelegations().prepare({"task": f"Review supplied evidence {index}", "scope_ref": "tenant-a"})
 
         triad_key = f"triad:{index}"
         triad_response = triad_operations.execute(
@@ -240,8 +230,7 @@ def test_unmocked_public_surfaces_share_checkout_capacity(
         counts = sorted(
             row[0]
             for row in database.execute(
-                "SELECT COUNT(*) FROM requests JOIN stores USING (store_key) "
-                "GROUP BY capacity_scope_key"
+                "SELECT COUNT(*) FROM requests JOIN stores USING (store_key) GROUP BY capacity_scope_key"
             )
         )
     assert counts == [1, 64]
@@ -258,9 +247,7 @@ def test_public_lifecycle_mutation_refuses_omitted_legacy_store_without_writes(t
     _ready_empty_pool(capacity_root)
     before = _tree(state_parent)
 
-    pooled = OperationsLifecycle(
-        checkout, local_root, capacity_root=capacity_root, capacity_scope=checkout
-    )
+    pooled = OperationsLifecycle(checkout, local_root, capacity_root=capacity_root, capacity_scope=checkout)
     with pytest.raises((RunConflict, RunIntegrityError), match="capacity|migration|shared|store"):
         pooled.cancel(run["run_id"], run["version"])
 
@@ -345,9 +332,7 @@ def test_triad_submit_refuses_omitted_legacy_store_without_writes(tmp_path):
     assert _tree(state_parent) == before
 
 
-def test_offline_resume_refuses_omitted_legacy_store_without_writes(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-):
+def test_offline_resume_refuses_omitted_legacy_store_without_writes(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     checkout = _private(tmp_path / "checkout")
     state_parent = _private(tmp_path / "state")
     local_root = state_parent / "forgotten-offline"
@@ -360,9 +345,7 @@ def test_offline_resume_refuses_omitted_legacy_store_without_writes(
             "_store",
             staticmethod(lambda _state_dir, _snapshot: legacy_store),
         )
-        state = OfflineOperationsLifecycle().create(
-            _offline_request("forgotten-offline"), "forgotten-offline"
-        )
+        state = OfflineOperationsLifecycle().create(_offline_request("forgotten-offline"), "forgotten-offline")
     _downgrade_local_index_to_v2(local_root, checkout)
     _ready_empty_pool(capacity_root)
     before = _tree(state_parent)
@@ -376,9 +359,7 @@ def test_offline_resume_refuses_omitted_legacy_store_without_writes(
     assert _tree(state_parent) == before
 
 
-def test_delegation_accept_refuses_omitted_legacy_store_without_writes(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-):
+def test_delegation_accept_refuses_omitted_legacy_store_without_writes(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     checkout = _private(tmp_path / "checkout")
     state_parent = _private(tmp_path / "state")
     local_root = state_parent / "forgotten-delegation"
@@ -391,9 +372,7 @@ def test_delegation_accept_refuses_omitted_legacy_store_without_writes(
             "_store",
             staticmethod(lambda _state_dir, _snapshot: legacy_store),
         )
-        prepared = OfflineDelegations().prepare(
-            {"task": "Review supplied evidence", "scope_ref": "tenant-a"}
-        )
+        prepared = OfflineDelegations().prepare({"task": "Review supplied evidence", "scope_ref": "tenant-a"})
     _downgrade_local_index_to_v2(local_root, checkout)
     _ready_empty_pool(capacity_root)
     before = _tree(state_parent)
@@ -429,9 +408,7 @@ def test_public_retention_apply_refuses_omitted_legacy_store_without_writes(
     monkeypatch.setattr(retention, "_offline_state_root", lambda: tmp_path / "absent-offline")
     monkeypatch.setattr(retention, "_offline_snapshot", lambda: "f" * 64)
 
-    assert cli.main([
-        "state", "retire", "--before", "2999-01-01T00:00:00Z", "--apply", "d" * 64
-    ]) == 1
+    assert cli.main(["state", "retire", "--before", "2999-01-01T00:00:00Z", "--apply", "d" * 64]) == 1
     assert '"ok": false' in capsys.readouterr().out
     assert _tree(state_parent) == before
 
@@ -441,8 +418,11 @@ def test_capacity_bound_triad_start_requires_pool_before_creating_run(tmp_path):
     state_parent = _private(tmp_path / "state")
     capacity_root = _private(state_parent / "capacity")
     store = RunStore(
-        state_parent / "triad", checkout, SNAPSHOT,
-        capacity_root=capacity_root, capacity_scope=checkout,
+        state_parent / "triad",
+        checkout,
+        SNAPSHOT,
+        capacity_root=capacity_root,
+        capacity_scope=checkout,
     )
     before = _tree(state_parent)
 
@@ -458,8 +438,11 @@ def test_capacity_bound_triad_start_refuses_ready_empty_pool_without_writes(tmp_
     capacity_root = _private(state_parent / "capacity")
     _ready_empty_pool(capacity_root)
     store = RunStore(
-        state_parent / "triad", checkout, SNAPSHOT,
-        capacity_root=capacity_root, capacity_scope=checkout,
+        state_parent / "triad",
+        checkout,
+        SNAPSHOT,
+        capacity_root=capacity_root,
+        capacity_scope=checkout,
     )
     before = _tree(state_parent)
 
@@ -475,8 +458,11 @@ def test_capacity_bound_triad_start_refuses_full_ready_pool_without_writes(tmp_p
     capacity_root = _private(state_parent / "capacity")
     _ready_empty_pool(capacity_root)
     store = RunStore(
-        state_parent / "triad", checkout, SNAPSHOT,
-        capacity_root=capacity_root, capacity_scope=checkout,
+        state_parent / "triad",
+        checkout,
+        SNAPSHOT,
+        capacity_root=capacity_root,
+        capacity_scope=checkout,
     )
     workflow = TriadWorkflow(store)
     for index in range(64):

@@ -136,9 +136,7 @@ def test_public_retention_releases_one_full_shared_capacity_slot(monkeypatch, tm
     _migrate(state_root, checkout)
 
     plan = _operations_plan(capsys)
-    assert [(item["request_id"], item["state"]) for item in plan["eligible"]] == [
-        ("legacy-0", "cancelled")
-    ]
+    assert [(item["request_id"], item["state"]) for item in plan["eligible"]] == [("legacy-0", "cancelled")]
 
     assert (
         cli.main(
@@ -172,9 +170,7 @@ def test_public_retention_requires_migration_before_local_mutation(monkeypatch, 
     assert not (state_root / "reservation-capacity.sqlite3").exists()
 
 
-def test_public_retention_apply_preflight_does_not_migrate_legacy_local_index(
-    monkeypatch, tmp_path, capsys
-):
+def test_public_retention_apply_preflight_does_not_migrate_legacy_local_index(monkeypatch, tmp_path, capsys):
     checkout, state_root = _configure_public_retention(monkeypatch, tmp_path)
     _legacy_runs(state_root, checkout, 1)
     _downgrade_reservations_to_v2(state_root, checkout)
@@ -260,9 +256,7 @@ def test_public_retention_discovers_offline_store_by_authenticated_checkout_scop
     preview = json.loads(capsys.readouterr().out)["result"]
     assert [plan["scope"] for plan in preview["plans"]] == ["offline"]
     plan = preview["plans"][0]
-    assert [(item["run_id"], item["reason"]) for item in plan["eligible"]] == [
-        (run_id, "guarded_abandonment")
-    ]
+    assert [(item["run_id"], item["reason"]) for item in plan["eligible"]] == [(run_id, "guarded_abandonment")]
 
     assert (
         cli.main(

@@ -46,14 +46,17 @@ def _migrate_empty_capacity(capacity_root: Path, capacity_scope: Path) -> None:
     preview = RunStore.capacity_migration_status(capacity_root, roots, [])
     digest = preview["inventory_digest"]
     assert isinstance(digest, str)
-    assert RunStore.migrate_shared_capacity(
-        capacity_root,
-        roots,
-        [],
-        digest,
-        quiesced=True,
-        inventory_complete=True,
-    )["state"] == "ready"
+    assert (
+        RunStore.migrate_shared_capacity(
+            capacity_root,
+            roots,
+            [],
+            digest,
+            quiesced=True,
+            inventory_complete=True,
+        )["state"]
+        == "ready"
+    )
 
 
 def _bound_store(state_root: Path, checkout: Path, snapshot: str = SNAPSHOT) -> RunStore:
@@ -195,14 +198,17 @@ def test_legacy_reservations_are_dated_at_migration_not_the_epoch(tmp_path):
     preview = RunStore.capacity_migration_status(state_root, roots, inventory)
     digest = preview["inventory_digest"]
     assert isinstance(digest, str)
-    assert RunStore.migrate_shared_capacity(
-        state_root,
-        roots,
-        inventory,
-        digest,
-        quiesced=True,
-        inventory_complete=True,
-    )["state"] == "ready"
+    assert (
+        RunStore.migrate_shared_capacity(
+            state_root,
+            roots,
+            inventory,
+            digest,
+            quiesced=True,
+            inventory_complete=True,
+        )["state"]
+        == "ready"
+    )
     store = RunStore(
         state_root,
         checkout,

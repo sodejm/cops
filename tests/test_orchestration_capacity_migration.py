@@ -602,9 +602,7 @@ def test_apply_rejects_oversubscribed_inventory_before_mutation(
         RunStore(state_parent / "custom-legacy", checkout, _SNAPSHOT),
     )
     if row_kind == "requests":
-        for store_number, (store, count) in enumerate(
-            zip(stores, (first_count, second_count), strict=True)
-        ):
+        for store_number, (store, count) in enumerate(zip(stores, (first_count, second_count), strict=True)):
             for request_number in range(count):
                 _create(store, f"legacy-{store_number}-{request_number}")
     else:
@@ -942,6 +940,7 @@ def test_pending_apply_delegates_digest_validation_to_store_without_preview(monk
 def test_pending_store_race_requires_fresh_preview(monkeypatch, tmp_path, capsys):
     scope = tmp_path / "checkout"
     scope.mkdir(mode=0o700)
+
     def status(*_args, **_kwargs):
         raise AssertionError("apply must defer durable-plan validation to the store")
 
@@ -994,6 +993,7 @@ def test_pending_apply_passes_exact_scope_cutoff_digest_and_quiescence(monkeypat
     scope = tmp_path / "checkout"
     scope.mkdir(mode=0o700)
     calls: list[tuple[object, ...]] = []
+
     def status(*_args, **_kwargs):
         raise AssertionError("apply must not recalculate a plan after a durable receipt")
 

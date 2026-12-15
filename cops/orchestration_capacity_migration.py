@@ -70,26 +70,22 @@ def _read_inventory(path: Path | None) -> list[Mapping[str, object]] | None:
             remaining -= len(chunk)
         after = os.fstat(fd)
         if (
-            (
-                before.st_dev,
-                before.st_ino,
-                before.st_size,
-                before.st_mtime_ns,
-                before.st_mode,
-                before.st_uid,
-                before.st_nlink,
-            )
-            != (
-                after.st_dev,
-                after.st_ino,
-                after.st_size,
-                after.st_mtime_ns,
-                after.st_mode,
-                after.st_uid,
-                after.st_nlink,
-            )
-            or remaining == 0
-        ):
+            before.st_dev,
+            before.st_ino,
+            before.st_size,
+            before.st_mtime_ns,
+            before.st_mode,
+            before.st_uid,
+            before.st_nlink,
+        ) != (
+            after.st_dev,
+            after.st_ino,
+            after.st_size,
+            after.st_mtime_ns,
+            after.st_mode,
+            after.st_uid,
+            after.st_nlink,
+        ) or remaining == 0:
             raise ValueError("--inventory-file changed while it was read")
     finally:
         os.close(fd)
@@ -262,7 +258,7 @@ def command_migrate_capacity(
         code = "integrity_error"
     except RunStoreError:
         code = "storage_unavailable"
-    except (OSError, ValueError):
+    except OSError, ValueError:
         code = "invalid_capacity_migration_request"
     else:
         print(json.dumps({"ok": True, "result": result}, sort_keys=True, allow_nan=False))
@@ -375,7 +371,7 @@ def command_reconcile_capacity(
         code = "integrity_error"
     except RunStoreError:
         code = "storage_unavailable"
-    except (OSError, ValueError):
+    except OSError, ValueError:
         code = "invalid_capacity_reconciliation_request"
     else:
         print(json.dumps({"ok": True, "result": result}, sort_keys=True, allow_nan=False))

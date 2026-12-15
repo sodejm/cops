@@ -346,9 +346,7 @@ def final_shared_slot_and_isolated_checkout(state):
 @then("the first checkout has exactly sixty-four active requests and the other checkout is independent")
 def bounded_shared_scope_and_isolation(state):
     winners = [
-        (contender, result)
-        for contender, result in zip(state["contenders"], state["results"])
-        if result is not None
+        (contender, result) for contender, result in zip(state["contenders"], state["results"]) if result is not None
     ]
     assert len(winners) == 1
     database = state["capacity_root"] / "reservation-capacity.sqlite3"
@@ -356,8 +354,7 @@ def bounded_shared_scope_and_isolation(state):
         counts = sorted(
             row[0]
             for row in db.execute(
-                "SELECT COUNT(*) FROM requests JOIN stores USING (store_key) "
-                "GROUP BY capacity_scope_key"
+                "SELECT COUNT(*) FROM requests JOIN stores USING (store_key) GROUP BY capacity_scope_key"
             )
         )
     assert counts == [1, 64]
@@ -394,8 +391,7 @@ def fail_closed_then_migrate(state):
         _admit(state["stores"][0], "offline:first")
     assert not database.exists()
     assert all(
-        not (store.state_root / store.checkout_key / "reservations.sqlite3").exists()
-        for store in state["stores"]
+        not (store.state_root / store.checkout_key / "reservations.sqlite3").exists() for store in state["stores"]
     )
 
     roots = tuple(store.state_root for store in state["stores"])
