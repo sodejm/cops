@@ -70,7 +70,9 @@ exists. Preview is read-only and does not create the capacity root or pool,
 recover a rollback journal, upgrade a local index, or otherwise mutate an
 inventory entry. Apply re-censuses known roots while holding the pool lock and
 rejects a missing, unexpected, unsafe, changed, or oversubscribed inventory before
-pool or local mutation. A durable manifest and receipt let an exact-digest retry
+pool or local mutation. Before upgrading a legacy index, inventory inspection
+validates reservation and tombstone identifiers, digests, timestamps, and
+retirement state. A request key cannot appear in both tables. A durable manifest and receipt let an exact-digest retry
 resume safely after an uncertain acknowledgement; a different digest fails
 closed.
 
@@ -130,7 +132,9 @@ separately for each host.
 The local operator may preview eligible reservations with `cops state retire
 --before <RFC3339>`. Preview is the default and does not mutate state. Applying
 requires `--apply <plan-digest>` matching the exact current preview, including
-the authenticated run version. Apply rechecks the saved reservation and run
+the authenticated run version. Runtime Triad lookups can recover an
+interrupted shared-capacity write. Retirement classification preserves the
+capacity database and its sidecars. Apply rechecks the saved reservation and run
 version while holding write locks. Terminal offline, delegation, Detection
 Quality, Triad, and Security Logging runs may be retired; Security Logging's
 fenced `budget_exhausted` state is terminal. Only queued offline runs and

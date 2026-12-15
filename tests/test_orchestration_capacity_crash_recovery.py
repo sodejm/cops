@@ -527,6 +527,40 @@ def test_upgraded_v4_schema_remains_previewable(tmp_path):
     assert (_tree_bytes(state_root), _tree_bytes(capacity_root.parent)) == before
 
 
+@pytest.mark.parametrize(
+    ("version", "table", "column", "value"),
+    [
+        (1, "requests", "request_id", ""),
+        (1, "requests", "plan_sha256", "incomplete"),
+        (2, "requests", "snapshot_sha256", "incomplete"),
+        (3, "requests", "run_id", "incomplete"),
+        (3, "requests", "policy_sha256", "incomplete"),
+        (3, "requests", "created_at_ns", -1),
+        (3, "tombstones", "retired_at_ns", -1),
+        (3, "tombstones", "retirement_digest", "incomplete"),
+        (3, "tombstones", "request_id", "offline:legacy-one-0"),
+    ],
+)
+def test_invalid_saved_capacity_rows_fail_before_migration_mutates_state(tmp_path, version, table, column, value):
+    checkout = _private(tmp_path / "checkout")
+    state_root = _private(tmp_path / "legacy")
+    capacity_root = _private(tmp_path / "state") / "cops-operations"
+    inventory = _inventory(state_root, checkout)
+    database = _legacy_index(state_root, checkout, version, tombstone_count=int(version == 3))
+    original_digest, _ = _preview(capacity_root, inventory)
+    with sqlite3.connect(database) as local:
+        local.execute(f"UPDATE {table} SET {column} = ?", (value,))  # noqa: S608
+    before = (_tree_bytes(state_root), _tree_bytes(capacity_root.parent), database.stat().st_ino)
+
+    with pytest.raises(RunIntegrityError, match="reservation|tombstone"):
+        _preview(capacity_root, inventory)
+    with pytest.raises(RunIntegrityError, match="reservation|tombstone"):
+        _apply(capacity_root, inventory, original_digest)
+
+    assert (_tree_bytes(state_root), _tree_bytes(capacity_root.parent), database.stat().st_ino) == before
+    assert not capacity_root.exists()
+
+
 def test_inventory_rejects_binding_singleton_two_without_check_constraint(tmp_path):
     checkout = _private(tmp_path / "checkout")
     state_root = _private(tmp_path / "legacy")

@@ -22,7 +22,7 @@ from cops.operations_lifecycle import (
     OperationsLifecycle,
     OperationsLifecycleError,
 )
-from cops.orchestration_store import RunConflict, RunIntegrityError, RunStore
+from cops.orchestration_store import RunConflict, RunIntegrityError, RunStore, RunStoreBusy
 from cops.triad_workflow import TriadWorkflow
 
 PLAN = "a" * 64
@@ -525,6 +525,38 @@ def test_imported_nested_triad_snapshot_drift_fails_closed_and_retirement_expire
     assert retention.retire(before, plan["plan_digest"], [])["applied"]
     assert _triad_start("legacy") == triad_operations.error_response("idempotency_expired")
     assert _triad_start("next")["ok"] is True
+
+
+def test_triad_status_recovers_shared_capacity_while_preview_preserves_it(monkeypatch, tmp_path):
+    checkout = _git_checkout(tmp_path / "checkout")
+    state_parent = _private(tmp_path / "state")
+    capacity_root = state_parent / "cops-operations"
+    monkeypatch.chdir(checkout)
+    monkeypatch.setenv("XDG_STATE_HOME", os.fspath(state_parent))
+    monkeypatch.delenv("COPS_RUNTIME_CONFIG", raising=False)
+    monkeypatch.setattr(triad_operations, "_snapshot_sha256", lambda: SNAPSHOT)
+    _ready_empty_pool(capacity_root)
+    admitted = _triad_start("recover-capacity")["result"]
+    run_id = admitted["run_id"]
+    database = capacity_root / "reservation-capacity.sqlite3"
+    journal = _leave_hot_rollback_journal(database, schema="capacity")
+    before = _tree(state_parent)
+    preview_store = RunStore(
+        triad_operations._state_dir(),
+        checkout,
+        SNAPSHOT,
+        capacity_root=capacity_root,
+        capacity_scope=checkout,
+        recover_reads=False,
+    )
+
+    with pytest.raises(RunStoreBusy):
+        TriadWorkflow(preview_store).resume(run_id)
+
+    assert _tree(state_parent) == before
+    assert _triad_status(run_id)["result"] == admitted
+    assert not journal.exists()
+    assert _triad_advance(admitted)["result"]["status"] == "complete"
 
 
 def test_unmocked_public_surfaces_share_checkout_capacity(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):

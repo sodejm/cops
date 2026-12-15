@@ -179,6 +179,41 @@ def _request_id(value: str) -> str:
     return value
 
 
+def _validate_capacity_request(row: tuple[Any, ...]) -> None:
+    request, run_id, plan, policy, snapshot, created, retention_state, retention_digest = row
+    try:
+        _request_id(request)
+        _run_id(run_id)
+        _digest(plan, "plan_sha256")
+        _digest(policy, "policy_sha256")
+        _digest(snapshot, "snapshot_sha256")
+    except ValueError as error:
+        raise RunIntegrityError("invalid saved reservation binding") from error
+    if type(created) is not int or created < 0:
+        raise RunIntegrityError("invalid reservation creation time")
+    if retention_state == "active" and retention_digest is not None:
+        raise RunIntegrityError("invalid active reservation retention binding")
+    if retention_state == "deleting":
+        try:
+            _digest(retention_digest, "retention_digest")
+        except ValueError as error:
+            raise RunIntegrityError("invalid reservation retention digest") from error
+    elif retention_state != "active":
+        raise RunIntegrityError("invalid reservation retention state")
+
+
+def _validate_capacity_tombstone(row: tuple[Any, ...]) -> None:
+    request, run_id, retired, retirement = row
+    try:
+        _request_id(request)
+        _run_id(run_id)
+        _digest(retirement, "retirement_digest")
+    except ValueError as error:
+        raise RunIntegrityError("invalid saved retirement tombstone") from error
+    if type(retired) is not int or retired < 0:
+        raise RunIntegrityError("invalid reservation retirement time")
+
+
 def _absolute_path(value: Path | str, name: str) -> Path:
     path = Path(value)
     if not path.is_absolute() or ".." in path.parts:
@@ -1109,11 +1144,15 @@ class RunStore:
             self._capacity_schema(capacity)
             self._require_capacity_ready(capacity)
 
-    def preflight_bound_capacity_store(self, *, immutable: bool = True, skip_empty_unregistered: bool = False) -> bool:
-        """Verify shared membership, or skip a fresh empty index during retirement apply."""
+    def preflight_bound_capacity_store(
+        self, *, immutable: bool | None = None, skip_empty_unregistered: bool = False
+    ) -> bool:
+        """Verify shared membership using the store's read mode by default."""
 
         if self._capacity_root is None:
             return True
+        if immutable is None:
+            immutable = not self._recover_reads
         self._prepare_shared_capacity(immutable=immutable)
         with self._capacity_read_connection(immutable=immutable) as capacity:
             self._capacity_schema(capacity)
@@ -1594,6 +1633,7 @@ class RunStore:
                 tables: list[tuple[str, list[tuple[tuple[str, object], ...]]]] = []
                 counts: dict[str, int] = {}
                 deleting_count = 0
+                request_ids: set[str] = set()
                 for name in sorted(table_names):
                     rows: list[tuple[tuple[str, object], ...]] = []
                     column_list = ", ".join(f'"{column_name}"' for column_name, _column_type in expected_columns[name])
@@ -1605,17 +1645,20 @@ class RunStore:
                     ):
                         if len(rows) == row_limits[name]:
                             raise RunCapacityExceeded("capacity inventory row limit exceeded")
-                        if name == "requests" and version >= 3:
-                            retention_state, retention_digest = row[-2:]
-                            if retention_state == "deleting":
-                                if not isinstance(retention_digest, str) or _DIGEST.fullmatch(retention_digest) is None:
-                                    raise RunIntegrityError("capacity inventory retention digest is invalid")
-                                deleting_count += 1
-                            elif retention_state != "active":
-                                raise RunIntegrityError("capacity inventory retention state is invalid")
-                            elif retention_digest is not None:
-                                raise RunIntegrityError("capacity inventory retention digest is invalid")
                         rows.append(tuple(bounded_value(value) for value in row))
+                        if name == "requests":
+                            # Validate legacy rows with the same defaults the schema upgrade supplies.
+                            snapshot = row[4] if version >= 2 else binding[0][4]
+                            created, retention_state, retention_digest = (
+                                row[5:] if version >= 3 else (0, "active", None)
+                            )
+                            _validate_capacity_request((*row[:4], snapshot, created, retention_state, retention_digest))
+                            request_ids.add(row[0])
+                            deleting_count += int(retention_state == "deleting")
+                        elif name == "tombstones":
+                            _validate_capacity_tombstone(row)
+                            if row[0] in request_ids:
+                                raise RunIntegrityError("saved reservation conflicts with its tombstone")
                     counts[name] = len(rows)
                     rows.sort(key=lambda row: json.dumps(row, separators=(",", ":")))
                     tables.append((name, rows))
@@ -3069,20 +3112,8 @@ class RunStore:
         if len(local_requests) > _MAX_JSON_ITEMS:
             raise RunIntegrityError("reservation index is too large")
         for row in local_requests:
+            _validate_capacity_request(row)
             request, run_id, plan, policy, snapshot, created, retention_state, retention_digest = row
-            _request_id(request)
-            _run_id(run_id)
-            _digest(plan, "plan_sha256")
-            _digest(policy, "policy_sha256")
-            _digest(snapshot, "snapshot_sha256")
-            if type(created) is not int or created < 0:
-                raise RunIntegrityError("invalid reservation creation time")
-            if retention_state == "active" and retention_digest is not None:
-                raise RunIntegrityError("invalid active reservation retention binding")
-            if retention_state == "deleting":
-                _digest(retention_digest, "retention_digest")
-            elif retention_state != "active":
-                raise RunIntegrityError("invalid reservation retention state")
             tombstone = capacity.execute(
                 "SELECT run_id FROM tombstones WHERE store_key = ? AND request_id = ?",
                 (self._capacity_store_key, request),
@@ -3114,12 +3145,9 @@ class RunStore:
         ).fetchall()
         if len(local_tombstones) > _MAX_JSON_ITEMS:
             raise RunIntegrityError("reservation tombstone index is too large")
-        for request, run_id, retired, retirement in local_tombstones:
-            _request_id(request)
-            _run_id(run_id)
-            if type(retired) is not int or retired < 0:
-                raise RunIntegrityError("invalid reservation retirement time")
-            _digest(retirement, "retirement_digest")
+        for row in local_tombstones:
+            _validate_capacity_tombstone(row)
+            request, run_id, retired, retirement = row
             saved = capacity.execute(
                 """SELECT run_id, retired_at_ns, retirement_digest FROM tombstones
                    WHERE store_key = ? AND request_id = ?""",
@@ -3861,7 +3889,7 @@ class RunStore:
         """Return bounded durable progress for one digest-bound retirement."""
 
         digest = _digest(retirement_digest, "retirement_digest")
-        self.preflight_bound_capacity_store()
+        self.preflight_bound_capacity_store(immutable=True)
         try:
             with self._reservation_connection() as db:
                 self._reservation_schema(db)

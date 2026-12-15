@@ -344,7 +344,7 @@ def retire(before: str, apply_digest: str | None, abandon_runs: list[str]) -> di
         stores = [
             (scope, store)
             for scope, store in stores
-            if store.preflight_bound_capacity_store(skip_empty_unregistered=True)
+            if store.preflight_bound_capacity_store(immutable=True, skip_empty_unregistered=True)
         ]
     if apply_digest is not None and _DIGEST.fullmatch(apply_digest) is not None:
         recovery = [(store, store.retirement_progress(apply_digest)) for _scope, store in stores]
