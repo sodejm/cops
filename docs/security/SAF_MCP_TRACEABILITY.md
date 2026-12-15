@@ -84,12 +84,38 @@ before the user's #399 closure review. This inheritance preserves an individual
 disposition for every SAF-T row without pretending that one source selector
 proves every technique assigned to the same boundary.
 
+### Correction delivery evidence ledger
+
+This ledger separates historical predecessor evidence from the evidence still
+required for the shared-capacity correction and final documentation delivery.
+No `PENDING` cell is evidence that a control was delivered, tested, scanned, or
+merged. The final personal review must use immutable identifiers and results
+recorded here or in the linked issue #399 closure record.
+
+| Evidence item | Exact value and status |
+| --- | --- |
+| Historical retention predecessor | PR #402 reviewed head `16ce1f89805596fa8c14bfe79f1f0cb794e9003e`, merge `4436224985df349e83f5e6a4e43f8f15988b7725`, local full-profile gate, and hosted suite `49395668594` are historical retention evidence only; they do **not** qualify the shared-capacity correction. |
+| Shared-capacity correction PR | **PENDING — record PR URL and number.** |
+| Exact reviewed correction source | **PENDING — record the full source head SHA reviewed and tested.** |
+| Correction merge | **PENDING — record the full merge SHA.** |
+| Documentation delivery | **PENDING — record PR #403 exact head and full merge SHA.** |
+| Final combined-main revision | **PENDING — record the full implementation-plus-documentation SHA reviewed for #399 closure.** |
+| Correction selectors and results | **PENDING — record exact test selectors, counts, results, and the source SHA they exercised.** |
+| Local exact-head qualification | **PENDING — record command/profile, conclusion, duration, and exact SHA.** |
+| Installed-wheel artifact | **PENDING — record artifact identity, command/selectors, result, and exact source SHA.** |
+| Standalone-bundle artifact | **PENDING — record artifact identity, command/selectors, result, and exact source SHA.** |
+| Hosted qualification | **PENDING — record run IDs, job/platform names, conclusions, artifacts where relevant, and exact SHA.** |
+| Required security checks | **PENDING — record CodeQL, security/quality, Snyk or other required check identifiers, conclusions, and exact SHA.** |
+| Daybreak scan | **PENDING — record scan ID, exact revision and configuration, environment, result, findings, and disposition; scanner availability is not scan evidence.** |
+| Review-thread disposition | **PENDING — record the disposition of the production shared-capacity review finding and any other unresolved findings at the exact docs head.** |
+| Personal residual threat-model review | **PENDING — after both merges, record reviewer, date, exact combined-main SHA, B1-B9 residual decisions, findings, blockers, and closure decision. This gates issue #399 closure only.** |
+
 ### B1: Supply, installation, and server identity
 
-- **Status:** Partial; exact reviewed-head source, installed-wheel, standalone-bundle, and hosted consistency gates passed, and documentation merge evidence is tracked in #399; deployment-specific provenance remains pending.
+- **Status:** Partial. Historical #402 source, installed-wheel, standalone-bundle, and hosted consistency gates passed; correction-specific and final combined-revision qualification remains **PENDING**, and deployment-specific provenance remains residual.
 - **Evidence:** [`cops/headless_export.py`](../../cops/headless_export.py), [`tests/test_headless_distribution.py`](../../tests/test_headless_distribution.py), and threat-model controls T40-T41 establish bounded snapshot and bundle consistency at the assessed source baseline.
 - **Owner and residual:** The repository owner / COPS Squad lead owns exact-revision qualification. Package provenance, hostile same-user isolation, and the installed host remain operator residuals.
-- **Closure gate:** Exact reviewed-head package, bundle, hosted, and required security-review evidence is recorded below. Documentation merge evidence is tracked in #399; deployment-specific provenance remains open. Independent human threat-model validation is separate from the implementation merge gate, but the user must record reviewer, date, accepted revision, and findings disposition before issue #399 closes.
+- **Closure gate:** Populate the correction delivery evidence ledger with exact reviewed-head package, bundle, hosted, and required security-review evidence. Record documentation merge evidence in #399; deployment-specific provenance remains open. Independent human threat-model validation is separate from the implementation and documentation merge gates, but the user must record reviewer, date, accepted revision, and findings disposition before issue #399 closes.
 
 ### B2: Discovery metadata and content
 

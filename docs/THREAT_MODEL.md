@@ -1374,6 +1374,12 @@ residual worksheet below without treating automated security tooling as human
 validation; and (4) record the reviewer, date, accepted revision, findings, and
 closure decision. A merge SHA without its exact selectors, package evidence,
 and hosted/security results is not a completed review packet.
+The consolidated
+[`Correction delivery evidence ledger`](security/SAF_MCP_TRACEABILITY.md#correction-delivery-evidence-ledger)
+is the reviewer packet index: every correction-specific cell must be populated
+with immutable evidence before the user records the personal disposition below.
+Historical #402 evidence remains supporting predecessor evidence and must not be
+substituted for correction delivery evidence.
 
 | Evidence field | Exact value required before review disposition |
 | --- | --- |
