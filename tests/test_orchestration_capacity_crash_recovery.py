@@ -1246,6 +1246,32 @@ def test_exact_digest_retry_reauthenticates_imported_entry_before_ready(
     assert _pool_progress(capacity_root) == (1, 1, 1)
 
 
+@pytest.mark.parametrize("tamper", ("content", "identity"))
+def test_import_checkpoint_reauthenticates_before_marking_ready(tmp_path, monkeypatch, tamper):
+    checkout = _private(tmp_path / "checkout")
+    state_root = _private(tmp_path / "legacy")
+    capacity_root = tmp_path / "state" / "cops-operations"
+    _private(capacity_root.parent)
+    database = _legacy_index(state_root, checkout, 2)
+    inventory = _inventory(state_root, checkout)
+    digest, _ = _preview(capacity_root, inventory)
+
+    def checkpoint(cls, stage: str, store_key: str | None) -> None:
+        del cls, store_key
+        if stage == "import":
+            if tamper == "content":
+                _mutate_valid_v4_database(database)
+            else:
+                _replace_valid_v4_database(database)
+
+    monkeypatch.setattr(RunStore, "_capacity_migration_checkpoint", classmethod(checkpoint))
+
+    with pytest.raises(RunIntegrityError, match="capacity|database|inventory|migration"):
+        _apply(capacity_root, inventory, digest)
+
+    assert _pool_state(capacity_root) == ("migrating", digest, 1, 1)
+
+
 @pytest.mark.parametrize("tamper", ("import_count", "request_row"))
 def test_exact_digest_retry_rejects_imported_pool_row_count_mismatch(
     tmp_path,

@@ -931,6 +931,22 @@ class RunStore:
             db.execute("PRAGMA user_version = 4")
             version = 4
         if version == 4 and db.execute("PRAGMA query_only").fetchone() == (0,):
+            # An interrupted v4 import has no authenticated per-store progress.
+            # Upgrading its schema would make a retry appear safe after local
+            # indexes may already have changed.  Only an already-ready pool or
+            # an untouched, empty v4 pool can advance to v5.
+            migration_row = db.execute(
+                "SELECT state, inventory_digest FROM migration WHERE singleton = 1"
+            ).fetchone()
+            if migration_row is None or (
+                migration_row[0] == "migrating"
+                and (
+                    migration_row[1] is not None
+                    or db.execute("SELECT 1 FROM migration_entries LIMIT 1").fetchone()
+                    or db.execute("SELECT 1 FROM imports LIMIT 1").fetchone()
+                )
+            ):
+                raise RunIntegrityError("unverifiable v4 capacity migration progress")
             db.execute("""CREATE TABLE migration_progress (
                 store_key TEXT PRIMARY KEY REFERENCES migration_entries(store_key),
                 inventory_digest TEXT NOT NULL,
@@ -1778,6 +1794,164 @@ class RunStore:
         return tuple(canonical)
 
     @classmethod
+    def _expected_v4_inventory_semantic(
+        cls, store: RunStore, item: Mapping[str, object], legacy_created_at_ns: int
+    ) -> str:
+        """Predict the exact v4 meaning of an attested image without a disk write."""
+
+        image = item.get("_database_image")
+        version = item.get("_database_version")
+        if not isinstance(image, bytes) or version not in (1, 2, 3, 4):
+            raise RunIntegrityError("invalid capacity migration inventory")
+        if version == 4:
+            return str(item["_database_semantic_sha256"])
+        clone = sqlite3.connect(":memory:", isolation_level=None)
+        try:
+            clone.deserialize(image)
+            store._reservation_schema(
+                clone, allow_migration=True, legacy_created_at_ns=legacy_created_at_ns
+            )
+            upgraded = clone.serialize()
+        except sqlite3.Error as error:
+            raise RunIntegrityError("invalid capacity migration inventory") from error
+        finally:
+            clone.close()
+        inspected = cls._inspect_inventory_image(
+            upgraded,
+            checkout_key=store.checkout_key,
+            checkout_identity=store._checkout_identity,
+        )
+        if inspected["version"] != 4:
+            raise RunIntegrityError("invalid capacity migration inventory")
+        return str(inspected["semantic_sha256"])
+
+    @classmethod
+    def _capacity_progress_rows(
+        cls,
+        capacity: sqlite3.Connection,
+        saved_digest: str,
+        canonical: Sequence[Mapping[str, object]],
+    ) -> dict[str, tuple[object, ...]]:
+        """Require a one-to-one, original-image-bound progress row per store."""
+
+        rows = capacity.execute(
+            """SELECT store_key, inventory_digest, ordinal, original_dev, original_ino,
+                      original_sha256, original_version, legacy_created_at_ns,
+                      expected_v4_semantic_sha256, upgraded_dev, upgraded_ino, upgraded_sha256
+               FROM migration_progress ORDER BY ordinal LIMIT ?""",
+            (_MAX_JSON_ITEMS + 1,),
+        ).fetchall()
+        if len(rows) != len(canonical):
+            raise RunIntegrityError("invalid capacity migration progress")
+        progress: dict[str, tuple[object, ...]] = {}
+        for ordinal, (row, item) in enumerate(zip(rows, canonical, strict=True)):
+            key, digest, saved_ordinal, dev, ino, sha, version, timestamp, semantic, up_dev, up_ino, up_sha = row
+            if (
+                key != item["_store_key"]
+                or digest != saved_digest
+                or saved_ordinal != ordinal
+                or (dev, ino, sha)
+                != (item["database_dev"], item["database_ino"], item["database_sha256"])
+                or type(version) is not int or version not in (1, 2, 3, 4)
+                or type(timestamp) is not int or timestamp < 0
+                or not isinstance(semantic, str) or _DIGEST.fullmatch(semantic) is None
+                or ((up_dev is None) != (up_ino is None))
+                or ((up_dev is None) != (up_sha is None))
+            ):
+                raise RunIntegrityError("invalid capacity migration progress")
+            if up_dev is not None and (
+                (up_dev, up_ino) != (dev, ino)
+                or not isinstance(up_sha, str) or _DIGEST.fullmatch(up_sha) is None
+            ):
+                raise RunIntegrityError("invalid capacity migration progress")
+            progress[str(key)] = row
+        return progress
+
+    @classmethod
+    def _observe_migration_local(
+        cls,
+        store: RunStore,
+        item: Mapping[str, object],
+        progress: tuple[object, ...],
+    ) -> dict[str, object]:
+        """Authenticate a pending or imported local image against durable progress."""
+
+        current = cls._canonical_capacity_inventory(({
+            "state_root": item["state_root"],
+            "checkout_root": item["checkout_root"],
+            "capacity_scope": item["capacity_scope"],
+        },))[0]
+        original_public = {key: value for key, value in item.items() if not key.startswith("_")}
+        current_public = {key: value for key, value in current.items() if not key.startswith("_")}
+        for key in original_public:
+            if key != "database_sha256" and current_public[key] != original_public[key]:
+                raise RunIntegrityError("capacity migration inventory changed")
+        version = current["_database_version"]
+        original_version = progress[6]
+        if version == original_version and version != 4:
+            if current["database_sha256"] != progress[5]:
+                raise RunIntegrityError("capacity migration database changed")
+            expected = cls._expected_v4_inventory_semantic(store, current, int(progress[7]))
+        elif version == 4:
+            if original_version == 4 and current["database_sha256"] != progress[5]:
+                raise RunIntegrityError("capacity migration database changed")
+            expected = current["_database_semantic_sha256"]
+            if progress[11] is not None and current["database_sha256"] != progress[11]:
+                raise RunIntegrityError("capacity migration upgraded database changed")
+        else:
+            raise RunIntegrityError("capacity migration database version changed")
+        if expected != progress[8]:
+            raise RunIntegrityError("capacity migration database meaning changed")
+        return current
+
+    @staticmethod
+    def _validate_imported_capacity_content(
+        capacity: sqlite3.Connection,
+        store: RunStore,
+        current: Mapping[str, object],
+        digest: str,
+    ) -> None:
+        """Compare every imported pool row to the authenticated local image."""
+
+        key = store._capacity_store_key
+        image = current["_database_image"]
+        if not isinstance(image, bytes):
+            raise RunIntegrityError("invalid capacity migration inventory")
+        local = sqlite3.connect(":memory:")
+        try:
+            local.deserialize(image)
+            requests = local.execute(
+                """SELECT request_id, run_id, plan_sha256, policy_sha256,
+                          snapshot_sha256, created_at_ns FROM requests ORDER BY request_id"""
+            ).fetchall()
+            tombstones = local.execute(
+                """SELECT request_id, run_id, retired_at_ns, retirement_digest
+                   FROM tombstones ORDER BY request_id"""
+            ).fetchall()
+        finally:
+            local.close()
+        import_row = capacity.execute(
+            """SELECT inventory_digest, request_count, tombstone_count
+               FROM imports WHERE store_key = ?""", (key,)
+        ).fetchall()
+        pooled_requests = capacity.execute(
+            """SELECT request_id, run_id, plan_sha256, policy_sha256,
+                      snapshot_sha256, created_at_ns, state, retirement_digest
+               FROM requests WHERE store_key = ? ORDER BY request_id""", (key,)
+        ).fetchall()
+        pooled_tombstones = capacity.execute(
+            """SELECT request_id, run_id, retired_at_ns, retirement_digest
+               FROM tombstones WHERE store_key = ? ORDER BY request_id""", (key,)
+        ).fetchall()
+        if (
+            import_row != [(digest, len(requests), len(tombstones))]
+            or store._capacity_store_row(capacity) != store._capacity_store_binding()
+            or pooled_requests != [(*row, "active", None) for row in requests]
+            or pooled_tombstones != tombstones
+        ):
+            raise RunIntegrityError("imported capacity content changed")
+
+    @classmethod
     def capacity_migration_status(
         cls,
         capacity_root: Path | str,
@@ -2290,6 +2464,7 @@ class RunStore:
         # an exact, non-mutating success.
         saved_state: str | None = None
         saved_digest: str | None = None
+        saved_version: int | None = None
         saved_entries: tuple[tuple[object, ...], ...] = ()
         try:
             os.lstat(capacity_path / _CAPACITY_NAME)
@@ -2305,6 +2480,7 @@ class RunStore:
                 saved_anchor._set_capacity_root(capacity_path)
                 with saved_anchor._capacity_read_connection() as capacity:
                     saved_anchor._capacity_schema(capacity)
+                    saved_version = capacity.execute("PRAGMA user_version").fetchone()[0]
                     row = capacity.execute(
                         "SELECT state, inventory_digest FROM migration WHERE singleton = 1"
                     ).fetchone()
@@ -2321,6 +2497,12 @@ class RunStore:
                     )
                     if len(saved_entries) > _MAX_JSON_ITEMS:
                         raise RunIntegrityError("capacity migration manifest is too large")
+                    if saved_version == 4 and saved_state == "migrating" and (
+                        saved_digest is not None
+                        or saved_entries
+                        or capacity.execute("SELECT 1 FROM imports LIMIT 1").fetchone()
+                    ):
+                        raise RunIntegrityError("unverifiable v4 capacity migration progress")
             except (OSError, SecureDirectoryError) as error:
                 raise RunStoreError("shared capacity storage is unavailable") from error
             if saved_digest is not None:
@@ -2334,6 +2516,10 @@ class RunStore:
             if saved_state == "ready" and saved_digest == expected_digest:
                 with saved_anchor._capacity_read_connection() as capacity:
                     saved_anchor._capacity_schema(capacity)
+                    if saved_version == 5:
+                        cls._capacity_progress_rows(capacity, expected_digest, canonical)
+                    if any(item["_entry_state"] != "imported" for item in canonical):
+                        raise RunIntegrityError("invalid ready capacity migration manifest")
                     return {
                         "state": "ready",
                         "inventory_digest": expected_digest,
@@ -2415,6 +2601,7 @@ class RunStore:
             saved_store_key = item.get("_store_key")
             if saved_store_key is not None and saved_store_key != store._capacity_store_key:
                 raise RunIntegrityError("capacity migration store binding changed")
+            item["_store_key"] = store._capacity_store_key
             stores.append(store)
 
         # Empty inventory is an explicit, digest-bound operator attestation for
@@ -2427,6 +2614,40 @@ class RunStore:
             anchor._capacity_root = None
             anchor._capacity_root_identity = None
             anchor._set_capacity_root(capacity_path)
+        initial_progress: list[tuple[object, ...]] = []
+        if saved_digest != expected_digest:
+            legacy_created_at_ns = time.time_ns()
+            for ordinal, (store, item) in enumerate(zip(stores, canonical, strict=True)):
+                initial_progress.append((
+                    store._capacity_store_key, expected_digest, ordinal,
+                    item["database_dev"], item["database_ino"], item["database_sha256"],
+                    item["_database_version"], legacy_created_at_ns,
+                    cls._expected_v4_inventory_semantic(store, item, legacy_created_at_ns),
+                    None, None, None,
+                ))
+        else:
+            # Authenticate every saved entry before opening any writable pool
+            # or local connection.  A skipped imported entry is still evidence.
+            with anchor._capacity_read_connection() as capacity:
+                anchor._capacity_schema(capacity)
+                progress = cls._capacity_progress_rows(capacity, expected_digest, canonical)
+                for store, item in zip(stores, canonical, strict=True):
+                    key = store._capacity_store_key
+                    row = progress[key]
+                    current = cls._observe_migration_local(store, item, row)
+                    if item["_entry_state"] == "imported":
+                        if row[11] is None or current["_database_version"] != 4:
+                            raise RunIntegrityError("invalid imported capacity progress")
+                        cls._validate_imported_capacity_content(
+                            capacity, store, current, expected_digest
+                        )
+                    elif (
+                        capacity.execute("SELECT 1 FROM imports WHERE store_key = ?", (key,)).fetchone()
+                        or capacity.execute("SELECT 1 FROM stores WHERE store_key = ?", (key,)).fetchone()
+                        or capacity.execute("SELECT 1 FROM requests WHERE store_key = ?", (key,)).fetchone()
+                        or capacity.execute("SELECT 1 FROM tombstones WHERE store_key = ?", (key,)).fetchone()
+                    ):
+                        raise RunIntegrityError("pending capacity progress has imported content")
         # Persist the complete ordered manifest in one FULL-sync transaction
         # before upgrading any local database.  Subsequent exact-digest retries
         # use these immutable entries and never depend on a changed DB hash.
@@ -2479,6 +2700,10 @@ class RunStore:
                                 json.dumps(manifest, sort_keys=True, separators=(",", ":")),
                             ),
                         )
+                        capacity.execute(
+                            "INSERT INTO migration_progress VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                            initial_progress[ordinal],
+                        )
                     manifest_committed = True
                 else:
                     expected_entries = [
@@ -2506,34 +2731,50 @@ class RunStore:
         if manifest_committed:
             cls._capacity_migration_checkpoint("manifest", None)
 
+        # Recheck after the durable manifest boundary as well: the process may
+        # have been interrupted there, or a local image may have changed since
+        # the first capture.  Do this for all entries before upgrading any one.
+        with anchor._capacity_read_connection() as capacity:
+            anchor._capacity_schema(capacity)
+            progress = cls._capacity_progress_rows(capacity, expected_digest, canonical)
+            observed: dict[str, dict[str, object]] = {}
+            for store, item in zip(stores, canonical, strict=True):
+                key = store._capacity_store_key
+                row = progress[key]
+                current = cls._observe_migration_local(store, item, row)
+                observed[key] = current
+                if item.get("_entry_state") == "imported":
+                    if row[11] is None or current["_database_version"] != 4:
+                        raise RunIntegrityError("invalid imported capacity progress")
+                    cls._validate_imported_capacity_content(capacity, store, current, expected_digest)
+                elif (
+                    capacity.execute("SELECT 1 FROM imports WHERE store_key = ?", (key,)).fetchone()
+                    or capacity.execute("SELECT 1 FROM stores WHERE store_key = ?", (key,)).fetchone()
+                    or capacity.execute("SELECT 1 FROM requests WHERE store_key = ?", (key,)).fetchone()
+                    or capacity.execute("SELECT 1 FROM tombstones WHERE store_key = ?", (key,)).fetchone()
+                ):
+                    raise RunIntegrityError("pending capacity progress has imported content")
+
         # Upgrade and import one store at a time.  Local writes complete before
         # the pool transaction begins, so no local and pool write locks overlap.
         for store, item in zip(stores, canonical, strict=True):
             if item.get("_entry_state") == "imported":
                 continue
-            with store._reservation_connection(read_only=True) as local:
-                version = local.execute("PRAGMA user_version").fetchone()[0]
+            key = store._capacity_store_key
+            row = progress[key]
+            current = observed[key]
+            version = current["_database_version"]
             if version in (1, 2, 3):
-                current = cls._canonical_capacity_inventory(
-                    (
-                        {
-                            "state_root": item["state_root"],
-                            "checkout_root": item["checkout_root"],
-                            "capacity_scope": item["capacity_scope"],
-                        },
-                    )
-                )
-                manifest = {key: value for key, value in item.items() if not key.startswith("_")}
-                if cls._public_capacity_inventory(current) != (manifest,):
-                    raise RunConflict("capacity inventory changed")
                 with store._reservation_connection() as local:
-                    store._reservation_schema(local, allow_migration=True)
+                    store._reservation_schema(
+                        local, allow_migration=True, legacy_created_at_ns=int(row[7])
+                    )
                 cls._capacity_migration_checkpoint("local_upgrade", store._capacity_store_key)
-            elif version == 4:
-                with store._reservation_connection(read_only=True) as local:
-                    store._reservation_schema(local, allow_migration=False)
-            else:
+            elif version != 4:
                 raise RunIntegrityError("reservation schema migration required")
+            current = cls._observe_migration_local(store, item, row)
+            if current["_database_version"] != 4:
+                raise RunIntegrityError("capacity migration database upgrade failed")
 
             with anchor._capacity_connection() as capacity:
                 capacity.execute("BEGIN IMMEDIATE")
@@ -2549,6 +2790,15 @@ class RunStore:
                     ).fetchone()
                     if entry != ("pending",):
                         raise RunConflict("shared capacity migration state changed")
+                    capacity.execute(
+                        """UPDATE migration_progress
+                           SET upgraded_dev = ?, upgraded_ino = ?, upgraded_sha256 = ?
+                           WHERE store_key = ?""",
+                        (
+                            current["database_dev"], current["database_ino"],
+                            current["database_sha256"], key,
+                        ),
+                    )
                     with store._reservation_connection(read_only=True) as local:
                         store._reservation_schema(local, allow_migration=False)
                         store._sync_capacity(capacity, local)
@@ -2575,6 +2825,9 @@ class RunStore:
                         "UPDATE migration_entries SET state = 'imported' WHERE store_key = ?",
                         (store._capacity_store_key,),
                     )
+                    cls._validate_imported_capacity_content(
+                        capacity, store, current, expected_digest
+                    )
                     capacity.commit()
                 except BaseException:
                     capacity.rollback()
@@ -2596,6 +2849,21 @@ class RunStore:
                     "SELECT state, inventory_digest FROM migration WHERE singleton = 1"
                 ).fetchone() != ("migrating", expected_digest):
                     raise RunConflict("shared capacity migration state changed")
+                # The earliest imported entry may have changed while later
+                # entries were upgraded.  Check all imported images and pool
+                # rows under the final pool transaction before marking ready.
+                progress = cls._capacity_progress_rows(capacity, expected_digest, canonical)
+                for store, item in zip(stores, canonical, strict=True):
+                    key = store._capacity_store_key
+                    if capacity.execute(
+                        "SELECT state FROM migration_entries WHERE store_key = ?", (key,)
+                    ).fetchone() != ("imported",):
+                        raise RunIntegrityError("invalid capacity migration progress")
+                    row = progress[key]
+                    current = cls._observe_migration_local(store, item, row)
+                    if row[11] is None or current["_database_version"] != 4:
+                        raise RunIntegrityError("invalid imported capacity progress")
+                    cls._validate_imported_capacity_content(capacity, store, current, expected_digest)
                 pending = capacity.execute(
                     "SELECT COUNT(*) FROM migration_entries WHERE state != 'imported'"
                 ).fetchone()[0]

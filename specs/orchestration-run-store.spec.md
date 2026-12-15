@@ -74,6 +74,16 @@ pool or local mutation. A durable manifest and receipt let an exact-digest retry
 resume safely after an uncertain acknowledgement; a different digest fails
 closed.
 
+The shared pool uses schema v5 to retain one migration-progress record per
+ordered inventory entry. The record binds the original database identity and
+SHA-256, a stable timestamp for legacy row upgrades, the expected v4 content,
+and the upgraded database identity and SHA-256 after import. An exact-digest
+retry authenticates every pending and imported local index and compares each
+imported pool row with its local source before it writes. Apply repeats that
+check under the final pool transaction before marking the migration ready. A
+partially imported v4 pool without those progress records fails closed; it
+requires operator recovery from a verified pre-migration state.
+
 Admission first records a shared `pending` intent that counts toward the 64-slot
 scope, then materializes the local reservation and promotes the shared row to
 `active`. An exact same-key writer retry repairs its own interrupted pending

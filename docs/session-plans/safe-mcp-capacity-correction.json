@@ -214,6 +214,16 @@
     {
       "kind": "boundary",
       "entrypoint": "RunStore.migrate_shared_capacity",
+      "given": "An imported local database changes immediately after its durable import checkpoint.",
+      "when": "The current apply call attempts to mark the shared pool ready.",
+      "then": "The final pool transaction reauthenticates the imported image and refuses a ready receipt for changed content or identity.",
+      "paths": ["cops/orchestration_store.py", "tests/test_orchestration_capacity_crash_recovery.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_capacity_crash_recovery.py::test_import_checkpoint_reauthenticates_before_marking_ready"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "RunStore.migrate_shared_capacity",
       "given": "An inventoried local database gains an extra trigger, view, or index after a durable checkpoint while its reservations still look valid.",
       "when": "The operator retries the saved migration digest.",
       "then": "The changed v4 schema semantics are rejected before another import or ready receipt.",
