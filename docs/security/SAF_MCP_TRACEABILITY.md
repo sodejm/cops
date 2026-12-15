@@ -50,12 +50,19 @@ main workflows also passed: repository checks `49396709302`, security/quality
 `49396709335`, CodeQL `49396709349`, and docs site `49396709425`. Implementation evidence does not establish live-deployment qualification;
 documentation merge evidence is tracked in #399.
 
-The registry has 76 active techniques. Documentation maturity is 28 stable, 35
-under review, and 13 draft; evidence maturity is 43 demonstrated, 24
-research-derived, and 9 observed. These are upstream labels, not COPS assurance
-or validation results. The legacy [SAFE MCP website](https://www.safemcp.org/)
-uses `SAFE-*` examples, while the current registry uses opaque `SAF-*` IDs. No
-official crosswalk was found, so this appendix does not equate the namespaces.
+The pinned registry contains 86 unique `SAF-T` identifiers across all profiles
+and exactly 76 active techniques assigned to its MCP Profile; those 76 techniques
+are the complete audited crosswalk below. Within that MCP Profile subset,
+documentation maturity is 28 stable, 35 under review, and 13 draft; evidence
+maturity is 43 demonstrated, 24 research-derived, and 9 observed. These are
+upstream labels, not COPS assurance or validation results. The
+[SAFE MCP homepage](https://www.safemcp.org/) advertised “80+ Techniques” when
+checked on 2026-12-15. That framework-wide headline does not, by itself,
+supersede the immutable registry revision or establish a newer MCP Profile
+count. Future upstream additions, removals, status changes, or profile changes
+require a new registry diff before this crosswalk expands. The legacy website
+also uses `SAFE-*` examples, while the current registry uses opaque `SAF-*` IDs.
+No official crosswalk was found, so this appendix does not equate the namespaces.
 
 ## Boundary dispositions
 

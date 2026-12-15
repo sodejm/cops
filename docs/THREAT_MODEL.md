@@ -1229,6 +1229,13 @@ identifier crosswalk was found; a website `SAFE-*` ID is not assumed to mean
 the same thing as a registry `SAF-*` ID. The groups below are COPS trust-boundary
 categories, not SAF-MCP tactics. Each listed ID has the `SAF-T` prefix.
 
+The pinned registry contains 86 unique `SAF-T` identifiers across all profiles;
+the 76-row assessment is specifically the active MCP Profile subset. The live
+homepage advertised “80+ Techniques” when checked on 2026-12-15, but that
+framework-wide headline does not establish a newer MCP Profile count or replace
+the immutable registry snapshot. A future upstream taxonomy change requires a
+new registry diff and assessment update rather than an inferred row expansion.
+
 The pinned registry classifies technique documentation as 28 `stable`, 35
 `under_review`, and 13 `draft`, and its evidence as 43 `demonstrated`, 24
 `research-derived`, and 9 `observed`. Those are upstream maturity labels, not
@@ -1379,7 +1386,7 @@ and hosted/security results is not a completed review packet.
 | Capacity-state compatibility | **PENDING — identify the delivered pool/migration schema version and record regressions for an existing ready v4 pool, any supported upgrade path, and fail-closed handling of ambiguous or interrupted legacy migration state.** |
 | Retry authentication and storage races | **PENDING — record exact selectors proving phase-bound authentication across every manifest/upgrade checkpoint, rejection of valid-content mutation and same-path replacement, and fail-closed handling of physical aliases plus WAL, rollback-journal, and SHM sidecar changes. Name the delivered digest/identity mechanism rather than inferring it from this model.** |
 | Captured-image and progress bounds | **PENDING — verify the delivered constants and selectors for no more than 256 stores, 64 MiB per captured database image, 256 MiB total image data, 32 schema objects, 8 MiB individual/cumulative/serialized semantic material, 64 active requests, 1,024 tombstones, one binding record, and 64 KiB per public manifest entry. Record rejection of path/identity changes, hardlink aliases, and new or changed rollback-journal, WAL, and SHM sidecars.** |
-| SAF-MCP framework snapshot | Registry v2 at `d3d40297c478d2680d315399b6aaf317e5aa15b8`, containing exactly 76 active `SAF-*` techniques. The live landing page's advertised 80+ techniques are not the audited pinned set. |
+| SAF-MCP framework snapshot | Registry v2 at `d3d40297c478d2680d315399b6aaf317e5aa15b8` contains 86 unique `SAF-T` identifiers across all profiles and exactly 76 active techniques in the MCP Profile. The live homepage's “80+ Techniques” framework-wide headline, checked 2026-12-15, does not by itself establish a newer MCP Profile count. |
 
 #### In-scope decisions and security boundaries
 

@@ -81,7 +81,7 @@ The reservation capacity count and insertion execute within the same `BEGIN
 IMMEDIATE` transaction inside one reservation index, so concurrent requests
 racing for that index's final slot cannot both commit.
 
-The required correction establishes a shared capacity pool beneath the
+The required correction contract calls for a shared capacity pool beneath the
 canonical operations state home, partitioned by authenticated physical checkout
 scope while leaving each surface's private run and reservation records in its
 local namespace.
