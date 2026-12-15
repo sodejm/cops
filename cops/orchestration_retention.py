@@ -16,6 +16,7 @@ from cops import operations as public_operations
 from cops import triad_operations as public_triad
 from cops.operations_lifecycle import (
     _ADAPTER_BY_OPERATION,
+    INSTALLATION_ROOT,
     OperationsLifecycleError,
     _capacity_scope_root,
     _default_state_dir,
@@ -190,6 +191,7 @@ def _existing_store(
     *,
     capacity_root: Path,
     capacity_scope: Path,
+    imported: bool = False,
 ) -> RunStore | None:
     """Open an existing checkout namespace without creating state during preview."""
 
@@ -207,6 +209,8 @@ def _existing_store(
         capacity_root=capacity_root,
         capacity_scope=capacity_scope,
     )
+    if imported:
+        return store if store.imported_capacity_snapshot() is not None else None
     namespace = store.state_root / store.checkout_key
     try:
         os.lstat(namespace)
@@ -264,7 +268,11 @@ def _offline_state_root() -> Path:
 def _retention_stores() -> list[tuple[str, RunStore]]:
     capacity_scope = _capacity_scope_root()
     capacity_root = _default_state_dir()
-    sources = [("offline", _offline_state_root(), capacity_scope, _offline_snapshot())]
+    offline_root = _offline_state_root()
+    offline_snapshot = _offline_snapshot()
+    sources = [("offline", offline_root, capacity_scope, offline_snapshot)]
+    if capacity_scope != INSTALLATION_ROOT:
+        sources.append(("offline-legacy", offline_root, INSTALLATION_ROOT, offline_snapshot))
     operations_root = _optional_public_state_root(public_operations._state_dir, public_operations.OperationError)
     if operations_root is not None:
         sources.append(("operations", operations_root, capacity_scope, _operations_snapshot()))
@@ -280,6 +288,7 @@ def _retention_stores() -> list[tuple[str, RunStore]]:
             snapshot,
             capacity_root=capacity_root,
             capacity_scope=capacity_scope,
+            imported=scope == "offline-legacy",
         )
         if store is None:
             continue
@@ -333,16 +342,14 @@ def retire(before: str, apply_digest: str | None, abandon_runs: list[str]) -> di
         if len(recovery) > 1:
             raise ValueError("--apply digest is ambiguous across state scopes")
         if recovery:
-            store, progress = recovery[0]
-            if progress["pending"]:
-                store.retire_reservations(apply_digest, progress["pending"])
-                progress = store.retirement_progress(apply_digest)
+            store, _progress = recovery[0]
+            retired = store.recover_retirement(apply_digest)
             return {
                 "schema_version": "cops.retention-recovery/v1",
                 "plan_digest": apply_digest,
                 "applied": True,
                 "recovered": True,
-                "retired": progress["retired"],
+                "retired": retired,
                 "retirement_digest": apply_digest,
             }
     scoped_plans = [item for scope, store in stores for item in _scoped_plans(scope, store, before, abandon_runs)]

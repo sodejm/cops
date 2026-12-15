@@ -7,6 +7,8 @@ import os
 import sqlite3
 from pathlib import Path
 
+import pytest
+
 from cops import cli
 from cops import operations as public_operations
 from cops import operations_lifecycle as lifecycle_module
@@ -157,6 +159,62 @@ def test_public_retention_releases_one_full_shared_capacity_slot(monkeypatch, tm
     admitted = public_operations.execute("cops_start", _request("replacement"))
     assert admitted["ok"] is True
     assert admitted["result"]["status"] == "ready"
+
+
+def test_operator_retry_publishes_durable_local_tombstone(monkeypatch, tmp_path, capsys):
+    checkout, state_root = _configure_public_retention(monkeypatch, tmp_path)
+    _legacy_runs(state_root, checkout, 64)
+    _migrate(state_root, checkout)
+    plan = _operations_plan(capsys)
+    digest = str(plan["plan_digest"])
+    request, run_id = plan["eligible"][0]["request_id"], plan["eligible"][0]["run_id"]
+    command = ["state", "retire", "--before", _BEFORE, "--apply", digest]
+
+    def lose_retirement_process(_store, checkpoint, retired_run_id):
+        if checkpoint == "local_retired":
+            assert retired_run_id == run_id
+            raise RuntimeError("interrupted after local tombstone")
+
+    with monkeypatch.context() as crash:
+        crash.setattr(RunStore, "_capacity_checkpoint", lose_retirement_process)
+        with pytest.raises(RuntimeError, match="interrupted after local tombstone"):
+            cli.main(command)
+
+    store = RunStore(state_root, checkout, "f" * 64)
+    registry = store.state_root / store.checkout_key / "reservations.sqlite3"
+    with sqlite3.connect(registry) as local:
+        tombstone = local.execute(
+            "SELECT run_id, retired_at_ns, retirement_digest FROM tombstones WHERE request_id = ?", (request,)
+        ).fetchone()
+    assert tombstone is not None and (tombstone[0], tombstone[2]) == (run_id, digest)
+    pool = state_root / "reservation-capacity.sqlite3"
+    with sqlite3.connect(pool) as shared:
+        assert shared.execute(
+            "SELECT run_id, state, retirement_digest FROM requests WHERE request_id = ?", (request,)
+        ).fetchone() == (run_id, "retiring", digest)
+        shared.execute("UPDATE requests SET retirement_digest = ? WHERE request_id = ?", ("0" * 64, request))
+
+    assert cli.main(command) == 1
+    assert json.loads(capsys.readouterr().out) == {"error": {"code": "conflict"}, "ok": False}
+    with sqlite3.connect(pool) as shared:
+        assert shared.execute("SELECT 1 FROM tombstones WHERE request_id = ?", (request,)).fetchone() is None
+        shared.execute("UPDATE requests SET retirement_digest = ? WHERE request_id = ?", (digest, request))
+
+    assert cli.main(command) == 0
+    result = json.loads(capsys.readouterr().out)["result"]
+    assert result["schema_version"] == "cops.retention-recovery/v1"
+    assert result["retired"] == 1
+    with sqlite3.connect(pool) as shared:
+        assert shared.execute("SELECT 1 FROM requests WHERE request_id = ?", (request,)).fetchone() is None
+        assert (
+            shared.execute(
+                "SELECT run_id, retired_at_ns, retirement_digest FROM tombstones WHERE request_id = ?", (request,)
+            ).fetchone()
+            == tombstone
+        )
+    assert cli.main(command) == 0
+    assert json.loads(capsys.readouterr().out)["result"] == result
+    assert public_operations.execute("cops_start", _request("replacement-after-retry"))["ok"] is True
 
 
 def test_public_retention_requires_migration_before_local_mutation(monkeypatch, tmp_path, capsys):

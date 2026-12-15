@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import os
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from threading import Event
 
 import pytest
 
-from cops.orchestration_store import RunIntegrityError, RunStore, RunStoreError
+from cops.orchestration_store import RunIdempotencyExpired, RunIntegrityError, RunStore, RunStoreError
 
 PLAN = "a" * 64
 OUTER_SNAPSHOT = "b" * 64
@@ -116,6 +119,59 @@ def test_retirement_rejects_inconsistent_saved_operation_snapshot(tmp_path):
 
     assert outer_store.reservation_records()[0]["retention_state"] == "active"
     assert (outer_store.state_root / outer_store.checkout_key / run["run_id"]).is_dir()
+
+
+def test_shared_retirement_intent_fences_transition_before_local_mark(tmp_path, monkeypatch):
+    store = _store(tmp_path, OPERATION_SNAPSHOT)
+    run = _create(store, "shared-retirement-fence")
+    store = _migrate_legacy_store(store, OPERATION_SNAPSHOT)
+    candidate = _candidate(store, run)
+    reopened = _reopen_bound_store(store, OPERATION_SNAPSHOT)
+    claim_shared = store._claim_shared_retirement
+    open_run = reopened._connection
+    retirement_locked = Event()
+    transition_opened = Event()
+
+    def claim_after_transition_preflight(*args):
+        retirement_locked.set()
+        assert transition_opened.wait(5)
+        return claim_shared(*args)
+
+    @contextmanager
+    def observe_transition_open(run_id, *, write):
+        with open_run(run_id, write=write) as db:
+            if write:
+                transition_opened.set()
+            yield db
+
+    def start_transition():
+        assert retirement_locked.wait(5)
+        return reopened.append_transition(
+            run["run_id"],
+            run["version"],
+            {"handoff_id": "advance", "from_actor": "runtime", "to_actor": "caller"},
+            b'{"state":"recorded"}',
+        )
+
+    def lose_retirement_process(checkpoint, run_id):
+        if checkpoint == "retiring":
+            assert run_id == run["run_id"]
+            raise RuntimeError("interrupted after shared retirement intent")
+
+    with monkeypatch.context() as crash, ThreadPoolExecutor(max_workers=1) as executor:
+        crash.setattr(store, "_claim_shared_retirement", claim_after_transition_preflight)
+        crash.setattr(store, "_capacity_checkpoint", lose_retirement_process)
+        crash.setattr(reopened, "_connection", observe_transition_open)
+        transition = executor.submit(start_transition)
+        with pytest.raises(RuntimeError, match="interrupted after shared retirement intent"):
+            store.retire_reservations(RETIREMENT_DIGEST, [candidate])
+        with pytest.raises(RunIdempotencyExpired, match="run is being retired"):
+            transition.result(timeout=5)
+
+    assert reopened.reservation_records()[0]["retention_state"] == "active"
+    assert reopened.read_run(run["run_id"])["version"] == run["version"]
+    assert reopened.retire_reservations(RETIREMENT_DIGEST, [candidate])["retired"] == 1
+    assert reopened.reservation_records() == []
 
 
 def test_retirement_recovers_evaluation_lock_from_quarantine_after_rename_crash(tmp_path, monkeypatch):

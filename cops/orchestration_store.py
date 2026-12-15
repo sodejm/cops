@@ -639,7 +639,9 @@ class RunStore:
             raise RunIntegrityError("database initialization failed") from error
 
     @contextmanager
-    def _reservation_connection(self, *, read_only: bool = False) -> Iterator[sqlite3.Connection]:
+    def _reservation_connection(
+        self, *, read_only: bool = False, allow_journal: bool = False
+    ) -> Iterator[sqlite3.Connection]:
         """Open the private checkout reservation index with the run-store safeguards."""
 
         self._check_checkout()
@@ -682,7 +684,7 @@ class RunStore:
                     file_fd = os.open(_RESERVATIONS_NAME, _OPEN_FLAGS, dir_fd=namespace_fd)
             original = os.fstat(file_fd)
             _file_metadata(original)
-            self._check_sidecars(namespace_fd, _RESERVATIONS_NAME, allow_journal=not read_only)
+            self._check_sidecars(namespace_fd, _RESERVATIONS_NAME, allow_journal=allow_journal or not read_only)
             mode = "ro" if read_only else "rw"
             uri = (namespace_path / _RESERVATIONS_NAME).as_uri() + f"?mode={mode}&nofollow=1"
             db = sqlite3.connect(uri, uri=True, isolation_level=None, timeout=5.0)
@@ -711,7 +713,7 @@ class RunStore:
                 yield db
             finally:
                 db.close()
-                self._check_sidecars(namespace_fd, _RESERVATIONS_NAME, allow_journal=not read_only)
+                self._check_sidecars(namespace_fd, _RESERVATIONS_NAME, allow_journal=allow_journal or not read_only)
                 check_namespace()
                 self._check_checkout()
                 current = os.stat(_RESERVATIONS_NAME, dir_fd=namespace_fd, follow_symlinks=False)
@@ -784,7 +786,7 @@ class RunStore:
                     os.close(fd)
 
     @contextmanager
-    def _capacity_read_connection(self) -> Iterator[sqlite3.Connection]:
+    def _capacity_read_connection(self, *, immutable: bool = True) -> Iterator[sqlite3.Connection]:
         """Open the shared pool without creating files or recovering a journal."""
 
         if self._capacity_root is None or self._capacity_root_identity is None:
@@ -795,13 +797,15 @@ class RunStore:
             _private_dir(root_fd)
             if _identity(os.fstat(root_fd)) != self._capacity_root_identity:
                 raise RunIntegrityError("shared capacity root changed")
-            self._check_sidecars(root_fd, _CAPACITY_NAME, allow_journal=False)
+            self._check_sidecars(root_fd, _CAPACITY_NAME, allow_journal=not immutable)
             file_fd = os.open(_CAPACITY_NAME, _OPEN_FLAGS, dir_fd=root_fd)
             original = os.fstat(file_fd)
             _file_metadata(original)
             uri = self._capacity_root.joinpath(_CAPACITY_NAME).as_uri()
-            uri += "?mode=ro&immutable=1&nofollow=1"
-            db = sqlite3.connect(uri, uri=True, isolation_level=None, timeout=0.0)
+            uri += "?mode=ro&nofollow=1"
+            if immutable:
+                uri += "&immutable=1"
+            db = sqlite3.connect(uri, uri=True, isolation_level=None, timeout=0.0 if immutable else 5.0)
             try:
                 current = os.stat(_CAPACITY_NAME, dir_fd=root_fd, follow_symlinks=False)
                 _file_metadata(current)
@@ -817,7 +821,7 @@ class RunStore:
                 yield db
             finally:
                 db.close()
-                self._check_sidecars(root_fd, _CAPACITY_NAME, allow_journal=False)
+                self._check_sidecars(root_fd, _CAPACITY_NAME, allow_journal=not immutable)
                 current = os.stat(_CAPACITY_NAME, dir_fd=root_fd, follow_symlinks=False)
                 _file_metadata(current)
                 if _identity(current) != _identity(original):
@@ -1048,7 +1052,7 @@ class RunStore:
                 os.close(root_fd)
         return tuple(sorted(found, key=os.fspath))
 
-    def _prepare_shared_capacity(self) -> None:
+    def _prepare_shared_capacity(self, *, immutable: bool = True) -> None:
         """Require the operator-attested shared pool before local creation."""
 
         if self._capacity_root is None:
@@ -1059,20 +1063,88 @@ class RunStore:
             raise RunConflict("shared capacity migration required") from error
         except OSError as error:
             raise RunStoreError("shared capacity storage is unavailable") from error
-        with self._capacity_read_connection() as capacity:
+        with self._capacity_read_connection(immutable=immutable) as capacity:
             self._capacity_schema(capacity)
             self._require_capacity_ready(capacity)
 
-    def preflight_bound_capacity_store(self) -> None:
+    def preflight_bound_capacity_store(self, *, immutable: bool = True) -> None:
         """Verify this store belongs to the ready shared pool without local writes."""
 
         if self._capacity_root is None:
             return
-        self._prepare_shared_capacity()
-        with self._capacity_read_connection() as capacity:
+        self._prepare_shared_capacity(immutable=immutable)
+        with self._capacity_read_connection(immutable=immutable) as capacity:
             self._capacity_schema(capacity)
             self._require_capacity_ready(capacity)
             self._require_bound_capacity_store(capacity)
+
+    def imported_capacity_snapshot(
+        self,
+        *,
+        request_id: str | None = None,
+        run_id: str | None = None,
+        immutable: bool = True,
+    ) -> str | None:
+        """Return the snapshot for an authorized import, or None if no selection matches.
+
+        A store-only check or a tombstone has no reservation snapshot. Both use
+        the caller's snapshot after authenticating the migration and store bindings.
+        """
+
+        if self._capacity_root is None:
+            return None
+        try:
+            os.lstat(self._capacity_root / _CAPACITY_NAME)
+        except FileNotFoundError:
+            return None
+        except OSError as error:
+            raise RunStoreError("shared capacity storage is unavailable") from error
+
+        snapshot = self.snapshot_sha256
+        with self._capacity_read_connection(immutable=immutable) as capacity:
+            capacity.execute("BEGIN")
+            self._capacity_schema(capacity)
+            state, inventory_digest = capacity.execute(
+                "SELECT state, inventory_digest FROM migration WHERE singleton = 1"
+            ).fetchone()
+            if state != "ready":
+                return None
+            binding = self._capacity_store_row(capacity)
+            if binding is None or binding[7] != self._capacity_scope_key:
+                return None
+            receipt = capacity.execute(
+                "SELECT inventory_digest FROM imports WHERE store_key = ?",
+                (self._capacity_store_key,),
+            ).fetchone()
+            if receipt is None and self.checkout_key == self._capacity_scope_key:
+                return None
+            if inventory_digest is None or receipt != (inventory_digest,) or binding != self._capacity_store_binding():
+                raise RunIntegrityError("imported capacity store binding changed")
+            if request_id is not None or run_id is not None:
+                selector = (self._capacity_store_key, request_id, run_id)
+                reservation = capacity.execute(
+                    """SELECT snapshot_sha256 FROM requests WHERE store_key = ? AND (request_id = ? OR run_id = ?)
+                       UNION ALL
+                       SELECT NULL FROM tombstones WHERE store_key = ? AND (request_id = ? OR run_id = ?)
+                       LIMIT 2""",
+                    (*selector, *selector),
+                ).fetchall()
+                if not reservation:
+                    return None
+                if len(reservation) != 1:
+                    raise RunIntegrityError("imported capacity reservation is ambiguous")
+                if reservation[0][0] is not None:
+                    try:
+                        snapshot = _digest(reservation[0][0], "snapshot_sha256")
+                    except ValueError as error:
+                        raise RunIntegrityError("imported capacity reservation snapshot is malformed") from error
+
+        try:
+            with self._reservation_connection(read_only=True, allow_journal=not immutable) as local:
+                self._reservation_schema(local, allow_migration=False)
+        except sqlite3.Error as error:
+            raise _sqlite_failure(error, "reservation index is malformed") from error
+        return snapshot
 
     @staticmethod
     def _require_capacity_ready(db: sqlite3.Connection) -> None:
@@ -3313,6 +3385,8 @@ class RunStore:
             ).fetchone()
         if local_tombstone is None or local_tombstone[0] != run_id or local_tombstone[2] != digest:
             raise RunConflict("local retirement tombstone changed")
+        if type(local_tombstone[1]) is not int or local_tombstone[1] < 0:
+            raise RunIntegrityError("invalid local retirement timestamp")
         with self._capacity_connection() as capacity:
             capacity.execute("BEGIN IMMEDIATE")
             try:
@@ -3324,15 +3398,15 @@ class RunStore:
                        WHERE store_key = ? AND request_id = ?""",
                     (self._capacity_store_key, request),
                 ).fetchone()
+                shared = capacity.execute(
+                    """SELECT run_id, state, retirement_digest FROM requests
+                       WHERE store_key = ? AND request_id = ?""",
+                    (self._capacity_store_key, request),
+                ).fetchone()
                 if shared_tombstone is not None:
-                    if shared_tombstone != local_tombstone:
+                    if shared_tombstone != local_tombstone or shared is not None:
                         raise RunIntegrityError("shared retirement tombstone changed")
                 else:
-                    shared = capacity.execute(
-                        """SELECT run_id, state, retirement_digest FROM requests
-                           WHERE store_key = ? AND request_id = ?""",
-                        (self._capacity_store_key, request),
-                    ).fetchone()
                     if shared != (run_id, "retiring", digest):
                         raise RunConflict("shared retirement intent changed")
                     capacity.execute(
@@ -3565,7 +3639,7 @@ class RunStore:
         if not callable(evidence_for_run):
             raise TypeError("evidence_for_run must be callable")
         try:
-            self._prepare_shared_capacity()
+            self._prepare_shared_capacity(immutable=False)
             with self._reservation_connection() as db:
                 if self._capacity_root is None:
                     self._reservation_schema(db)
@@ -3695,9 +3769,12 @@ class RunStore:
         try:
             with self._reservation_connection() as db:
                 self._reservation_schema(db)
-                retired = db.execute(
-                    "SELECT COUNT(*) FROM tombstones WHERE retirement_digest = ?", (digest,)
-                ).fetchone()[0]
+                db.execute("BEGIN")
+                tombstones = db.execute(
+                    """SELECT request_id, run_id FROM tombstones WHERE retirement_digest = ?
+                       ORDER BY request_id LIMIT ?""",
+                    (digest, _MAX_TOMBSTONES + 1),
+                ).fetchall()
                 rows = db.execute(
                     """SELECT request_id, run_id, created_at_ns
                        FROM requests
@@ -3705,8 +3782,14 @@ class RunStore:
                        ORDER BY request_id LIMIT ?""",
                     (digest, _MAX_TOMBSTONES + 1),
                 ).fetchall()
-                if retired > _MAX_TOMBSTONES or len(rows) > _MAX_TOMBSTONES:
+                if len(tombstones) + len(rows) > _MAX_TOMBSTONES:
                     raise RunCapacityExceeded("retirement progress exceeds bounded capacity")
+                try:
+                    for request, run_id in tombstones:
+                        _request_id(request)
+                        _run_id(run_id)
+                except ValueError as error:
+                    raise RunIntegrityError("invalid saved retirement tombstone") from error
                 pending = []
                 for request, run_id, created in rows:
                     if (
@@ -3718,9 +3801,24 @@ class RunStore:
                     ):
                         raise RunIntegrityError("invalid saved retirement progress")
                     pending.append({"request_id": request, "run_id": run_id, "created_at_ns": created})
-                return {"retired": retired, "pending": pending}
+                return {"retired": len(tombstones), "pending": pending, "tombstones": tombstones}
         except sqlite3.Error as error:
             raise _sqlite_failure(error, "retirement progress lookup failed") from error
+
+    def recover_retirement(self, retirement_digest: str) -> int:
+        """Finish publishing and deleting the reservations for a reviewed digest."""
+
+        progress = self.retirement_progress(retirement_digest)
+        try:
+            for request, run_id in progress["tombstones"]:
+                self._publish_local_retirement(request, run_id, retirement_digest)
+        except sqlite3.Error as error:
+            raise _sqlite_failure(error, "retirement publication failed") from error
+        retired = progress["retired"]
+        if progress["pending"]:
+            result = self.retire_reservations(retirement_digest, progress["pending"])
+            retired += result["retired"]
+        return retired
 
     def _retention_checkpoint(self, checkpoint: str, run_id: str) -> None:
         """Test hook for simulating process loss at durable retention boundaries."""
@@ -3864,9 +3962,9 @@ class RunStore:
                 self._require_capacity_ready(capacity)
                 self._require_bound_capacity_store(capacity)
         try:
-            # Lock each live run before the reservation index. Transitions use
-            # the same run -> reservation order, so the version checked here
-            # cannot change between plan validation and the durable mark.
+            # Lock each live run before accessing the shared and local
+            # reservation indexes. Transitions take the same run lock before
+            # checking either fence, so validation and marking share one order.
             with ExitStack() as run_locks:
                 with self._reservation_connection() as probe:
                     self._reservation_schema(probe)
@@ -4035,6 +4133,26 @@ class RunStore:
     def _ensure_run_active(self, run_id: str) -> None:
         """Reject mutations after retention has durably claimed a reserved run."""
 
+        # The caller holds the run write lock used to claim shared retirement.
+        # SQLite must honor the pool's locks while reading the committed fence.
+        if self._capacity_root is not None:
+            with self._capacity_read_connection(immutable=False) as capacity:
+                capacity.execute("BEGIN")
+                self._capacity_schema(capacity)
+                self._require_capacity_ready(capacity)
+                self._require_bound_capacity_store(capacity)
+                parameters = (self._capacity_store_key, run_id)
+                fenced = capacity.execute(
+                    """SELECT EXISTS (
+                           SELECT 1 FROM requests WHERE store_key = ? AND run_id = ? AND state = 'retiring'
+                       ) OR EXISTS (
+                           SELECT 1 FROM tombstones WHERE store_key = ? AND run_id = ?
+                       )""",
+                    (*parameters, *parameters),
+                ).fetchone()
+                if fenced == (1,):
+                    raise RunIdempotencyExpired("run is being retired")
+
         with self._reservation_connection() as db:
             self._reservation_schema(db)
             row = db.execute("SELECT retention_state FROM requests WHERE run_id = ?", (run_id,)).fetchone()
@@ -4195,7 +4313,7 @@ class RunStore:
         clean_handoff = _handoff(handoff)
         digest, _source = _evidence(evidence)
         clean_payloads = _payloads(payloads)
-        self.preflight_bound_capacity_store()
+        self.preflight_bound_capacity_store(immutable=False)
         try:
             with self._connection(run_id, write=True) as db:
                 db.execute("BEGIN IMMEDIATE")

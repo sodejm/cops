@@ -1351,30 +1351,70 @@ def _replay_offline_run(
         raise OperationsLifecycleError("run_integrity_error") from error
 
 
+def _offline_store(state_dir: Path, snapshot_sha256: str) -> RunStore:
+    _safe_state_root(state_dir)
+    try:
+        scope = _capacity_scope_root()
+        return RunStore(
+            state_dir,
+            scope,
+            snapshot_sha256,
+            capacity_root=_ensure_default_state_dir(),
+            capacity_scope=scope,
+        )
+    except RunStoreError as error:
+        raise _store_error(error) from error
+
+
+def _offline_continuation_store(
+    store: RunStore,
+    *,
+    request_id: str | None = None,
+    run_id: str | None = None,
+) -> RunStore:
+    if store._capacity_root is None:
+        return store
+    legacy = store
+    if store.checkout_dir != INSTALLATION_ROOT:
+        legacy = RunStore(
+            store.state_root,
+            INSTALLATION_ROOT,
+            store.snapshot_sha256,
+            capacity_root=store._capacity_root,
+            capacity_scope=store._capacity_scope,
+        )
+    snapshot = legacy.imported_capacity_snapshot(request_id=request_id, run_id=run_id, immutable=False)
+    if snapshot is None:
+        return store
+    if snapshot == legacy.snapshot_sha256:
+        return legacy
+    return RunStore(
+        legacy.state_root,
+        legacy.checkout_dir,
+        snapshot,
+        capacity_root=legacy._capacity_root,
+        capacity_scope=legacy._capacity_scope,
+    )
+
+
+def _offline_store_for_run(store: RunStore, run_id: str) -> RunStore:
+    try:
+        return _offline_continuation_store(store, run_id=run_id)
+    except RunStoreError as error:
+        raise _store_error(error) from error
+
+
 class OfflineOperationsLifecycle:
     """Durable adapter for the fixed reviewed headless operation catalog."""
 
-    @staticmethod
-    def _store(state_dir: Path, snapshot_sha256: str) -> RunStore:
-        _safe_state_root(state_dir)
-        try:
-            scope = _capacity_scope_root()
-            return RunStore(
-                state_dir,
-                scope,
-                snapshot_sha256,
-                capacity_root=_ensure_default_state_dir(),
-                capacity_scope=scope,
-            )
-        except RunStoreError as error:
-            raise _store_error(error) from error
+    _store = staticmethod(_offline_store)
 
     @staticmethod
     def _verified(
         store: RunStore, run_id: str
     ) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any], dict[str, Any] | None]:
         try:
-            store.preflight_bound_capacity_store()
+            store.preflight_bound_capacity_store(immutable=False)
             return _replay_offline_run(store, store.read_run(run_id))
         except RunStoreError as error:
             raise _store_error(error) from error
@@ -1399,10 +1439,12 @@ class OfflineOperationsLifecycle:
         state_dir = _offline_config()
         snapshot = _offline_snapshot()
         store = self._store(state_dir, snapshot)
-        policy = _run_policy(normalized["operation_id"], request_digest, snapshot)
+        request_id = "offline:" + key
         try:
+            store = _offline_continuation_store(store, request_id=request_id)
+            policy = _run_policy(normalized["operation_id"], request_digest, store.snapshot_sha256)
             run = store.create_run_idempotent(
-                "offline:" + key,
+                request_id,
                 digest(policy),
                 _encode(policy),
                 _offline_handoff(1),
@@ -1424,8 +1466,7 @@ class OfflineOperationsLifecycle:
 
     def status(self, run_id: Any) -> dict[str, Any]:
         clean_id = _run_id(run_id)
-        state_dir = _offline_config()
-        store = self._store(state_dir, _offline_snapshot())
+        store = _offline_store_for_run(self._store(_offline_config(), _offline_snapshot()), clean_id)
         state, _request, _run, _claim = self._verified(store, clean_id)
         return state
 
@@ -1433,13 +1474,16 @@ class OfflineOperationsLifecycle:
         from cops import headless_operations as headless
 
         clean_id = _run_id(run_id)
-        state_dir = _offline_config()
-        store = self._store(state_dir, _offline_snapshot())
+        snapshot = _offline_snapshot()
+        store = _offline_store_for_run(self._store(_offline_config(), snapshot), clean_id)
         state, _request, _run, _claim = self._verified(store, clean_id)
         if state["state"] in {"succeeded", "failed", "cancelled"}:
             return state
         if state["state"] == "running":
             raise OperationsLifecycleError("run_busy")
+        if store.snapshot_sha256 != snapshot:
+            # Historical binding authenticates replay, never a new evaluation.
+            raise OperationsLifecycleError("run_integrity_error")
         try:
             with _evaluation_lock(store, clean_id) as check_lock:
                 state, request, run, _claim = self._verified(store, clean_id)
@@ -1580,8 +1624,7 @@ class OfflineOperationsLifecycle:
 
     def cancel(self, run_id: Any) -> dict[str, Any]:
         clean_id = _run_id(run_id)
-        state_dir = _offline_config()
-        store = self._store(state_dir, _offline_snapshot())
+        store = _offline_store_for_run(self._store(_offline_config(), _offline_snapshot()), clean_id)
         for _ in range(8):
             state, _request, run, active = self._verified(store, clean_id)
             if state["state"] in {"succeeded", "failed", "cancelled"}:
@@ -1612,8 +1655,7 @@ class OfflineOperationsLifecycle:
 
     def recover(self, run_id: Any) -> dict[str, Any]:
         clean_id = _run_id(run_id)
-        state_dir = _offline_config()
-        store = self._store(state_dir, _offline_snapshot())
+        store = _offline_store_for_run(self._store(_offline_config(), _offline_snapshot()), clean_id)
         state, _request, _run, _claim = self._verified(store, clean_id)
         if state["state"] != "running":
             return state
@@ -1760,7 +1802,7 @@ def _validated_peer_response(
 
 def _delegation_replay(store: RunStore, run_id: str) -> tuple[dict[str, Any], dict[str, Any], bytes | None]:
     try:
-        store.preflight_bound_capacity_store()
+        store.preflight_bound_capacity_store(immutable=False)
         run = store.read_run(run_id)
         if len(run["history"]) not in {1, 2}:
             raise OperationsLifecycleError("delegation_integrity_error")
@@ -1817,20 +1859,7 @@ def _delegation_replay(store: RunStore, run_id: str) -> tuple[dict[str, Any], di
 class OfflineDelegations:
     """Prepare and verify bounded, untrusted peer handoffs without authority."""
 
-    @staticmethod
-    def _store(state_dir: Path, snapshot_sha256: str) -> RunStore:
-        _safe_state_root(state_dir)
-        try:
-            scope = _capacity_scope_root()
-            return RunStore(
-                state_dir,
-                scope,
-                snapshot_sha256,
-                capacity_root=_ensure_default_state_dir(),
-                capacity_scope=scope,
-            )
-        except RunStoreError as error:
-            raise _store_error(error) from error
+    _store = staticmethod(_offline_store)
 
     def prepare(self, arguments: dict[str, Any]) -> dict[str, Any]:
         binding = _delegation_binding(arguments)
@@ -1872,9 +1901,8 @@ class OfflineDelegations:
     def accept(self, delegation_id: Any, peer_response: Any) -> dict[str, Any]:
         if not isinstance(delegation_id, str) or (match := _DELEGATION_ID.fullmatch(delegation_id)) is None:
             raise OperationsLifecycleError("invalid_delegation_id")
-        state_dir = _offline_config()
-        store = self._store(state_dir, _offline_snapshot())
         run_id = match.group(1)
+        store = _offline_store_for_run(self._store(_offline_config(), _offline_snapshot()), run_id)
         _, request, saved_response = _delegation_replay(store, run_id)
         if saved_response is not None:
             raise OperationsLifecycleError("delegation_replayed")

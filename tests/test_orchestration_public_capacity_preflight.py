@@ -6,11 +6,12 @@ import json
 import os
 import sqlite3
 import subprocess
+from contextlib import closing
 from pathlib import Path
 
 import pytest
 
-from cops import cli, operations, triad_operations
+from cops import cli, operations, orchestration_store, triad_operations
 from cops import operations_lifecycle as lifecycle_module
 from cops import operations_security_logging as logging_review
 from cops import orchestration_retention as retention
@@ -114,6 +115,126 @@ def _configure_offline_public_store(
     monkeypatch.setattr(lifecycle_module, "_offline_snapshot", lambda: SNAPSHOT)
     monkeypatch.setattr(lifecycle_module, "_capacity_scope_root", lambda: checkout)
     monkeypatch.setattr(lifecycle_module, "_ensure_default_state_dir", lambda: capacity_root)
+
+
+@pytest.fixture
+def imported_offline_store(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+    checkout = _git_checkout(tmp_path / "bound-checkout")
+    monkeypatch.chdir(checkout)
+    state_parent = _private(tmp_path / "state")
+    monkeypatch.setenv("XDG_STATE_HOME", os.fspath(state_parent))
+    monkeypatch.delenv("COPS_RUNTIME_CONFIG", raising=False)
+    capacity_root = _private(state_parent / "cops-operations")
+    legacy = RunStore(capacity_root / "offline", lifecycle_module.INSTALLATION_ROOT, SNAPSHOT)
+    operation = OfflineOperationsLifecycle()
+    delegations = OfflineDelegations()
+    request = _offline_request("legacy-work")
+    with monkeypatch.context() as old:
+        old.setattr(lifecycle_module, "_offline_snapshot", lambda: SNAPSHOT)
+        old.setattr(OfflineOperationsLifecycle, "_store", staticmethod(lambda _root, _snapshot: legacy))
+        old.setattr(OfflineDelegations, "_store", staticmethod(lambda _root, _snapshot: legacy))
+        admitted = operation.create(request, "legacy-key")
+        prepared = delegations.prepare({"task": "Review supplied evidence", "scope_ref": "tenant-a"})
+
+    current_snapshot = "c" * 64
+    monkeypatch.setattr(lifecycle_module, "_offline_snapshot", lambda: current_snapshot)
+    monkeypatch.setattr(retention, "_offline_snapshot", lambda: current_snapshot)
+    inventory = tmp_path / "inventory.json"
+    inventory.write_text(
+        json.dumps(
+            [
+                {
+                    "state_root": os.fspath(legacy.state_root),
+                    "checkout_root": os.fspath(legacy.checkout_dir),
+                    "capacity_scope": os.fspath(checkout),
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+    inventory.chmod(0o600)
+    command = ["state", "migrate-capacity", "--inventory-file", os.fspath(inventory)]
+    assert cli.main(command) == 0
+    preview = json.loads(capsys.readouterr().out)["result"]
+    assert not preview["missing_inventory"]
+    assert (
+        cli.main([*command, "--apply", preview["inventory_digest"], "--confirm-quiesced", "--inventory-complete"]) == 0
+    )
+    assert json.loads(capsys.readouterr().out)["result"]["requests"] == 2
+    return checkout, capacity_root, legacy, request, admitted, prepared
+
+
+def test_imported_offline_namespace_keeps_replay_delegation_and_retention_checkout_scoped(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, imported_offline_store
+):
+    checkout, _, _, request, admitted, prepared = imported_offline_store
+    other_checkout = _git_checkout(tmp_path / "other-checkout")
+    operation = OfflineOperationsLifecycle()
+    delegations = OfflineDelegations()
+    run_id = admitted["run_id"]
+    peer = {
+        "binding_digest": prepared["binding_digest"],
+        "scope_ref": "tenant-a",
+        "notes": ["Reviewed without execution authority."],
+    }
+    assert operation.status(run_id) == admitted
+    assert operation.create(request, "legacy-key") == admitted
+    assert operation.recover(run_id) == admitted
+    with pytest.raises(OperationsLifecycleError, match="^idempotency_conflict$"):
+        operation.create(_offline_request("changed"), "legacy-key")
+    with pytest.raises(OperationsLifecycleError, match="^run_integrity_error$"):
+        operation.resume(run_id)
+
+    before = "2099-01-01T00:00:00Z"
+    assert {plan["scope"] for plan in retention.retire(before, None, [])["plans"]} == {"offline-legacy"}
+    operation.create(_offline_request("modern-work"), "modern-key")
+    monkeypatch.setattr(orchestration_store, "_MAX_RESERVATIONS", 3)
+    with pytest.raises(OperationsLifecycleError, match="^state_capacity_exhausted$"):
+        operation.create(_offline_request("new-work"), "new-key")
+
+    monkeypatch.chdir(other_checkout)
+    assert operation.create(request, "legacy-key")["run_id"] != run_id
+    with pytest.raises(OperationsLifecycleError, match="^run_not_found$"):
+        operation.status(run_id)
+    with pytest.raises(OperationsLifecycleError, match="^run_not_found$"):
+        delegations.accept(prepared["delegation_id"], peer)
+    assert {plan["scope"] for plan in retention.retire(before, None, [])["plans"]} == {"offline"}
+
+    monkeypatch.chdir(checkout)
+    cancelled = operation.cancel(run_id)
+    assert cancelled["state"] == "cancelled"
+    assert operation.resume(run_id) == cancelled
+    assert operation.create(request, "legacy-key") == cancelled
+    accepted = delegations.accept(prepared["delegation_id"], peer)
+    assert accepted["state"] == "accepted"
+    with pytest.raises(OperationsLifecycleError, match="^delegation_replayed$"):
+        delegations.accept(prepared["delegation_id"], peer)
+
+    plans = {plan["scope"]: plan for plan in retention.retire(before, None, [])["plans"]}
+    assert plans.keys() == {"offline", "offline-legacy"}
+    plan = plans["offline-legacy"]
+    assert plan["snapshot_sha256"] == SNAPSHOT
+    assert run_id in {item["run_id"] for item in plan["eligible"]}
+    assert retention.retire(before, plan["plan_digest"], [])["applied"]
+    with pytest.raises(OperationsLifecycleError, match="^idempotency_expired$"):
+        operation.create(request, "legacy-key")
+    new = operation.create(_offline_request("new-work"), "new-key")
+    assert new["run_id"] != run_id
+    assert {plan["scope"] for plan in retention.retire(before, None, [])["plans"]} == {"offline", "offline-legacy"}
+
+
+def test_imported_offline_status_reads_committed_rows_during_live_rollback_journals(imported_offline_store):
+    _, capacity_root, legacy, _, admitted, _ = imported_offline_store
+    capacity_index = capacity_root / "reservation-capacity.sqlite3"
+    local_index = legacy.state_root / legacy.checkout_key / "reservations.sqlite3"
+    with closing(sqlite3.connect(capacity_index)) as capacity, closing(sqlite3.connect(local_index)) as local:
+        capacity.execute("BEGIN IMMEDIATE")
+        capacity.execute("UPDATE migration SET started_at_ns = started_at_ns + 1")
+        local.execute("BEGIN IMMEDIATE")
+        local.execute("UPDATE requests SET created_at_ns = created_at_ns + 1")
+        assert capacity_index.with_name(capacity_index.name + "-journal").exists()
+        assert local_index.with_name(local_index.name + "-journal").exists()
+        assert OfflineOperationsLifecycle().status(admitted["run_id"]) == admitted
 
 
 def test_unmocked_public_surfaces_share_checkout_capacity(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
