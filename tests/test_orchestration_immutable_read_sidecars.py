@@ -190,9 +190,7 @@ def test_retirement_rejects_hot_capacity_rollback_journal_without_mutation(
 
 
 @pytest.mark.parametrize("retry_first", (True, False), ids=("exact-retry", "new-key"))
-def test_runtime_capacity_admission_recovers_hot_shared_rollback_journal(
-    tmp_path: Path, retry_first: bool
-) -> None:
+def test_runtime_capacity_admission_recovers_hot_shared_rollback_journal(tmp_path: Path, retry_first: bool) -> None:
     state_parent, capacity_root = _ready_capacity(tmp_path)
     checkout = _private(tmp_path / "checkout")
     store = _bound_store(state_parent, checkout, capacity_root, "writer")
