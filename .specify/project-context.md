@@ -95,6 +95,15 @@ and quiescence attestation; pending admission intents never expire
 automatically. Preview remains noncreating and nonrecovering, and aggregate
 migration refuses before pool or local-index mutation above 64 active
 reservations or 1,024 tombstones.
+The pending correction must also make admission and retirement refuse before
+mutation when an attested inventory omits a known legacy store, enforce explicit
+item/byte/path/work bounds in direct Python APIs as well as the CLI, and preflight
+public retirement before opening a local store through migration or recovery.
+Retirement must reserve tombstone headroom for the whole reviewed batch, persist
+a crash-recoverable retiring intent, write each local tombstone, and only then
+release its matching shared slot. Exact retry must not partially retire a batch
+or double-release capacity. These requirements remain unimplemented pending exact
+source and regression evidence.
 Exact reviewed-head installed-
 wheel, standalone-bundle, and hosted checks passed; documentation merge evidence is tracked in #399, while live-deployment
 qualification remains pending. Operator retention is exposed
@@ -158,10 +167,13 @@ preserves that contract with a durable tombstone and explicit
 `idempotency_expired` response rather than raw reservation deletion. The
 1,024-tombstone limit fails
 closed; restoring capacity requires a separately reviewed safe-compaction design.
-The pending shared-pool correction requires an existing ready pool before public
-retirement mutates local state, writes the durable local tombstone before
-releasing exactly one same-scope capacity slot, and fails closed with local bytes
-unchanged when the pool is missing or unmigrated. Quiescence is an operator
+The pending shared-pool correction requires preflight of an existing ready pool
+before public retirement opens a local store through migration or recovery. It
+must reserve whole-batch tombstone headroom, persist crash-recoverable retiring
+intent, write each local tombstone before releasing its matching same-scope slot,
+and fail closed with pool and local bytes unchanged when the pool is missing,
+unmigrated, inconsistent, or known incomplete because an attested inventory
+omitted a legacy store. Quiescence is an operator
 stop-the-world attestation rather than a same-user writer fence; historical
 custom roots and writers that violate it remain deployment residuals.
 

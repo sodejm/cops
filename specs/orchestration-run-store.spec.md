@@ -83,6 +83,11 @@ Shared admission must use a bounded durable intent so a crash cannot make a slot
 both invisible and unavailable. The final shared-pool paths, schema, permissions,
 locking order, and recovery rules must be copied from the reviewed source and tests
 after that correction merges; this specification does not claim them yet.
+Admission through either a public caller or a direct Python API must use the same
+bounded pool protocol. If an attested migration inventory omits a known legacy
+local store, the checkout scope is not ready: admission and retirement must refuse
+before changing the pool or any local index rather than treating the omitted store
+as empty.
 
 At most 1,024 transitions and distinct evidence values are retained per run.
 Each evidence value is at most 65,536 bytes, with at most 16 nested levels and
@@ -108,7 +113,9 @@ same authenticated checkout across offline, delegation, Detection Quality, and
 Triad; isolation between different checkout scopes; Git root/subdirectory
 equivalence; and the documented non-Git fallback. It also requires exact migration,
 reconciliation, crash, lost-acknowledgement, tamper, physical-alias, hot-journal,
-65-active, 1,025-tombstone, and retirement-ordering regressions. Installed-wheel,
+65-active, 1,025-tombstone, omitted-legacy-store, direct-API-bound,
+whole-batch-tombstone-headroom, crash-safe-retiring-intent, retention-preflight,
+and retirement-ordering regressions. Installed-wheel,
 standalone-bundle, supported-platform, hosted, and security-review evidence must
 all identify the exact reviewed correction revision. None of those pending
 acceptance results is established by the current single-store selectors.
@@ -149,12 +156,18 @@ so an expired idempotency key cannot silently execute again. Retired entries do
 not consume the active reservation limit. A bounded legacy reservation listing
 permits recovery of stores that predate the shared 64-reservation limit.
 
-Under the pending shared-pool correction, public retirement must require a ready,
-migrated pool before changing the local store. Apply must persist the durable
-local tombstone before releasing exactly one slot in the same authenticated
-checkout scope. If the pool is missing, unmigrated, or inconsistent, retirement
-must fail with a sanitized error and leave the local database byte-for-byte
-unchanged. Retention remains an operator CLI; it does not become an MCP method.
+Under the pending shared-pool correction, public retirement must preflight a ready,
+migrated pool before opening a local store through any migration or recovery path.
+It must prove tombstone headroom for the complete reviewed batch before mutating
+any member, create a durable crash-recoverable retiring intent, persist each local
+tombstone, and only then release the one matching slot in the authenticated
+checkout scope. An exact retry must finish or recover that sequence without a
+partial batch or double release. If the pool is missing, unmigrated, inconsistent,
+or known incomplete because an attested inventory omitted a legacy store,
+retirement must fail with a sanitized error and leave pool and local database
+bytes unchanged. The reviewed source must define whether this is one transaction
+or an intent-mediated recovery protocol; this pending specification does not claim
+an implementation. Retention remains an operator CLI; it does not become an MCP method.
 The 1,024 durable-tombstone bound remains fail closed, with no automatic eviction
 or key reuse; safe compaction requires a separate reviewed design.
 
@@ -171,6 +184,10 @@ active reservations or 1,025 tombstones. Historical custom offline roots remain
 the operator's inventory responsibility. Final file-ownership, symlink,
 physical-alias, manifest-tamper, legacy-schema, and hot-journal behavior must match
 the reviewed correction tests before this paragraph is changed to implemented.
+Migration, reconciliation, admission, and retirement Python APIs must enforce
+their own explicit item, byte, path, and work bounds; the CLI is not the sole
+resource-control boundary. A known local store omitted from the attested inventory
+makes the scope incomplete and blocks both admission and retirement before mutation.
 
 A crash can leave a bounded shared admission intent pending. Such intents must be
 visible to the operator and must never expire or reclaim capacity automatically.
@@ -179,6 +196,14 @@ scope, an RFC3339 cutoff, a reviewed plan digest, and a `quiesced` attestation.
 Apply must be exactly retryable after a lost acknowledgement; any changed plan
 requires a new preview. The source correction must define and test which durable
 local reservation evidence authorizes reclamation.
+
+A crash can likewise leave a bounded retiring intent after shared preflight and
+before all local tombstones and shared releases complete. It must remain visible,
+capacity-conservative, and exactly retryable until recovery proves every local
+tombstone and its corresponding single-slot release. Neither reconciliation nor
+ordinary admission may discard it. Batch retirement must reserve enough tombstone
+headroom for every selected local index before creating the first retiring intent
+or mutating any local store.
 
 Both migration and reconciliation treat `quiesced=True` as an operator
 stop-the-world attestation. The code does not fence another same-user legacy

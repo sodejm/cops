@@ -47,10 +47,15 @@ intents. The pending operator contract uses private explicit inventory,
 digest-bound migration with completeness and quiescence attestations, and
 digest-bound reconciliation with an absolute scope, cutoff, and quiescence
 attestation. Preview is noncreating and nonrecovering; pending intents do not
-expire automatically. Public retirement requires a ready migrated pool, writes
-the durable local tombstone before releasing one same-scope slot, and fails
-closed without local mutation otherwise. Quiescence is operator attestation,
-not a same-user writer fence.
+expire automatically. The pending correction must refuse admission and
+retirement when a known legacy store is omitted from inventory and must enforce
+item, byte, path, and work bounds in direct APIs. Public retirement must preflight
+the pool before local migration/recovery, reserve whole-batch tombstone headroom,
+persist crash-recoverable retiring intent, write each local tombstone before its
+matching slot release, and make exact retry immune to partial retirement or
+double release. Missing, inconsistent, or known-incomplete state fails closed
+without pool or local mutation. Quiescence is operator attestation, not a same-user
+writer fence. All of these additional correction requirements remain pending.
 
 For R-SAFE-MCP, reviewed PR #402 head
 `16ce1f89805596fa8c14bfe79f1f0cb794e9003e` merged as
@@ -63,7 +68,15 @@ no current-head Codex review response. Post-merge main workflows passed at
 `4436224`: repository checks `49396709302`, security/quality `49396709335`,
 CodeQL `49396709349`, and docs site `49396709425`. Documentation merge evidence and residual disposition are tracked in #399.
 Live-deployment qualification, the plugin scan gap, and independent human
-threat-model validation remain separate follow-ups.
+threat-model validation remain separate follow-ups. Automated security review,
+CodeQL, Snyk, and hosted conformance evidence do not substitute for independent
+human threat-model validation. Deployment operators own the live-host and
+bridge/OAuth boundary, prompt/content handling, and quiescence attestation;
+their dispositions are to keep unsupported remote bridges out of the assessed
+local-stdio scope, treat peer content as untrusted, and stop all same-user
+writers before migration or reconciliation. Issue #399 may close its delivered
+local scope with these residuals recorded, without claiming that those
+deployment controls were exercised.
 
 For each reviewed row add exact paths, reviewed SHA, reviewer identity/date,
 checks/evidence, findings, disposition, residual risk acceptance/expiry and next

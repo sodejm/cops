@@ -99,6 +99,10 @@ intents never expire automatically. Preview must remain noncreating and
 nonrecovering, and aggregate migration must refuse before pool or local-index
 mutation at 65 active reservations or 1,025 tombstones. None of these correction
 or upgrade behaviors is claimed by the current implementation.
+The pending correction must also bound item count, bytes, paths, and work in its
+direct Python APIs, not only in CLI parsing. A known legacy store omitted from the
+attested inventory must block admission and retirement before either the pool or
+a local index changes.
 
 Issue [#399](https://github.com/sodejm/cops/issues/399) tracks ordered transport,
 atomic-reservation, retention, and documentation changes for these gaps. The
@@ -166,10 +170,14 @@ refusal before mutation and a crash-state `deleting` row reserving the last
 tombstone slot.
 
 The pending shared-pool correction also couples public retirement to shared
-capacity: a ready migrated pool must exist before local mutation, the durable
-local tombstone is written before exactly one slot in the same checkout scope is
-released, and a missing or unmigrated pool fails closed with the local database
-unchanged. Crash-pending admission intents remain visible until explicit
+capacity: a ready migrated pool must be preflighted before opening a local store
+through migration or recovery. Apply must reserve tombstone headroom for the
+entire reviewed batch, durably persist crash-recoverable retiring intent, write
+each local tombstone, and only then release its matching same-scope slot. Exact
+retry must not partially retire a batch or double-release capacity. A missing,
+unmigrated, inconsistent, or known-incomplete pool (including a known legacy
+store omitted from the attested inventory) fails closed with pool and local bytes
+unchanged. Crash-pending admission and retiring intents remain visible until explicit
 operator reconciliation. Quiescence is an operator stop-the-world attestation,
 not an OS or database fence; a same-user writer that violates it can race
 migration or commit local state after headless reconciliation deletes an intent.
