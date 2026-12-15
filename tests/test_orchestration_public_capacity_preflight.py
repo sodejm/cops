@@ -132,6 +132,43 @@ def test_capacity_bound_triad_start_requires_pool_before_creating_run(tmp_path):
     assert _tree(state_parent) == before
 
 
+def test_capacity_bound_triad_start_refuses_ready_empty_pool_without_writes(tmp_path):
+    checkout = _private(tmp_path / "checkout")
+    state_parent = _private(tmp_path / "state")
+    capacity_root = _private(state_parent / "capacity")
+    _ready_empty_pool(capacity_root)
+    store = RunStore(
+        state_parent / "triad", checkout, SNAPSHOT,
+        capacity_root=capacity_root, capacity_scope=checkout,
+    )
+    before = _tree(state_parent)
+
+    with pytest.raises((RunConflict, RunIntegrityError), match="capacity|migration|shared"):
+        TriadWorkflow(store).start(PLAN, critical=False)
+
+    assert _tree(state_parent) == before
+
+
+def test_capacity_bound_triad_start_refuses_full_ready_pool_without_writes(tmp_path):
+    checkout = _private(tmp_path / "checkout")
+    state_parent = _private(tmp_path / "state")
+    capacity_root = _private(state_parent / "capacity")
+    _ready_empty_pool(capacity_root)
+    store = RunStore(
+        state_parent / "triad", checkout, SNAPSHOT,
+        capacity_root=capacity_root, capacity_scope=checkout,
+    )
+    workflow = TriadWorkflow(store)
+    for index in range(64):
+        workflow.start_idempotent(f"triad:{index}", PLAN, critical=False)
+    before = _tree(state_parent)
+
+    with pytest.raises((RunConflict, RunIntegrityError), match="capacity|migration|shared"):
+        workflow.start(PLAN, critical=False)
+
+    assert _tree(state_parent) == before
+
+
 def test_legacy_unbound_triad_start_remains_available(tmp_path):
     checkout = _private(tmp_path / "checkout")
     store = RunStore(tmp_path / "triad", checkout, SNAPSHOT)

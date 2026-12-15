@@ -502,6 +502,26 @@
       "test": "tests/test_orchestration_public_capacity_preflight.py::test_capacity_bound_triad_start_requires_pool_before_creating_run"
     },
     {
+      "kind": "boundary",
+      "entrypoint": "TriadWorkflow.start",
+      "given": "A Triad RunStore is capacity-bound to an attested ready empty pool.",
+      "when": "A direct Python caller starts a non-idempotent review.",
+      "then": "The call refuses the unreserved path without changing the local or shared state.",
+      "paths": ["tests/test_orchestration_public_capacity_preflight.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_public_capacity_preflight.py::test_capacity_bound_triad_start_refuses_ready_empty_pool_without_writes"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "TriadWorkflow.start",
+      "given": "A Triad RunStore is capacity-bound to a full ready pool of 64 active reservations.",
+      "when": "A direct Python caller starts a non-idempotent review.",
+      "then": "The call cannot bypass the cap or mutate any local or shared state.",
+      "paths": ["tests/test_orchestration_public_capacity_preflight.py"],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_public_capacity_preflight.py::test_capacity_bound_triad_start_refuses_full_ready_pool_without_writes"
+    },
+    {
       "kind": "success",
       "entrypoint": "TriadWorkflow.start",
       "given": "An explicitly unbound legacy Triad RunStore is configured.",
