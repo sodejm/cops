@@ -1211,8 +1211,10 @@ also passed. All 11 review threads were resolved before merge, with no
 current-head Codex review response. Post-merge main workflows also passed at
 `4436224`: repository checks `49396709302`, security/quality `49396709335`,
 CodeQL `49396709349`, and docs site `49396709425`. These results establish
-merged source, merged-main CI, and exact-head package/bundle evidence. Documentation merge evidence is tracked in #399; live-deployment
-qualification is still required.
+merged source, merged-main CI, and exact-head package/bundle evidence.
+Documentation merge evidence is tracked in #399. Future live provider or bridge
+qualification is separate deployment scope and does not block this local
+source, stdio, and package assessment.
 Independent human validation of the threat model remains separate from the
 owner-authorized implementation-merge batch and does not block an already
 authorized implementation merge. It is nevertheless a hard issue #399 closure
@@ -1336,6 +1338,83 @@ Fail-closed refusal preserves retired-key replay safety
 when the ceiling is reached. Operators must not delete or evict tombstones to
 restore capacity; a safe-compaction design must define retained replay evidence,
 migration and crash behavior, and exact-revision tests before it can be adopted.
+
+### Final #399 human review packet (draft; source delivery pending)
+
+This packet is the worksheet for the user's personal, independent review of the
+final integrated residual threat model. It is not an approval record. Every
+`PENDING` field below must be replaced from observed evidence for one exact
+integrated revision, and issue #399 must remain open until the user records the
+reviewer, review date, accepted revision, and disposition of every finding. The
+separate retroactive human code-review inventory for owner-authorized merges
+does not satisfy or replace this integrated threat-model review.
+
+#### Revision and qualification record
+
+| Evidence field | Exact value required before review disposition |
+| --- | --- |
+| Shared-capacity correction PR and merged source revision | **PENDING — correction source has not been merged and qualified.** |
+| Documentation PR and merged documentation revision | **PENDING — this draft must be repinned after source integration.** |
+| Final combined-main revision reviewed | **PENDING — record the full commit SHA, not a branch name.** |
+| Exact-head local qualification | **PENDING — record the full gate, installed-wheel, standalone-bundle, and focused security regression results against the combined revision.** |
+| Hosted and security checks | **PENDING — record run/check identifiers, conclusions, and the exact revision each check covered.** |
+| Review-thread disposition | **PENDING — record unresolved findings or confirm their reviewed disposition at the exact combined revision.** |
+| SAF-MCP framework snapshot | Registry v2 at `d3d40297c478d2680d315399b6aaf317e5aa15b8`, containing exactly 76 active `SAF-*` techniques. The live landing page's advertised 80+ techniques are not the audited pinned set. |
+
+#### In-scope decisions and security boundaries
+
+| Boundary or decision | Review statement and required decision |
+| --- | --- |
+| #399 scope | The assessed implementation is local COPS source, local stdio MCP transport, and installed package/bundle behavior. A live provider, remote bridge, OAuth/browser flow, or host use of remote metadata as instructions is outside #399 and requires its own deployment-specific review before enablement. It is not a hidden #399 closure gate. |
+| Shared reservation scope | The intended limit is one 64-active-request pool per authenticated physical Git checkout across offline, delegation, Detection Quality/Security Logging, and Triad surfaces. The final source revision and regression evidence are **PENDING**. |
+| Platform boundary | Shared capacity is supported only on POSIX under the documented owner/mode trust boundary. Native Windows fails closed because no DACL-backed equivalent has been implemented. On POSIX outside Git, physical cwd is the scope; root/subdirectory equivalence therefore requires a Git marker or an explicit trusted root. |
+| Migration inventory | Migration requires an owner-private, explicit inventory whose paths, identities, capacity-scope mappings, database fingerprints, and canonical digest are reviewed. Apply requires exact-digest retry plus explicit inventory-complete and quiescence attestations. Discovery cannot prove the absence of an undisclosed custom state root. |
+| Retry integrity | **PENDING, blocking source gate.** The final implementation must bind an exact-digest lost-ack retry to the precise post-upgrade database identity and content recorded by the durable migration intent. A merely valid replacement database at the same path is not equivalent. Pin the correction commit and its exact public regressions here before review. |
+| Quiescence and same-user mutation | Quiescence is an operator attestation, not an enforced writer fence. Owner-private inventory and state reduce exposure but do not prevent a same-user process from racing mutable paths. The reviewer must explicitly accept, reject, or defer this residual and name a next-review trigger. |
+| Pending-intent recovery | Old shared pending intents are listed through a bounded, authenticated, read-only plan and are promoted or reclaimed only by exact-digest, explicitly quiesced reconciliation. They are not automatically expired. |
+| Retirement and replay safety | Retirement must authorize the ready shared pool before local mutation, publish freed shared capacity atomically, and retain replay evidence. The 1,024-tombstone ceiling fails closed before mutation. There is no automatic compaction, eviction, or retired-key reuse; any compaction scheme requires a separately designed, reviewed, and qualified migration. |
+| Private data and operational evidence | Local controls do not prove deployment IAM, endpoint identity, log redaction, backup custody, restore behavior, or private-data lifecycle. Those remain operator/deployment responsibilities and must be reviewed before relevant live use. |
+
+#### Prioritized residual-risk disposition
+
+The reviewer must give every row an explicit disposition. `Blocking` means the
+revision cannot be accepted for #399 closure; `accept` and `defer` require an
+owner plus an expiry or concrete next-review trigger.
+
+| Priority | Residual or open control | Default status before final evidence | Owner and next-review trigger |
+| --- | --- | --- | --- |
+| P2 | Exact-digest migration retry could otherwise accept a structurally valid same-path replacement after a durable local upgrade. | **Blocking / PENDING source correction and regression evidence.** | Source owner; re-review at the correction merge and on any migration-manifest or schema change. |
+| P3 | A same-user process can race an inventory path or write during operator-attested quiescence because no mandatory writer fence exists. | **Residual; reviewer disposition required.** | Operator and storage owner; re-review if inventory custody, locking, writer topology, or trust identity changes. |
+| P3 | Native Windows lacks the POSIX private-state and physical-scope trust controls. | **Fails closed; no Windows support claim.** | Platform owner; re-review before enabling Windows shared capacity or adopting DACL-backed verification. |
+| P3 | Non-Git POSIX scope is physical cwd and may split quota between root and subdirectory invocations. | **Documented residual; reviewer disposition required.** | Operator; re-review before non-Git production use or an explicit-root feature. |
+| P3 | Tombstones have finite 1,024-record headroom and cannot be deleted automatically without weakening retired-key replay safety. | **Fail-closed availability tradeoff; no bypass.** | Store owner and operator; design review required before compaction, eviction, or anticipated exhaustion. |
+| P3 | Live hosts, providers, bridges, redirects, OAuth/browser flows, remote metadata-as-instruction, and private-data handling are not established by local fixtures. | **Outside #399; separate deployment review required before use.** | Deployment owner; trigger on the first proposed live integration or capability expansion. |
+| Process | Some owner-authorized batch merges may not yet have retroactive independent human code review. | **Track separately; do not claim independently human-reviewed code.** | Repository owner; record reviewer, revision, findings, and disposition in the review-coverage inventory. |
+
+#### User review and disposition record
+
+| Review field | Recorded value |
+| --- | --- |
+| Reviewer | **PENDING — the user has stated that they will perform this review personally.** |
+| Review date | **PENDING** |
+| Exact integrated source/docs revision accepted | **PENDING** |
+| Evidence packet revision | **PENDING** |
+| Overall decision | **PENDING — choose one: block #399 closure; accept the exact revision with recorded residuals; or require named fixes and repeat review.** |
+
+Record each finding using this template; do not collapse findings into an
+unqualified overall approval:
+
+| Finding or residual | Decision (`fix`, `accept`, `defer`, or `out of scope`) | Rationale | Owner | Expiry or next-review trigger | Exact evidence |
+| --- | --- | --- | --- | --- | --- |
+| **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** |
+
+Before presenting the packet for final review, replace the revision placeholders,
+verify the retry-integrity correction and named regressions at the exact merged
+head, record combined-main and distribution evidence, and reconcile every open
+review thread. A nonblocking outcome still requires the user's recorded review;
+it must never complete automatically. Keep issue #399 open until that record is
+present. Retain the separate retroactive code-review item until its own human
+review record is complete.
 
 The separate MCP configuration validator and approved worker/laboratory fixtures
 have different trust and authorization boundaries. `cops/mcp_validation.py`
