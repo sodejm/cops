@@ -92,6 +92,46 @@
       "test": "tests/test_orchestration_capacity_scope_windows.py::test_native_windows_scope_fails_closed_before_filesystem_or_git"
     },
     {
+      "kind": "success",
+      "entrypoint": "OfflineOperationsLifecycle",
+      "given": "A private checkout has an explicitly migrated empty shared pool and a separate configured offline state root.",
+      "when": "The public CLI and MCP clients restart around a durable offline run.",
+      "then": "Both clients resolve the same physical checkout scope and preserve the run across restart.",
+      "paths": ["cops/operations_lifecycle.py", "tests/test_headless_lifecycle.py"],
+      "runner": "pytest",
+      "test": "tests/test_headless_lifecycle.py::test_cli_mcp_restart_uses_installation_owned_configuration"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "OperationsLifecycle",
+      "given": "An operations state root has an explicitly migrated empty checkout pool.",
+      "when": "Concurrent clients submit the same admission key.",
+      "then": "The public operations entrypoint preserves one durable run and an idempotent response.",
+      "paths": ["cops/operations.py", "tests/test_operations_headless.py"],
+      "runner": "pytest",
+      "test": "tests/test_operations_headless.py::test_duplicate_admission_one_run"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "OperationsLifecycle",
+      "given": "An operations run uses an explicitly migrated checkout pool.",
+      "when": "A logging subprocess crashes during evaluation and the client retries.",
+      "then": "The public operations recovery path retains its durable run and recovers without a duplicate admission.",
+      "paths": ["cops/operations.py", "tests/test_operations_recovery.py"],
+      "runner": "pytest",
+      "test": "tests/test_operations_recovery.py::test_logging_subprocess_crash_windows"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "TriadOperationsLifecycle",
+      "given": "A Triad state root has an explicitly migrated empty checkout pool.",
+      "when": "The public Triad entrypoint restarts after interrupted initialization and retries the start key.",
+      "then": "The lifecycle preserves one durable Triad run and an idempotent start response.",
+      "paths": ["cops/triad_operations.py", "tests/test_triad_headless.py"],
+      "runner": "pytest",
+      "test": "tests/test_triad_headless.py::test_start_idempotency_and_interrupted_initialization"
+    },
+    {
       "kind": "boundary",
       "entrypoint": "RunStore.reconcile_shared_capacity_pending",
       "given": "A writer committed a counted pending intent but crashed before creating its local reservation.",

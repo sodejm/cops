@@ -13,6 +13,8 @@ from pathlib import Path
 
 import pytest
 
+from cops.orchestration_store import RunStore
+
 SOURCE = Path(__file__).resolve().parents[1]
 PLAN = "a" * 64
 SCHEMA = "cops.triad-response/v1"
@@ -35,6 +37,8 @@ def operator(tmp_path: Path) -> dict:
 def cli(
     operator: dict, action: str, request: dict | None = None, *, executable: str | None = None, cwd: Path | None = None
 ) -> dict:
+    if action == "start":
+        enable_empty_shared_capacity(operator)
     argv = [executable] if executable else [sys.executable, "-m", "cops"]
     completed = subprocess.run(
         [*argv, "triad", action],
@@ -54,6 +58,8 @@ def cli(
 
 
 def mcp(operator: dict, method: str, arguments: dict | None = None) -> dict:
+    if method == "cops_start":
+        enable_empty_shared_capacity(operator)
     if method == "tools/list":
         params = {}
     else:
@@ -81,6 +87,27 @@ def mcp(operator: dict, method: str, arguments: dict | None = None) -> dict:
         assert result["isError"] == (not result["structuredContent"]["ok"])
         return result["structuredContent"]
     return result
+
+
+def enable_empty_shared_capacity(operator: dict) -> None:
+    capacity_root = Path(operator["env"]["XDG_STATE_HOME"]) / "cops-operations"
+    capacity_root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    capacity_root.chmod(0o700)
+    roots = (capacity_root, capacity_root / "offline", capacity_root.parent / "cops-triad")
+    status = RunStore.capacity_migration_status(capacity_root, roots, ())
+    if status["state"] == "ready":
+        return
+    assert status["state"] == "absent"
+    assert status["missing_inventory"] == []
+    receipt = RunStore.migrate_shared_capacity(
+        capacity_root,
+        roots,
+        (),
+        str(status["inventory_digest"]),
+        quiesced=True,
+        inventory_complete=True,
+    )
+    assert receipt["state"] == "ready"
 
 
 def start_request(request_id: str, *, critical: bool = False, revision_limit: int | None = None) -> dict:
