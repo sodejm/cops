@@ -1342,20 +1342,24 @@ migration and crash behavior, and exact-revision tests before it can be adopted.
 ### Final #399 human review packet (draft; source delivery pending)
 
 This packet is the worksheet for the user's personal, independent review of the
-final integrated residual threat model. It is not an approval record. Every
-`PENDING` field below must be replaced from observed evidence for one exact
-integrated revision, and issue #399 must remain open until the user records the
-reviewer, review date, accepted revision, and disposition of every finding. The
-separate retroactive human code-review inventory for owner-authorized merges
-does not satisfy or replace this integrated threat-model review.
+final integrated residual threat model. It is not an approval record. Fields that
+can be established before the documentation merge must be replaced from observed
+evidence for one exact revision. Values created by that merge, including the
+documentation merge and final combined-main revisions, must instead be recorded
+authoritatively in issue #399 after merge; embedding them in their own merged
+document would create a self-referential revision. Issue #399 must remain open
+until the user records the reviewer, review date, exact integrated revision, and
+disposition of every finding in that closure record. The separate retroactive
+human code-review inventory for owner-authorized merges does not satisfy or
+replace this integrated threat-model review.
 
 #### Revision and qualification record
 
 | Evidence field | Exact value required before review disposition |
 | --- | --- |
 | Shared-capacity correction PR and merged source revision | **PENDING — correction source has not been merged and qualified.** |
-| Documentation PR and merged documentation revision | **PENDING — this draft must be repinned after source integration.** |
-| Final combined-main revision reviewed | **PENDING — record the full commit SHA, not a branch name.** |
+| Documentation PR and merged documentation revision | **PENDING — after merge, record the PR and full merge SHA in issue #399; this merged template cannot name its own revision.** |
+| Final combined-main revision reviewed | **PENDING — after documentation merge, record the full commit SHA, not a branch name, in issue #399.** |
 | Exact-head local qualification | **PENDING — record the full gate, installed-wheel, standalone-bundle, and focused security regression results against the combined revision.** |
 | Hosted and security checks | **PENDING — record run/check identifiers, conclusions, and the exact revision each check covered.** |
 | Review-thread disposition | **PENDING — record unresolved findings or confirm their reviewed disposition at the exact combined revision.** |
@@ -1395,11 +1399,11 @@ owner plus an expiry or concrete next-review trigger.
 
 | Review field | Recorded value |
 | --- | --- |
-| Reviewer | **PENDING — the user has stated that they will perform this review personally.** |
-| Review date | **PENDING** |
-| Exact integrated source/docs revision accepted | **PENDING** |
-| Evidence packet revision | **PENDING** |
-| Overall decision | **PENDING — choose one: block #399 closure; accept the exact revision with recorded residuals; or require named fixes and repeat review.** |
+| Reviewer | **PENDING — the user has stated that they will perform this review personally; record the reviewer in issue #399.** |
+| Review date | **PENDING — record in issue #399.** |
+| Exact integrated source/docs revision accepted | **PENDING — record the post-merge full SHA in issue #399.** |
+| Evidence packet revision | **PENDING — record the immutable threat-model link at the reviewed full SHA in issue #399.** |
+| Overall decision | **PENDING — record in issue #399 one of: block closure; accept the exact revision with recorded residuals; or require named fixes and repeat review.** |
 
 Record each finding using this template; do not collapse findings into an
 unqualified overall approval:
@@ -1408,13 +1412,15 @@ unqualified overall approval:
 | --- | --- | --- | --- | --- | --- |
 | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** |
 
-Before presenting the packet for final review, replace the revision placeholders,
-verify the retry-integrity correction and named regressions at the exact merged
-head, record combined-main and distribution evidence, and reconcile every open
-review thread. A nonblocking outcome still requires the user's recorded review;
-it must never complete automatically. Keep issue #399 open until that record is
-present. Retain the separate retroactive code-review item until its own human
-review record is complete.
+Before presenting the packet for final review, replace every pre-merge evidence
+placeholder, verify the retry-integrity correction and named regressions at the
+exact source head, and reconcile every open review thread. After the documentation
+merge, record the documentation merge SHA, final combined-main SHA, immutable
+threat-model link, distribution evidence, reviewer/date, and every finding's
+disposition in issue #399. A nonblocking outcome still requires the user's
+recorded review; it must never complete automatically. Keep issue #399 open until
+that authoritative closure record is present. Retain the separate retroactive
+code-review item until its own human review record is complete.
 
 The separate MCP configuration validator and approved worker/laboratory fixtures
 have different trust and authorization boundaries. `cops/mcp_validation.py`

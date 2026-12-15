@@ -111,7 +111,8 @@ committed on the correction branch; they are not delivered on `main`, and their
 merge revision and exact-head delivery qualification remain pending.
 Exact reviewed-head installed-
 wheel, standalone-bundle, and hosted checks passed; documentation merge evidence is tracked in #399, while live-deployment
-qualification remains pending. Operator retention is exposed
+qualification for any future provider or bridge remains separately scoped and is
+not an issue #399 closure gate. Operator retention is exposed
 only through `cops state retire --before`; there is no MCP retention method. Its
 dry-run, digest-bound apply, and explicit-abandon contract preserves retired-key
 replay with at most 1,024 durable tombstones: retirement refuses before
@@ -161,7 +162,9 @@ threads were resolved before merge, with no current-head Codex review response.
 Post-merge main workflows also passed at `4436224`: repository checks
 `49396709302`, security/quality `49396709335`, CodeQL `49396709349`, and docs
 site `49396709425`. These results establish merged source, merged-main CI, and exact-head package/bundle evidence. Documentation merge evidence is tracked in #399; live-deployment
-qualification is still required. The
+qualification for any future provider or bridge requires a separate review before
+that deployment and does not block the local source, stdio, and package assessment
+or issue #399 closure. The
 classifier treats verified Detection Quality `completed`/`cancelled` and Triad
 `complete`/`escalated`
 records as terminal, while guarding Detection Quality `ready`/`evaluating` and
