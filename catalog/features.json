@@ -1174,7 +1174,7 @@
       "plugin_id": "exposure-triage-workbench",
       "reason": "No reviewed structured binding exists for this public CLI entrypoint.",
       "source": "plugins/vulnerability-management/exposure-triage-workbench/exposuretriage/cli.py",
-      "source_digest": "ff04372e444a89472948cdd7481bfdf0cc8ced7bc15d34cc28d42b538d8d7969"
+      "source_digest": "4dc3dbc46ae97fd44c235f71b583ad65243161e8975b5f040075ce28ffbd1b48"
     },
     {
       "command": "validate",
@@ -1186,7 +1186,7 @@
       "plugin_id": "exposure-triage-workbench",
       "reason": "No reviewed structured binding exists for this public CLI entrypoint.",
       "source": "plugins/vulnerability-management/exposure-triage-workbench/exposuretriage/cli.py",
-      "source_digest": "ff04372e444a89472948cdd7481bfdf0cc8ced7bc15d34cc28d42b538d8d7969"
+      "source_digest": "4dc3dbc46ae97fd44c235f71b583ad65243161e8975b5f040075ce28ffbd1b48"
     },
     {
       "command": "entrypoint",

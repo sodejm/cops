@@ -6,14 +6,16 @@
   "constraints": "Use only offline synthetic records and fresh private copies. Preserve evaluator behavior, v1 schema and output destinations.",
   "steps": [
     {
-      "action": "Preserve collection presence during intake and share coverage counts between Markdown and JSON CLI standard error.",
+      "action": "Preserve collection presence during intake and share coverage counts between Markdown and JSON CLI standard error. Regenerate the two source digests for the headless catalog.",
       "paths": [
         "plugins/vulnerability-management/exposure-triage-workbench/exposuretriage/models.py",
         "plugins/vulnerability-management/exposure-triage-workbench/exposuretriage/ingestion.py",
         "plugins/vulnerability-management/exposure-triage-workbench/exposuretriage/reporting.py",
         "plugins/vulnerability-management/exposure-triage-workbench/exposuretriage/cli.py",
         "plugins/vulnerability-management/exposure-triage-workbench/tests/test_workbench.py",
-        "docs/session-plans/v010-report-coverage.json"
+        "docs/session-plans/v010-report-coverage.json",
+        "catalog/features.json",
+        "plugins/vulnerability-management/exposure-triage-workbench/org.cops/operations.json"
       ],
       "verify": {
         "command": "python3 -m pytest -q plugins/vulnerability-management/exposure-triage-workbench/tests/test_workbench.py tests/step_defs/test_exposure_triage_local_evidence_steps.py",
@@ -99,6 +101,20 @@
       ],
       "runner": "pytest",
       "test": "plugins/vulnerability-management/exposure-triage-workbench/tests/test_workbench.py::test_copied_bundle_preserves_collection_coverage"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "Packaged feature inventory",
+      "given": "The offline report source has changed.",
+      "when": "A reader checks the generated catalog and operation declarations.",
+      "then": "Both generated documents match the reviewed source without changing the supported operation set.",
+      "paths": [
+        "catalog/features.json",
+        "plugins/vulnerability-management/exposure-triage-workbench/org.cops/operations.json",
+        "tests/test_headless_inventory.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_inventory.py::test_generated_metadata_is_closed_current_and_truthful"
     }
   ],
   "baseline_evidence": "At 60ea1757 all nine coverage checks failed because success produced no diagnostic. Its seven-row assessment had two P1, three P4 and two unresolved items. The original omitted, empty and populated-but-unmatched cases could return the same empty queue.",
