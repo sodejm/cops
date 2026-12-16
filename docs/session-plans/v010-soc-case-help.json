@@ -1,0 +1,40 @@
+{
+  "stage": "implementation",
+  "request": "Find case-start and case-followup from the portable SOC review launcher help.",
+  "scope": "The review launcher's root help and its installed regression check.",
+  "setup": "Run from the COPS checkout with Python 3.14 and the repository test dependencies.",
+  "constraints": "Use bundled synthetic evidence and deny network and subprocess access inside the launchers. Preserve command behavior and the help of all other facets.",
+  "steps": [
+    {
+      "action": "Add help pointers for starting a case and following up, and check the copied launchers.",
+      "paths": ["cops/pack_assets/soc/review.py", "tests/test_pack_soc.py"],
+      "verify": {
+        "command": "python -m pytest -q tests/test_pack_soc.py",
+        "expected": "Review help exposes both case commands alongside demo and report. Other facets omit the case commands. All installed SOC pack checks pass."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "Installed SOC review scripts/run.py --help",
+      "given": "A copied portable SOC review skill in a temporary directory.",
+      "when": "The operator asks for help before supplying evidence.",
+      "then": "Help offers case-start --help and case-followup --help and retains demo and report.",
+      "runner": "pytest",
+      "test": "tests/test_pack_soc.py::test_installed_soc_template_help_distinguishes_replay",
+      "paths": ["cops/pack_assets/soc/review.py", "tests/test_pack_soc.py"]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "Other copied SOC pack launchers and all copied demos",
+      "given": "A copy of each portable SOC pack skill with its bundled synthetic fixtures.",
+      "when": "The operator requests root help and runs the demo for each skill.",
+      "then": "Only SOC review help mentions the case commands. All demos work offline and leave the installed files unchanged.",
+      "runner": "pytest",
+      "test": "tests/test_pack_soc.py::test_every_copied_payload_help_demo_offline_and_unchanged",
+      "paths": ["cops/pack_assets/soc/review.py", "tests/test_pack_soc.py"]
+    }
+  ],
+  "pending": []
+}

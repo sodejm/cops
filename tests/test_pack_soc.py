@@ -134,6 +134,9 @@ def test_every_copied_payload_help_demo_offline_and_unchanged(installed, name):
     help_result = run(installed, name, "--help")
     assert help_result.returncode == 0
     assert "Offline saved-evidence review" in help_result.stdout
+    if name != "soc-investigation-review":
+        assert "case-start" not in help_result.stdout
+        assert "case-followup" not in help_result.stdout
     assert successful(run(installed, name, "demo"))
     after = {p.relative_to(installed): p.read_bytes() for p in installed.rglob("*") if p.is_file()}
     assert before == after
@@ -150,6 +153,13 @@ def test_soc_real_input_and_shared_evaluator(installed):
 
 def test_installed_soc_template_help_distinguishes_replay(installed):
     skill = "soc-investigation-review"
+    root = run(installed, skill, "--help")
+    assert root.returncode == 0
+    assert "{demo,report}" in root.stdout
+    root_help = " ".join(root.stdout.split())
+    assert "case-start --help" in root_help
+    assert "case-followup --help" in root_help
+
     start = run(installed, skill, "case-start", "--help")
     follow = run(installed, skill, "case-followup", "--help")
     assert start.returncode == follow.returncode == 0
