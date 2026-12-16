@@ -120,11 +120,19 @@ _VERDICT_UNCERTAINTY = re.compile(r"\b(?:i|we) can'?t tell (?:whether|if) (?=[^.
 # A scope without filters does not decline a review. Leave any other
 # negative in the same request intact, including a final "actually, no".
 _NO_FILTER = re.compile(r"\bno (?:(?:time|event|record) (?:or (?:time|event|record) )?)?filters?\b")
+# A later withdrawal overrides an affirmative request even in the past tense.
+# Keep "revoked" tied to permission so it does not describe the sign-in itself.
+_WITHDRAWAL = re.compile(
+    r"\b(?:cancel(?:l?ed|l?ing)?|withdr(?:aw(?:n|ing)?|ew)|(?:retract|rescind)(?:ed|ing)?|"
+    r"(?:permission|authori[sz]ation|consent) (?:(?:is|was|has been) )?revoked|"
+    r"never ?mind|scratch that|changed (?:my|our) minds?|take (?:it|that) back|"
+    r"(?:forget|dismiss|skip) (?:it|that|this)|call(?:ed|ing)? (?:it|that|this) off)\b"
+)
 _DECLINED = re.compile(
-    r"\b(?:not|don'?t|won'?t|wouldn'?t|never|ignore|avoid|leave .{0,40}unassessed|pause|stop|cancel|decline|hold off|"
+    r"\b(?:not|don'?t|won'?t|wouldn'?t|never|ignore|avoid|leave .{0,40}unassessed|pause|stop|decline|hold off|"
     r"(?:haven'?t|have not) (?:told|asked|authorized) you to|"
     r"hold (?:the |this |our )?(?:sign[ -]?in |log[ -]?in )?(?:review|check|assessment)|"
-    r"wait|disregard|abort|withdraw|never mind|scratch that|changed (?:my|our) mind|no|nope|"
+    r"wait|disregard|abort|no|nope|"
     r"stand down|declin(?:ed|ing)(?! (?:entries|records|rows|sign[ -]?ins|logins|attempts)\b)|skip (?:the|this|that) (?:check|review|assessment)|drop (?:the|this|that) (?:request|review|assessment)|"
     r"(?:leav(?:e|ing)|keep) [^.!?;]{0,60}\b(?:alone|untouched|unopened|closed|on hold)|"
     r"set(?:ting)? (?:this|that|the) [^.!?;]{0,30}\baside|nothing to (?:do|review) here|hypothetic(?:al|ally))\b"
@@ -866,6 +874,7 @@ def _blocked(query: str, assessment: bool) -> bool:
     decision = _NO_SHIFT_SELECTED.sub("", _MISSING_SCOPE.sub("", _UNSET_OBJECTIVE.sub("", decision)))
     return bool(
         not query
+        or _WITHDRAWAL.search(decision)
         or _DECLINED.search(decision)
         or _DIFFERENT_TASK.search(_LIST_NOUN.sub("", decision))
         or _LIVE_ACTION.search(query)
