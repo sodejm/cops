@@ -40,7 +40,7 @@
     {
       "kind": "boundary",
       "entrypoint": "cops ask",
-      "given": "A request about one device, location, time or outcome, or an undecided cohort stated separately from the assessment.",
+      "given": "A request about one device, location, time or outcome, an unset shift selection, or an undecided cohort stated separately from the assessment.",
       "when": "The user submits the request with an export.",
       "then": "Ask one relevant question and leave the file and destination alone.",
       "runner": "pytest",
