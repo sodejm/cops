@@ -1,0 +1,130 @@
+"""Exercise natural sign-in questions without assuming that file access is authorized."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from cops.cli import main
+
+FIXTURE = Path(__file__).parent / "fixtures/soc_case/redacted_entra_conflict.json"
+LIMITED = "Were the logins for one location unusual?"
+WHOLE = "Review every sign-in in the attachment for unusual activity."
+
+
+def ask(directory, capsys, query, reply=None, *, written=False):
+    output = directory / "answer"
+    flags = ["--json", "--entra-export", str(FIXTURE), "--output", str(output)]
+    if reply is not None:
+        flags.extend(["--reply", reply])
+    code = main(["ask", query, *flags])
+    response = capsys.readouterr()
+    assert not response.err
+    result = json.loads(response.out)
+    if written:
+        assert code == 0 and result["status"] == "written"
+        assert "Unresolved." in result["answer"]
+        assert all(c * 64 in result["answer"] for c in "12")
+        assert (output / "case").is_dir()
+    else:
+        assert code == 2 and not list(directory.iterdir())
+        assert str(FIXTURE) not in response.out and query not in response.out
+    return result
+
+
+@pytest.fixture
+def prevent_read(monkeypatch):
+    def unexpected_read(path):
+        pytest.fail("Unresolved intake opened the local sign-in file")
+
+    monkeypatch.setattr("cops.workflows.soc_case.read_json", unexpected_read)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Walk through the login file. Does anything stand out?",
+        "I'm covering the desk this morning. Do these sign-ins, taken together, seem ordinary?",
+        "I'd like to know whether the attached login records raise any eyebrows.",
+        "Read the export from start to finish and let me know if the logins seem strange.",
+        "Does this login history look like business as usual?",
+        "Can you tell me if the sign-ins are out-of-character?",
+        "Check the sign-ins and tell me if they seem routine.",
+    ],
+)
+def test_clear_question_uses_supplied_file(tmp_path, capsys, query):
+    ask(tmp_path, capsys, query, written=True)
+
+
+@pytest.mark.parametrize(
+    ("query", "topic"),
+    [
+        (LIMITED, "location"),
+        ("Do any sign-ins seem odd? I can't decide between one device and all records.", "device"),
+        ("Are these logins suspicious? I'm not clear whether to include successful attempts.", "successful"),
+        ("Are these sign-ins odd? I don't know if that's meant to cover ones marked risky.", "risk"),
+        ("Are the logins normal? I haven't decided whether to review entries before the alert.", "time"),
+        ("Is the earliest sign-in abnormal or should we look at all rows?", "sign-in"),
+        ("Should I review the entire login file for unusual activity or just one record?", "sign-in"),
+    ],
+)
+def test_scope_question_names_the_missing_choice(tmp_path, capsys, prevent_read, query, topic):
+    result = ask(tmp_path, capsys, query)
+    assert result["status"] == "clarification_required" and result["message"].count("?") == 1
+    assert "entire export" in result["question"] and topic in result["question"]
+    assert ask(tmp_path, capsys, query, "Assess these logins for unusual activity.")["status"] == "input_required"
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        WHOLE,
+        "We should look at every sign-in in this log and flag anything strange.",
+        "Treat the export as a single batch. Tell me if the logins seem ordinary.",
+        "Go through all the login records and let me know if any look odd.",
+        "I want an unusual activity check across the full attachment.",
+        "Assess the entire file for unusual sign-ins. Include records from both sides of the alert.",
+        "Base the review on the full file. Do any sign-ins stand out?",
+        "Check them all, regardless of location, and tell me if any sign-ins look questionable.",
+    ],
+)
+def test_explicit_confirmation_resolves_scope(tmp_path, capsys, reply):
+    ask(tmp_path, capsys, LIMITED, reply, written=True)
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "The entire export is available. Are these logins strange?",
+        "I mentioned every login. Tell me if these sign-ins seem unusual.",
+        "Should we check the whole login file for unusual activity?",
+        "Maybe use the full file and tell me whether any logins seem unusual.",
+        "Review all sign-ins for unusual activity if we have permission.",
+        "Review every login for unusual activity or just use the latest device.",
+        "Review all logins for unusual activity on a specific device.",
+        "Look through all sign-ins from the attached file for unusual activity before noon.",
+        "Check all logins for unusual activity. Focus on one location.",
+        "Use the whole file as background. Check these sign-ins for unusual activity.",
+        "Assess the single sign-in in this file for unusual activity on one device.",
+    ],
+)
+def test_unresolved_reply_cannot_authorize_a_broader_review(tmp_path, capsys, prevent_read, reply):
+    result = ask(tmp_path, capsys, LIMITED, reply)
+    assert result["status"] == "input_required" and "question" not in result
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Review every login for unusual activity. Stop.",
+        "Pause the assessment. Do these sign-ins look ordinary?",
+        "I decline the review. Are all sign-ins strange?",
+        "Please cancel. Check the whole sign-in export for anything suspicious.",
+        "Hold off on that. Assess all logins for unusual activity.",
+        "I don't know which logins they meant. Don't open the file.",
+    ],
+)
+def test_withdrawal_blocks_both_turns(tmp_path, capsys, prevent_read, query):
+    for initial, reply in ((query, None), (query, WHOLE), (LIMITED, query)):
+        result = ask(tmp_path, capsys, initial, reply)
+        assert result["status"] == "input_required" and "--reply" not in result["message"]

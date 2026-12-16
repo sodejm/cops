@@ -130,14 +130,22 @@ def entra_fixture(tmp_path):
 
 @when("I ask about the sign-in with the export and a new output directory")
 def ask_about_sign_in(state):
+    state["response"] = run_signin_ask(state, "Was this sign-in unusual?")
+
+
+def run_signin_ask(state, query, *, reply=None, clarify=False):
     guard = """
 import sys
+pause = sys.argv[1] == "pause"
+export = sys.argv[sys.argv.index("--entra-export") + 1]
 def deny_external_activity(event, args):
+    if event == "open" and pause and str(args[0]) == export:
+        raise RuntimeError("export opened before clarification")
     if event.startswith(("socket.", "subprocess.", "urllib.", "http.client.")) or event in {"os.system", "os.posix_spawn"}:
         raise RuntimeError("offline boundary violated")
 sys.addaudithook(deny_external_activity)
 from cops.cli import main
-raise SystemExit(main())
+raise SystemExit(main(sys.argv[2:]))
 """
     response = subprocess.run(
         [
@@ -145,8 +153,10 @@ raise SystemExit(main())
             "-B",
             "-c",
             guard,
+            "pause" if clarify else "assess",
             "ask",
-            "Was this sign-in unusual?",
+            query,
+            *(["--reply", reply] if reply else []),
             "--entra-export",
             str(state["fixture"]),
             "--output",
@@ -158,8 +168,29 @@ raise SystemExit(main())
         text=True,
         timeout=10,
     )
-    assert response.returncode == 0, response.stderr
-    state["response"] = json.loads(response.stdout)
+    assert response.returncode == (2 if clarify else 0), response.stderr
+    assert not response.stderr
+    return json.loads(response.stdout)
+
+
+@when("I ask whether to assess sign-ins on one device or across the file")
+def request_device_scope(state):
+    state["query"] = "Do any logins look strange? Should we use a specific device or the whole file?"
+    state["pause"] = run_signin_ask(state, state["query"], clarify=True)
+
+
+@then("I receive one device scope question without reading or saving records")
+def confirm_device_scope(state):
+    result = state["pause"]
+    assert result["status"] == "clarification_required"
+    assert result["message"].count("?") == 1
+    assert "device" in result["question"] and "entire export" in result["question"]
+    assert not state["output"].exists()
+
+
+@when("I explicitly request an assessment of every sign-in in the file")
+def request_full_scope(state):
+    state["response"] = run_signin_ask(state, state["query"], reply="Look at every login and tell me if any seem odd.")
 
 
 @then("the first response includes the unresolved investigation brief")
