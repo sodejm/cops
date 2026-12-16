@@ -243,7 +243,8 @@ def test_not_an_assessment_stops_before_reading(tmp_path, capsys, query):
     assert main(["ask", query, *flags]) == 2
     response = capsys.readouterr()
     assert not response.err
-    assert json.loads(response.out)["status"] == "clarification_required"
+    expected = "clarification_required" if query.startswith(("Show", "What")) else "input_required"
+    assert json.loads(response.out)["status"] == expected
     assert not list(tmp_path.iterdir())
 
 
@@ -266,5 +267,60 @@ def test_signin_case_binds_only_the_explicit_reply(tmp_path, capsys):
 def test_signin_mention_is_not_a_request_to_assess(tmp_path, capsys, query):
     flags = ["--entra-export", str(FIXTURE), "--output", str(tmp_path / "unused"), "--json"]
     assert main(["ask", query, *flags]) == 2
-    assert json.loads(capsys.readouterr().out)["status"] == "clarification_required"
+    assert json.loads(capsys.readouterr().out)["status"] == (
+        "input_required" if query.startswith("Do not") else "clarification_required"
+    )
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize(
+    "case",
+    json.loads(FIXTURE.with_name("signin_requests.json").read_text(encoding="utf-8")),
+    ids=lambda case: case["id"],
+)
+def test_exposed_signin_requests(tmp_path, capsys, case):
+    """Replay two exposed synthetic sets without counting them as fresh routing evidence."""
+    output = tmp_path / "review"
+    flags = ["--entra-export", str(FIXTURE), "--output", str(output)]
+    start = ["ask", case["prompt"], "--json"]
+    code = main(start + (flags if case["fixture_on_first_turn"] else []))
+    response = json.loads(capsys.readouterr().out)
+    if case["kind"] != "clear":
+        assert code == 2 and not list(tmp_path.iterdir())
+        if case["kind"] in {"negative", "other"}:
+            assert response["status"] == "input_required"
+            assert "not reviewed" in response["message"]
+            assert "--reply" not in response["message"]
+            assert main(start + ["--reply", QUESTION, *flags]) == 2
+            assert not list(tmp_path.iterdir())
+            return
+        assert response["status"] == "clarification_required"
+        assert response["question"].count("?") == 1
+        if case["id"] in {"A5", "FA2"}:
+            assert "export" in response["question"]
+        reply = [] if case["id"] == "FA2" else ["--reply", case["reply"]]
+        assert bool(reply) == ("--reply" in response["message"])
+        code = main(start + reply + flags)
+        response = json.loads(capsys.readouterr().out)
+    assert code == 0 and response["answer"]
+    assert (output / "case").is_dir()
+
+
+@pytest.mark.parametrize(
+    "prompt",
+    [
+        "This is a suspicious sign-in.",
+        "The sign-ins were unusual.",
+        "The sign-in looks suspicious.",
+        "I already did a review of unusual logins.",
+        "Don't open the file. Are the sign-ins unusual?",
+        "Count the suspicious sign-ins.",
+    ],
+)
+def test_statements_and_other_goals_do_not_start_cases(tmp_path, capsys, prompt):
+    flags = ["--entra-export", "missing", "--output", str(tmp_path / "out"), "--json"]
+    assert main(["ask", prompt, *flags]) == 2
+    response = capsys.readouterr()
+    assert not response.err
+    assert json.loads(response.out)["status"] in {"clarification_required", "input_required"}
     assert not list(tmp_path.iterdir())
