@@ -116,11 +116,13 @@ def _normalize(text: str) -> str:
 
 def _needs_scope(query: str, *, allow_single: bool = False) -> bool:
     """Use the same scope boundary for clarification and any subsequent reply."""
+    # The reply may be the first turn that names sign-ins. A time limit
+    # in the original account question still applies to that review.
     selection = _COVERAGE_CONTEXT.sub("", query)
     selection = _SOURCE_REFERENCE.sub("", selection)
     return bool(
         _LIMITED_SCOPE.search(query)
-        or (_SIGNIN.search(query) and _TIME_SCOPE.search(selection))
+        or _TIME_SCOPE.search(selection)
         or _RECORD_SCOPE.search(selection)
         or (not allow_single and _SINGLE_SCOPE.search(query))
         or (_SIGNIN.search(query) and _UNCERTAIN_SCOPE.search(query))

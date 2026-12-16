@@ -235,6 +235,21 @@
         "docs/getting-started.md",
         "docs/THREAT_MODEL.md"
       ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "given": "An account question with a cutoff and no mention of sign-ins.",
+      "when": "The reply asks to check these sign-ins for unusual activity.",
+      "then": "Pause before opening the file until the operator confirms the scope.",
+      "runner": "pytest",
+      "test": "tests/test_soc_ask.py::test_account_time_scope_survives_clarification",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_ask.py",
+        "docs/getting-started.md",
+        "docs/THREAT_MODEL.md"
+      ]
     }
   ],
   "pending": []

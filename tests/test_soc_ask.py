@@ -315,6 +315,13 @@ def test_exposed_signin_requests(tmp_path, capsys, case):
         assert bool(reply) == ("--reply" in response["message"])
         code = main(start + reply + flags)
         response = json.loads(capsys.readouterr().out)
+        if case["id"] == "A1":
+            # The morning mentioned in both turns may cover only part of the export.
+            assert code == 2 and response["status"] == "input_required"
+            assert "only the intended records" in response["message"]
+            assert not output.exists()
+            code = main(start + ["--reply", "Review all sign-ins for unusual activity.", *flags])
+            response = json.loads(capsys.readouterr().out)
     assert code == 0 and response["answer"]
     assert (output / "case").is_dir()
 
@@ -337,6 +344,43 @@ def test_statements_and_other_goals_do_not_start_cases(tmp_path, capsys, prompt)
     assert not response.err
     assert json.loads(response.out)["status"] in {"clarification_required", "input_required"}
     assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Can you check my account activity before 2026-12-14T04:16:00Z?",
+        "Can you review my account activity yesterday?",
+        "Could you check my account activity after noon?",
+        "Can you check the records before 04:16?",
+    ],
+)
+def test_account_time_scope_survives_clarification(tmp_path, capsys, monkeypatch, query):
+    """Naming sign-ins in the second turn cannot discard the original cutoff."""
+
+    def unexpected_read(_path):
+        pytest.fail("A generic reply tried to expand a time-limited review")
+
+    monkeypatch.setattr("cops.workflows.soc_case.read_json", unexpected_read)
+    flags = ["--json", "--entra-export", str(FIXTURE), "--output", str(tmp_path / "review")]
+    assert main(["ask", query, "--reply", "Check these sign-ins for unusual activity.", *flags]) == 2
+    result = json.loads(capsys.readouterr().out)
+    assert result["status"] == "input_required"
+    assert "only the intended records" in result["message"]
+    assert main(["ask", query, *flags]) == 2
+    initial = json.loads(capsys.readouterr().out)
+    assert initial["status"] == "clarification_required"
+    assert "entire export" in initial["question"]
+    assert not list(tmp_path.iterdir())
+
+
+def test_account_time_scope_can_be_explicitly_expanded(tmp_path, capsys):
+    """The operator can still choose the entire file after seeing the question."""
+    flags = ["--json", "--entra-export", str(FIXTURE), "--output", str(tmp_path / "review")]
+    query = "Can you check my account activity before 2026-12-14T04:16:00Z?"
+    assert main(["ask", query, "--reply", "Review all sign-ins for unusual activity.", *flags]) == 0
+    assert json.loads(capsys.readouterr().out)["answer"]
+    assert (tmp_path / "review" / "case").is_dir()
 
 
 def test_time_limited_reply_does_not_authorize_all_records(tmp_path, capsys):

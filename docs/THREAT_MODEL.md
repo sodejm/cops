@@ -1632,7 +1632,8 @@ and native discovery separately. Never infer consent from a client directory.
   such as “the sign-ins were unusual” do not request an assessment.
   The assessment covers the whole export. Recognized references to a
   previous discussion or part of a file require clarification. A recognized
-  time limit still restricts a request that mentions all sign-ins. Check
+  time limit still restricts a request that mentions all sign-ins. An
+  account question can set a limit before the reply names sign-ins. Check
   limits on the original request and on replies before opening a file.
   The operator must narrow the input before review. For a recognized
   one-event reply, the adapter checks the validated snapshot for exactly
