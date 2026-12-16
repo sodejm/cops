@@ -1,0 +1,137 @@
+{
+  "stage": "implementation",
+  "request": "Recognize complete, supplied-evidence requests in six additional advisory profiles for #336.",
+  "scope": "Routing for synthetic test events, certificate dates, build provenance, redacted exposure planning, approved network policy documentation and cloud policy coverage.",
+  "setup": "From the repository root, use Python 3.14 and the test dependencies.",
+  "constraints": "Use the existing opt-in syntax for complete requests. Preserve the decision rules and shared skill memberships. Exercise synthetic inputs with local advisory routing only.",
+  "steps": [
+    {
+      "action": "Reproduce missing exact requests and mismatched opening skill descriptions. Add scoped requests and verify owners, clarification choices and nearby boundaries.",
+      "paths": [
+        "agents/registry.json",
+        "tests/test_offline_evidence_requests.py",
+        "agents/README.md",
+        "plugins/vulnerability-management/artifact-security-workbench/skills/tls-crypto-workbench/SKILL.md",
+        "plugins/vulnerability-management/artifact-security-workbench/skills/supply-chain-cicd-workbench/SKILL.md",
+        "plugins/identity-access/secrets-remediation-workbench/skills/secrets-remediation-workbench/SKILL.md",
+        "plugins/vulnerability-management/network-segmentation-workbench/skills/network-segmentation-workbench/SKILL.md",
+        "plugins/vulnerability-management/artifact-security-workbench/skills/cloud-posture-workbench/SKILL.md",
+        "catalog/features.json",
+        "plugins/identity-access/secrets-remediation-workbench/org.cops/operations.json",
+        "plugins/vulnerability-management/artifact-security-workbench/org.cops/operations.json",
+        "plugins/vulnerability-management/network-segmentation-workbench/org.cops/operations.json"
+      ],
+      "verify": {
+        "command": "python -m pytest -q tests/test_offline_evidence_requests.py && make check check-docs",
+        "expected": "Focused routing checks and repository checks pass."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "cops route",
+      "given": "A complete request to review one category of supplied offline evidence.",
+      "when": "Ask for an advisory recommendation.",
+      "then": "Recommend the intended profile and its local skill with one complete request reason.",
+      "runner": "pytest",
+      "test": "tests/test_offline_evidence_requests.py::test_offline_evidence_request_selects_advisory_owner",
+      "paths": [
+        "agents/registry.json",
+        "tests/test_offline_evidence_requests.py",
+        "agents/README.md"
+      ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops route",
+      "given": "The opening request of one of the five skills dedicated to a single owner.",
+      "when": "Ask for an advisory recommendation using the documented wording.",
+      "then": "Recommend the registered owner with one complete request reason.",
+      "runner": "pytest",
+      "test": "tests/test_offline_evidence_requests.py::test_offline_skill_lead_selects_its_registered_owner",
+      "paths": [
+        "agents/registry.json",
+        "tests/test_offline_evidence_requests.py",
+        "agents/README.md",
+        "plugins/vulnerability-management/artifact-security-workbench/skills/tls-crypto-workbench/SKILL.md",
+        "plugins/vulnerability-management/artifact-security-workbench/skills/supply-chain-cicd-workbench/SKILL.md",
+        "plugins/identity-access/secrets-remediation-workbench/skills/secrets-remediation-workbench/SKILL.md",
+        "plugins/vulnerability-management/network-segmentation-workbench/skills/network-segmentation-workbench/SKILL.md",
+        "plugins/vulnerability-management/artifact-security-workbench/skills/cloud-posture-workbench/SKILL.md"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops route",
+      "given": "A complete request asks whether a test event reaches the logs.",
+      "when": "Ask for an advisory recommendation.",
+      "then": "Offer the three registered owners as clarification choices and award each one complete match.",
+      "runner": "pytest",
+      "test": "tests/test_offline_evidence_requests.py::test_shared_telemetry_skill_lead_offers_all_three_owners",
+      "paths": [
+        "agents/registry.json",
+        "tests/test_offline_evidence_requests.py",
+        "agents/README.md"
+      ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops route",
+      "given": "Each registered whole request for these six profiles.",
+      "when": "Ask for an advisory recommendation using each phrase.",
+      "then": "Select the intended specialist for exclusive requests, and show all three owners for the shared request.",
+      "runner": "pytest",
+      "test": "tests/test_offline_evidence_requests.py::test_offline_request_inventory_is_distinct_and_reaches_its_owner",
+      "paths": [
+        "agents/registry.json",
+        "tests/test_offline_evidence_requests.py",
+        "agents/README.md"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops route",
+      "given": "An undecided, declined, hypothetical, quoted or unrelated prompt.",
+      "when": "Ask for an advisory recommendation.",
+      "then": "Ask for clarification without giving any profile a complete match.",
+      "runner": "pytest",
+      "test": "tests/test_offline_evidence_requests.py::test_offline_near_miss_gets_no_complete_request_match",
+      "paths": [
+        "agents/registry.json",
+        "tests/test_offline_evidence_requests.py",
+        "agents/README.md"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops route",
+      "given": "A request that leaves a choice between two individually supported offline reviews.",
+      "when": "Ask for an advisory recommendation.",
+      "then": "Present the two choices and leave the specialist unassigned.",
+      "runner": "pytest",
+      "test": "tests/test_offline_evidence_requests.py::test_competing_offline_reviews_offer_both_owners",
+      "paths": [
+        "agents/registry.json",
+        "tests/test_offline_evidence_requests.py",
+        "agents/README.md"
+      ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "scripts/agent/check_headless_operations.py",
+      "given": "Updated skill descriptions for the supplied-evidence reviews.",
+      "when": "Check the generated headless inventory.",
+      "then": "The feature catalog and plugin operation inventories carry matching digests for the revised skill source files.",
+      "runner": "pytest",
+      "test": "tests/test_headless_inventory.py::test_generated_metadata_is_closed_current_and_truthful",
+      "paths": [
+        "catalog/features.json",
+        "plugins/identity-access/secrets-remediation-workbench/org.cops/operations.json",
+        "plugins/vulnerability-management/artifact-security-workbench/org.cops/operations.json",
+        "plugins/vulnerability-management/network-segmentation-workbench/org.cops/operations.json"
+      ]
+    }
+  ],
+  "pending": []
+}
