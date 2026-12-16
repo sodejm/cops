@@ -278,7 +278,7 @@
     {
       "kind": "success",
       "entrypoint": "cops route",
-      "given": "A request to keep a sign-in review active, such as “do not cancel”.",
+      "given": "A request to keep a sign-in review active, such as “do not cancel”, or a question about whether to stop the investigation.",
       "when": "The user requests an advisory route.",
       "then": "Keep the sign-in evidence option.",
       "runner": "pytest",

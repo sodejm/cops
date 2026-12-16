@@ -89,6 +89,12 @@ def test_generic_file_never_suggests_an_investigation(question: str) -> None:
         "Check these sign-in records. No action, please.",
         "Skip the sign-in alert.",
         "Review this sign-in alert. Cancel.",
+        "Could you please stop the investigation of this sign-in alert?",
+        "Check my login alert and can you cancel the review?",
+        "I want you to cancel the review of my sign-in alert.",
+        "Review my login alert and then cancel the investigation.",
+        "The review of this sign-in alert is cancelled.",
+        "Review my sign-in alert to see if we should cancel. Never mind.",
         "Please cancel the review of this security incident report.",
     ],
 )
@@ -138,6 +144,13 @@ def test_explicit_recovery_request_still_routes(question: str) -> None:
         "Can you look at this sign-in alert for an employee who no longer works here?",
         "Please check this sign-in alert. Skip personal details.",
         "Do not include identifiers when reviewing this sign-in alert.",
+        "Can you check this sign-in alert and tell me whether to stop the investigation?",
+        "Review my sign-in alert to determine whether we should cancel the investigation.",
+        "Review the login alert and advise if we should skip the review.",
+        "Should we stop the investigation of this sign-in alert?",
+        "Check this login alert and tell me whether the review was cancelled.",
+        "Check this sign-in alert to see if we need to cancel.",
+        "Can you check my sign-in alert to decide whether to skip my login export?",
         "Review the sign-in alert from the cancelled meeting.",
         "Do not cancel the review of my sign-in alert.",
         "Review my sign-in alert and do not skip the investigation.",
@@ -247,6 +260,12 @@ def test_targeted_withdrawal(question: str, expected: str | None) -> None:
     assert decision.clarification
     options = [item["specialist_id"] for item in decision.clarification["options"]]
     assert options == ([expected] if expected else [])
+    reason = decision.clarification["reason"]
+    assert reason == (
+        "A review was withdrawn. Confirm which evidence to use before continuing."
+        if expected
+        else "The evidence review was withdrawn."
+    )
 
 
 @pytest.mark.parametrize(

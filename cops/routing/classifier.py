@@ -369,7 +369,11 @@ def route_request(
         # inferred assignment or passing the paused request to a classifier.
         candidates = []
         top = None
-        deterministic_reason = pause
+        deterministic_reason = (
+            "A review was withdrawn. Confirm which evidence to use before continuing."
+            if withdrawn and guidance
+            else pause
+        )
     elif evidence_only and guidance:
         deterministic_reason = "The request describes evidence but leaves the desired outcome open."
     elif top is None or top.confidence < MIN_ROUTE_CONFIDENCE:
