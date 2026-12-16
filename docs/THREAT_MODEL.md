@@ -1617,6 +1617,9 @@ and native discovery separately. Never infer consent from a client directory.
   The `ask` adapter requires an explicit export and a new output directory,
   rejects fixture and resume options, and passes the question and file to the
   same case-start validator. It loads the workbench from the package root.
+  A new ask case stages all files in a private sibling directory in a trusted
+  local parent before rename. Handled write failures allow retry. Process death
+  or power loss can leave staging data or an empty reservation behind.
   Conflicting observations and unavailable or partial coverage remain unresolved;
   only complete zero-result sign-in coverage can record `not_observed`. Owner-only
   revision files are exclusively created, content-addressed, linked to their
