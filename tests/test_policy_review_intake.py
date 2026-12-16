@@ -75,9 +75,7 @@ def test_policy_review_has_distinct_routable_symptom_triggers(owner: str) -> Non
     assert len(keys) == len(profile.symptom_triggers) > 15
 
     whole_requests = [
-        trigger.removeprefix("request: ")
-        for trigger in profile.symptom_triggers
-        if trigger.startswith("request: ")
+        trigger.removeprefix("request: ") for trigger in profile.symptom_triggers if trigger.startswith("request: ")
     ]
     assert len(whole_requests) >= 10
     for request_text in whole_requests:

@@ -6,9 +6,8 @@ from pathlib import Path
 import pytest
 
 from cops.routing import load_specialists_registry, route_request
-from cops.routing.cli import render_decision
 from cops.routing._requests import REQUEST_PREFIX, request_key
-
+from cops.routing.cli import render_decision
 
 _EXAMPLES = {
     "cops-forensic-collector": (
