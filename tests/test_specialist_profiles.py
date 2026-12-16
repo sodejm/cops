@@ -234,6 +234,19 @@ def test_assessment_capabilities_are_bound_to_the_expected_specialists():
         assert command in profile.tools
         assert command in _contract_content(profile)
     assert profiles["cops-malware-analyst"].primary_plugin == "soc-investigation-workbench"
+    malware_decision = json.loads(
+        subprocess.check_output(
+            [sys.executable, "-m", "cops", "route", "Analyze this suspicious PowerShell script", "--json"],
+            cwd=ROOT,
+        )
+    )
+    assert malware_decision["status"] == "routed"
+    assert malware_decision["primary_profile"]["id"] == "cops-malware-analyst"
+    malware_charter = _contract_content(profiles["cops-malware-analyst"])
+    assert "artifact envelope" in _section(malware_charter, "### To execute")
+    assert "decoded artifact content is treated as data and is never executed" in _section(
+        malware_charter, "## Boundaries and truth statements"
+    )
 
 
 def test_critical_charters_are_drafting_first_and_keep_execution_gates():

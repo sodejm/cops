@@ -903,7 +903,7 @@
         "read_supplied_local_evidence"
       ],
       "example_prompts": [
-        "Analyze this suspicious PowerShell script using the offline malware_static assessment.",
+        "Analyze this suspicious PowerShell script",
         "Discuss how to review this supplied script without executing it.",
         "Draft an offline static-analysis plan for this artifact envelope.",
         "Validate these candidate malware observations against the supplied bytes and provenance.",
