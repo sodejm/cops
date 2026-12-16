@@ -64,6 +64,16 @@ unassigned. Likewise, asking how many pages a logging schema has gives
 no reason to recommend its designer. These examples exercise the
 advisory preview only.
 
+A two-sentence request can also name a record and then ask for a
+specific decision about it. For example, “I have the login alert.
+Should I keep that case open?” asks SOC for a decision. A question about
+a separate document or a request to translate the text supplies no such
+decision. The preview can recommend the secrets remediation specialist
+for a redaction approval log on an already sanitized report. In that
+case, “incident report” names the document. A separate incident response
+request still counts as a competing goal. A recommendation grants no
+approval and opens no files.
+
 Distinguish a single case from a measurement across cases. “Is this
 alert a false alarm?” asks SOC to judge one alert. “How often was the
 warning a false alarm in the labelled alerts?” asks Detection Quality
