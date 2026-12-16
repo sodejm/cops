@@ -250,6 +250,21 @@
         "docs/getting-started.md",
         "docs/THREAT_MODEL.md"
       ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "given": "A schema check followed by an observation that some records are suspicious.",
+      "when": "The operator submits it as the request or the reply.",
+      "then": "Pause without reading the export or creating a case.",
+      "runner": "pytest",
+      "test": "tests/test_soc_ask.py::test_assessment_goal_belongs_to_request",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_ask.py",
+        "docs/getting-started.md",
+        "docs/THREAT_MODEL.md"
+      ]
     }
   ],
   "pending": []

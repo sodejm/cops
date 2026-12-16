@@ -129,16 +129,36 @@ def _needs_scope(query: str, *, allow_single: bool = False) -> bool:
     )
 
 
+# Keep an instruction separate from observations, even when the operator
+# gives a reason in the same sentence. A named concern can supply the goal
+# for an immediately following plain review of the sign-ins.
+_CLAUSE = re.compile(r"[.,?!:;]+|\b(?:because|although|but|since|while|and)\b|\bas (?=(?:some|the|i|it|they|these)\b)")
+_CONCERN = re.compile(r"(?:the|my|our) concern (?:is|was) (?:unusual|suspicious) (?:sign[ -]?ins|logins)")
+_PLAIN_REVIEW = re.compile(r"(?:please )?(?:check|review|assess) (?:[\w'-]+ )*(?:sign[ -]?ins|logins)")
+
+
+def _requests_assessment(query: str, request: re.Pattern[str] = _REQUEST) -> bool:
+    """Require an assessment in the requested action, even for one-event replies."""
+    named_concern = False
+    for part in _CLAUSE.split(query):
+        clause = part.strip()
+        if not clause:
+            continue
+        action = request.search(clause)
+        if action and (
+            _ASSESS.search(clause, action.start())
+            or (named_concern and _PLAIN_REVIEW.fullmatch(_SOURCE_REFERENCE.sub("", clause)))
+        ):
+            return True
+        named_concern = bool(_CONCERN.fullmatch(clause))
+    return False
+
+
 def needs_new_request(text: str) -> bool:
     """Do not use an assessment reply to override a refusal or a different task."""
     query = _normalize(text)
     assessment = _ANSWER_SUFFIX.sub("", query)
-    if (
-        assessment != query
-        and _REQUEST.search(assessment)
-        and _SIGNIN.search(assessment)
-        and _ASSESS.search(assessment)
-    ):
+    if assessment != query and _requests_assessment(assessment) and _SIGNIN.search(assessment):
         query = assessment
     decision = _UNFAMILIAR_SIGNIN.sub("", query)
     if _SIGNIN.search(query):
@@ -151,9 +171,8 @@ def asks_for_assessment(text: str) -> bool:
     query = _normalize(text)
     return bool(
         not needs_new_request(text)
-        and _REQUEST.search(query)
+        and _requests_assessment(query)
         and _SIGNIN.search(query)
-        and _ASSESS.search(query)
         and not _needs_scope(query)
         and not _OTHER_GOAL.search(_HANDOFF_CONTEXT.sub("", query))
     )
@@ -165,8 +184,7 @@ def requests_single_signin(text: str) -> bool:
     return bool(
         not needs_new_request(text)
         and _SINGLE_IN_FILE.search(query)
-        and _SINGLE_REQUEST.search(query)
-        and _ASSESS.search(query)
+        and _requests_assessment(query, _SINGLE_REQUEST)
         and not _needs_scope(query, allow_single=True)
         and not _WHOLE_SCOPE.search(query)
         and not _OTHER_GOAL.search(query)

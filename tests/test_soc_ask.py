@@ -617,3 +617,30 @@ def test_ask_help_distinguishes_detection_review_from_soc_output(capsys):
     assert "--resume RUN_DIR resume a saved Detection Quality review" in help_text
     assert "--run-dir RUN_DIR start a Detection Quality review in this new directory" in help_text
     assert "--output OUTPUT save the SOC case" in help_text
+
+
+@pytest.mark.parametrize(
+    "prompt",
+    [
+        "Check this sign-in export for schema errors. Some records are suspicious.",
+        "The sign-ins look unusual. Please verify the file format.",
+        "Check this login export for missing fields, some entries seem odd.",
+        "Review the sign-in export for duplicates because the data looks unusual.",
+        "Check this sign-in in the file for schema errors. The event looks suspicious.",
+    ],
+)
+@pytest.mark.parametrize("as_reply", [False, True])
+def test_assessment_goal_belongs_to_request(tmp_path, capsys, monkeypatch, prompt, as_reply):
+    """An observation cannot authorize a separate assessment on either turn."""
+
+    def unexpected_read(_path):
+        pytest.fail("An unrelated instruction opened the export")
+
+    monkeypatch.setattr("cops.workflows.soc_case.read_json", unexpected_read)
+    turn = ["Check my account.", "--reply", prompt] if as_reply else [prompt]
+    flags = ["--json", "--entra-export", str(FIXTURE), "--output", str(tmp_path / "review")]
+    assert main(["ask", *turn, *flags]) == 2
+    result = json.loads(capsys.readouterr().out)
+    assert result["status"] == ("input_required" if as_reply else "clarification_required")
+    assert not requests_single_signin(prompt)
+    assert not list(tmp_path.iterdir())

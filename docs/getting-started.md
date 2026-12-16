@@ -112,6 +112,10 @@ supplied the file and output options, repeat them. A vague reply returns
 a case. For a clear question missing its file, add both options without
 `--reply`. Use a fresh output directory for each new case.
 
+Ask directly whether the sign-ins look unusual. A comment such as
+“Some records are suspicious” after a request to check the file format
+does not start an assessment. This also applies to replies.
+
 The assessment uses the entire export. The command cannot select rows
 from a prior conversation or filter a file for you. If it asks about scope,
 prepare a redacted export containing only the records you want assessed.
