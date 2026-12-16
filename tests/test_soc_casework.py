@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "plugins/detection-hunting/soc-investigation-workbench"
 sys.path.insert(0, str(PLUGIN))
 
+from investigationwb.case_commands import _automatic_report, _read_report  # type: ignore
 from investigationwb.casework import (  # type: ignore
     build_investigation_brief,
     build_report_snapshot,
@@ -30,6 +31,7 @@ from investigationwb.casework import (  # type: ignore
 )
 from investigationwb.cli import main as cli_main  # type: ignore
 from investigationwb.engine import ContractError, digest  # type: ignore
+from investigationwb.reports import render_json, render_markdown  # type: ignore
 from investigationwb.versioned_handoff import (  # type: ignore
     build_handoff,
     render_handoff_markdown,
@@ -94,6 +96,26 @@ class SOCCaseRevisionTests(unittest.TestCase):
         self.assertEqual(claim["confidence"], "insufficient")
         self.assertEqual(len(claim["conflicting_refs"]), 1)
         self.assertTrue(any("Unavailable" in item for item in brief["limitations"]))
+
+    def test_unresolved_next_action_tracks_actual_conflicts(self) -> None:
+        """Incomplete coverage alone does not establish a conflict or change an archived brief."""
+        incoming = fixture()
+        incoming["observations"] = incoming["observations"][:1]
+        case = create_case_revision(QUESTION, incoming, case_id="case-partial")
+        report = _automatic_report(case)
+        self.assertEqual(case["claims"][0]["status"], "unresolved")
+        self.assertFalse(case["claims"][0]["conflicting_refs"])
+        self.assertNotIn("conflict", report["next"]["action"].lower())
+        self.assertIn("coverage", report["next"]["action"])
+        self.assertEqual(report["recommendations"], [report["next"]["action"]])
+        self.assertIn(report["next"]["action"], render_markdown(report, template_id="technical-assessment"))
+
+        conflict = _automatic_report(create_case_revision(QUESTION, fixture(), case_id="case-conflict"))
+        self.assertIn("conflicting evidence", conflict["next"]["action"])
+        report["next"]["action"] = conflict["next"]["action"]
+        report["recommendations"] = [report["next"]["action"]]
+        archived = render_json(report)
+        self.assertEqual(render_json(_read_report(json.loads(archived), case)), archived)
 
     def test_complete_empty_source_is_explicit_not_observed(self) -> None:
         incoming = fixture()

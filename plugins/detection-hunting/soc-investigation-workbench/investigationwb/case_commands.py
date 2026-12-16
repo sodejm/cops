@@ -77,6 +77,7 @@ def add_case_commands(commands):
 
 
 def _automatic_report(case, previous=None):
+    """Derive the next action from this revision, keeping missing coverage distinct from conflicts."""
     claim = case["claims"][0]
     if claim["status"] == "supported":
         disposition = "The supplied observations support unusual sign-in activity."
@@ -92,7 +93,11 @@ def _automatic_report(case, previous=None):
     else:
         disposition = "Unresolved. The supplied evidence cannot establish unusual sign-in activity."
         basis = " ".join(case["limitations"]) or "No conclusive observations."
-        action = "Review conflicting evidence and supply any missing coverage."
+        action = (
+            "Review conflicting evidence and supply any missing coverage."
+            if claim["conflicting_refs"]
+            else "Review the supplied observations and confirm coverage for the scoped account and time window."
+        )
     return build_report(
         build_report_snapshot(case),
         previous_report=previous,
