@@ -11,6 +11,10 @@ from .triad import assemble_triad_plan
 SPECIALIST = "cops-detection-engineer"
 WORKBENCH = "detection-quality-workbench"
 SKILL = "detection-quality-review"
+QUESTION = "Would you like to review both bundled Sentinel and Splunk examples or your own rule data?"
+SCOPE_OPTIONS = ("Both bundled Sentinel and Splunk examples", "My own rule data")
+INTERPRETATION = "The request is for both bundled Detection Quality fixture suites."
+FIRST_STEP = "Review both bundled Sentinel and Splunk fixture suites and summarize gaps."
 
 # Match a whole request so an advisory mention, negation or additional action
 # cannot become permission to start a different job.
@@ -41,6 +45,26 @@ _INTENT = re.compile(
 )
 
 
+_AMBIGUOUS = re.compile(
+    r"(?:please )?(?:(?:can|could|would) you (?:please )?)?"
+    r"(?:check|test|evaluate|review|validate) (?:these|the|my) detections[.!?]?",
+    re.ASCII | re.IGNORECASE,
+)
+_BUNDLED_REPLY = re.compile(
+    rf"(?:please )?(?:(?:review|check|run|use|choose) )?"
+    rf"(?:both (?:the )?|the )?(?:{_BUNDLE} )?{_BOTH} (?:examples|{_FIXTURES})[.!]?",
+    re.ASCII | re.IGNORECASE,
+)
+
+
+def needs_suite_choice(query: str) -> bool:
+    return len(query) <= 600 and _AMBIGUOUS.fullmatch(" ".join(query.split())) is not None
+
+
+def chooses_bundled_suites(reply: str) -> bool:
+    return len(reply) <= 600 and _BUNDLED_REPLY.fullmatch(" ".join(reply.split())) is not None
+
+
 def matches_bundled_review(query: str) -> bool:
     """Recognize a complete offline request. An identifier alone is advisory."""
     return len(query) <= 600 and _INTENT.fullmatch(" ".join(query.split())) is not None
@@ -64,6 +88,11 @@ def route_bundled_review(
                 query=query,
                 recommended_skills=(SKILL,),
                 match_reasons=reasons,
+                next_steps={
+                    **owner.next_steps,
+                    "interpretation": INTERPRETATION,
+                    "first_step": FIRST_STEP,
+                },
                 ranked_candidates=(candidate,),
                 criticality="critical" if critical else "normal",
                 triad_plan=assemble_triad_plan(profile, query, registry_path) if critical else None,

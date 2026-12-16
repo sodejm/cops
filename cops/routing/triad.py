@@ -79,6 +79,9 @@ def assemble_triad_plan(
         display_name=primary_profile.display_name,
         review_focus=primary_focus,
         deliverable="Offline evidence review with candidate findings and explicit limitations.",
+        one_line_purpose=primary_profile.one_line_purpose,
+        you_provide=primary_profile.you_provide,
+        first_step=primary_profile.first_step,
     )
     skeptic_member = TriadMember(
         role="skeptic",
@@ -86,6 +89,9 @@ def assemble_triad_plan(
         display_name=skeptic_profile.display_name,
         review_focus=skeptic_focus,
         deliverable="Review notes identifying disputed claims, missing context, and benign alternatives.",
+        one_line_purpose=skeptic_profile.one_line_purpose,
+        you_provide=skeptic_profile.you_provide,
+        first_step=skeptic_profile.first_step,
     )
     auditor_member = TriadMember(
         role="auditor",
@@ -93,6 +99,9 @@ def assemble_triad_plan(
         display_name=auditor_profile.display_name,
         review_focus=auditor_focus,
         deliverable="Evidence provenance review with unresolved gaps; no certification or authorization is issued.",
+        one_line_purpose=auditor_profile.one_line_purpose,
+        you_provide=auditor_profile.you_provide,
+        first_step=auditor_profile.first_step,
     )
 
     handoff_steps = (

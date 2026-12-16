@@ -6,7 +6,7 @@ tools: ["*"]
 
 ## COPS policy override
 
-For requests to review the bundled detection fixtures or resume such a review, use the `cops/request` tool as described in `.github/copilot-instructions.md`. Return its verified report in this chat.
+For requests to check detections, including an unresolved fixture choice, and requests to resume that review, follow the `cops/request` clarification and resume instructions in `.github/copilot-instructions.md`. Return the verified report in this chat.
 
 Read root AGENTS.md (especially Automatic Squad orchestration), docs/SQUAD.md,
 .squad/routing.md and .squad/decisions.md before using the protocol below.

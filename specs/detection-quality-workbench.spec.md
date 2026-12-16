@@ -69,8 +69,12 @@ summary even if individual reports remain from an earlier run.
 A plain-language request for bundled Detection Quality fixtures selects the
 registered Detection Engineer and detection-quality-review skill. The operator
 can preview the same choice through the specialist router. The execution entry
-point accepts a positive request for the two packaged suites. Ambiguous,
-single-platform, external-input and compound requests require clarification.
+point accepts a positive request for the two packaged suites. An ambiguous
+request such as “Check these detections” asks one question about using both
+bundled suites or the operator’s own rule data. A reply naming both packaged
+examples starts the same review when supplied alongside the original request.
+Single-platform, external-input, negated or compound replies leave the
+evaluators unstarted.
 
 Each evaluated suite is accepted separately after its rule identity, labeled
 cases and report are verified. Resume uses the original registered selection
@@ -80,8 +84,10 @@ telemetry. Verification concerns the completeness of the review, including
 unfavorable findings.
 
 In a trusted COPS workspace, Copilot chat accepts the original operator request
-through one COPS tool. The tool uses the CLI's selection and returns an opaque
-run ID before starting the evaluators. Copilot continues automatically, reports
+through one COPS tool. The tool uses the CLI’s selection and accepts the
+original request with a verbatim `reply` after the scope question. Acceptance
+returns a plain-language interpretation, the first step and an opaque run ID
+before starting the evaluators. Copilot continues automatically, reports
 the verified fixture gaps, and can resume the same run using its chat history.
 Only a completed suite with a valid receipt may be reused. If the conversation
 does not identify a unique run, the agent asks which review to resume.

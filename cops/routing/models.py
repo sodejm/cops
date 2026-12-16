@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Literal
 
 
@@ -30,6 +30,10 @@ class SpecialistProfile:
     required_permissions: tuple[str, ...] = ()
     capabilities: tuple[str, ...] = ()
     triad_focus: str | None = None
+    one_line_purpose: str = "Review supplied local evidence"
+    clarifying_question: str = "What outcome do you want, and what evidence do you have?"
+    you_provide: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    first_step: str = "Review the stated outcome and available evidence."
 
     @property
     def is_critical(self) -> bool:
@@ -47,6 +51,10 @@ class SpecialistProfile:
             "skills": list(self.skills),
             "tools": list(self.tools),
             "contract_file": self.contract_file,
+            "one_line_purpose": self.one_line_purpose,
+            "clarifying_question": self.clarifying_question,
+            "you_provide": {tier: list(items) for tier, items in self.you_provide.items()},
+            "first_step": self.first_step,
             "symptom_triggers": list(self.symptom_triggers),
             "artifact_triggers": list(self.artifact_triggers),
             "anti_triggers": list(self.anti_triggers),
@@ -73,14 +81,20 @@ class TriadMember:
     display_name: str
     review_focus: str
     deliverable: str
+    one_line_purpose: str = ""
+    you_provide: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    first_step: str = ""
 
-    def to_dict(self) -> dict[str, str]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "role": self.role,
             "specialist_id": self.specialist_id,
             "display_name": self.display_name,
             "review_focus": self.review_focus,
             "deliverable": self.deliverable,
+            "one_line_purpose": self.one_line_purpose,
+            "you_provide": {tier: list(items) for tier, items in self.you_provide.items()},
+            "first_step": self.first_step,
         }
 
 
@@ -122,6 +136,7 @@ class RoutingDecision:
     status: Literal["routed", "clarification_required"] = "routed"
     ranked_candidates: tuple[RoutingCandidate, ...] = ()
     clarification: dict[str, Any] | None = None
+    next_steps: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -137,6 +152,7 @@ class RoutingDecision:
             "triad_plan": self.triad_plan.to_dict() if self.triad_plan is not None else None,
             "ranked_candidates": [candidate.to_dict() for candidate in self.ranked_candidates],
             "clarification": self.clarification,
+            "next_steps": self.next_steps,
         }
 
 
@@ -154,6 +170,9 @@ class RoutingCandidate:
             "specialist_id": self.profile.id,
             "display_name": self.profile.display_name,
             "purpose": self.profile.purpose or self.profile.description,
+            "one_line_purpose": self.profile.one_line_purpose,
+            "you_provide": {tier: list(items) for tier, items in self.profile.you_provide.items()},
+            "first_step": self.profile.first_step,
             "confidence": round(self.confidence, 3),
             "score": round(self.score, 3),
             "reasons": list(self.reasons),

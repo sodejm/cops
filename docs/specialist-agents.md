@@ -18,10 +18,9 @@ The router selects a profile by an explicit profile ID or by deterministic match
 against the profile's symptom, artifact, anti-trigger, and example-prompt metadata.
 It extracts only routing-safe feature categories, then combines exact trigger,
 BM25, and conservative fuzzy scores. A result below 0.65 confidence, or with less
-than 0.15 confidence between its leading candidates, asks for clarification. It
-does not silently select a general-purpose profile. The clarification includes
-candidate purposes and required permissions so the caller can make a bounded
-choice.
+than 0.15 confidence between its leading candidates, asks for clarification. The
+clarification asks one question and shows up to three option labels with
+plain-language purposes. Structured output retains permissions and tool names.
 
 These local rules use standard Python **without consuming LLM tokens** or calling
 external APIs:
@@ -38,8 +37,8 @@ python3 -m cops route "Audit this Python codebase for missing audit logs and cre
 ```
 
 If you have evidence but are still deciding what to ask, describe the evidence
-category. The preview asks for your goal and shows the relevant specialist, its
-registered tools and permissions, and the input to prepare:
+category. The preview asks for your goal and shows the relevant specialist and
+input to prepare. Add `--details` for registered tools and permissions.
 
 ```bash
 python3 -m cops explain "Can you take a look?" --input-kind source-diff
@@ -58,8 +57,19 @@ To list all 27 specialist profiles from your terminal:
 python3 -m cops specialists
 ```
 
-The versioned `cops.routing-decision/v2` result includes its status, ranked
-candidates, reasons, confidence, and authorization requirements. Integrators can
+The default text for a clear match shows the interpretation, specialist purpose
+and first step. When the operator chooses a listed specialist, pass the original
+request with `--select <specialist-id>` to use that registered profile directly.
+
+Each profile supplies a `one_line_purpose` of at most 12 words, one
+`clarifying_question`, three `you_provide` input tiers (advice, draft, execution)
+and a `first_step`. Use plain language and place registry identifiers in the
+profile’s structured fields. The execution tier describes inputs to an
+independently supported workflow. See the [retirement record](decisions/0002-lab-engine-retirement.md).
+
+The versioned `cops.routing-decision/v2` result includes status, ranked
+candidates, reasons, confidence, authorization requirements and the guidance in
+`next_steps` or `clarification`. Integrators can
 optionally supply a classifier callback when deterministic routing remains
 ambiguous. The callback contract requires an explicit model, deadline, and token
 budget. It receives redacted feature categories and registered profile IDs rather
@@ -95,7 +105,8 @@ coverage limits, and evidence cited in the draft. Role focus follows the primary
 specialist's domain. An optional `triad_focus` in the profile registry can refine
 the primary role's focus for a specific workflow.
 
-The route proposes these roles and handoffs. The
+The JSON includes the purpose, input tiers and first step for each proposed
+review role. The
 `interactive_authorization_required` field comes from the selected profile. A
 prompt appears only when you pass `--authorize` and that field is true. A routing
 authorization receipt covers routing. Active execution and worker dispatch are

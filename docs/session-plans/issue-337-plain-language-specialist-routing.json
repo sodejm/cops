@@ -1,9 +1,9 @@
 {
   "stage": "implementation",
-  "request": "Give every specialist a concise purpose, one material clarification, tiered input guidance and an offline first step.",
-  "scope": "Add plain-language fields to the 27 registered specialist profiles and their schema.",
+  "request": "Help an operator understand the proposed specialty, answer one material scope question, and take the first step with local evidence.",
+  "scope": "Cover the 27 registered profiles, compact routing and explain output, host projections, and the two-suite offline Detection Quality journey.",
   "setup": "Run from the COPS repository root with Python 3.14 and contributor test dependencies installed.",
-  "constraints": "Keep routing triggers and authorization unchanged. The registry fields are advisory.",
+  "constraints": "Registry guidance and explicit specialist choices remain advisory. Run only bundled synthetic fixtures in the Detection Quality demonstration and keep unsupported replies unstarted. Keep provider use opt-in.",
   "steps": [
     {
       "action": "Add and validate the four guidance fields.",
@@ -14,6 +14,60 @@
       "verify": {
         "command": "python -m pytest -q tests/test_specialist_profiles.py::test_specialist_registry_schema",
         "expected": "All 27 profiles validate against the schema."
+      }
+    },
+    {
+      "action": "Present compact guidance in route and explain commands.",
+      "paths": [
+        "cops/cli.py",
+        "cops/expansion_cli.py",
+        "cops/routing/catalog.py",
+        "cops/routing/classifier.py",
+        "cops/routing/cli.py",
+        "cops/routing/models.py",
+        "cops/routing/triad.py",
+        "docs/specialist-agents.md",
+        "specs/routing-context-preview.md",
+        "tests/test_routing_clarification.py"
+      ],
+      "verify": {
+        "command": "python -m pytest -q tests/test_routing_clarification.py",
+        "expected": "All CLI routes share the same registry guidance and honor explicit selection."
+      }
+    },
+    {
+      "action": "Bind an offline review to the original request and reply.",
+      "paths": [
+        "cops/copilot.py",
+        "cops/routing/detection_quality.py",
+        "cops/workflows/detection_quality.py",
+        "docs/THREAT_MODEL.md",
+        "docs/detection-quality-pilot.md",
+        "docs/getting-started.md",
+        "specs/detection-quality-workbench.spec.md",
+        "tests/test_copilot_entry.py"
+      ],
+      "verify": {
+        "command": "python -m pytest -q tests/test_copilot_entry.py::CopilotTests",
+        "expected": "A single scope answer reaches a verified report. Other replies leave the case unstarted."
+      }
+    },
+    {
+      "action": "Update the host instructions to use the shared output fields and scope reply.",
+      "paths": [
+        ".claude/agents/cops-orchestrator.md",
+        ".codex/agents/cops-orchestrator.toml",
+        ".cursor/agents/cops-orchestrator.md",
+        ".github/agents/cops.agent.md",
+        ".github/agents/squad.agent.md",
+        ".github/copilot-instructions.md",
+        "agents/profiles/cops-orchestrator.agent.md",
+        ".agents/skills/route-security-specialist/SKILL.md",
+        ".claude/skills/route-security-specialist/SKILL.md"
+      ],
+      "verify": {
+        "command": "python -m pytest -q tests/test_copilot_entry.py::CopilotTests::test_workspace_registration tests/test_routing_clarification.py::test_routing_skill_uses_shared_journey_fields",
+        "expected": "Canonical and projected instructions use the same tool and routing output."
       }
     }
   ],
@@ -42,6 +96,136 @@
       ],
       "runner": "pytest",
       "test": "tests/test_specialist_profiles.py::test_specialist_journey_schema_rejects_missing_tier"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops route and explain",
+      "given": "A clear AppSec review with a redacted diff.",
+      "when": "An operator inspects text or JSON routing output.",
+      "then": "The same registered purpose, interpretation and first step are visible across entry points.",
+      "paths": [
+        "cops/cli.py",
+        "cops/expansion_cli.py",
+        "cops/routing/catalog.py",
+        "cops/routing/classifier.py",
+        "cops/routing/cli.py",
+        "cops/routing/models.py",
+        "cops/routing/triad.py",
+        "docs/specialist-agents.md",
+        "specs/routing-context-preview.md",
+        "tests/test_routing_clarification.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_routing_clarification.py::test_clear_journey_uses_registry_guidance"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops route and explain --select",
+      "given": "The original ambiguous request and a registered specialty selection.",
+      "when": "The operator sends the original request with the selected ID.",
+      "then": "The router preserves the original bytes and bypasses scoring and model advice. Unknown IDs fail.",
+      "paths": [
+        "cops/cli.py",
+        "cops/expansion_cli.py",
+        "cops/routing/catalog.py",
+        "cops/routing/classifier.py",
+        "cops/routing/cli.py",
+        "cops/routing/models.py",
+        "cops/routing/triad.py",
+        "docs/specialist-agents.md",
+        "specs/routing-context-preview.md",
+        "tests/test_routing_clarification.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_routing_clarification.py::test_explicit_selection_preserves_query_without_scoring"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops/request",
+      "given": "An ambiguous request to check detections and the bundled synthetic suites.",
+      "when": "The operator answers the one scope question and the host continues the accepted run.",
+      "then": "A verified offline report accounts for 18 cases with two receipts and one evaluation per suite.",
+      "paths": [
+        "cops/copilot.py",
+        "cops/routing/detection_quality.py",
+        "cops/workflows/detection_quality.py",
+        "docs/THREAT_MODEL.md",
+        "docs/detection-quality-pilot.md",
+        "docs/getting-started.md",
+        "specs/detection-quality-workbench.spec.md",
+        "tests/test_copilot_entry.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_copilot_entry.py::CopilotTests::test_clarification_binds_synthetic_review"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops/request",
+      "given": "An ambiguous request and an unsupported choice.",
+      "when": "The host repeats the original request with a reply outside the supported suite pair.",
+      "then": "No run state or evaluations are created.",
+      "paths": [
+        "cops/copilot.py",
+        "cops/routing/detection_quality.py",
+        "cops/workflows/detection_quality.py",
+        "docs/THREAT_MODEL.md",
+        "docs/detection-quality-pilot.md",
+        "docs/getting-started.md",
+        "specs/detection-quality-workbench.spec.md",
+        "tests/test_copilot_entry.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_copilot_entry.py::CopilotTests::test_other_replies_leave_suites_unstarted"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops ask --reply",
+      "given": "The same Detection Quality scope conversation at the terminal.",
+      "when": "The operator provides the original request and exact choice.",
+      "then": "The CLI completes the bundled synthetic review.",
+      "paths": [
+        "cops/copilot.py",
+        "cops/routing/detection_quality.py",
+        "cops/workflows/detection_quality.py",
+        "docs/THREAT_MODEL.md",
+        "docs/detection-quality-pilot.md",
+        "docs/getting-started.md",
+        "specs/detection-quality-workbench.spec.md",
+        "tests/test_copilot_entry.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_copilot_entry.py::test_cli_ask_keeps_original_query_on_reply"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "COPS orchestrator host projections",
+      "given": "The workspace instructions and installed MCP entry point.",
+      "when": "The workspace checks the projected instructions and lists the configured tools over stdio.",
+      "then": "The instructions preserve the original request and pass the reply through the configured tool.",
+      "paths": [
+        ".claude/agents/cops-orchestrator.md",
+        ".codex/agents/cops-orchestrator.toml",
+        ".cursor/agents/cops-orchestrator.md",
+        ".github/agents/cops.agent.md",
+        ".github/agents/squad.agent.md",
+        ".github/copilot-instructions.md",
+        "agents/profiles/cops-orchestrator.agent.md"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_copilot_entry.py::CopilotTests::test_workspace_registration"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "route-security-specialist skill",
+      "given": "The canonical and projected routing skill instructions.",
+      "when": "A host inspects the routing workflow.",
+      "then": "The skill uses the shared question and guidance fields and retains the original request on selection.",
+      "paths": [
+        ".agents/skills/route-security-specialist/SKILL.md",
+        ".claude/skills/route-security-specialist/SKILL.md"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_routing_clarification.py::test_routing_skill_uses_shared_journey_fields"
     }
   ],
   "pending": []

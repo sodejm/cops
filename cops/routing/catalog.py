@@ -14,6 +14,12 @@ class SpecialistCatalogError(ValueError):
     """The specialist profile registry or a profile entry is invalid."""
 
 
+class UnknownSpecialistError(SpecialistCatalogError):
+    """The requested exact identifier is absent from the registry."""
+
+    code = "invalid_specialist_selection"
+
+
 def load_specialists_registry(registry_path: Path | None = None) -> list[SpecialistProfile]:
     """Load and validate all specialist agent profiles from the canonical registry."""
     path = registry_path if registry_path is not None else ROOT / "agents" / "registry.json"
@@ -67,6 +73,11 @@ def load_specialists_registry(registry_path: Path | None = None) -> list[Special
                 example_prompts=tuple(str(k) for k in entry.get("example_prompts", ())),
                 purpose=str(entry.get("purpose", entry["description"])),
                 required_permissions=tuple(str(k) for k in entry.get("required_permissions", ())),
+                **{key: str(entry[key]) for key in ("one_line_purpose", "clarifying_question", "first_step") if key in entry},
+                you_provide={
+                    str(tier): tuple(str(item) for item in items)
+                    for tier, items in entry.get("you_provide", {}).items()
+                },
             )
             profiles.append(profile)
         except KeyError as err:
@@ -81,4 +92,4 @@ def get_specialist(specialist_id: str, registry_path: Path | None = None) -> Spe
     for profile in profiles:
         if profile.id == specialist_id:
             return profile
-    raise SpecialistCatalogError(f"unknown specialist profile id: '{specialist_id}'")
+    raise UnknownSpecialistError(f"unknown specialist profile id: '{specialist_id}'")

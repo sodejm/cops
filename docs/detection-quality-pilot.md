@@ -60,7 +60,29 @@ return fails closed. These bindings do not authenticate a separate agent.
 
 The general router on the pilot's starting revision scored the Sentinel/Splunk request as a three-way tie below its 0.65 confidence floor. The fixture operation now recognizes a complete positive request, resolves its registered owner and selects the exact skill. Its fixed rule and fixture inputs come from the package. The CLI preview uses the same selection. General specialist thresholds and model configuration are unchanged.
 
-The recognizer accepts the pilot name, both platform names in either order and requests for both Detection Quality fixture sets. The tests pair these with negations, examples, a single platform, identifiers alone, external data and extra actions. A request outside the supported language returns clarification from `ask` before it creates a run. This deliberately finite vocabulary can miss reasonable paraphrases. The registered-owner match score is a selection signal. Measuring how people phrase this request requires a held-out corpus.
+The recognizer accepts the pilot name, both platform names in either order and requests for both Detection Quality fixture sets. For “Check these detections,” the CLI and Copilot ask whether to review both bundled Sentinel and Splunk examples or the operator’s own rule data. Reply “Both bundled Sentinel and Splunk examples” alongside the original request. Both suites then run and yield verified receipts in that interaction. A choice of custom data, a single platform, a negation or a request for an additional action leaves the review unstarted. The bounded language can miss paraphrases. General routing calibration uses a separate held-out corpus.
+
+## Local timing
+
+Seven samples per cell use the same two packaged suites and verify both receipts
+and all 18 case outcomes. Each cold sample starts a fresh local MCP process and
+includes initialization. Each warm sample uses an initialized process. First
+response means the scope question for the ambiguous request or the accepted
+interpretation for a clear request. The verified time includes the automatic
+continuation call. Times are median milliseconds on one macOS development host
+and exclude operator typing and hosted chat latency. Baseline revision
+`8b5ac64e` required a complete restatement after clarification. The updated flow
+accepts a short scope reply with the original request.
+
+| Request and process | Baseline first response | Updated first response | Baseline verified | Updated verified | User turns |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Clear, cold | 210.10 | 165.70 | 340.47 | 294.51 | 1 → 1 |
+| Clear, warm | 3.95 | 4.62 | 118.24 | 120.84 | 1 → 1 |
+| Ambiguous, cold | 201.78 | 109.87 | 335.15 | 246.01 | 2 → 2 |
+| Ambiguous, warm | 0.09 | 0.09 | 118.54 | 119.80 | 2 → 2 |
+
+Warm verified times differed by roughly 1–3 ms. Cold process startup varied
+across samples. These measurements cover local tooling on synthetic fixtures.
 
 ## Coordinator issue plan
 

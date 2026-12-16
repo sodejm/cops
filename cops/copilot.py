@@ -7,13 +7,15 @@ import sys
 
 from cops.catalog import ROOT
 from cops.defensive import FLOW_IDS, SKILL_IDS, execute, prepare, resume
-from cops.workflows.detection_quality import SELECTION, clarification, review_package
+from cops.routing.detection_quality import FIRST_STEP, INTERPRETATION
+from cops.workflows.detection_quality import SELECTION, bind_review_query, clarification, review_package
 
 VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 TOOL = {
     "name": "request",
     "description": (
         "Submit the user's original request for both packaged Detection Quality suites. "
+        "When the tool asks which detections to review, pass the original request with the user's verbatim reply. "
         "On accepted, immediately call this tool with the returned run_id. "
         "To resume, use the run_id from the same chat."
     ),
@@ -21,6 +23,11 @@ TOOL = {
         "type": "object",
         "properties": {
             "request": {"type": "string", "description": "The user's original ask for a new review.", "maxLength": 600},
+            "reply": {
+                "type": "string",
+                "description": "The user's reply to the scope question, supplied with the original request.",
+                "maxLength": 600,
+            },
             "run_id": {
                 "type": "string",
                 "description": "The accepted review to continue.",
@@ -55,20 +62,26 @@ TOOLS = [
 
 
 def request(arguments: dict) -> dict:
-    if set(arguments) == {"request"} and isinstance(arguments["request"], str):
-        package = review_package(ROOT, arguments["request"])
-        if package is None:
-            return clarification()
+    if (
+        set(arguments) in ({"request"}, {"request", "reply"})
+        and all(isinstance(value, str) for value in arguments.values())
+    ):
+        query, answer = arguments["request"], arguments.get("reply")
+        bound_query = bind_review_query(query, answer)
+        if bound_query is None or review_package(ROOT, bound_query) is None:
+            return clarification(query, answer)
         run_id = prepare(ROOT)
         return {
             "status": "accepted",
             "run_id": run_id,
             **SELECTION,
+            "interpretation": INTERPRETATION,
+            "first_step": FIRST_STEP,
             "message": "Call request with this run_id now to complete the review.",
         }
     if set(arguments) == {"run_id"} and isinstance(arguments["run_id"], str):
         return resume(arguments["run_id"], ROOT)
-    return {"status": "failed", "message": "Supply the original request or one valid run ID."}
+    return {"status": "failed", "message": "Supply the original request with any clarification reply, or one valid run ID."}
 
 
 def reply(message: object) -> dict | None:
