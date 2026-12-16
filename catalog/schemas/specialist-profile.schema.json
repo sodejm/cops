@@ -156,13 +156,15 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 120,
-      "pattern": "^[A-Z][A-Za-z]+(?:\\s+\\S+){0,11}$"
+      "pattern": "^[A-Z][A-Za-z]+(?: [^\\s]+){0,11}$",
+      "$ref": "#/$defs/withoutInternalSpecialistId"
     },
     "clarifying_question": {
       "type": "string",
       "minLength": 1,
       "maxLength": 180,
-      "pattern": "\\?$"
+      "pattern": "\\?$",
+      "$ref": "#/$defs/withoutInternalSpecialistId"
     },
     "you_provide": {
       "type": "object",
@@ -187,7 +189,8 @@
     "first_step": {
       "type": "string",
       "minLength": 1,
-      "maxLength": 220
+      "maxLength": 220,
+      "$ref": "#/$defs/withoutInternalSpecialistId"
     }
   },
   "$defs": {
@@ -198,7 +201,13 @@
       "items": {
         "type": "string",
         "minLength": 1,
-        "maxLength": 160
+        "maxLength": 160,
+        "$ref": "#/$defs/withoutInternalSpecialistId"
+      }
+    },
+    "withoutInternalSpecialistId": {
+      "not": {
+        "pattern": "\\b[cC][oO][pP][sS]-[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)*\\b"
       }
     }
   }
