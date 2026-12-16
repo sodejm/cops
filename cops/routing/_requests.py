@@ -28,11 +28,35 @@ _QUOTED_TASK = re.compile(
 _ALTERNATIVE_TASK = re.compile(rf"\bor (?:please )?(?={_TASK_VERB} \w)")
 
 
+# Distinguish missing instructions about the input or scope from requests
+# to discover a fact in the selected evidence ("which grants are too broad?").
+_MISSING_TARGET = re.compile(
+    r"\b(?:"
+    r"(?:can't|cannot|can not|don't|do not) (?:remember|recall)|"
+    r"(?:don't|do not) know(?= (?:which|what) (?:version|export|file|draft|revision|one|input)\b)|"
+    r"(?:can't|cannot|can not) tell(?= which (?:version|export|file|draft|revision|row|one|input)\b)|"
+    r"left out|"
+    r"(?:haven't|have not|hadn't|had not) (?:yet )?(?:chosen|picked|decided|settled on|selected)|"
+    r"(?:notes?|ticket|request|instructions?|brief|they) (?:don't|do not|doesn't|does not|didn't|did not) "
+    r"(?:say|specify|mention|identify)"
+    r") (?:which|what)\b|"
+    r"\b(?:duties|requirements|expected permissions|input files|criteria) "
+    r"(?:aren't|are not|weren't|were not) (?:specified|listed|provided|available)\b"
+)
+
+
+def missing_target(text: str) -> bool:
+    """Detect an explicit unresolved choice before offering a specialist."""
+    return bool(_MISSING_TARGET.search(" ".join(text.lower().replace("’", "'").split())))
+
+
 def withheld_task(text: str) -> str | None:
     """Stop legacy topic matches from assigning a declined or quoted task."""
     action = _LEAD_IN.sub("", " ".join(text.lower().split()))
     if _NEGATIVE_TASK.match(action):
         return "The requested action was declined."
+    if re.match(r"^(?:translate|rephrase|proofread) (?:this|the|these|my|our)\b", action):
+        return "The request concerns only the wording of supplied text."
     if _QUOTED_TASK.match(action):
         if action.startswith(("explain", "copy")):
             return "The request concerns the wording of quoted text."

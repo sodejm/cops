@@ -21,21 +21,29 @@ def _terms(phrases: str) -> re.Pattern[str]:
 _REQUEST = re.compile(
     r"(?:^|, )(?:(?:please|kindly) )?"
     r"(?:"
-    r"(?:can|will|could|would) you|(?:i|we) (?:want|need|would like)|"
-    r"how (?:much|can|do|should|would|to)|which|what|who|when (?:do|should)|"
-    r"(?:can|are|is|does|do|would|should|did) (?:it|they|we|i|the|this|these|those|our|any|anything|anyone|that|there)|"
-    r"look at|show|review|check|compare|help|assess|evaluate|explain|tell|flag|include|rank|sort|"
+    r"(?:can|will|could|would) you|(?:i|we)(?: (?:want|need|would like)|'d like)|"
+    r"how (?:much|often|can|do|should|would|to)|which|what|who|(?:where|when) (?:can|do|should|would)|"
+    r"(?:can|are|is|does|do|would|should|did) (?:it|they|we|i|the|this|these|those|our|any|anything|anyone|"
+    r"that|there)|"
+    r"look (?:at|for|over)|show|review|check|compare|help|assess|evaluate|explain|tell|flag|include|rank|sort|"
+    r"reconstruct|walk (?:me|us) through|measure|trace|summari[sz]e|use|turn|convert|adapt|"
+    r"propose|sketch|create|revise|modify|pull out|put together|read|"
     r"design|plan|outline|map|write|build|suggest|draft|prepare|recommend|list|identify"
     r")\b"
 )
 _CONTEXT_ONLY = _terms(
-    r"(?:the|higher|top) priority|decide between|"
-    r"(?:or|and) (?:a |an |the )?(?:review|check|draft|write|compare|assess|plan)|"
+    r"(?:the|higher|top) priority|decid(?:e|ing) between|either|torn between|"
+    r"changed my mind|on hold|no longer want|leave .{0,64}\b(?:alone|unreviewed)|"
+    r"(?:weather|storm|calendar|traffic|sports) alerts?|(?:smoke|metal|carbon monoxide) detectors?|"
+    r"what is (?:an?|the) (?:sentinel|kusto|kql) (?:query|search)[?.!]*$|"
+    r"(?:or|and) (?:a |an |the |instead )?(?:review|check|draft|write|compare|plan)|or assess|"
     r"what if|if we|suppose|hypothetically|not sure|not yet|not asking|never|no need|"
-    r"don't|do not|haven't|have not|without (?!assuming\b)|hold off|never mind|cancel(?:led|ed)?|"
+    r"don't|do not|haven't|have not|without (?!assuming\b|offsets?\b|losing\b)|doesn't (?:say|show)|"
+    r"can't tell|aren't listed|hold off|never mind|cancel(?:led|ed)?|"
     r"no request|(?:only|just) (?:sharing|discussing|quoting|an example|background|want to explain)|"
     r"anything unusual|(?:where|what|which) (?:to|should we) start|"
     r"proofread|(?:copy|translate|rewrite|explain) (?:this|the) (?:sentence|title|text)|"
+    r"what .{0,90} means|(?:but )?leave (?:that|it|this) to|put something together|"
     r"what (?:does|the term) .{0,90}\bmeans?|definition of|meaning of|define (?:the )?(?:word|term|phrase|expression)"
 )
 _QUOTE = re.compile(r"""["“”‘\x60]|(?<!\w)['’]""")
@@ -47,7 +55,11 @@ _PAIRS = (
         "soc-analyst",
         _terms(r"sign ins?|logins?|alerts?|failed attempts|failures? (?:followed by|then)"),
         _terms(
-            r"suspicious|unusual|concerning|concern|triage|closer look|one case|related(?! (?:test )?cases)|connected|same case|"
+            r"reconstruct|what happened|same (?:activity|event|sequence)|back (?:that|it|this) up|"
+            r"supports? or contradicts?|(?:usual|new) (?:device|location)|(?:failed|"
+            r"successful) (?:sign ins?|logins?) .{0,55}(?:successful|failed|stop)|(?:timeline|"
+            r"timestamps?) .{0,60}(?:show|say|match|support)|suspicious|unusual|concerning|concern|triage|"
+            r"closer look|one case|related(?! (?:test )?cases)|connected|same case|"
             r"urgen(?:tly|cy)|prioriti[sz]e for (?:review|investigation)|"
             r"false alarm|worth investigating|severity|stand out|corroborate[sd]?|weigh (?:\w+ ){0,4}evidence"
         ),
@@ -55,10 +67,16 @@ _PAIRS = (
     (
         "incident-responder",
         _terms(
-            r"incidents?|breach|data (?:loss|exposure)|response (?:plan|checklist|drill|handoffs)|outage|tabletop|incident drill"
+            r"response (?:sequence|procedures?|checklist|handover)|communication and escalation|(?:laptop|"
+            r"phone) loss|incidents?|breach|data (?:loss|exposure)|response (?:plan|checklist|drill|"
+            r"handoffs)|outage|tabletop|incident drill"
         ),
         _terms(
-            r"escalat(?:e|ion)|notify|notification (?:plan|timeline|deadlines?|requirements?|steps)|first (?:steps|shift|hour)|communications?|responsibilities|"
+            r"(?:sketch|propose|design|draft|outline|adapt|recommend) (?:\w+ ){0,6}response (?:plan|"
+            r"checklist)|response (?:sequence|procedures?)|first day|hand (?:off|over)|handover|"
+            r"after action|recovery checklist|keeping evidence|preserve evidence|escalat(?:e|ion)|notify|"
+            r"notification (?:plan|timeline|deadlines?|requirements?|steps)|first (?:steps|shift|hour)|"
+            r"communications?|responsibilities|"
             r"response decisions?|decision points|containment|exercise timeline|rehears(?:e|al)|roles and decisions|"
             r"response handoffs?|recovery decisions?|(?:open|declare|close) (?:an?|the) incident"
         ),
@@ -67,7 +85,9 @@ _PAIRS = (
         "sentinel-kql-engineer",
         _terms(r"sentinel|kql|kusto"),
         _terms(
-            r"(?:write|draft|create|build|fix|format|express|compose|adjust|debug) (?:\w+ ){0,4}"
+            r"(?:need|want|like|revise|update|rewrite|modify|adapt|convert|sketch|turn|"
+            r"write) (?:\w+ ){0,5}(?:query|search)|(?:write|draft|create|build|fix|format|express|compose|"
+            r"adjust|debug) (?:\w+ ){0,4}"
             r"(?:query|kql|kusto|count|sentinel search)|into (?:a )?(?:kql|kusto|sentinel query)|"
             r"query (?:to|that|for|using)"
         ),
@@ -75,10 +95,14 @@ _PAIRS = (
     (
         "identity-specialist",
         _terms(
-            r"role (?:assignments?|matrix)|permissions?|group memberships?|grants?|entitlements?|(?:delegated|access) rights|(?:access|approval) workflow"
+            r"effective access|role export|delegated consent|role (?:assignments?|matrix)|permissions?|"
+            r"group memberships?|grants?|entitlements?|(?:delegated|access) rights|(?:access|approval) workflow"
         ),
         _terms(
-            r"inherit|entitled|gain|too (?:much|broad)|no longer need|least privilege|unnecessary|excessive|"
+            r"(?:trace|retain|keep|actual|actually|ended up with) (?:[\w']+ ){0,8}access|(?:which|"
+            r"who) .{0,60}(?:permit|manage|let|allow|can)|(?:entitlements?|grants?) that allow|"
+            r"beyond (?:the )?(?:listed |assigned )?duties|through group inheritance|inherit|entitled|gain|"
+            r"too (?:much|broad)|no longer need|least privilege|unnecessary|excessive|"
             r"still have access|administrative scope|read only|effective (?:access|permissions?)|allowed to|"
             r"broader than|beyond (?:\w+ ){0,3}required|standing privileges|"
             r"(?:let|allow) (?:someone|users?|people) (?:to )?(?:read|see|change|edit)|"
@@ -88,11 +112,18 @@ _PAIRS = (
     (
         "logging-architect",
         _terms(
-            r"logging|logs|log (?:records?|data|entries|events?|fields?|files?|pipeline)|(?:audit|application|practice) events?|"
+            r"(?:app|application|service) (?:should )?log|authentication records|event (?:payloads?|time)|"
+            r"timestamps? .{0,60}events?|retention (?:requirement|policy)|history of configuration changes|"
+            r"logging|logs|log (?:records?|data|entries|events?|fields?|files?|pipeline)|(?:audit|"
+            r"application|practice) events?|"
             r"(?:app|application|service) (?:\w+ ){0,6}events?|events? and fields|event identifiers"
         ),
         _terms(
-            r"(?:which|what) (?:\w+ ){0,3}(?:fields|events)|recorded|capture|collect(?:ing|ion)?|timestamp conventions?|instrument|emit|"
+            r"event schema|logging format|timestamp fields|(?:original|recorded) event time|(?:app|"
+            r"service) (?:should )?log|(?:keep|pick|send|store) (?:\w+ ){0,5}logs|(?:where|what|"
+            r"how) to record|(?:record|store) (?:the )?outcome|searchable|archive|(?:which|"
+            r"what) (?:\w+ ){0,3}(?:fields|events)|recorded|capture|collect(?:ing|ion)?|"
+            r"timestamp conventions?|instrument|emit|"
             r"log (?:format|schema)|logging (?:layout|design|plan)|event identifiers|retention|"
             r"(?:logs|events) (?:\w+ ){0,5}flow|missing sources"
         ),
@@ -100,24 +131,34 @@ _PAIRS = (
     (
         "detection-engineer",
         _terms(
-            r"(?:alert|detection|monitoring|suppression) rules?|detections?|suppression logic|rule (?:thresholds?|version|change|against)|"
+            r"detectors?|alert logic|thresholds? .{0,55}(?:labell?ed|rule)|rules? and event replays|"
+            r"rule checks|trigger the rule|(?:alert|detection|monitoring|suppression) rules?|detections?|"
+            r"suppression logic|rule (?:thresholds?|version|change|against)|"
             r"rules? (?:and|with) labell?ed|confusion matrix|(?:example|sample|test|pretend) rule|"
             r"rule (?:\w+ ){0,4}alert"
         ),
         _terms(
-            r"coverage|(?:false|true) (?:positives?|negatives?)|precision|recall|catches|catch more|misses|"
-            r"(?:positive|negative|test|regression) cases|labell?ed (?:cases|scenarios)|needs testing|missed (?:cases|events|conditions)|"
+            r"(?:how often|how well|as intended|gaps?|miss|overfire|fires?|too noisy|too many alerts|"
+            r"trigger the rule|more than once)|coverage|(?:false|true) (?:positives?|negatives?)|precision|"
+            r"recall|catches|catch more|misses|"
+            r"(?:positive|negative|test|regression) cases|labell?ed (?:cases|scenarios)|needs testing|"
+            r"missed (?:cases|events|conditions)|"
             r"(?:hide|mask)s? (?:\w+ ){0,4}(?:alerts?|cases?)"
         ),
     ),
     (
         "compliance-auditor",
         _terms(
-            r"controls?|audit (?:sample|evidence|review|requirement|packet|materials)|compliance|"
+            r"attestations?|audit (?:period|checklist)|(?:training|approval|separation|"
+            r"frequency) requirement|policy .{0,48}exception|controls?|audit (?:sample|evidence|review|"
+            r"requirement|packet|materials)|compliance|"
             r"requirement (?:for|to)|policy requirement|(?:in|for) the audit|exception memos?"
         ),
         _terms(
-            r"lack evidence|satisfy|sufficien(?:t|cy)|enough|meets? (?:the|our|a) requirement|trace|review period|"
+            r"(?:meets?|back up) (?:\w+ ){0,5}requirements?|document(?:ary support|ed evidence)|(?:dates?|"
+            r"period) .{0,80}(?:approvals?|audit)|(?:missing|weakest|strongest) .{0,64}(?:control|evidence)|"
+            r"contradictions|lack evidence|satisfy|sufficien(?:t|cy)|enough|meets? (?:the|our|"
+            r"a) requirement|trace|review period|"
             r"evidence gaps?|missing evidence|supports? (?:the|our|a) (?:claim|conclusion|control)|"
             r"unsupported|substantiate|supporting records|gap assessment|need proof|approvals? show|"
             r"incomplete|(?:exception|change) (?:had|has) (?:an? )?(?:owner|approval)"

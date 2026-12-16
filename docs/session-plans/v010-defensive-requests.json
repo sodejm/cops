@@ -356,6 +356,66 @@
         "cops/routing/_outcomes.py",
         "tests/test_defensive_outcomes.py"
       ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops route",
+      "given": "A clear review topic with an explicitly undecided input or scope.",
+      "when": "Ask for an advisory recommendation.",
+      "then": "Pause for clarification before consulting any classifier.",
+      "runner": "pytest",
+      "test": "tests/test_defensive_outcomes.py::test_missing_target_beats_score_and_provider",
+      "paths": [
+        "agents/registry.json",
+        "cops/routing/_requests.py",
+        "cops/routing/classifier.py",
+        "tests/test_defensive_requests.py",
+        "agents/README.md",
+        "specs/routing-context-preview.md",
+        "CHANGELOG.md",
+        "cops/routing/_outcomes.py",
+        "tests/test_defensive_outcomes.py"
+      ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops route",
+      "given": "An everyday request naming an action and its subject.",
+      "when": "Ask for an advisory recommendation.",
+      "then": "Offer the relevant specialist for a complete request.",
+      "runner": "pytest",
+      "test": "tests/test_defensive_outcomes.py::test_action_and_domain_identify_the_requested_work",
+      "paths": [
+        "agents/registry.json",
+        "cops/routing/_requests.py",
+        "cops/routing/classifier.py",
+        "tests/test_defensive_requests.py",
+        "agents/README.md",
+        "specs/routing-context-preview.md",
+        "CHANGELOG.md",
+        "cops/routing/_outcomes.py",
+        "tests/test_defensive_outcomes.py"
+      ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops route",
+      "given": "A request whose subject or scope is unclear.",
+      "when": "Ask for an advisory recommendation.",
+      "then": "Do not award a complete match for a topic alone.",
+      "runner": "pytest",
+      "test": "tests/test_defensive_outcomes.py::test_action_scope_and_subject_are_all_required",
+      "paths": [
+        "agents/registry.json",
+        "cops/routing/_requests.py",
+        "cops/routing/classifier.py",
+        "tests/test_defensive_requests.py",
+        "agents/README.md",
+        "specs/routing-context-preview.md",
+        "CHANGELOG.md",
+        "cops/routing/_outcomes.py",
+        "tests/test_defensive_outcomes.py"
+      ]
     }
   ],
   "pending": []

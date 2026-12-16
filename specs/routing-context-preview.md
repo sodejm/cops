@@ -46,6 +46,14 @@ at most once per specialist. If multiple pairs match, ask which outcome
 to prioritize before consulting any optional classifier. Preserve an
 explicit specialist selection and any choices tied to declared evidence.
 
+Requests can also name an action and its subject, such as checking which
+role assignments grant unnecessary access. The router uses these pairs
+for the same seven profiles and counts a complete request only once.
+Some prompts explicitly leave the input, version or scope undecided.
+When the router recognizes such a choice, it asks for clarification before
+consulting an optional classifier. Neither a topic match nor a high score
+can choose an input for the operator.
+
 Every result uses schema version `cops.routing-decision/v2`, has either `routed` or
 `clarification_required` status, and includes ranked candidates with reasons,
 normalized confidence, purpose, permissions, and required authorization. A result

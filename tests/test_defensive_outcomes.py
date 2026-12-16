@@ -255,3 +255,109 @@ def test_long_input_keeps_the_existing_scoring_path() -> None:
     question = "Which permissions are too broad?"
     assert requested_outcomes(question) == {"cops-identity-specialist"}
     assert not requested_outcomes(("a " * 256) + question)
+
+
+@pytest.mark.parametrize("kinds", [(), ("policy-document",)])
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Please fix this Sentinel query. There are several versions and I can't remember which one failed.",
+        "Please draft a KQL query. Our notes don't say which events to count.",
+        "Review my suspicious login. I haven't chosen which export to use.",
+        "Check for excessive permissions. The ticket didn’t specify which group to review.",
+        "Please write a query in Kusto. We have not decided what to count.",
+    ],
+)
+def test_missing_target_beats_score_and_provider(query: str, kinds: tuple[str, ...]) -> None:
+    """A named task cannot replace the user's missing choice of input or scope."""
+    from cops.routing.classifier import ClassifierRequest, ClassifierResponse
+
+    def forbidden(request: ClassifierRequest) -> ClassifierResponse:
+        pytest.fail("A classifier cannot supply the user's missing choice.")
+
+    decision = route_request(
+        query,
+        input_kinds=kinds,
+        optional_classifier=forbidden,
+        classifier_model="test",
+        classifier_deadline_ms=50,
+        classifier_token_budget=20,
+    )
+    assert decision.status == "clarification_required"
+    assert decision.primary_profile is None
+    assert decision.clarification and "Which input" in decision.clarification["question"]
+
+
+@pytest.mark.parametrize(
+    ("query", "owner"),
+    [
+        ("Can you write a KQL query to count alerts by week?", "sentinel-kql-engineer"),
+        ("Which permissions are excessive?", "identity-specialist"),
+        ("Check my suspicious login", "soc-analyst"),
+    ],
+)
+def test_known_task_still_routes(query: str, owner: str) -> None:
+    """Ordinary questions about the findings do not imply a missing target."""
+    profile = route_request(query).primary_profile
+    assert profile and profile.id == f"cops-{owner}"
+
+
+@pytest.mark.parametrize(
+    ("request_text", "owner"),
+    [
+        ("Reconstruct what happened from this login history and point out any gaps.", "soc-analyst"),
+        ("Do these two alerts describe the same activity?", "soc-analyst"),
+        ("This is an alert about a new device. Does the attached history back it up?", "soc-analyst"),
+        ("Sketch an incident response plan for a lost company phone.", "incident-responder"),
+        ("For our outage exercise, propose a handover between shifts.", "incident-responder"),
+        ("Turn the tabletop notes into a recovery checklist for our team.", "incident-responder"),
+        ("Can you revise the Kusto query in my workbook to group totals by month?", "sentinel-kql-engineer"),
+        ("I'd like a Sentinel query showing total event counts by day.", "sentinel-kql-engineer"),
+        ("Convert the supplied summary into a KQL query for our training workbook.", "sentinel-kql-engineer"),
+        ("Trace where this user's folder access comes from in these group memberships.", "identity-specialist"),
+        ("Compare effective access to assigned duties in this role export.", "identity-specialist"),
+        ("Which of the grants on this account permit changes?", "identity-specialist"),
+        ("Propose an event schema for our application's audit logs.", "logging-architect"),
+        ("Where should the app send its logs for long term storage?", "logging-architect"),
+        ("What should the service log to make order changes traceable?", "logging-architect"),
+        ("Measure how often the test detector fires on normal examples.", "detection-engineer"),
+        ("Does this detection rule generate too many alerts in our replay?", "detection-engineer"),
+        ("Show any gaps in the alert logic on this labeled data.", "detection-engineer"),
+        ("Do the supplied records meet the training requirement in our policy?", "compliance-auditor"),
+        ("Compare the audit period with the dates on these approvals.", "compliance-auditor"),
+        ("Which of the controls still need documentary support?", "compliance-auditor"),
+    ],
+)
+def test_action_and_domain_identify_the_requested_work(request_text: str, owner: str) -> None:
+    """Recognize everyday tasks such as tracing effective access and checking proof."""
+    profile = route_request(request_text).primary_profile
+    assert profile and profile.id == f"cops-{owner}"
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "The printed incident response plan is ready. Can you check the spelling?",
+        "Would you translate the heading of this Kusto query into French?",
+        "I need either a Sentinel query or a response checklist for the incident.",
+        "Could we review the alerts or instead draft an incident response plan?",
+        "What is a Sentinel query?",
+        "No longer interested in the log storage plan. Please leave it alone.",
+        "Which grants support community arts projects?",
+        "Compare the application dates for the two training courses.",
+        "How often should the smoke detector be serviced?",
+        "The service desk has the event schedule. Where should we meet?",
+        "Are these controls easy to use with the new keyboard?",
+        "Do these weather alerts describe the same storm?",
+        "The assignment mentions audit evidence. Identify the author of the handbook.",
+        "I was thinking about an audit checklist. Where should I put these notes?",
+        "Can you plan an incident response? I left out which scenario the team picked.",
+        "Can you fix my Sentinel query? I don't know which version is current.",
+        "Could you check if this grant is excessive? The duties aren't listed.",
+        "Which of the login entries need checking? I can't tell which export to use.",
+    ],
+)
+def test_action_scope_and_subject_are_all_required(question: str) -> None:
+    """A technical topic alone, a missing target or conflicting tasks should wait."""
+    decision = route_request(question)
+    assert decision.status == "clarification_required" and decision.primary_profile is None
