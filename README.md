@@ -107,7 +107,9 @@ unverified. It reports `needs_execution_path` and
 checkpoint is created.
 
 Try a local sign-in review from the checkout root using the synthetic export.
-Choose a new output directory for the case, report and handoffs.
+Choose a new output directory for the case, report and handoffs. Its parent
+must be trusted and writable. The command prepares the files in a private
+temporary directory beside the destination before renaming it.
 
 ```bash
 python3 -m cops ask "Was this sign-in unusual?" \

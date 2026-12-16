@@ -82,9 +82,16 @@ python3 -m cops ask "Was this sign-in unusual?" \
 The command saves a case revision, report, and lifecycle handoffs under
 `signin-review`. Add `--case-id` to supply an opaque alias or `--json` to receive
 the brief and artifact paths as JSON. The review uses only the supplied file.
-Use a trusted local parent directory. The command prepares all files privately
-before publishing them together. After a `case_output_failed` write error,
-check free space and permissions, then retry with the same unused path.
+Choose a trusted local parent directory with room for the case. The command
+prepares the files in a private `.cops-case-*` directory beside the destination
+and renames it when the case is complete. On POSIX systems it briefly reserves
+the destination with an empty directory. If your storage policy forbids even
+temporary files beside the destination, skip this workflow.
+
+After a `case_output_failed` error, check free space and permissions. An
+interrupted save can leave private files or an empty reservation behind.
+Check for a complete report and any active writer before retrying. Use an
+unused path and protect leftover files like the export itself.
 
 For a saved sign-in case, use the [SOC case commands](https://github.com/sodejm/cops/blob/main/plugins/detection-hunting/soc-investigation-workbench/README.md#immutable-offline-case-revisions).
 Use `case-followup` to reopen a report or `case-resume` to continue from a
