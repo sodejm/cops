@@ -218,6 +218,26 @@ def test_installed_soc_case_to_versioned_report_offline(installed):
     original = json_path.read_bytes()
     assert exported["report"]["case"]["digest"] == started["case_digest"]
     assert "Device coverage is unavailable" in markdown_path.read_text()
+    # A different presentation of the same assessment keeps the revision and evidence.
+    view_args = (
+        *report_args[:-1],
+        str(installed / "technical"),
+        "--previous-report",
+        str(json_path),
+        "--template",
+        "technical-assessment",
+    )
+    technical = successful(run(installed, skill, *view_args))
+    assert technical["status"] == "written"
+    presented = json.loads(next(Path(p) for p in technical["paths"] if p.endswith(".json")).read_text())
+    assert presented["template"] == {"id": "technical-assessment", "version": 1}
+    assert presented["report"] == {**exported["report"], "template": presented["template"]}
+    assert (
+        "Template: `technical-assessment`" in next(Path(p) for p in technical["paths"] if p.endswith(".md")).read_text()
+    )
+    assert successful(run(installed, skill, *view_args))["status"] == "unchanged"
+    assert run(installed, skill, *report_args, *view_args[-4:]).returncode == 2
+    assert json_path.read_bytes() == original
     second_args = (*report_args, "--previous-report", str(json_path), "--open-question", "Did the device state change?")
     second = successful(run(installed, skill, *second_args))
     assert second["status"] == "written" and second["revision"] == 2
