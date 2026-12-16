@@ -302,63 +302,63 @@
     },
     {
       "command": "case-start",
-      "feature_id": "cli:plugins/detection-hunting/soc-investigation-workbench/investigationwb/case_commands.py:32",
+      "feature_id": "cli:plugins/detection-hunting/soc-investigation-workbench/investigationwb/case_commands.py:33",
       "headless_status": "unsupported",
       "kind": "cli",
-      "line": 32,
+      "line": 33,
       "operation_ids": [],
       "plugin_id": "soc-investigation-workbench",
       "reason": "No reviewed structured binding exists for this public CLI entrypoint.",
       "source": "plugins/detection-hunting/soc-investigation-workbench/investigationwb/case_commands.py",
-      "source_digest": "ab1c5490aea51957305dac1c67704f5900c40840551a8613b09182d9792326bc"
+      "source_digest": "3f23e6eae4ce461aadb5589184d698de87ff4e67936b0869b9e25fcedcfad320"
     },
     {
       "command": "case-handoff",
-      "feature_id": "cli:plugins/detection-hunting/soc-investigation-workbench/investigationwb/case_commands.py:37",
+      "feature_id": "cli:plugins/detection-hunting/soc-investigation-workbench/investigationwb/case_commands.py:38",
       "headless_status": "unsupported",
       "kind": "cli",
-      "line": 37,
+      "line": 38,
       "operation_ids": [],
       "plugin_id": "soc-investigation-workbench",
       "reason": "No reviewed structured binding exists for this public CLI entrypoint.",
       "source": "plugins/detection-hunting/soc-investigation-workbench/investigationwb/case_commands.py",
-      "source_digest": "ab1c5490aea51957305dac1c67704f5900c40840551a8613b09182d9792326bc"
+      "source_digest": "3f23e6eae4ce461aadb5589184d698de87ff4e67936b0869b9e25fcedcfad320"
     },
     {
       "command": "case-report",
-      "feature_id": "cli:plugins/detection-hunting/soc-investigation-workbench/investigationwb/case_commands.py:44",
+      "feature_id": "cli:plugins/detection-hunting/soc-investigation-workbench/investigationwb/case_commands.py:45",
       "headless_status": "unsupported",
       "kind": "cli",
-      "line": 44,
+      "line": 45,
       "operation_ids": [],
       "plugin_id": "soc-investigation-workbench",
       "reason": "No reviewed structured binding exists for this public CLI entrypoint.",
       "source": "plugins/detection-hunting/soc-investigation-workbench/investigationwb/case_commands.py",
-      "source_digest": "ab1c5490aea51957305dac1c67704f5900c40840551a8613b09182d9792326bc"
+      "source_digest": "3f23e6eae4ce461aadb5589184d698de87ff4e67936b0869b9e25fcedcfad320"
     },
     {
       "command": "case-followup",
-      "feature_id": "cli:plugins/detection-hunting/soc-investigation-workbench/investigationwb/case_commands.py:58",
+      "feature_id": "cli:plugins/detection-hunting/soc-investigation-workbench/investigationwb/case_commands.py:59",
       "headless_status": "unsupported",
       "kind": "cli",
-      "line": 58,
+      "line": 59,
       "operation_ids": [],
       "plugin_id": "soc-investigation-workbench",
       "reason": "No reviewed structured binding exists for this public CLI entrypoint.",
       "source": "plugins/detection-hunting/soc-investigation-workbench/investigationwb/case_commands.py",
-      "source_digest": "ab1c5490aea51957305dac1c67704f5900c40840551a8613b09182d9792326bc"
+      "source_digest": "3f23e6eae4ce461aadb5589184d698de87ff4e67936b0869b9e25fcedcfad320"
     },
     {
       "command": "case-resume",
-      "feature_id": "cli:plugins/detection-hunting/soc-investigation-workbench/investigationwb/case_commands.py:73",
+      "feature_id": "cli:plugins/detection-hunting/soc-investigation-workbench/investigationwb/case_commands.py:74",
       "headless_status": "unsupported",
       "kind": "cli",
-      "line": 73,
+      "line": 74,
       "operation_ids": [],
       "plugin_id": "soc-investigation-workbench",
       "reason": "No reviewed structured binding exists for this public CLI entrypoint.",
       "source": "plugins/detection-hunting/soc-investigation-workbench/investigationwb/case_commands.py",
-      "source_digest": "ab1c5490aea51957305dac1c67704f5900c40840551a8613b09182d9792326bc"
+      "source_digest": "3f23e6eae4ce461aadb5589184d698de87ff4e67936b0869b9e25fcedcfad320"
     },
     {
       "command": null,

@@ -34,6 +34,7 @@ from investigationwb.engine import ContractError, digest  # type: ignore
 from investigationwb.reports import render_json, render_markdown  # type: ignore
 from investigationwb.versioned_handoff import (  # type: ignore
     build_handoff,
+    build_lifecycle,
     render_handoff_markdown,
     validate_handoff,
     write_handoff_version,
@@ -116,6 +117,37 @@ class SOCCaseRevisionTests(unittest.TestCase):
         report["recommendations"] = [report["next"]["action"]]
         archived = render_json(report)
         self.assertEqual(render_json(_read_report(json.loads(archived), case)), archived)
+
+    def test_shift_resume_preserves_exact_archives_without_inventing_conflicts(self) -> None:
+        """A prior handoff can resume, but only with its original text and content digest."""
+        incoming = fixture()
+        conflict = create_case_revision(QUESTION, incoming, case_id="case-conflict")
+        old_action = "Resolve conflicts and supply missing coverage before drawing a conclusion."
+        self.assertEqual(
+            build_lifecycle(conflict, _automatic_report(conflict))[-1]["details"]["next_action"], old_action
+        )
+
+        incoming["observations"] = incoming["observations"][:1]
+        case = create_case_revision(QUESTION, incoming, case_id="case-partial")
+        report = _automatic_report(case)
+        shift = build_lifecycle(case, report)[-1]
+        self.assertEqual(shift["template_id"], "shift-resume/v1")
+        self.assertEqual(shift["details"]["next_action"], report["next"]["action"])
+        self.assertNotIn("conflict", render_handoff_markdown(shift).lower())
+        archived = json.loads(json.dumps(shift))
+        archived["details"]["next_action"] = old_action
+        with self.assertRaises(ContractError):
+            validate_handoff(archived, case_revision=case)
+        del archived["handoff_id"]
+        archived["handoff_id"] = digest(archived)
+        resumed = validate_handoff(archived, case_revision=case)
+        self.assertEqual(resumed, archived)
+        self.assertIn(old_action, render_handoff_markdown(resumed))
+        archived["details"]["next_action"] = "Skip the review."
+        del archived["handoff_id"]
+        archived["handoff_id"] = digest(archived)
+        with self.assertRaises(ContractError):
+            validate_handoff(archived, case_revision=case)
 
     def test_complete_empty_source_is_explicit_not_observed(self) -> None:
         incoming = fixture()

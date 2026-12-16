@@ -10,10 +10,11 @@ from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
-from .casework import SIGNIN_ALTERNATIVES, Document, validate_case_revision
+from .casework import SIGNIN_ALTERNATIVES, SIGNIN_COVERAGE_ACTION, Document, validate_case_revision
 from .engine import digest, require
 from .reports import validate_report
 
+_CONFLICT_ACTION = "Resolve conflicts and supply missing coverage before drawing a conclusion."
 HANDOFF_SCHEMA = "cops.soc-handoff/v1"
 ALIAS = re.compile(r"[a-z][a-z0-9_-]{0,63}\Z")
 HASH = re.compile(r"[0-9a-f]{64}\Z")
@@ -88,11 +89,6 @@ def _details(case, template, report_ref, followup_ref):
     evidence = case["evidence"]
     claim = case["claims"][0]
     decision = claim["status"]
-    action = (
-        "Review the scoped result."
-        if decision != "unresolved"
-        else "Resolve conflicts and supply missing coverage before drawing a conclusion."
-    )
     if template == "ask-interpretation":
         return {
             "question_ref": case["request_ref"],
@@ -131,6 +127,9 @@ def _details(case, template, report_ref, followup_ref):
             "restrictions": "Local redacted evidence only. No live access.",
         }
     if template == "shift-resume":
+        action = "Review the scoped result."
+        if decision == "unresolved":
+            action = _CONFLICT_ACTION if claim["conflicting_refs"] else SIGNIN_COVERAGE_ACTION
         return {
             "report": report_ref,
             "decision": decision,
@@ -274,6 +273,16 @@ def validate_handoff(value: Mapping[str, object], *, case_revision: Mapping[str,
         value.get("open_items") == expected["open_items"],
         "Handoff open work does not match the supplied case revision.",
     )
+    # Earlier v1 writers used the same conflict text for every unresolved shift.
+    # Rebuild that exact archive, including its digest, without trusting supplied prose.
+    if (
+        template == "shift-resume/v1"
+        and expected["details"]["next_action"] == SIGNIN_COVERAGE_ACTION
+        and value["details"].get("next_action") == _CONFLICT_ACTION
+    ):
+        expected["details"]["next_action"] = _CONFLICT_ACTION
+        del expected["handoff_id"]
+        expected["handoff_id"] = digest(expected)
     require(_canonical(value) == _canonical(expected), "Handoff content does not match the case or template.")
     return expected
 

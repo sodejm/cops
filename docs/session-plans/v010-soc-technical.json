@@ -143,6 +143,22 @@
         "tests/test_soc_casework.py",
         "plugins/detection-hunting/soc-investigation-workbench/README.md"
       ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "case-start",
+      "given": "An unresolved sign-in with incomplete coverage and no conflicting observation.",
+      "when": "The operator reads the shift handoff or resumes a saved v1 handoff.",
+      "then": "New guidance agrees with the brief. Exact archived text and digest replay while edited text fails validation.",
+      "runner": "pytest",
+      "test": "tests/test_soc_casework.py::SOCCaseRevisionTests::test_shift_resume_preserves_exact_archives_without_inventing_conflicts",
+      "paths": [
+        "plugins/detection-hunting/soc-investigation-workbench/investigationwb/versioned_handoff.py",
+        "plugins/detection-hunting/soc-investigation-workbench/investigationwb/casework.py",
+        "plugins/detection-hunting/soc-investigation-workbench/investigationwb/case_commands.py",
+        "tests/test_soc_casework.py",
+        "plugins/detection-hunting/soc-investigation-workbench/README.md"
+      ]
     }
   ],
   "pending": []

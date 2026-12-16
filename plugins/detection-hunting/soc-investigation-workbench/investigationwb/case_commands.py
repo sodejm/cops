@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from .casework import (
+    SIGNIN_COVERAGE_ACTION,
     build_investigation_brief,
     build_report_snapshot,
     create_case_revision,
@@ -96,7 +97,7 @@ def _automatic_report(case, previous=None):
         action = (
             "Review conflicting evidence and supply any missing coverage."
             if claim["conflicting_refs"]
-            else "Review the supplied observations and confirm coverage for the scoped account and time window."
+            else SIGNIN_COVERAGE_ACTION
         )
     return build_report(
         build_report_snapshot(case),
