@@ -1625,6 +1625,11 @@ and native discovery separately. Never infer consent from a client directory.
   The `ask` adapter requires an explicit export and a new output directory,
   rejects fixture and resume options, and passes the question and file to the
   same case-start validator. It loads the workbench from the package root.
+  Before opening the export, `ask` checks for a request to assess unusual
+  sign-ins. An unclear request can take one explicit reply. Only that reply
+  supplies the question for the request digest. The prompt echoes neither
+  input text nor paths. This language check can misinterpret a request. It
+  grants no authority and does not replace input or destination validation.
   A new ask case stages all files in a private sibling directory in a trusted
   local parent before rename. Handled write failures allow retry. Process death
   or power loss can leave staging data or an empty reservation behind.

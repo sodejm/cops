@@ -1,0 +1,66 @@
+{
+  "stage": "implementation",
+  "request": "Clarify ambiguous local sign-in requests once before reading records (#336).",
+  "scope": "Offline cops ask only. Preserve the separate bundled fixture path and routing thresholds.",
+  "setup": "Python 3.14 and test requirements installed in a repository checkout.",
+  "constraints": "Use synthetic redacted records. No live access or additional dependencies.",
+  "steps": [
+    {
+      "action": "Test ambiguous and clear questions, then dispatch only an explicit assessment. Eight tests initially failed on c518f9a9.",
+      "paths": [
+        "cops/cli.py",
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_ask.py"
+      ],
+      "verify": {
+        "command": "python -m pytest -q tests/test_soc_ask.py tests/test_detection_quality_pilot.py",
+        "expected": "A single explicit reply can start a case. Vague replies stop without file access. Bundled review and resume still pass."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "cops ask",
+      "given": "An unclear account question with or without a file.",
+      "when": "The operator answers the single clarification and provides the export and output directory.",
+      "then": "The CLI returns a brief and saves the case.",
+      "runner": "pytest",
+      "test": "tests/test_soc_ask.py::test_clarify_before_reading_then_accept_one_signin_reply",
+      "paths": [
+        "cops/cli.py",
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_ask.py"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "given": "A request lacking an assessment goal.",
+      "when": "The operator omits the reply or supplies a vague, negated or unrelated answer.",
+      "then": "The CLI exits with guidance without reading the file or creating a case.",
+      "runner": "pytest",
+      "test": "tests/test_soc_ask.py::test_vague_or_unrelated_reply_never_opens_records",
+      "paths": [
+        "cops/cli.py",
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_ask.py"
+      ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops ask",
+      "given": "A clear question and a redacted export.",
+      "when": "The operator asks for the assessment.",
+      "then": "The CLI saves a case on the first turn.",
+      "runner": "pytest",
+      "test": "tests/test_soc_ask.py::test_clear_signin_goal_needs_no_reply",
+      "paths": [
+        "cops/cli.py",
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_ask.py"
+      ]
+    }
+  ],
+  "pending": []
+}

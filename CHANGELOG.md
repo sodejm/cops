@@ -13,6 +13,9 @@
   Technical assessment v2 shows both sign-in hypotheses and open questions.
   Saved v1 assessments retain their original rendering unless the operator
   selects the newer view.
+
+- Ask for the intended sign-in assessment before reading an export when the
+  goal is unclear. Repeat the question with `--reply` and both file options.
 - Reject inconsistent Detection Quality fixtures and keep uncertain Exposure
   Triage matches unresolved. Neither workflow contacts a provider.
 

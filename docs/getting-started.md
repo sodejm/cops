@@ -78,6 +78,29 @@ Use a trusted local parent directory. The command prepares all files privately
 before publishing them together. After a `case_output_failed` write error,
 check free space and permissions, then retry with the same unused path.
 
+### Clarify a sign-in request
+
+If you mention an account or provide an export without saying what to assess,
+`cops ask` can ask one question. Repeat the original request with the answer
+and both file options. For example, run these commands one at a time.
+
+```bash
+cops ask "Can you help me check this account?"
+cops ask "Can you help me check this account?" --reply "Check these sign-ins for unusual activity." --entra-export ./redacted.json --output ./signin-review
+```
+
+The first command exits with status 2. With `--json`, look for
+`clarification_required` and read `question` and `message`. If you already
+supplied the file and output options, repeat them. A vague reply returns
+`input_required` with guidance. Neither response opens the export or creates
+a case. For a clear question missing its file, add both options without
+`--reply`. Use a fresh output directory for each new case.
+
+This English-language check recognizes common requests to assess unusual
+sign-ins. It may ask you to rephrase. Only the clarified question contributes
+to the request digest. The command keeps no conversation between calls.
+It cannot change an account or retrieve current data.
+
 For a packaged example with synthetic local evidence:
 
 ```bash

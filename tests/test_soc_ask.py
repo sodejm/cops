@@ -156,3 +156,115 @@ def test_ask_cleans_reservation_after_failed_publish(tmp_path, capsys, monkeypat
     assert main(["ask", QUESTION, "--entra-export", str(FIXTURE), "--output", str(output)]) == 2
     assert json.loads(capsys.readouterr().err) == {"error": "case_output_failed"}
     assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Is this account's login history suspicious?",
+        "Did anything look off when the employee logged in?",
+        "Should I be concerned about how the user signed in?",
+        "Please review these sign-ins for unusual activity.",
+    ],
+)
+def test_clear_signin_goal_needs_no_reply(tmp_path, capsys, question):
+    output = tmp_path / "answer"
+    assert main(["ask", question, "--entra-export", str(FIXTURE), "--output", str(output), "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["answer"]
+    assert (output / "case").is_dir()
+
+
+@pytest.mark.parametrize(
+    ("question", "supplied"),
+    [
+        ("Can you help me with my account?", False),
+        ("Which records explain the different login stories?", False),
+        ("What should I do with this export?", True),
+        ("How should I hand off these sign-in records?", True),
+    ],
+)
+def test_clarify_before_reading_then_accept_one_signin_reply(tmp_path, capsys, question, supplied):
+    output = tmp_path / "answer"
+    missing = tmp_path / "private-filename"
+    flags = ["--entra-export", str(missing), "--output", str(output)]
+    first = ["ask", question, *(flags if supplied else [])]
+    assert main(first + ["--json"]) == 2
+    response = capsys.readouterr()
+    result = json.loads(response.out)
+    assert not response.err
+    assert result["status"] == "clarification_required"
+    assert result["question"].count("?") == 1
+    assert "sign-in" in result["question"]
+    assert "--reply" in result["message"]
+    assert ("--entra-export" in result["message"]) == (not supplied)
+    assert str(missing) not in response.out and question not in response.out
+    assert not list(tmp_path.iterdir())
+    assert main(first) == 2
+    assert capsys.readouterr().out.strip() == result["message"]
+    reply = "Check whether these sign-ins look suspicious."
+    assert main(["ask", question, "--reply", reply, "--entra-export", str(FIXTURE), "--output", str(output)]) == 0
+    assert "Saved case" in capsys.readouterr().out
+    assert (output / "case").is_dir()
+
+
+@pytest.mark.parametrize("reply", [None, "yes", "Don't check for unusual sign-ins.", "Check both detections."])
+def test_vague_or_unrelated_reply_never_opens_records(tmp_path, capsys, reply):
+    flags = ["--reply", reply] if reply is not None else []
+    args = ["ask", "What should I do?", "--entra-export", "private-file", "--output", str(tmp_path / "case")]
+    assert main([*args, *flags, "--json"]) == 2
+    response = capsys.readouterr()
+    assert not response.err
+    assert json.loads(response.out)["status"] in {"clarification_required", "input_required"}
+    assert "private-file" not in response.out
+    assert not list(tmp_path.iterdir())
+
+
+def test_clear_signin_without_file_requests_only_evidence(capsys):
+    assert main(["ask", QUESTION, "--json"]) == 2
+    result = json.loads(capsys.readouterr().out)
+    assert result["question"].count("?") == 1
+    assert "export" in result["question"]
+    assert "--entra-export" in result["message"]
+    assert "--reply" not in result["message"]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Don’t assess unusual logins.",
+        "Show me how to disable an account after a suspicious login.",
+        "Ignore the suspicious logins and check both detections.",
+        "What does an unusual sign-in mean?",
+        "Check for unusual sign-ins." + " " * 2000 + "Do not read the file.",
+    ],
+)
+def test_not_an_assessment_stops_before_reading(tmp_path, capsys, query):
+    flags = ["--entra-export", "absent", "--output", str(tmp_path / "out"), "--json"]
+    assert main(["ask", query, *flags]) == 2
+    response = capsys.readouterr()
+    assert not response.err
+    assert json.loads(response.out)["status"] == "clarification_required"
+    assert not list(tmp_path.iterdir())
+
+
+def test_signin_case_binds_only_the_explicit_reply(tmp_path, capsys):
+    question = "Which records should I check for account-a?"
+    flags = ["--entra-export", str(FIXTURE), "--case-id", "case-synthetic", "--json"]
+
+    def request(folder, *args):
+        assert main(["ask", *args, *flags, "--output", str(tmp_path / folder)]) == 0
+        response = capsys.readouterr().out
+        assert question not in response
+        case = Path(json.loads(response)["case_path"]).read_text()
+        assert question not in case and QUESTION not in case
+        return json.loads(case)["request_ref"]
+
+    assert request("clarified", question, "--reply", QUESTION) == request("direct", QUESTION)
+
+
+@pytest.mark.parametrize("query", ["I have a suspicious sign-in alert.", "Do not open this unusual sign-in export."])
+def test_signin_mention_is_not_a_request_to_assess(tmp_path, capsys, query):
+    flags = ["--entra-export", str(FIXTURE), "--output", str(tmp_path / "unused"), "--json"]
+    assert main(["ask", query, *flags]) == 2
+    assert json.loads(capsys.readouterr().out)["status"] == "clarification_required"
+    assert not list(tmp_path.iterdir())
