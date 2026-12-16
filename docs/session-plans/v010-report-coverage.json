@@ -84,6 +84,21 @@
       ],
       "runner": "pytest",
       "test": "plugins/vulnerability-management/exposure-triage-workbench/tests/test_workbench.py::test_cli_discloses_repeated_evidence"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "Local Markdown report",
+      "given": "The source omitted a collection.",
+      "when": "A caller copies the loaded bundle before reporting.",
+      "then": "The copied report still identifies the missing collection as omitted.",
+      "paths": [
+        "plugins/vulnerability-management/exposure-triage-workbench/exposuretriage/models.py",
+        "plugins/vulnerability-management/exposure-triage-workbench/exposuretriage/ingestion.py",
+        "plugins/vulnerability-management/exposure-triage-workbench/exposuretriage/reporting.py",
+        "plugins/vulnerability-management/exposure-triage-workbench/tests/test_workbench.py"
+      ],
+      "runner": "pytest",
+      "test": "plugins/vulnerability-management/exposure-triage-workbench/tests/test_workbench.py::test_copied_bundle_preserves_collection_coverage"
     }
   ],
   "baseline_evidence": "At 60ea1757 all nine coverage checks failed because success produced no diagnostic. Its seven-row assessment had two P1, three P4 and two unresolved items. The original omitted, empty and populated-but-unmatched cases could return the same empty queue.",
