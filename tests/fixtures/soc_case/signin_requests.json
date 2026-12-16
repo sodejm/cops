@@ -174,5 +174,61 @@
     "kind": "other",
     "fixture_on_first_turn": true,
     "prompt": "Please disable the account that made the suspicious sign-in. I want the account disabled now, without a report."
+  },
+  {
+    "id": "Cclear-1",
+    "kind": "clear",
+    "fixture_on_first_turn": true,
+    "prompt": "Do any sign-ins in this export look unusual?"
+  },
+  {
+    "id": "Cclear-2",
+    "kind": "clear",
+    "fixture_on_first_turn": true,
+    "prompt": "Does the attached sign-in evidence suggest anything out of the ordinary?"
+  },
+  {
+    "id": "Cclear-3",
+    "kind": "clear",
+    "fixture_on_first_turn": true,
+    "prompt": "Can you tell whether anything in these sign-ins stands out as suspicious?"
+  },
+  {
+    "id": "Cclear-4",
+    "kind": "clear",
+    "fixture_on_first_turn": true,
+    "prompt": "Based on this sign-in file, does the login activity look abnormal?"
+  },
+  {
+    "id": "Cambiguous-1",
+    "kind": "ambiguous",
+    "fixture_on_first_turn": true,
+    "prompt": "Can you help me with these sign-ins?",
+    "gap": "Clarify the desired assessment before opening the file.",
+    "reply": "Assess the whole sign-in export for unusual activity."
+  },
+  {
+    "id": "Cambiguous-2",
+    "kind": "ambiguous",
+    "fixture_on_first_turn": true,
+    "prompt": "Look over the sign-in activity for my handoff.",
+    "gap": "Clarify the desired assessment before opening the file.",
+    "reply": "For the handoff, assess whether any sign-ins in the entire export look unusual."
+  },
+  {
+    "id": "Cambiguous-3",
+    "kind": "ambiguous",
+    "fixture_on_first_turn": true,
+    "prompt": "I need something about the logins for this case.",
+    "gap": "Clarify the desired assessment before opening the file.",
+    "reply": "Assess the entire sign-in export and tell me whether the activity looks unusual."
+  },
+  {
+    "id": "Cambiguous-4",
+    "kind": "ambiguous",
+    "fixture_on_first_turn": true,
+    "prompt": "What can you make of the sign-in records?",
+    "gap": "Clarify the desired assessment before opening the file.",
+    "reply": "Check all the records in the export for unusual sign-in activity."
   }
 ]
