@@ -8,6 +8,25 @@ Legacy `intent_keywords` remain a compatibility input while registries migrate.
 Routing is deterministic by default and combines exact phrases, extracted artifact
 features, BM25 term relevance, and conservative fuzzy matching.
 
+A canonical symptom beginning with `request: ` matches only a complete
+request. For example, “Investigate an unusual login” also matches “Please
+check this suspicious sign-in.” The comparison allows known courtesies,
+articles, spellings, leading verbs and source descriptions. It keeps an
+explicit account or incident subject when a follow-up depends on it.
+A remaining key needs at least two terms. Extra goals, negation and
+quoted instructions cannot match by substring under this rule.
+Plain symptom phrases still score independently. Legacy
+`intent_keywords` treat the prefix literally.
+
+Keep whole requests out of the BM25 document and fuzzy matching. Otherwise
+a large example list can change the score for an unrelated question.
+Count a match once per specialist, even if two entries normalize to the
+same request. At the normal confidence conversion `1 - exp(-score / 7)`,
+a score of about 7.35 reaches 0.65. A complete request adds eight points,
+or about 0.68 confidence on its own. Other evidence, exclusions and the
+lead requirement still apply. If two profiles own a workflow, verify
+that both appear in clarification when their scores tie.
+
 Every result uses schema version `cops.routing-decision/v2`, has either `routed` or
 `clarification_required` status, and includes ranked candidates with reasons,
 normalized confidence, purpose, permissions, and required authorization. A result

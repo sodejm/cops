@@ -366,3 +366,49 @@ def test_drafting_request_remains_advisory_without_execution_authorization() -> 
     assert decision.triad_plan is not None
     assert "no agents or tools are launched" in decision.triad_plan.handoff_steps[0]
     assert "no execution access or evidence certification" in decision.triad_plan.handoff_steps[-1]
+
+
+def test_complete_requests_are_opt_in_and_count_once(tmp_path: Path) -> None:
+    """Aliases should provide one vote and should not leak into lexical relevance."""
+    registry = _registry(
+        tmp_path,
+        _profile("cops-alpha", symptom_triggers=["request: Review our sign-in.", "request: Check this login."]),
+        _profile("cops-beta", intent_keywords=["request: Review our sign-in."]),
+    )
+    decision = route_request("Could you check the login?", registry_path=registry)
+    assert decision.primary_profile and decision.primary_profile.id == "cops-alpha"
+    (candidate,) = decision.ranked_candidates
+    assert candidate.score == 8.0
+    assert len(candidate.reasons) == 1
+    assert not route_request("sign-in", registry_path=registry).primary_profile
+    legacy = route_request("literal request: Review our sign-in.", registry_path=registry)
+    assert legacy.primary_profile and legacy.primary_profile.id == "cops-beta"
+
+
+def test_complete_requests_respect_ties_and_declared_evidence(tmp_path: Path) -> None:
+    """Conflicting owners or evidence still require a human choice."""
+    trigger = ["request: Review our sign-in."]
+    first = _profile("cops-alpha", symptom_triggers=trigger)
+    registry = _registry(tmp_path, first, _profile("cops-beta", symptom_triggers=trigger))
+    conflict = route_request("Check the login?", registry_path=registry)
+    assert not conflict.primary_profile and conflict.clarification
+    assert {x["specialist_id"] for x in conflict.clarification["options"]} == {"cops-alpha", "cops-beta"}
+    registry = _registry(tmp_path, first)
+    mismatch = route_request("Check the login?", registry_path=registry, input_kinds=("source-diff",))
+    assert not mismatch.primary_profile and mismatch.clarification
+
+
+@pytest.mark.parametrize("term", ["x", "the login", "please", "the", "help me", "login !"])
+def test_incomplete_request_trigger_does_not_award_a_full_vote(tmp_path: Path, term: str) -> None:
+    """At least two substantive tokens must survive normalization."""
+    registry = _registry(tmp_path, _profile("cops-alpha", symptom_triggers=["request: " + term]))
+    assert not route_request(term, registry_path=registry).primary_profile
+
+
+def test_incident_context_cannot_be_supplied_as_a_label(tmp_path: Path) -> None:
+    """A literal prefix cannot establish the incident context of a short task."""
+    registry = _registry(
+        tmp_path, _profile("cops-alpha", symptom_triggers=["request: We declared an incident. Organize the team."])
+    )
+    for phrase in ("Organize the team.", "incident context: organize team"):
+        assert not route_request(phrase, registry_path=registry).primary_profile
