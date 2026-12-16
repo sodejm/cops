@@ -234,6 +234,19 @@ _SUPPLIED_BY_USER = (
 _SIGNIN_HISTORY = r"(?:(?:sign[ -]?in|log[ -]?in) )?(?:history|log|data)"
 _RECORD_UNIT = rf"(?:(?:recorded|sign[ -]?in|log[ -]?in) )?{_RECORD}"
 _ALL_RECORDS = rf"(?:all (?:of )?{_DETERMINER}{_RECORD_UNIT}|(?:every|each) {_RECORD_UNIT})"
+# With explicit local file options, a complete file description can supply the
+# subject of a direct assessment. Match both clauses before removing quotations
+# so that a quoted direction, a different subject or a qualification cannot fit.
+_ACTIVITY_DESCRIPTION = r"(?:unusual|unexpected|odd|suspicious|strange|out of the ordinary)"
+_ACTIVITY_CONCERN = rf"(?:anything {_ACTIVITY_DESCRIPTION}|{_ACTIVITY_DESCRIPTION} activity)"
+_COMPLETE_FILE_QUESTION = re.compile(
+    rf"{_DETERMINER}(?:(?:supplied|attached|local|provided|redacted) )?(?:file|export|dataset|attachment) "
+    rf"(?:has|contains|includes) (?:{_DETERMINER}{_COMPLETE} (?:batch|set)|{_ALL_RECORDS})[.;] "
+    rf"(?:does anything (?:look|seem) {_ACTIVITY_DESCRIPTION}|"
+    r"(?:is there |are there |(?:please )?(?:(?:can|could|would|will) you )?"
+    r"(?:see|check|tell me|let me know) (?:if|whether) there (?:are|is) )"
+    rf"(?:(?:any )?signs? of )?{_ACTIVITY_CONCERN})[?.]?"
+)
 _ALL_EVIDENCE = (
     rf"(?:{_ALL_RECORDS}|everything|{_DETERMINER}{_COMPLETE} "
     rf"(?:(?:(?:original|supplied|attached|provided|sign[ -]?in|log[ -]?in) ){{0,2}}{_FILE}|"
@@ -803,10 +816,12 @@ def needs_new_request(text: str) -> bool:
     return _interpret(text).blocked
 
 
-def asks_for_assessment(text: str) -> bool:
+def asks_for_assessment(text: str, *, supplied_export: bool = False) -> bool:
     """A file alone says nothing about the outcome the operator wants."""
     request = _interpret(text)
-    return bool(request.assessment and request.signin and not (request.blocked or request.scope or request.other_goal))
+    if not request.assessment or request.blocked or request.scope or request.other_goal:
+        return False
+    return request.signin or (supplied_export and bool(_COMPLETE_FILE_QUESTION.fullmatch(_normalize(text))))
 
 
 def requests_single_signin(text: str) -> bool:

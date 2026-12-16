@@ -1010,7 +1010,7 @@ def main(argv: list[str] | None = None, *, root: Path = ROOT) -> int:
                     parser.error("SOC case options cannot be combined with --resume or --run-dir")
                 if args.entra_export is None or args.output is None:
                     parser.error("a SOC case requires both --entra-export and --output")
-                if asks_for_assessment(args.query):
+                if asks_for_assessment(args.query, supplied_export=True):
                     if args.reply is not None:
                         parser.error("An explicit sign-in assessment cannot be combined with --reply")
                 elif args.reply and not needs_new_request(args.query) and requests_single_signin(args.reply):

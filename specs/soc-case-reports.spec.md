@@ -41,6 +41,11 @@ The Entra export and new output directory are required together. Detection
 Quality's `--resume` and `--run-dir` options are incompatible with this mode.
 A clear request to assess whether the supplied sign-ins look ordinary or
 unusual starts the local review directly. An observation alone is insufficient.
+With both file options, a first request can state that the supplied file
+contains the complete set and ask directly about unusual activity without
+repeating “sign-ins”. A file description alone, another subject, quoted
+instructions, a condition or a withdrawal cannot supply this authorization.
+This shorthand does not resolve an earlier scope question.
 Background about the source, handoff audience or an unusual event can
 accompany an explicit request without narrowing it.
 
