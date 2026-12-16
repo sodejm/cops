@@ -51,6 +51,15 @@ When changing routing metadata, test natural paraphrases and ambiguous requests.
 A helpful clarification is preferable to an incorrect confident route. Never
 lower routing thresholds or remove execution gates just to make an example pass.
 
+For [#336](https://github.com/sodejm/cops/issues/336), start each bundled
+product description with `Use for requests to <plain goal>`. Check that the
+goal alone selects a registered owner. Write at least 15 distinct symptom
+triggers per profile, including everyday phrases. Keep examples that should
+pause for clarification. Ask a separate evaluator to write unseen
+paraphrases before sharing the examples or the results. These are acceptance
+targets. The [qualification record](https://github.com/sodejm/cops/blob/main/specs/routing-context-preview.md#qualification)
+explains why a passing replay leaves the blind evaluation open.
+
 ## Included baseline
 
 - `repository-orientation`: safe startup in an unfamiliar checkout.
