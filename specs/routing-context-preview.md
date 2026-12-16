@@ -54,6 +54,14 @@ When the router recognizes such a choice, it asks for clarification before
 consulting an optional classifier. Neither a topic match nor a high score
 can choose an input for the operator.
 
+When a user asks for a deliverable, match it to the task. A worksheet
+can be the source of a query or the object of a review. A request to
+translate a metric into a Kusto query names an output language. Editing
+a quoted sentence is different. Keep extensions attached to filenames
+when looking for an action so that a filename like `permissions.csv`
+does not count as an instruction to review access. An unspecified
+metric or source can still require a question.
+
 Every result uses schema version `cops.routing-decision/v2`, has either `routed` or
 `clarification_required` status, and includes ranked candidates with reasons,
 normalized confidence, purpose, permissions, and required authorization. A result

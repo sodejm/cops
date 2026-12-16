@@ -416,6 +416,86 @@
         "cops/routing/_outcomes.py",
         "tests/test_defensive_outcomes.py"
       ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops route",
+      "given": "A request for a specific output and review topic.",
+      "when": "Ask for an advisory recommendation.",
+      "then": "Use the requested output to identify its owner.",
+      "runner": "pytest",
+      "test": "tests/test_defensive_outcomes.py::test_requested_deliverable_and_domain",
+      "paths": [
+        "agents/registry.json",
+        "cops/routing/_requests.py",
+        "cops/routing/classifier.py",
+        "tests/test_defensive_requests.py",
+        "agents/README.md",
+        "specs/routing-context-preview.md",
+        "CHANGELOG.md",
+        "cops/routing/_outcomes.py",
+        "tests/test_defensive_outcomes.py"
+      ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops route",
+      "given": "An undecided task or unrelated deliverable.",
+      "when": "Ask for an advisory recommendation.",
+      "then": "Do not award a complete outcome match.",
+      "runner": "pytest",
+      "test": "tests/test_defensive_outcomes.py::test_tentative_or_unrelated_deliverables",
+      "paths": [
+        "agents/registry.json",
+        "cops/routing/_requests.py",
+        "cops/routing/classifier.py",
+        "tests/test_defensive_requests.py",
+        "agents/README.md",
+        "specs/routing-context-preview.md",
+        "CHANGELOG.md",
+        "cops/routing/_outcomes.py",
+        "tests/test_defensive_outcomes.py"
+      ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops route",
+      "given": "A prompt with a specific output and reference material.",
+      "when": "Ask for an advisory recommendation.",
+      "then": "Distinguish the output from the inputs.",
+      "runner": "pytest",
+      "test": "tests/test_defensive_outcomes.py::test_artifact_can_be_an_input_to_another_task",
+      "paths": [
+        "agents/registry.json",
+        "cops/routing/_requests.py",
+        "cops/routing/classifier.py",
+        "tests/test_defensive_requests.py",
+        "agents/README.md",
+        "specs/routing-context-preview.md",
+        "CHANGELOG.md",
+        "cops/routing/_outcomes.py",
+        "tests/test_defensive_outcomes.py"
+      ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops route",
+      "given": "An incomplete request, including a bare filename.",
+      "when": "Ask for an advisory recommendation.",
+      "then": "Ask for clarification.",
+      "runner": "pytest",
+      "test": "tests/test_defensive_outcomes.py::test_output_requires_a_single_decided_task",
+      "paths": [
+        "agents/registry.json",
+        "cops/routing/_requests.py",
+        "cops/routing/classifier.py",
+        "tests/test_defensive_requests.py",
+        "agents/README.md",
+        "specs/routing-context-preview.md",
+        "CHANGELOG.md",
+        "cops/routing/_outcomes.py",
+        "tests/test_defensive_outcomes.py"
+      ]
     }
   ],
   "pending": []
