@@ -199,9 +199,9 @@ def request_full_scope(state):
     state["response"] = run_signin_ask(state, state["query"], reply="Look at every login and tell me if any seem odd.")
 
 
-@when("I explicitly request a whole-export review of the same concern")
+@when("I explicitly include every account in the original export")
 def request_inherited_review(state):
-    state["response"] = run_signin_ask(state, state["query"], reply="Yes, please review the entire export.")
+    state["response"] = run_signin_ask(state, state["query"], reply="Include every account in the original export.")
 
 
 @then("the first response includes the unresolved investigation brief")

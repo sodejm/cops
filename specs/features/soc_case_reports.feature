@@ -43,6 +43,6 @@ Feature: Versioned SOC case reports
     Given the redacted Entra fixture with conflicting sign-in observations
     When I ask about suspicious sign-ins and say the account scope is still undecided
     Then I receive one account scope question without reading or saving records
-    When I explicitly request a whole-export review of the same concern
+    When I explicitly include every account in the original export
     Then the first response includes the unresolved investigation brief
     And the case revision, report, and lifecycle handoffs are saved locally

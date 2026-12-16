@@ -51,9 +51,11 @@ Leave the export unopened and the output directory absent. Repeat the request
 and file options with `--reply` to explicitly choose a whole-file assessment.
 A mention of the complete file, conditional permission, a competing choice
 or a restricted reply cannot broaden the review. If the original question
-establishes the assessment, an explicit review directive naming the whole
-export can carry that assessment forward. A different task or a bare
-inclusion choice does not authorize a review.
+establishes the assessment, the reply can carry that assessment forward by
+explicitly choosing the complete supplied evidence. For an unresolved time
+or account choice, that can mean the full period or every account in that
+export, provided the choice resolves the remaining scope. A different task,
+a bare affirmation or the inclusion of another subset leaves the export unopened.
 A one-event reply must name a single sign-in in the supplied file and pass
 the one-record check. The command does no filtering.
 For a narrower review, supply a file limited to the intended records.
