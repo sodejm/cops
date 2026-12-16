@@ -220,6 +220,21 @@
         "docs/THREAT_MODEL.md",
         "docs/verification/v0.1.0.md"
       ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "given": "A local sign-in request with a time cutoff and a reply selecting the first sign-in.",
+      "when": "The file includes a record at the cutoff.",
+      "then": "Ask about scope before reading the export. Do not write a report.",
+      "runner": "pytest",
+      "test": "tests/test_soc_ask.py::test_time_limited_reply_does_not_authorize_all_records",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_ask.py",
+        "docs/getting-started.md",
+        "docs/THREAT_MODEL.md"
+      ]
     }
   ],
   "pending": []

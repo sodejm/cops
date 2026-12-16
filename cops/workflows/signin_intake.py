@@ -49,8 +49,39 @@ _LIMITED_SCOPE = re.compile(
     r"(?:this|that) one (?:attempt |login |sign-in )?or|"
     r"or (?:look at |check |review )?(?:(?:the )?(?:whole|entire)|every|all|another)|"
     r"(?:earlier|previous|last) (?:chat|conversation)|"
-    r"(?:part|portion|subset|section|slice) of|only|"
-    r"(?:first|last) (?:\w+ )?(?:sign[ -]?ins?|log[ -]?ins?|records?|rows?))\b"
+    r"(?:part|portion|subset|section|slice) of|only)\b"
+)
+# "All" can quantify a subset. Detect selectors anywhere in the request,
+# including after the assessment goal and in a one-record reply. We never
+# open the file to infer whether a requested boundary happens to match it.
+_TIME_SCOPE = re.compile(
+    r"\b(?:before|after|earlier|later|prior to|since|until|till|through|between|within|up to|as of|"
+    r"during|around|starting|ending|yesterday|today|tonight|overnight|recent(?:ly)?|"
+    r"(?:this|last|past|previous|next) (?:\w+ )?(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?|"
+    r"mornings?|afternoons?|evenings?|nights?|weekends?)|"
+    r"(?:mon|tues|wednes|thurs|fri|satur|sun)day|\d{1,2} ?[ap]m)\b|"
+    r"\d{1,2}:\d{2}|\d{4}[-/]\d{1,2}[-/]\d{1,2}"
+)
+_RECORD = r"(?:sign[ -]?ins?|log[ -]?ins?|records?|rows?|events?|attempts?)"
+_RECORD_SCOPE = re.compile(
+    r"\b(?:exclude|excluding|omit|skip|except|other than|apart from|(?:restrict|limit)(?:ed)? to|"
+    r"matching|where|whose|failed|successful|latest|earliest|newest|oldest|from|"
+    rf"(?:first|last|second|third|fourth|fifth|top|bottom|\d+(?:st|nd|rd|th)) (?:\w+ )?{_RECORD}|"
+    rf"{_RECORD} (?:with|without|on|by|at|in|that|which|(?:#|number )?\d+))\b"
+)
+# Distinguish "from this file" from "from London". Removing just the
+# source reference leaves any following condition attached to the record.
+_SOURCE_REFERENCE = re.compile(
+    r"(?:^| )(?:in|from) (?:(?:the|this|these|my|our) )?"
+    r"(?:(?:supplied|attached|uploaded|provided|local|redacted|entire|whole) ){0,2}"
+    r"(?:file|report|export|records|evidence|dataset|it)\b"
+)
+# A leading description of the supplied history or its stated coverage
+# gives context. Do not discard trailing qualifications or later clauses.
+_COVERAGE_CONTEXT = re.compile(
+    r"^i(?:'m| am) looking at [\w' -]+ history from (?=\w+ to \w+\b)|"
+    r"\bduring the (?:morning|afternoon|evening|day|week|month) covered by (?:these|the) records\b|"
+    r"^before (?:i|we) (?:hand|turn|pass) [^,.!?]+, "
 )
 _WHOLE_SCOPE = re.compile(
     r"\b(?:(?:whole|entire) (?:(?:sign[ -]?in|log[ -]?in) )?(?:file|export|dataset)|"
@@ -85,8 +116,12 @@ def _normalize(text: str) -> str:
 
 def _needs_scope(query: str, *, allow_single: bool = False) -> bool:
     """Use the same scope boundary for clarification and any subsequent reply."""
+    selection = _COVERAGE_CONTEXT.sub("", query)
+    selection = _SOURCE_REFERENCE.sub("", selection)
     return bool(
         _LIMITED_SCOPE.search(query)
+        or (_SIGNIN.search(query) and _TIME_SCOPE.search(selection))
+        or _RECORD_SCOPE.search(selection)
         or (not allow_single and _SINGLE_SCOPE.search(query))
         or (_SIGNIN.search(query) and _UNCERTAIN_SCOPE.search(query))
     )
@@ -171,7 +206,7 @@ def request_signin_input(args: Namespace) -> int:
     if not clear and args.entra_export is None and _SIGNIN.search(_normalize(args.query)):
         question = "Which redacted local sign-in export and concern should I use for the review?"
     guidance = "Repeat the original request."
-    confirm_scope = not clear and _needs_scope(_normalize(args.query))
+    confirm_scope = not clear and any(_needs_scope(_normalize(text)) for text in (args.query, args.reply or ""))
     if confirm_scope:
         question = (
             "Should I assess the entire export for unusual sign-ins, or do you want a specific sign-in or time range?"

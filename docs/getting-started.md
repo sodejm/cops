@@ -121,7 +121,12 @@ The file must contain exactly one sign-in and no other observations.
 If the scope does not match, the command returns `input_required` and
 creates no case. A malformed file returns `invalid_local_evidence`.
 
-To include every record, repeat the request with
+A reply such as “Review all sign-ins before 04:16 for unusual activity”
+still limits the time range. The command pauses on a recognized limit.
+Prepare a redacted file with only the intended records and check its time
+window before confirming a review of the whole file.
+
+To include every record in that file, repeat the request with
 `--reply "Review all sign-ins for unusual activity."` A vague answer leaves
 the file unopened. The command cannot access live services or change accounts.
 
