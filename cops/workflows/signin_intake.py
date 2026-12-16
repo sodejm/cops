@@ -101,6 +101,7 @@ _UNCERTAIN_SCOPE = re.compile(
     r"(?:don'?t|do not|can'?t) (?:remember|recall) (?:which|who|(?:whether|if) (?:that meant|we (?:chose|picked)))|"
     r"hazy on (?:which|whether)|can'?t decide|unsure|unclear|undecided|torn between|still deciding|"
     r"haven'?t (?:decided|settled|pinned down|picked|determined|chosen|agreed|worked out|said)|"
+    r"(?:haven'?t|have not) told you (?=whether|which|if)|"
     r"haven'?t made up (?:my|our) mind|(?:will|can) decide (?:which|whether)|"
     r"(?:are )?weighing)\b"
 )
@@ -119,6 +120,7 @@ _VERDICT_UNCERTAINTY = re.compile(r"\b(?:i|we) can'?t tell (?:whether|if) (?=[^.
 _NO_FILTER = re.compile(r"\bno (?:(?:time|event|record) (?:or (?:time|event|record) )?)?filters?\b")
 _DECLINED = re.compile(
     r"\b(?:not|don'?t|never|ignore|avoid|leave .{0,40}unassessed|pause|stop|cancel|decline|hold off|"
+    r"(?:haven'?t|have not) (?:told|asked|authorized) you to|"
     r"hold (?:the |this |our )?(?:sign[ -]?in |log[ -]?in )?(?:review|check|assessment)|"
     r"wait|disregard|abort|withdraw|never mind|scratch that|changed (?:my|our) mind|no|nope|"
     r"stand down|declin(?:ed|ing)(?! (?:entries|records|rows|sign[ -]?ins|logins|attempts)\b)|skip (?:the|this|that) (?:check|review|assessment)|drop (?:the|this|that) (?:request|review|assessment)|"
@@ -336,7 +338,7 @@ _REVIEW_VERDICT = (
 )
 _REPLY_GOAL = re.compile(
     rf"(?:{_REVIEW_PURPOSE}|"
-    rf"(?:when you |{_VOICE})?(?:determine|check|see|judge|let me know|tell me|say) (?:whether|if) {_REVIEW_VERDICT}|"
+    rf"(?:when you |{_VOICE})?(?:determine|assess|check|see|judge|let me know|tell me|say) (?:whether|if) {_REVIEW_VERDICT}|"
     rf"do {_REVIEW_VERDICT}|"
     rf"(?:flag|note) (?:(?:anything|something) {_ASSESS.pattern}|"
     rf"{_ASSESS.pattern} (?:sign[ -]?in activity|sign[ -]?ins|login activity|logins))|"
@@ -351,9 +353,10 @@ _WIDEN_SCOPE = re.compile(
 _REPLY_RELATION = re.compile(
     r"(?:for (?:the |this )?(?:check|review|assessment)|for that|in it|together|as (?:a whole|one batch))\b"
 )
+_COORDINATED_GOAL = re.compile(r" and (?=(?:assess|check|review|determine|see|tell me|let me know|say|flag|note)\b)")
 _REPLY_DETAIL = re.compile(
     rf"[,.!?;]+| (?:and )?(?=includ(?:e|ing)\b)|"
-    rf" and (?=(?:assess|check|review|determine|see|tell me|let me know|say|flag|note)\b)|"
+    rf"{_COORDINATED_GOAL.pattern}|"
     rf" (?=when you |with (?:all|every) |{_REVIEW_PURPOSE}|across {_WHOLE_INPUT}\b)"
 )
 _SCOPE_COHORT = r"(?:accounts|people|locations|sites|offices|devices|computers)"
@@ -400,7 +403,7 @@ _TIME_SELECTION = re.compile(
     rf"{_EVIDENCE_SOURCE}|{_EVIDENCE_FILE}'s {_COMPLETE} (?:period|time range|(?:time )?span))"
 )
 _ACCOUNT_SELECTION = re.compile(
-    rf"{_SCOPE_ANSWER}(?:{_SCOPE_ACTION} (?:all (?:the )?accounts|every account) {_EVIDENCE_SOURCE}|"
+    rf"{_SCOPE_ANSWER}(?:{_SCOPE_ACTION} (?:all (?:(?:of )?the )?accounts|every account) {_EVIDENCE_SOURCE}|"
     rf"(?:everyone|everybody) in {_BOUND_FILE} is in scope)"
 )
 _SCOPE_INCLUSION = re.compile(
@@ -522,6 +525,7 @@ _ACCOUNT_REST = (
 _ACCOUNT_PARTITIONS = tuple(
     (
         re.compile(rf"\b(?:the )?{group} accounts\b"),
+        re.compile(rf"(?:the )?{group}(?: accounts)? and (?:the )?(?:regular|standard|other) accounts"),
         re.compile(
             rf"{_SCOPE_ANSWER}{_VOICE}?(?:include|cover|review|assess|check) "
             rf"(?:(?:the )?{group} accounts and {_ACCOUNT_REST}|"
@@ -743,12 +747,18 @@ def _account_partition(query: str, selection: str) -> re.Pattern[str] | None:
     clause = _SENTENCE.split(query[uncertain[0].start() :], maxsplit=1)[0]
     inclusion = _INCLUSION_QUESTION.search(clause)
     target = inclusion["object"] if inclusion else None
-    if not target or _INCLUSION_LIMIT.search(target):
+    cohorts = [entry for entry in _ACCOUNT_PARTITIONS if entry[0].search(selection)]
+    if not target or len(cohorts) != 1:
         return None
-    cohorts = [(group, answer) for group, answer in _ACCOUNT_PARTITIONS if group.search(selection)]
-    if len(cohorts) != 1:
+    group, combined, answer = cohorts[0]
+    if _INCLUSION_LIMIT.search(target):
+        # Both exclusive alternatives must concern the same account group.
+        # Never turn an unrelated "only" restriction into an account choice.
+        left, _, right = target.partition(" or ")
+        for both, one in ((left, right), (right, left)):
+            if combined.fullmatch(both) and re.fullmatch(rf"(?:only|just) {group.pattern}", one):
+                return answer
         return None
-    group, answer = cohorts[0]
     if group.search(target) or re.search(rf"\b{_ACCOUNT_REST}\b", target):
         return answer
     return None
@@ -987,12 +997,13 @@ def _resolves_scope(original: _Request, reply: str) -> bool:
         r"\1. include ",
         choice,
     )
-    if (
-        inherited_goal
-        and scope
-        and any(answer and answer.fullmatch(choice) for answer in (scope.dimension_answer, scope.partition_answer))
-    ):
-        return True
+    if inherited_goal and scope:
+        selection, *details = _COORDINATED_GOAL.split(choice, maxsplit=1)
+        answers = (scope.dimension_answer, scope.partition_answer)
+        if any(answer and answer.fullmatch(selection) for answer in answers) and (
+            not details or _REPLY_GOAL.fullmatch(details[0])
+        ):
+            return True
 
     assessed = False
     selected = False
