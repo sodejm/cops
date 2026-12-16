@@ -49,6 +49,15 @@ _REQUEST = re.compile(
     rf"how (?={_ASSESS.pattern})|is|are|was|were|did|does|do|should|would)\b"
 )
 _QUOTED = re.compile(r'"[^"]*"|“[^”]*”|(?<!\w)\x27[^\x27]+\x27(?!\w)|\x60[^\x60]*\x60')
+# A reported selector can limit consent, while quoted directions cannot grant it.
+_REPORTED_SCOPE = re.compile(
+    rf"\b(?:the|a|our|my) (?:ticket|request|handoff|notes?|instructions?) "
+    rf"(?:says?|specif(?:y|ies)|calls? for|refers? to|mentions?) (?P<quote>{_QUOTED.pattern})"
+    r"(?: without (?:giving|providing|naming) (?:a|the) (?:record )?reference)?"
+)
+_QUOTED_RECORD_SELECTOR = re.compile(
+    rf"(?:that one|(?:(?:a|the|that|this) )?(?:one|single|specific|selected|particular) {_RECORD})"
+)
 _NON_ACTIVITY = (
     r"(?:billing|purchases?|expenses?|invoices?|invoice[ -]?activity|account (?:access )?settings|"
     r"configuration|schema|formats?|formatting|file sizes?|field names?)"
@@ -522,7 +531,7 @@ class _Scope:
 
 def _normalize(text: str) -> str:
     """Decline long input as a whole instead of truncating a possible qualification."""
-    return " ".join(text.casefold().replace("’", "'").split()) if len(text) <= 2000 else ""
+    return " ".join(text.casefold().replace("’", "'").replace("‘", "'").split()) if len(text) <= 2000 else ""
 
 
 def _different_assessment(query: str) -> bool:
@@ -706,7 +715,15 @@ class _Request:
 
 
 def _interpret(text: str, *, allow_single: bool = False) -> _Request:
-    query = _QUOTED.sub(" ", _normalize(text)).strip()
+    normalized = _normalize(text)
+    reported_scope = [
+        match
+        for match in _REPORTED_SCOPE.finditer(normalized)
+        if _QUOTED_RECORD_SELECTOR.fullmatch(match["quote"][1:-1])
+    ]
+    for match in reversed(reported_scope):
+        normalized = normalized[: match.start()] + " " + normalized[match.end() :]
+    query = _QUOTED.sub(" ", normalized).strip()
     different_assessment = _different_assessment(query)
     unset_objective = bool(_UNSET_OBJECTIVE.search(query))
     assessment = not (different_assessment or unset_objective) and _requests_assessment(
@@ -716,12 +733,15 @@ def _interpret(text: str, *, allow_single: bool = False) -> _Request:
     context = _VERDICT_QUESTION.sub("", _HANDOFF_CONTEXT.sub("", _REVIEW_CONTEXT.sub("", query)))
     context = _MISSING_SCOPE.sub("", context)
     context = re.sub(r"^the handoff (?:mentions|describes|notes) [^.!?;]+[.] ", "", context)
+    scope = _scope_detail(_UNSET_OBJECTIVE.sub("", _HANDOFF_CONTEXT.sub("", query)), allow_single=allow_single)
+    if reported_scope and scope is None:
+        scope = _Scope("or only a specific sign-in or group of records")
     return _Request(
         query,
         assessment,
         signin,
         different_assessment or _blocked(query, assessment and signin),
-        _scope_detail(_UNSET_OBJECTIVE.sub("", _HANDOFF_CONTEXT.sub("", query)), allow_single=allow_single),
+        scope,
         bool(_OTHER_GOAL.search(context)),
     )
 

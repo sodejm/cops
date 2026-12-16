@@ -241,6 +241,23 @@ def test_shift_scope_leaves_export_unopened(tmp_path, capsys, prevent_read, scop
     assert ask(tmp_path, capsys, query, "Review the evening shift.")["status"] == "input_required"
 
 
+@pytest.mark.parametrize(
+    "note",
+    (
+        "The ticket says 'that one row' but doesn't identify it.",
+        'The handoff mentions "the selected event" without giving a reference.',
+        "The request calls for `a specific entry`.",
+        "The note specifies “one record”.",
+    ),
+)
+def test_quoted_scope_selector_leaves_export_unopened(tmp_path, capsys, prevent_read, note):
+    query = f"We want to know if there's anything strange in this sign-in export. {note}"
+    result = ask(tmp_path, capsys, query)
+    assert result["status"] == "clarification_required" and result["question"].count("?") == 1
+    assert "entire export" in result["question"] and "specific sign-in" in result["question"]
+    assert ask(tmp_path, capsys, query, "The whole file is here.")["status"] == "input_required"
+
+
 def test_whole_file_review_directive_inherits_assessment(tmp_path, capsys):
     ask(tmp_path, capsys, LIMITED, "Yes, please review the full file.", written=True)
 

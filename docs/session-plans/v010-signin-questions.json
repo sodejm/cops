@@ -56,6 +56,20 @@
     {
       "kind": "boundary",
       "entrypoint": "cops ask",
+      "given": "An unusual activity assessment and a quoted selector in the accompanying request or handoff.",
+      "when": "The user submits a file with the request and then only mentions its availability.",
+      "then": "Ask one scope question initially and leave the file unopened and output absent on both turns.",
+      "runner": "pytest",
+      "test": "tests/test_soc_signin_questions.py::test_quoted_scope_selector_leaves_export_unopened",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
       "given": "A request for a determination with no agreed objective.",
       "when": "The user supplies an export and then specifies the activity assessment.",
       "then": "Ask one objective question without reading. An answer about scope alone leaves the file unopened. An explicit whole-file unusual activity assessment completes the review.",
