@@ -85,9 +85,9 @@ for the stage-by-stage requirements and a local example.
 
 #### SOC Investigation Workbench
 - **Maturity**: <span class="badge badge-beta">Beta</span> | **Operational Mode**: `import`
-- **When to use**: When investigating an alert that has multiple plausible explanations (e.g. administrator maintenance vs. attacker living-off-the-land) and you need structured guidance to avoid confirmation bias.
-- **Key Capabilities**: Analysis of Competing Hypotheses (ACH), inquiry question ranking, evidence dependency graphs.
-- **Boundaries**: Decision-support framework; does not execute autonomous containment actions.
+- **When to use**: Compare explanations for an alert using exported evidence.
+- **Key Capabilities**: Rank questions, retain missing coverage and conflicting observations, and save versioned reports and handoffs.
+- **Boundaries**: The installed case workflow requires a redacted Entra export. It pauses on a scope change and performs no live refresh.
 - **Playbook**: `plugins/detection-hunting/soc-investigation-workbench/docs/PLAYBOOK.md`
 - **Verification**: [End-to-end playbook](https://github.com/sodejm/cops/blob/main/plugins/detection-hunting/soc-investigation-workbench/docs/VERIFICATION.md)
 
@@ -109,9 +109,9 @@ for the stage-by-stage requirements and a local example.
 
 #### Detection Quality Workbench
 - **Maturity**: <span class="badge badge-beta">Beta</span> | **Operational Mode**: `import`
-- **When to use**: When running detection-as-code CI/CD pipelines to catch syntax errors, deprecated operators, and performance regressions in Sentinel KQL and Splunk SPL queries.
-- **Key Capabilities**: Offline syntax validation, query regression testing, normalization checks.
-- **Boundaries**: Syntax and regression parser; does not query live search clusters.
+- **When to use**: Check how local Sentinel and Splunk rule fixtures compare with expected outcomes.
+- **Key Capabilities**: Report mismatches, schema errors and fixture coverage. Reject duplicate case IDs and misbound suites.
+- **Boundaries**: The evaluator does not compile arbitrary KQL or SPL, measure performance or contact live services.
 - **Playbook**: `plugins/detection-hunting/detection-quality-workbench/docs/PLAYBOOK.md`
 - **Verification**: [End-to-end playbook](https://github.com/sodejm/cops/blob/main/plugins/detection-hunting/detection-quality-workbench/docs/VERIFICATION.md)
 
@@ -157,9 +157,9 @@ for the stage-by-stage requirements and a local example.
 
 #### Exposure Triage Workbench
 - **Maturity**: <span class="badge badge-beta">Beta</span> | **Operational Mode**: `import`
-- **When to use**: When prioritizing thousands of open CVEs across container images or repositories by filtering for components that are actually reachable from code entry points or exposed to network boundaries.
-- **Key Capabilities**: SBOM ingestion (CycloneDX / SPDX), advisory CVE matching, static call-graph reachability.
-- **Boundaries**: Offline reachability analysis indicates exposure potential, not confirmed live exploitability.
+- **When to use**: Prioritize supplied advisory and asset records with explicit coverage limits.
+- **Key Capabilities**: Join local JSON records by component, compare numeric versions and retain ambiguous matches for investigation.
+- **Boundaries**: Supply reachability observations in the input. The evaluator does not build a call graph or discover assets.
 - **Playbook**: `plugins/vulnerability-management/exposure-triage-workbench/docs/PLAYBOOK.md`
 - **Verification**: [End-to-end playbook](https://github.com/sodejm/cops/blob/main/plugins/vulnerability-management/exposure-triage-workbench/docs/VERIFICATION.md)
 

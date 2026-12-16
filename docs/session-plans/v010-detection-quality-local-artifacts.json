@@ -83,8 +83,9 @@
       "test": "plugins/detection-hunting/detection-quality-workbench/tests/test_workbench.py::test_fixture_suite_rejects_duplicate_case_ids"
     }
   ],
-  "pending": [
-    "A second operator has not repeated playback in a fresh environment during this session.",
-    "Advertised host installation and invocation exercises plus independent review remain required before stable promotion."
+  "pending": [],
+  "delivery_pending": [
+    "Advertised host installation and invocation exercises plus independent review remain required before stable promotion.",
+    "Repeat exact merged revision checks before publication. See docs/verification/v0.1.0.md for the independent offline replay at 1429f8f5."
   ]
 }

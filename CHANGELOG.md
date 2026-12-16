@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add plain-language clarification choices and next steps to specialist
+  routing. Resolve the specialist registry in installed wheels and explain
+  which commands require a source checkout. Everyday routing accuracy remains
+  under evaluation in [#336](https://github.com/sodejm/cops/issues/336).
+
 - Track local SOC investigations across case revisions, seven role handoffs and
   four report formats. The installed review skill accepts a redacted sign-in
   export. Live refresh remains outside the offline workflow.
