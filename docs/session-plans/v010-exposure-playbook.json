@@ -1,0 +1,63 @@
+{
+  "stage": "implementation",
+  "request": "Give an independent operator a repeatable qualification exercise for the bundled synthetic Exposure Triage demo and direct CLI.",
+  "scope": "Update the Exposure Triage verification guide and this handoff. Use the existing bundle, demo, CLI and tests.",
+  "setup": "Use a trusted checkout with the project prerequisites, Bash and python3 resolving to Python 3.14 or newer.",
+  "constraints": "Keep the bundled fixture immutable and make every variant inside a newly created private workspace. No external services or live checks.",
+  "steps": [
+    {
+      "action": "Record the fixture digest, counts and scoped IDs, then compare the saved demo and direct queue with the fixture.",
+      "paths": [
+        "plugins/vulnerability-management/exposure-triage-workbench/docs/VERIFICATION.md"
+      ],
+      "verify": {
+        "command": "python3 -m cops demo exposure-triage-workbench",
+        "expected": "The bundled playback reports seven items, two P1, two requiring investigation, an equivalent rerun and the expected invalid-bundle failure. The runbook additionally checks three P4 items and evidence for each row."
+      }
+    },
+    {
+      "action": "Describe how to reproduce duplicate and partial-bundle behavior and verify protected output, recovery and cleanup.",
+      "paths": [
+        "plugins/vulnerability-management/exposure-triage-workbench/docs/VERIFICATION.md",
+        "docs/session-plans/v010-exposure-playbook.json"
+      ],
+      "verify": {
+        "command": "python3 -m pytest -q plugins/vulnerability-management/exposure-triage-workbench/tests/test_workbench.py tests/step_defs/test_exposure_triage_local_evidence_steps.py",
+        "expected": "The existing local behavior tests pass. Execute all Bash blocks from the guide to verify the additional private-copy assertions and full cleanup."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "Exposure Triage CLI and bundled demo",
+      "given": "A private copy of the synthetic-enterprise bundle",
+      "when": "The operator validates and triages the copy and compares both demo runs",
+      "then": "Seven evidence-backed items preserve the two scoped frontends and expose the two unresolved cases, with two P1 and three P4 items",
+      "paths": [
+        "plugins/vulnerability-management/exposure-triage-workbench/docs/VERIFICATION.md"
+      ],
+      "runner": "pytest",
+      "test": "plugins/vulnerability-management/exposure-triage-workbench/tests/test_workbench.py::test_cli_execution_and_reports"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "Exposure Triage CLI with separate private input copies and destinations",
+      "given": "Incomplete or invalid evidence, or an existing report destination",
+      "when": "The operator follows the failure and recovery exercise",
+      "then": "Coverage gaps are observable, protected destinations are unchanged, and restoring the source into a fresh private file reproduces the baseline assessment",
+      "paths": [
+        "plugins/vulnerability-management/exposure-triage-workbench/docs/VERIFICATION.md",
+        "docs/session-plans/v010-exposure-playbook.json"
+      ],
+      "runner": "pytest",
+      "test": "plugins/vulnerability-management/exposure-triage-workbench/tests/test_workbench.py::test_cli_private_output_refuses_existing_file_and_symlink"
+    }
+  ],
+  "baseline_evidence": "The original guide documented a baseline with a temporary directory but described the input mutations, expected queue and recovery at a high level. The revised Bash blocks were replayed from the checkout and matched both demo reports to direct output, exercised five private input variants, refused overwrite and symlink destinations, recovered the original assessment and removed the private workspace.",
+  "pending": [],
+  "delivery_pending": [
+    "Lead validation of the integrated revision and installed package formats",
+    "Independent operator repeat and applicable host and operating-system qualification"
+  ]
+}
