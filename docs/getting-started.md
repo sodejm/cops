@@ -60,6 +60,18 @@ directly. The report summarizes gaps across the synthetic examples.
 python3 -m cops ask "Review both bundled Sentinel and Splunk fixtures"
 ```
 
+To review a sign-in from an already-redacted Entra export, supply the local file
+and a new output directory. The first response is an investigation brief with
+evidence references, coverage gaps, and a next action.
+
+```bash
+cops ask "Was this sign-in unusual?" --entra-export ./redacted.json --output ./signin-review
+```
+
+The command saves a case revision, report, and lifecycle handoffs under
+`signin-review`. Add `--case-id` to supply an opaque alias or `--json` to receive
+the brief and artifact paths as JSON. The review uses only the supplied file.
+
 For a packaged example with synthetic local evidence:
 
 ```bash

@@ -31,6 +31,16 @@ exact case binding and the report referenced by the shift transfer. The
 installed lifecycle and coverage tests in `tests/test_pack_soc.py` exercise
 these commands with a synthetic export and denied network operations.
 
+`cops ask "<sign-in question>" --entra-export <redacted.json> --output <new-directory>`
+uses the same `case-start` operation and displays the default brief in the first
+response. It saves the case revision, report, and lifecycle handoffs in private
+local subdirectories. The optional `--case-id` supplies an opaque alias.
+Otherwise the command generates one independently of the export and question.
+`--json` returns the case-start result with paths to all saved artifacts.
+The Entra export and new output directory are required together. Detection
+Quality's `--reply`, `--resume`, and `--run-dir` options are incompatible with
+this mode. Selecting it authorizes only the local review of the supplied file.
+
 ## Report record
 
 The validated record has stable report ID, monotonically increasing revision,
