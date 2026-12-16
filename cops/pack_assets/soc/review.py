@@ -283,7 +283,15 @@ def main(facet, assets):
     if facet == "review" and len(sys.argv) > 1 and sys.argv[1].startswith("case-"):
         return _soc_case_main()
     commands = {"planning": ("validate", "next"), "review": ("report",)}.get(facet, ("review",))
-    parser = argparse.ArgumentParser(description="Offline saved-evidence review; use sanitized local JSON only.")
+    case_help = None
+    if facet == "review":
+        case_help = (
+            "To start a case from a redacted Entra export, see case-start --help. "
+            "To reopen a saved report or review new evidence in the same scope, see case-followup --help."
+        )
+    parser = argparse.ArgumentParser(
+        description="Offline saved-evidence review; use sanitized local JSON only.", epilog=case_help
+    )
     parser.add_argument("command", choices=("demo", *commands))
     parser.add_argument("input", nargs="?", help="one regular local JSON file, at most 1 MiB")
     if facet == "intelligence":
