@@ -347,7 +347,7 @@ _SCOPE_COHORT = r"(?:accounts|people|locations|sites|offices|devices|computers)"
 # These scope-only clauses can accompany a complete directive. They never
 # select the complete input themselves.
 _REPLY_SCOPE_CONTEXT = re.compile(
-    rf"(?:drop the (?:cutoff|marker|boundary)|forget the reference to one {_RECORD}|"
+    rf"(?:for the (?:assessment|review)|drop the (?:cutoff|marker|boundary)|forget the reference to one {_RECORD}|"
     rf"(?:let's do |include )?all (?:the )?{_SCOPE_COHORT}|"
     rf"(?:we want )?both and any other {_RECORD} in (?:it|there)|"
     r"(?:everybody|everyone) in the list|"
@@ -363,7 +363,9 @@ _RELEASE_SELECTOR = re.compile(
     r"there(?:'s| is) no (?:handoff |time |review )?cutoff(?: for this review)?)"
 )
 _COMPLETE_REPLY_CONTEXT = re.compile(r"from the first (?:sign[ -]?in|log[ -]?in|entry|row) to the last")
-_SCOPE_NAMED_CHOICE = re.compile(rf"(?:please {_WHOLE_INPUT}|{_WHOLE_INPUT}, please)(?=[.!]|$)")
+# Supply a verb only for a standalone selection, never for a noun phrase
+# inside an existing instruction such as "review the whole file, please".
+_SCOPE_NAMED_CHOICE = re.compile(rf"^(?:please {_WHOLE_INPUT}|{_WHOLE_INPUT}, please)(?=[.!]|$)")
 # Scope answers can omit the goal if the first question already establishes
 # it. These forms choose the supplied evidence and consume the entire reply.
 # Dimensional choices are valid only when that dimension was the open issue.
@@ -454,6 +456,8 @@ _DIRECT_TOPICS = (
     (r"\bblocked (?:ones|entries|attempts|sign-ins)\b", "blocked sign-ins"),
     (r"\b(?:passing (?:ones|entries|attempts|sign-ins)|marked as passing)\b", "passing sign-ins"),
     (rf"\b{_RECORD} (?:already )?(?:marked|flagged) for follow[ -]?up\b", "sign-ins marked for follow-up"),
+    (rf"\bflagged {_RECORD_UNIT}\b", "flagged sign-ins"),
+    (rf"\b(?:selected|highlighted|marked) {_RECORD_UNIT}\b", "the selected sign-ins"),
     (r"\bbrowser (?:logins|sign[ -]?ins)\b", "browser sign-ins"),
     (r"\bremote (?:logins|sign[ -]?ins)\b", "remote sign-ins"),
     (r"\b(?:marked|flagged|rated) (?:as )?(?:high[ -]risk|risky)\b", "records marked as risky"),
@@ -556,6 +560,7 @@ _MISSING_SCOPE = re.compile(
     r"(?:someone|the person) who [^.!?;]{1,40} (?:didn't|did not) say whether "
     r"(?:it(?:'s| is| was)|the review (?:is|was))(?: supposed to)? cover\b|"
     r"(?:there is|there's) no decision on whether (?:to|we|i) include\b|"
+    rf"(?:i|we) (?:was(?:n't| not)|were(?:n't| not)|haven't been|have not been) told which (?:specific )?{_RECORD_UNIT}\b|"
     rf"{_UNSPECIFIED_RECORD.pattern})"
 )
 _UNSET_OBJECTIVE = re.compile(
