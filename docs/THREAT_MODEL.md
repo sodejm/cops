@@ -1627,7 +1627,10 @@ and native discovery separately. Never infer consent from a client directory.
   same case-start validator. It loads the workbench from the package root.
   Before opening the export, `ask` checks for a request to assess unusual
   sign-ins. An unclear request can take one explicit reply. Only that reply
-  supplies the question for the request digest. The prompt echoes neither
+  supplies the question for the request digest. A recognized refusal or a
+  request for a count or draft cannot be overridden with a reply. Statements
+  such as “the sign-ins were unusual” do not request an assessment.
+  The prompt echoes neither
   input text nor paths. This language check can misinterpret a request. It
   grants no authority and does not replace input or destination validation.
   A new ask case stages all files in a private sibling directory in a trusted

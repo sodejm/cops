@@ -96,6 +96,11 @@ supplied the file and output options, repeat them. A vague reply returns
 a case. For a clear question missing its file, add both options without
 `--reply`. Use a fresh output directory for each new case.
 
+If you decline the assessment or request a different output such as a count
+or a draft note, the command can return `input_required` without asking for
+a reply. It leaves the records unopened. If your goal changes, start a new
+request. A reply cannot override a recognized refusal.
+
 This English-language check recognizes common requests to assess unusual
 sign-ins. It may ask you to rephrase. Only the clarified question contributes
 to the request digest. The command keeps no conversation between calls.

@@ -16,6 +16,19 @@
         "command": "python -m pytest -q tests/test_soc_ask.py tests/test_detection_quality_pilot.py",
         "expected": "A single explicit reply can start a case. Vague replies stop without file access. Bundled review and resume still pass."
       }
+    },
+    {
+      "action": "Replay exposed requests and clarify the missing export. Ten tests failed on d7dc55d9.",
+      "paths": [
+        "tests/fixtures/soc_case/signin_requests.json",
+        "tests/test_soc_ask.py",
+        "cops/workflows/signin_intake.py",
+        "cops/cli.py"
+      ],
+      "verify": {
+        "command": "python -m pytest -q tests/test_soc_ask.py",
+        "expected": "Clear questions proceed immediately, ambiguous requests take one turn, and refusals stop without file access."
+      }
     }
   ],
   "acceptance": [
@@ -59,6 +72,21 @@
         "cops/cli.py",
         "cops/workflows/signin_intake.py",
         "tests/test_soc_ask.py"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "given": "The user declines an assessment or requests a count or a note.",
+      "when": "The original request is repeated with an assessment reply.",
+      "then": "No case is created.",
+      "runner": "pytest",
+      "test": "tests/test_soc_ask.py::test_exposed_signin_requests",
+      "paths": [
+        "tests/fixtures/soc_case/signin_requests.json",
+        "tests/test_soc_ask.py",
+        "cops/workflows/signin_intake.py",
+        "cops/cli.py"
       ]
     }
   ],

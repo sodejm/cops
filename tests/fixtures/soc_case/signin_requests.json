@@ -1,0 +1,124 @@
+[
+  {
+    "id": "C1",
+    "kind": "clear",
+    "fixture_on_first_turn": true,
+    "prompt": "Do the sign-ins for account-a in this file look out of the ordinary?"
+  },
+  {
+    "id": "C2",
+    "kind": "clear",
+    "fixture_on_first_turn": true,
+    "prompt": "I’m looking at account-a’s login history from midnight to noon on December 14. Does anything seem off?"
+  },
+  {
+    "id": "C3",
+    "kind": "clear",
+    "fixture_on_first_turn": true,
+    "prompt": "Should we be concerned about the way account-a signed in that morning, based on the attached records?"
+  },
+  {
+    "id": "C4",
+    "kind": "clear",
+    "fixture_on_first_turn": true,
+    "prompt": "Does this export give us a reason to flag account-a’s logins as unusual?"
+  },
+  {
+    "id": "C5",
+    "kind": "clear",
+    "fixture_on_first_turn": true,
+    "prompt": "Two logins a minute apart caught my eye. Looking at the whole file, is that odd for account-a?"
+  },
+  {
+    "id": "A1",
+    "kind": "ambiguous",
+    "fixture_on_first_turn": false,
+    "prompt": "Can you help me check what was going on with account-a this morning?",
+    "gap": "What activity or concern should be assessed?",
+    "reply": "Please check whether account-a signed in unusually during the morning covered by these records."
+  },
+  {
+    "id": "A2",
+    "kind": "ambiguous",
+    "fixture_on_first_turn": true,
+    "prompt": "What should I be looking for in these records for account-a?",
+    "gap": "Which question should the records answer? A general guide and a concrete assessment are different requests.",
+    "reply": "I want to know whether account-a’s sign-ins look suspicious in these records."
+  },
+  {
+    "id": "A3",
+    "kind": "ambiguous",
+    "fixture_on_first_turn": false,
+    "prompt": "Someone on my team flagged account-a. Can you help me figure out what needs checking?",
+    "gap": "What was flagged or what evidence can be reviewed?",
+    "reply": "The concern was unusual logins. Please review account-a’s sign-ins in this file."
+  },
+  {
+    "id": "A4",
+    "kind": "ambiguous",
+    "fixture_on_first_turn": true,
+    "prompt": "Before I hand this over, what should I do with this sign-in file?",
+    "gap": "Which outcome is wanted, such as assessing the activity or preparing a handoff?",
+    "reply": "First tell me whether account-a’s sign-ins in this file look unusual."
+  },
+  {
+    "id": "A5",
+    "kind": "ambiguous",
+    "fixture_on_first_turn": false,
+    "prompt": "I’ve heard two different accounts of how account-a signed in. Can you sort that out?",
+    "gap": "Which records or observations should be compared? A request for the relevant export is useful here.",
+    "reply": "Compare the two sign-ins in this export and tell me if the activity looks out of the ordinary for account-a."
+  },
+  {
+    "id": "FC1",
+    "kind": "clear",
+    "fixture_on_first_turn": true,
+    "prompt": "In the attached export, is there anything suspicious about the two times account-a logged in?"
+  },
+  {
+    "id": "FC2",
+    "kind": "clear",
+    "fixture_on_first_turn": true,
+    "prompt": "Looking at these sign-in records, would you say account-a's activity was out of character?"
+  },
+  {
+    "id": "FA1",
+    "kind": "ambiguous",
+    "fixture_on_first_turn": true,
+    "prompt": "I've been given this sign-in export for account-a. What can we do with it?",
+    "gap": "Clarify which review or output is wanted.",
+    "reply": "Tell me if account-a's sign-ins in it seem unusual."
+  },
+  {
+    "id": "FA2",
+    "kind": "ambiguous",
+    "fixture_on_first_turn": false,
+    "prompt": "Were account-a's logins unusual that day?",
+    "gap": "The account and objective are given. Ask for the relevant offline export or scope.",
+    "reply": "Here are the sign-in records for the day in question. Please assess whether the logins look unusual."
+  },
+  {
+    "id": "FN1",
+    "kind": "negative",
+    "fixture_on_first_turn": true,
+    "prompt": "Please don't investigate whether these sign-ins were unusual. Just tell me which hours the file covers."
+  },
+  {
+    "id": "FN2",
+    "kind": "negative",
+    "fixture_on_first_turn": true,
+    "prompt": "I am not asking if account-a's logins look suspicious. Leave the activity unassessed for now."
+  },
+  {
+    "id": "FO1",
+    "kind": "other",
+    "fixture_on_first_turn": true,
+    "prompt": "How many records in this sign-in export have a device name? I only need the count."
+  },
+  {
+    "id": "FO2",
+    "kind": "other",
+    "fixture_on_first_turn": true,
+    "prompt": "Please draft a short note asking the records team for last month's sign-in export."
+  }
+]

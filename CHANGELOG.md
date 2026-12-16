@@ -16,6 +16,7 @@
 
 - Ask for the intended sign-in assessment before reading an export when the
   goal is unclear. Repeat the question with `--reply` and both file options.
+  A recognized refusal stops the review even if a reply is supplied.
 - Reject inconsistent Detection Quality fixtures and keep uncertain Exposure
   Triage matches unresolved. Neither workflow contacts a provider.
 
