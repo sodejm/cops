@@ -436,6 +436,11 @@ def requested_outcomes(text: str) -> frozenset[str]:
         return frozenset()
     normalized = " ".join(text.lower().replace("-", " ").replace("’", "'").split())
     if _CONTEXT_ONLY.search(normalized):
+        # "Rows without dates" names a missing field. Only the whole-sentence
+        # filing grammar can admit this construction. Keep every other guard
+        # and never pass the rewritten sentence to the general topic scorer.
+        if " without " in normalized and not _CONTEXT_ONLY.search(normalized.replace(" without ", " lacking ", 1)):
+            return paperwork_outcomes(normalized.rstrip(".!?"))
         return frozenset()
     # Keep filename extensions attached. Dropping ".csv" before testing the
     # subject can make a bare upload look like an instruction to review access.

@@ -15,7 +15,12 @@ redacted remediation, build provenance, threat intelligence and certificates.
 For instance, “Which Active Directory teams have different managers on the
 two supplied rosters?” names the subject before the source. The rosters
 identify where to look. A second specialist's register cannot serve as a
-neutral source. The forensic collector can arrange events from a rehearsal
+neutral source. “List the provisions without approvals in this API
+agreement” asks for missing fields in a named record. An author can also
+compare footnotes with the record’s own bibliography. A reference to
+another publication leaves the comparison outside this rule.
+
+The forensic collector can arrange events from a rehearsal
 log, tabletop exercise or fictional incident record in chronological
 order. A request may specify where to place undated entries or keep tied
 events together. A generic activity log, a request to discard records or
