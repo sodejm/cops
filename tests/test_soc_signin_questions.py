@@ -1078,3 +1078,46 @@ def test_reported_time_boundary_can_be_resolved_with_a_full_review(tmp_path, cap
     assert "time range" in ask(tmp_path, capsys, query)["question"]
     reply = "Cover everything in the file, including logins recorded before the handover."
     ask(tmp_path, capsys, query, reply, written=True)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "I supplied a login history. Do any of these logins raise questions?",
+        "Give us a brief assessment of the attached login history. Include every row.",
+        "I sent the log. Walk through it from start to finish and tell me what you make of these logins.",
+        "Before our next shift, review the entire login file for anything I need to follow up.",
+        "I supplied the file from our shift. Please check every login for unusual activity.",
+        "Check each login in the provided copy and tell me whether there's cause to look closer.",
+        "Can you review every sign-in in the export before we finish our notes?",
+        "Could we get your assessment on whether the sign-ins seem as expected?",
+        "Read the file end to end for odd sign-ins.",
+    ],
+)
+def test_direct_review_of_supplied_history(tmp_path, capsys, query):
+    ask(tmp_path, capsys, query, written=True)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Check every login from our shift for anything I need to follow up.",
+        "Read the export end to end for odd sign-ins before the next shift.",
+        "Can you review every sign-in in the export before the handover?",
+        "I supplied the file from our shift. Please check every login after lunch for unusual activity.",
+        "Give us a brief assessment of the attached login history for the first hour.",
+        "Do the first two logins in the attached copy raise questions?",
+        "Before the next shift, review the entire login file for odd sign-ins during lunch.",
+        "Can you review my sign-ins?",
+        "Can you review every sign-in in the export and tell me how many there are?",
+        "The sign-ins raise questions. The next shift can review them.",
+        "Do not review every sign-in in the export before we finish our notes.",
+        "Can you review every sign-in in the export? Cancel that.",
+        "I attached sign-ins. Review every row in the file.",
+        "I supplied logins. Look over the invoices for anything we need to follow up.",
+        "We have sign-ins and documents. Are there any that raise questions?",
+        "I have sign-ins. Check the invoices and tell me if there's reason to look further.",
+    ],
+)
+def test_source_and_deadline_do_not_override_limits(tmp_path, capsys, prevent_read, query):
+    ask(tmp_path, capsys, query)
