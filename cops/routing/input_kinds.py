@@ -14,12 +14,25 @@ _INPUT_GUIDANCE = {
     ),
     "alert": (
         "cops-soc-analyst",
-        ("siem alert", "alert export", "sign in alert", "login alert"),
-        "A redacted alert summary, its time window, and what triggered it.",
+        (
+            "siem alert",
+            "alert export",
+            "sign in alert",
+            "login alert",
+            "sign in records",
+            "sign in export",
+            "login export",
+            "sign in activity",
+            "sign in evidence",
+            "sign in file",
+            "login records",
+            "sign in logs",
+        ),
+        "A redacted alert or sign-in summary, its time window, and the reason for review.",
     ),
     "incident-timeline": (
         "cops-incident-responder",
-        ("incident timeline",),
+        ("incident timeline", "security incident report", "cyber incident report", "ransomware report"),
         "A redacted timeline, known impact, and any containment already performed.",
     ),
     "detection-rule": (
@@ -42,14 +55,37 @@ _INPUT_GUIDANCE = {
 INPUT_KINDS = tuple(_INPUT_GUIDANCE)
 
 
-_KIND_BY_PHRASE = {
-    phrase: kind for kind, (_, phrases, _) in _INPUT_GUIDANCE.items() for phrase in phrases
-}
+_KIND_BY_PHRASE = {phrase: kind for kind, (_, phrases, _) in _INPUT_GUIDANCE.items() for phrase in phrases}
 _EVIDENCE_PHRASE = re.compile(r"\b(?:" + "|".join(map(re.escape, _KIND_BY_PHRASE)) + r")\b")
+# Suppress inferred incident and sign-in prompts after a withdrawal. This
+# changes only the clarification choices, never a user's explicit input kind.
+_WITHDRAWN = re.compile(
+    r"\b(?:cancel(?:led|ed)?|withdraw|hold off|skip|no longer|no action|do not|don ?t|never mind)\b"
+)
 _GENERIC_REQUEST_WORDS = frozenset(
     "a an and at can check could examine for have help i inspect look me my our please "
     "some take the these this with would you".split()
 )
+
+
+_WITHDRAW_RESPONSE = re.compile(
+    r"^(?:please )?(?:do not|don t|dont|cancel|stop|hold off on|skip) "
+    r"(?:(?:start|coordinate|begin|plan|initiate|review|the|our|any) ){0,3}incident (?:response|recovery)\b"
+)
+_DOCUMENT_INTRO = re.compile(
+    r"^(?:i have|we have|here is|attached is) (?:the |a |our |my )?incident (?:response|recovery) "
+    r"(?:plan|document|report|file)(?: (?:would you like|do you need|which section)\b.*)?$"
+)
+
+
+def incident_pause(query: str) -> str | None:
+    """Recognize explicit withdrawals and document introductions before inferring a response task."""
+    words = " ".join(re.findall(r"[a-z0-9]+", query.lower()))
+    if _WITHDRAW_RESPONSE.search(words):
+        return "The incident response request was withdrawn."
+    if _DOCUMENT_INTRO.fullmatch(words):
+        return "The document was introduced without a review objective."
+    return None
 
 
 def describe_evidence(query: str) -> tuple[tuple[str, ...], bool]:
@@ -57,6 +93,8 @@ def describe_evidence(query: str) -> tuple[tuple[str, ...], bool]:
     normalized = " ".join(re.findall(r"[a-z0-9]+", query.lower()))
     phrases = _EVIDENCE_PHRASE.findall(normalized)
     kinds = tuple(dict.fromkeys(_KIND_BY_PHRASE[phrase] for phrase in phrases))
+    if kinds and _WITHDRAWN.search(normalized):
+        kinds = tuple(kind for kind in kinds if kind not in {"alert", "incident-timeline"})
     remaining = set(_EVIDENCE_PHRASE.sub(" ", normalized).split())
     return kinds, bool(kinds) and remaining <= _GENERIC_REQUEST_WORDS
 

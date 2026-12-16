@@ -628,7 +628,9 @@
         "Draft a timeline using the provided event timestamps.",
         "Compare the alert description with the linked event records.",
         "Check where this investigation summary lacks corroboration.",
-        "Prepare a SOC handoff using the supplied case evidence."
+        "Prepare a SOC handoff using the supplied case evidence.",
+        "Check whether someone logged in from an unexpected country in these sign-in records.",
+        "Compare the overseas sign-in with earlier account activity."
       ],
       "capabilities": [
         "offline-evidence-review",
@@ -771,7 +773,9 @@
         "Draft containment recommendations for the incident owner to review.",
         "Compare the stated affected assets with the supplied incident records.",
         "Check the impact assessment against the recorded time window.",
-        "Prepare an incident handoff with evidence and uncertainty."
+        "Prepare an incident handoff with evidence and uncertainty.",
+        "Assess a ransomware report about shared files being encrypted on a server.",
+        "Review our response after an employee was phished and clicked a suspicious link."
       ],
       "capabilities": [
         "offline-evidence-review",
