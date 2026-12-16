@@ -92,7 +92,14 @@ Review the quality metrics generated on labeled fixtures:
 | **False Negative (FN > 0)** | A target fixture did not match the reference predicate. | Check join keys, time boundaries, suppression, and predicate conditions. |
 | **Missing Field Error** | A primary fixture row lacked a required value. | Verify the fixture and source schema; correct the contract or telemetry. |
 
-Reports use schema `cops.detection-quality-report/v2`. `total_cases` is the sum of `evaluated_cases` and `schema_error_cases`; TP, FP, TN, and FN sum to evaluated cases. A deliberately incomplete negative fixture proves schema-drift handling, but it is excluded from the confusion matrix. Precision and recall are `null` in JSON and `N/A` in rendered output while any schema-error case remains. Evaluate a complete-telemetry suite before using those rates as a regression baseline.
+Reports use schema `cops.detection-quality-report/v2`. `metrics.total_cases`
+counts both `evaluated_cases` and `schema_error_cases`. The confusion matrix
+counts only evaluated cases, so TP, FP, TN, and FN sum to `evaluated_cases`. A
+deliberately incomplete negative fixture tests schema-drift handling. While
+any schema-error case remains, `metrics.precision_on_labeled_fixtures` and
+`metrics.recall_on_labeled_fixtures` are `null` in JSON and appear as `N/A` in
+the Markdown report. Evaluate a complete-telemetry suite before using those
+rates as a regression baseline.
 
 ---
 
@@ -191,7 +198,7 @@ a stale passing summary as current evidence.
 | Artifact | Purpose and key fields | Producer to consumer | Version and validation |
 | :--- | :--- | :--- | :--- |
 | `playback-summary.json` | Overall decision; `status`, `rules`, per-rule metrics, `rerun_equivalent` | demo runner to operator or CI | `cops.detection-quality-playback/v1`; validates pair coverage, required paths, zero FP/FN, report presence, and rerun |
-| `rules/<fixture-stem>/report.json` | Case results and metrics; `rule`, `metrics`, `static_analysis`, `case_results` | evaluator to automation or reviewer | `cops.detection-quality-report/v2`; parsed and asserted by the runner |
+| `rules/<fixture-stem>/report.json` | Case results and metrics; `rule`, `metrics`, `static_checks`, `case_results` | evaluator to automation or reviewer | `cops.detection-quality-report/v2`; parsed and asserted by the runner |
 | `rules/<fixture-stem>/report.md` | Human-readable dependency, metric, and case review | report renderer to detection engineer | Derived from the v2 JSON report; existence and nonempty content are required |
 
 The summary is defined by this shape:

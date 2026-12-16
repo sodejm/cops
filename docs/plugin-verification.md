@@ -16,53 +16,61 @@ automatically.
 
 The package manifest (`package.json`) is the source of truth for `maturity`.
 Use `python3 -m cops info <plugin-id>` to read its current status and support
-limits. The index deliberately does not repeat status labels.
+limits.
 
-| Plugin | End-to-end verification playbook |
+Use the index to browse playbooks on `main`. For a qualification run, find the
+package's `path` in `catalog/plugins.json` at the tested revision and follow
+`<path>/docs/VERIFICATION.md` in that checkout.
+
+| Plugin | Browse the playbook on `main` |
 | :--- | :--- |
-| COPS Security Logging Advisor | [Run the playbook](https://github.com/sodejm/cops/blob/main/plugins/logging-telemetry/security-logging-advisor/docs/VERIFICATION.md) |
-| COPS SOC Investigation Workbench | [Run the playbook](https://github.com/sodejm/cops/blob/main/plugins/detection-hunting/soc-investigation-workbench/docs/VERIFICATION.md) |
-| COPS Sentinel Hunt Workbench | [Run the playbook](https://github.com/sodejm/cops/blob/main/plugins/detection-hunting/sentinel-hunt-workbench/docs/VERIFICATION.md) |
-| COPS Attack Path Workbench | [Run the playbook](https://github.com/sodejm/cops/blob/main/plugins/detection-hunting/attack-path-workbench/docs/VERIFICATION.md) |
-| COPS Attack Surface Planner | [Run the playbook](https://github.com/sodejm/cops/blob/main/plugins/offensive-security/attack-surface-planner/docs/VERIFICATION.md) |
-| COPS Kubernetes Assessment Workbench | [Run the playbook](https://github.com/sodejm/cops/blob/main/plugins/offensive-security/kubernetes-assessment-workbench/docs/VERIFICATION.md) |
-| COPS AD Assessment Workbench | [Run the playbook](https://github.com/sodejm/cops/blob/main/plugins/identity-access/ad-assessment-workbench/docs/VERIFICATION.md) |
-| COPS Entra Identity Workbench | [Run the playbook](https://github.com/sodejm/cops/blob/main/plugins/identity-access/entra-identity-workbench/docs/VERIFICATION.md) |
-| COPS Exposure Triage Workbench | [Run the playbook](https://github.com/sodejm/cops/blob/main/plugins/vulnerability-management/exposure-triage-workbench/docs/VERIFICATION.md) |
-| COPS Exploit Validation Workbench | [Run the playbook](https://github.com/sodejm/cops/blob/main/plugins/vulnerability-management/exploit-validation-workbench/docs/VERIFICATION.md) |
-| COPS Microsoft Foundry Adversarial Agent Review Harness | [Run the playbook](https://github.com/sodejm/cops/blob/main/plugins/offensive-security/foundry-agent-harness/docs/VERIFICATION.md) |
-| COPS Detection Quality & Regression Workbench | [Run the playbook](https://github.com/sodejm/cops/blob/main/plugins/detection-hunting/detection-quality-workbench/docs/VERIFICATION.md) |
-| COPS Patch Security Review | [Run the playbook](https://github.com/sodejm/cops/blob/main/plugins/vulnerability-management/patch-security-review/docs/VERIFICATION.md) |
-| COPS Threat Intelligence Enrichment | [Run the playbook](https://github.com/sodejm/cops/blob/main/plugins/detection-hunting/threat-intelligence-enrichment/docs/VERIFICATION.md) |
-| COPS Telemetry-to-Detection Proof Pack | [Run the playbook](https://github.com/sodejm/cops/blob/main/plugins/logging-telemetry/telemetry-proof-pack/docs/VERIFICATION.md) |
-| COPS Incident Response Sandbox | [Run the playbook](https://github.com/sodejm/cops/blob/main/plugins/incident-response/incident-response-sandbox/docs/VERIFICATION.md) |
-| COPS Host Assessment Workbench | [Run the playbook](https://github.com/sodejm/cops/blob/main/plugins/offensive-security/host-assessment-workbench/docs/VERIFICATION.md) |
-| COPS Offensive Engagement Workbench | [Run the playbook](https://github.com/sodejm/cops/blob/main/plugins/offensive-security/offensive-engagement-workbench/docs/VERIFICATION.md) |
-| COPS Governance Evidence Workbench | [Run the playbook](https://github.com/sodejm/cops/blob/main/plugins/governance-compliance/governance-evidence-workbench/docs/VERIFICATION.md) |
-| COPS Artifact Security Workbench | [Run the playbook](../plugins/vulnerability-management/artifact-security-workbench/docs/VERIFICATION.md) |
-| COPS Secrets Remediation Workbench | [Run the playbook](https://github.com/sodejm/cops/blob/main/plugins/identity-access/secrets-remediation-workbench/docs/VERIFICATION.md) |
-| COPS Network Segmentation Workbench | [Run the playbook](https://github.com/sodejm/cops/blob/main/plugins/vulnerability-management/network-segmentation-workbench/docs/VERIFICATION.md) |
-| COPS Web API Assessment Workbench | [Run the playbook](https://github.com/sodejm/cops/blob/main/plugins/offensive-security/web-api-assessment-workbench/docs/VERIFICATION.md) |
+| COPS Security Logging Advisor | [View playbook](https://github.com/sodejm/cops/blob/main/plugins/logging-telemetry/security-logging-advisor/docs/VERIFICATION.md) |
+| COPS SOC Investigation Workbench | [View playbook](https://github.com/sodejm/cops/blob/main/plugins/detection-hunting/soc-investigation-workbench/docs/VERIFICATION.md) |
+| COPS Sentinel Hunt Workbench | [View playbook](https://github.com/sodejm/cops/blob/main/plugins/detection-hunting/sentinel-hunt-workbench/docs/VERIFICATION.md) |
+| COPS Attack Path Workbench | [View playbook](https://github.com/sodejm/cops/blob/main/plugins/detection-hunting/attack-path-workbench/docs/VERIFICATION.md) |
+| COPS Attack Surface Planner | [View playbook](https://github.com/sodejm/cops/blob/main/plugins/offensive-security/attack-surface-planner/docs/VERIFICATION.md) |
+| COPS Kubernetes Assessment Workbench | [View playbook](https://github.com/sodejm/cops/blob/main/plugins/offensive-security/kubernetes-assessment-workbench/docs/VERIFICATION.md) |
+| COPS AD Assessment Workbench | [View playbook](https://github.com/sodejm/cops/blob/main/plugins/identity-access/ad-assessment-workbench/docs/VERIFICATION.md) |
+| COPS Entra Identity Workbench | [View playbook](https://github.com/sodejm/cops/blob/main/plugins/identity-access/entra-identity-workbench/docs/VERIFICATION.md) |
+| COPS Exposure Triage Workbench | [View playbook](https://github.com/sodejm/cops/blob/main/plugins/vulnerability-management/exposure-triage-workbench/docs/VERIFICATION.md) |
+| COPS Exploit Validation Workbench | [View playbook](https://github.com/sodejm/cops/blob/main/plugins/vulnerability-management/exploit-validation-workbench/docs/VERIFICATION.md) |
+| COPS Microsoft Foundry Adversarial Agent Review Harness | [View playbook](https://github.com/sodejm/cops/blob/main/plugins/offensive-security/foundry-agent-harness/docs/VERIFICATION.md) |
+| COPS Detection Quality & Regression Workbench | [View playbook](https://github.com/sodejm/cops/blob/main/plugins/detection-hunting/detection-quality-workbench/docs/VERIFICATION.md) |
+| COPS Patch Security Review | [View playbook](https://github.com/sodejm/cops/blob/main/plugins/vulnerability-management/patch-security-review/docs/VERIFICATION.md) |
+| COPS Threat Intelligence Enrichment | [View playbook](https://github.com/sodejm/cops/blob/main/plugins/detection-hunting/threat-intelligence-enrichment/docs/VERIFICATION.md) |
+| COPS Telemetry-to-Detection Proof Pack | [View playbook](https://github.com/sodejm/cops/blob/main/plugins/logging-telemetry/telemetry-proof-pack/docs/VERIFICATION.md) |
+| COPS Incident Response Sandbox | [View playbook](https://github.com/sodejm/cops/blob/main/plugins/incident-response/incident-response-sandbox/docs/VERIFICATION.md) |
+| COPS Host Assessment Workbench | [View playbook](https://github.com/sodejm/cops/blob/main/plugins/offensive-security/host-assessment-workbench/docs/VERIFICATION.md) |
+| COPS Offensive Engagement Workbench | [View playbook](https://github.com/sodejm/cops/blob/main/plugins/offensive-security/offensive-engagement-workbench/docs/VERIFICATION.md) |
+| COPS Governance Evidence Workbench | [View playbook](https://github.com/sodejm/cops/blob/main/plugins/governance-compliance/governance-evidence-workbench/docs/VERIFICATION.md) |
+| COPS Artifact Security Workbench | [View playbook](https://github.com/sodejm/cops/blob/main/plugins/vulnerability-management/artifact-security-workbench/docs/VERIFICATION.md) |
+| COPS Secrets Remediation Workbench | [View playbook](https://github.com/sodejm/cops/blob/main/plugins/identity-access/secrets-remediation-workbench/docs/VERIFICATION.md) |
+| COPS Network Segmentation Workbench | [View playbook](https://github.com/sodejm/cops/blob/main/plugins/vulnerability-management/network-segmentation-workbench/docs/VERIFICATION.md) |
+| COPS Web API Assessment Workbench | [View playbook](https://github.com/sodejm/cops/blob/main/plugins/offensive-security/web-api-assessment-workbench/docs/VERIFICATION.md) |
 
 ## Prepare the run
 
 Use a trusted checkout of the revision being qualified and Python 3.14 or newer.
-Run commands below from the repository root in Bash or Git Bash. Select the plugin
-ID from the index;
-this example selects Attack Path Workbench:
+Run commands below from the repository root in Bash or Git Bash. This example
+selects Detection Quality Workbench.
 
 ```bash
-PLUGIN_ID=attack-path-workbench
+PLUGIN_ID=detection-quality-workbench
+PLAYBOOK=plugins/detection-hunting/detection-quality-workbench/docs/VERIFICATION.md
+RUN_DATE=$(date -u +%Y-%m-%d)
+TESTED_REVISION=$(git rev-parse HEAD)
+TESTED_SHORT_REVISION=$(git rev-parse --short "$TESTED_REVISION")
+printf '%s\n' "$PLUGIN_ID" "$PLAYBOOK" "$RUN_DATE" "$TESTED_REVISION" "$TESTED_SHORT_REVISION"
 python3 --version
-git rev-parse HEAD
 git status --short --branch
 python3 -m cops doctor
 python3 -m cops info "$PLUGIN_ID"
 ```
 
-Record the commit, package version, working-tree changes, Python version, OS,
-host name/version, and input digests. Qualify a clean revision; results from local
-changes must identify the exact patch and be repeated on the review revision.
+Save those values in your run notes before changing branches or shells. Also
+record the package version, working-tree state, Python version, OS, host
+name/version, and input digests. Qualify a clean revision. If you test local
+changes, identify the exact patch and repeat the run on the review revision.
 Use synthetic inputs first, then a sanitized, representative input you are
 authorized to inspect. Keep raw logs and customer data in an access-controlled
 location outside the checkout. Commit only the sanitized record described below.
@@ -70,7 +78,7 @@ location outside the checkout. Commit only the sanitized record described below.
 Read the package's prerequisites and limitations before running it. Some workflows
 use the repository SDK and cannot be qualified by copying the package alone.
 An unavailable dependency is `blocked`, not a passing or skipped result. Set up
-contributor dependencies using [Contributing](../CONTRIBUTING.md) when required;
+contributor dependencies using [Contributing](contributing.md) when required;
 `python3 -m cops doctor --contributor` checks the test environment.
 
 The playbooks grant no permission to scan targets, call a provider, send data to a
@@ -85,8 +93,8 @@ contract; see [Security model](SECURITY_MODEL.md).
 
 ## Run the complete workflow
 
-1. Run the package's verification page in order. Start with discovery, the demo,
-   and its complete package gate:
+1. Follow the verification playbook at `$PLAYBOOK` from the tested checkout.
+   Start with discovery, the demo, and the complete package gate:
 
    ```bash
    python3 -m cops info "$PLUGIN_ID"
@@ -168,20 +176,22 @@ contract. A run record can document observations without changing those fields.
 ## Record the run
 
 Copy [the verification record template](templates/PLUGIN_VERIFICATION_RECORD.md)
-to `docs/verification/<plugin-id>/<date>-<short-commit>.md`. Do this on a fresh,
-dedicated branch based on the fetched remote default branch; use an isolated
-worktree when the current checkout serves another task. For example, in a clean
-checkout:
+to `docs/verification/<plugin-id>/<date>-<short-commit>.md` on a fresh,
+dedicated branch based on the fetched remote default branch. Use an isolated
+worktree when the current checkout serves another task. Use the `PLUGIN_ID`,
+`RUN_DATE`, and `TESTED_SHORT_REVISION` saved at the start of the run. In a new
+shell, restore those values from your run notes before continuing.
 
 ```bash
 git fetch origin
-git switch -c codex/qualify-attack-path-workbench origin/HEAD
+git switch -c codex/qualify-detection-quality-workbench origin/HEAD
 mkdir -p "docs/verification/$PLUGIN_ID"
-COPS_RECORD="docs/verification/$PLUGIN_ID/$(date -u +%Y-%m-%d)-$(git rev-parse --short HEAD).md"
+COPS_RECORD="docs/verification/$PLUGIN_ID/$RUN_DATE-$TESTED_SHORT_REVISION.md"
 cp docs/templates/PLUGIN_VERIFICATION_RECORD.md "$COPS_RECORD"
 ```
 
-Fill every field. Record command exit codes, expected and observed results,
+Fill every field. Record the saved full `TESTED_REVISION` and the playbook path
+at that revision. Include command exit codes, expected and observed results,
 fixture or representative-input digests, host matrix, negative cases, cleanup,
 repeat runs, and reviewer decision. Keep access-controlled evidence references
 opaque and sanitized: no credentials, customer identifiers, internal URLs, or

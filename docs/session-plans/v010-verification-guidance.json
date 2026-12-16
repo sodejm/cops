@@ -1,0 +1,59 @@
+{
+  "stage": "plan",
+  "request": "Bind qualification instructions and evidence records to the tested source revision, and align contributor and Detection Quality documentation with their package and report contracts.",
+  "scope": "Documentation and record template for qualification, catalog registration, and Detection Quality offline reports.",
+  "setup": "Use Python 3.14 and the repository's contributor dependencies. Use two synthetic local Git commits for the record creation check and bundled fixtures for the report check.",
+  "constraints": "Keep playbook browsing links on main. Run the playbook from the tested checkout and carry the tested revision into a new branch or shell. Preserve package maturity, support, registry entries, and runtime behavior.",
+  "steps": [
+    {
+      "action": "Capture the tested source and local playbook when preparing a run, then use the saved run date and revision for the record file and identity section.",
+      "paths": [
+        "docs/plugin-verification.md",
+        "docs/templates/PLUGIN_VERIFICATION_RECORD.md"
+      ],
+      "verify": {
+        "command": "make check-docs",
+        "expected": "All catalog playbooks and record template links validate. Separately, running the documented shell blocks with different tested and recording commits names the record after the tested commit."
+      }
+    },
+    {
+      "action": "Document the catalog registration and package maturity fields separately and name Detection Quality report fields as defined by the v2 schema.",
+      "paths": [
+        "docs/contributing.md",
+        "plugins/detection-hunting/detection-quality-workbench/docs/PLAYBOOK.md"
+      ],
+      "verify": {
+        "command": "make check check-docs",
+        "expected": "The catalog, package schemas, offline playback, and documentation checks pass."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "Plugin qualification guide and catalog playbooks",
+      "given": "A contributor qualifies a checkout and saves the tested source and playbook before switching to a different branch to create a record.",
+      "when": "They follow the revised qualification and record commands.",
+      "then": "The file name uses the saved short tested revision, the record requests the full tested SHA, and the playbook path resolves from that revision. The catalog still has a browsing link for every playbook.",
+      "runner": "pytest",
+      "test": "tests/test_validate_docs.py::test_verification_and_maturity_accept_complete_catalog_docs",
+      "paths": [
+        "docs/plugin-verification.md",
+        "docs/templates/PLUGIN_VERIFICATION_RECORD.md"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "Detection Quality offline playback and v2 report guidance",
+      "given": "The bundled labeled fixtures include schema-error cases.",
+      "when": "A reviewer follows the report contract to read the generated artifacts.",
+      "then": "The reports expose static_checks and retain the schema error counts. Precision and recall for the labeled fixtures are null in JSON and appear as N/A in the Markdown reports.",
+      "runner": "pytest",
+      "test": "plugins/detection-hunting/detection-quality-workbench/tests/test_detection_quality_playback.py::test_playback_writes_rule_reports_and_schema_failures",
+      "paths": [
+        "plugins/detection-hunting/detection-quality-workbench/docs/PLAYBOOK.md"
+      ]
+    }
+  ],
+  "pending": []
+}
