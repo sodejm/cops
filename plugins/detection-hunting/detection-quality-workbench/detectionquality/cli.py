@@ -44,6 +44,19 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+_MAX_JSON_DEPTH = 128
+
+
+def _check_json_depth(value: object, *, artifact: str, depth: int = 1) -> None:
+    """Count containers explicitly because JSON decoder limits vary by Python build."""
+    if not isinstance(value, (list, dict)):
+        return
+    if depth > _MAX_JSON_DEPTH:
+        raise QualityError(f"{artifact} contains JSON nested beyond parser limits.")
+    for child in value.values() if isinstance(value, dict) else value:
+        _check_json_depth(child, artifact=artifact, depth=depth + 1)
+
+
 def _read_json(path: Path, *, artifact: str) -> dict:
     """Read a local JSON object with path-free diagnostics for invalid data."""
     try:
@@ -59,6 +72,7 @@ def _read_json(path: Path, *, artifact: str) -> dict:
         raise QualityError(f"{artifact} contains a JSON number that exceeds parser limits.") from None
     except RecursionError:
         raise QualityError(f"{artifact} contains JSON nested beyond parser limits.") from None
+    _check_json_depth(data, artifact=artifact)
     if not isinstance(data, dict):
         raise QualityError(f"{artifact} must contain a JSON object.")
     return data

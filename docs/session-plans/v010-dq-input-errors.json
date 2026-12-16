@@ -6,15 +6,15 @@
   "constraints": "Use local inputs. Keep paths and tracebacks out of malformed input diagnostics.",
   "steps": [
     {
-      "action": "Apply and document a shared UTF-8 JSON object reader across the direct workbench commands.",
+      "action": "Apply and document a shared UTF-8 JSON object reader with a 128-container depth limit across the direct workbench commands.",
       "paths": [
         "plugins/detection-hunting/detection-quality-workbench/detectionquality/cli.py",
         "plugins/detection-hunting/detection-quality-workbench/tests/test_workbench.py",
         "plugins/detection-hunting/detection-quality-workbench/README.md"
       ],
       "verify": {
-        "command": "python -m pytest -q plugins/detection-hunting/detection-quality-workbench/tests/test_workbench.py -k malformed_input",
-        "expected": "All 25 cases pass, including the recovery run for each command and input type."
+        "command": "python -m pytest -q plugins/detection-hunting/detection-quality-workbench/tests/test_workbench.py -k 'malformed_input or json_depth'",
+        "expected": "All 27 cases pass, including the recovery run for each command and input type."
       }
     }
   ],
