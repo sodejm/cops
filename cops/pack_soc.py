@@ -109,7 +109,7 @@ JSON and Markdown report, run `case-report <case-revision.json> --question
 --confidence-basis "Device coverage is unavailable" --next-action "Review
 device evidence" --out-dir <private-directory>`. The four template IDs are
 `investigation-brief`, `technical-assessment`, `follow-up-retest`, and
-`shift-case-update`; select one with `--template`. Use `--previous-report` with
+`shift-case-update`. Choose one with `--template`. Use `--previous-report` with
 the earlier JSON export to revise the assessment of the same case revision.
 Reuse the question from the earlier JSON report (`report.question`).
 For new same-scope evidence, use case-followup with the original case and report

@@ -139,10 +139,22 @@ raise SystemExit(main())
 """
     response = subprocess.run(
         [
-            sys.executable, "-B", "-c", guard, "ask", "Was this sign-in unusual?",
-            "--entra-export", str(state["fixture"]), "--output", str(state["output"]), "--json",
+            sys.executable,
+            "-B",
+            "-c",
+            guard,
+            "ask",
+            "Was this sign-in unusual?",
+            "--entra-export",
+            str(state["fixture"]),
+            "--output",
+            str(state["output"]),
+            "--json",
         ],
-        cwd=ROOT, capture_output=True, text=True, timeout=10,
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=10,
     )
     assert response.returncode == 0, response.stderr
     state["response"] = json.loads(response.stdout)

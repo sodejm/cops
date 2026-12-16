@@ -15,12 +15,23 @@ EVIDENCE_FLAGS = ["--entra-export", "{fixture}", "--output", "{output}"]
 
 def test_ask_displays_the_default_brief_and_uses_an_explicit_alias(tmp_path, capsys):
     output = tmp_path / "review"
-    assert main([
-        "ask", QUESTION, "--entra-export", str(FIXTURE), "--output", str(output),
-        "--case-id", "case-synthetic",
-    ]) == 0
+    assert (
+        main(
+            [
+                "ask",
+                QUESTION,
+                "--entra-export",
+                str(FIXTURE),
+                "--output",
+                str(output),
+                "--case-id",
+                "case-synthetic",
+            ]
+        )
+        == 0
+    )
     response = capsys.readouterr()
-    report_path, = (output / "reports").glob("*.md")
+    (report_path,) = (output / "reports").glob("*.md")
     assert response.out.startswith(report_path.read_text())
     assert "case-synthetic" in response.out
     assert f"Saved case, report, and handoffs to {output}" in response.out
@@ -55,9 +66,20 @@ def test_ask_rejects_invalid_evidence_without_artifacts_or_echo(tmp_path, capsys
     export = tmp_path / "synthetic-invalid.json"
     export.write_text('{"synthetic-marker": true, "synthetic-marker": true}')
     output = tmp_path / "review"
-    assert main([
-        "ask", QUESTION, "--entra-export", str(export), "--output", str(output), "--json",
-    ]) == 2
+    assert (
+        main(
+            [
+                "ask",
+                QUESTION,
+                "--entra-export",
+                str(export),
+                "--output",
+                str(output),
+                "--json",
+            ]
+        )
+        == 2
+    )
     response = capsys.readouterr()
     assert not response.out
     assert json.loads(response.err) == {"error": "invalid_local_evidence"}
