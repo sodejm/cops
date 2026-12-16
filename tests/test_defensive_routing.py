@@ -159,3 +159,50 @@ def test_paused_inference_retains_declared_evidence(question: str) -> None:
     (option,) = decision.clarification["options"]
     assert option["specialist_id"] == "cops-compliance-auditor"
     assert "policy excerpt" in option["suggested_input"]
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Do not start incident recovery yet; review our incident recovery plan first.",
+        "Don't begin incident recovery, but please check the recovery plan.",
+        "Hold off on incident recovery. Could you review our incident recovery document?",
+    ],
+)
+def test_recovery_constraint_preserves_review(question: str) -> None:
+    """Deferring execution can accompany an explicit request for advisory review."""
+    decision = route_request(question)
+    assert decision.primary_profile and decision.primary_profile.id == "cops-incident-responder"
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Do not review my login alert.",
+        "Please cancel the review of this security incident report.",
+        "Please check my sign-in logs. Never mind.",
+        "Do not start incident recovery or review the plan.",
+        "Cancel incident recovery. Do not review our incident recovery plan.",
+    ],
+)
+def test_withdrawal_bypasses_optional_classifier(question: str) -> None:
+    """A paused request must never reach an optional provider."""
+    from cops.routing.classifier import ClassifierRequest, ClassifierResponse
+
+    calls = []
+
+    def classify(request: ClassifierRequest) -> ClassifierResponse:
+        calls.append(request)
+        return ClassifierResponse("cops-soc-analyst", 0.99)
+
+    decision = route_request(
+        question,
+        optional_classifier=classify,
+        classifier_model="test-model",
+        classifier_deadline_ms=500,
+        classifier_token_budget=20,
+    )
+    assert not calls
+    assert decision.status == "clarification_required"
+    assert decision.primary_profile is None and decision.triad_plan is None
+    assert decision.clarification and not decision.clarification["options"]

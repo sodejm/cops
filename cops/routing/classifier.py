@@ -332,7 +332,7 @@ def route_request(
     clean_query = query.strip()
     query_lower = clean_query.lower()
     features = extract_routing_features(clean_query)
-    inferred_kinds, evidence_only = describe_evidence(clean_query)
+    inferred_kinds, evidence_only, withdrawn = describe_evidence(clean_query)
     guidance = input_guidance(input_kinds or inferred_kinds)
     guidance = {profile.id: guidance[profile.id] for profile in profiles if profile.id in guidance}
 
@@ -357,11 +357,13 @@ def route_request(
     top = candidates[0] if candidates else None
     # Topic keywords alone can exceed the score threshold even after cancellation.
     # Do not offer an inferred specialist or send such text to an optional classifier.
-    pause = incident_pause(clean_query) if top and top.profile.id == "cops-incident-responder" else None
+    pause = "The evidence review was withdrawn." if withdrawn else None
+    if not pause and top and top.profile.id == "cops-incident-responder":
+        pause = incident_pause(clean_query)
     runner = candidates[1] if len(candidates) > 1 else None
     question = None
     if pause:
-        if not input_kinds:
+        if not input_kinds and not (withdrawn and guidance):
             return _clarification(clean_query, [], pause, {}, question="Is there another outcome you want help with?")
         # Keep declared evidence options below, without reintroducing a high-scoring
         # inferred assignment or passing the paused request to a classifier.

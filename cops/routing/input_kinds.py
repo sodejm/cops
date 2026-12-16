@@ -81,6 +81,14 @@ _WITHDRAW_RESPONSE = re.compile(
     r"^(?:please )?(?:do not|don t|dont|cancel|stop|hold off on|skip) "
     r"(?:(?:start|coordinate|begin|plan|initiate|review|the|our|any) ){0,3}incident (?:response|recovery)\b"
 )
+# A restriction on starting recovery can be followed by a separate review
+# request. Match an affirmative clause, not a negated verb or a document name.
+_REVIEW_CLAUSE = re.compile(
+    r"(?:[;,.!?\n]+|\b(?:but|instead|first|yet)\b)\s*"
+    r"(?:(?:but|instead|first|please|could you|can you|would you)\s+){0,3}"
+    r"(?:review|check|assess|evaluate|look at)\b",
+    re.IGNORECASE,
+)
 _DOCUMENT_INTRO = re.compile(
     r"^(?:i have|we have|here is|attached is) (?:the |a |our |my )?incident (?:response|recovery) "
     r"(?:plan|document|report|file)(?: (?:would you like|do you need|which section)\b.*)?$"
@@ -90,22 +98,25 @@ _DOCUMENT_INTRO = re.compile(
 def incident_pause(query: str) -> str | None:
     """Recognize explicit withdrawals and document introductions before inferring a response task."""
     words = " ".join(re.findall(r"[a-z0-9]+", query.lower()))
-    if _WITHDRAW_RESPONSE.search(words):
+    if _WITHDRAW_RESPONSE.search(words) and not _REVIEW_CLAUSE.search(query):
         return "The incident response request was withdrawn."
     if _DOCUMENT_INTRO.fullmatch(words):
         return "The document was introduced without a review objective."
     return None
 
 
-def describe_evidence(query: str) -> tuple[tuple[str, ...], bool]:
-    """Find evidence phrases and identify requests that leave the outcome open."""
+def describe_evidence(query: str) -> tuple[tuple[str, ...], bool, bool]:
+    """Return evidence categories, an open-ended goal flag and an explicit withdrawal flag."""
     normalized = " ".join(re.findall(r"[a-z0-9]+", query.lower()))
     phrases = _EVIDENCE_PHRASE.findall(normalized)
     kinds = tuple(dict.fromkeys(_KIND_BY_PHRASE[phrase] for phrase in phrases))
-    if kinds and _WITHDRAWN.search(normalized):
+    # Clearing suggestions alone could send a cancellation to a fallback
+    # classifier. Keep the pause independent of the remaining evidence kinds.
+    withdrawn = bool({"alert", "incident-timeline"}.intersection(kinds) and _WITHDRAWN.search(normalized))
+    if withdrawn:
         kinds = tuple(kind for kind in kinds if kind not in {"alert", "incident-timeline"})
     remaining = set(_EVIDENCE_PHRASE.sub(" ", normalized).split())
-    return kinds, bool(kinds) and remaining <= _GENERIC_REQUEST_WORDS
+    return kinds, bool(kinds) and remaining <= _GENERIC_REQUEST_WORDS, withdrawn
 
 
 def input_guidance(kinds: tuple[str, ...]) -> dict[str, str]:
