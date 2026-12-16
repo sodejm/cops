@@ -110,8 +110,7 @@
       "then": "Both generated documents match the reviewed source without changing the supported operation set.",
       "paths": [
         "catalog/features.json",
-        "plugins/vulnerability-management/exposure-triage-workbench/org.cops/operations.json",
-        "tests/test_headless_inventory.py"
+        "plugins/vulnerability-management/exposure-triage-workbench/org.cops/operations.json"
       ],
       "runner": "pytest",
       "test": "tests/test_headless_inventory.py::test_generated_metadata_is_closed_current_and_truthful"
