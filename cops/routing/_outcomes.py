@@ -22,10 +22,10 @@ _REQUEST = re.compile(
     r"(?:^|, )(?:(?:please|kindly) )?"
     r"(?:"
     r"(?:can|will|could|would) you|(?:i|we)(?: (?:want|need|would like)|'d like)|"
-    r"how (?:much|often|can|do|should|would|to)|which|what|who|(?:where|when) (?:can|do|should|would)|"
+    r"how (?:many|much|often|can|did|does|do|should|would|to)|which|what|who|(?:where|when) (?:can|do|should|would)|"
     r"(?:can|are|is|does|do|would|should|did) (?:it|they|we|i|the|this|these|those|our|any|anything|anyone|"
     r"that|there|one|an?)|"
-    r"work out|score|judge|lay out|point out|translate|give|fit|match|compute|calculate|tally|mark|make|put|look (?:at|for|over|through)|show|review|check|compare|help|assess|evaluate|explain|tell|flag|include|rank|sort|"
+    r"need|report|triage|spot|draw up|work out|score|judge|lay out|point out|translate|give|fit|match|compute|calculate|tally|mark|make|put|look (?:at|for|over|through)|show|review|check|compare|help|assess|evaluate|explain|tell|flag|include|rank|sort|"
     r"reconstruct|walk (?:me|us) through|measure|trace|summari[sz]e|use|turn|convert|adapt|"
     r"propose|sketch|create|revise|modify|pull out|put together|read|"
     r"design|plan|outline|map|write|build|suggest|draft|prepare|recommend|list|identify"
@@ -45,6 +45,10 @@ _CONTEXT_ONLY = _terms(
     r"can't tell|aren't listed|hold off|never mind|cancel|(?:request|review|task) (?:was |is )?cancell?ed|"
     r"no request|(?:only|just) (?:sharing|discussing|quoting|an example|background|want to explain)|"
     r"anything unusual|(?:where|what|which) (?:to|should we) start|"
+    # Document editing and locating an existing file do not ask for a review.
+    r"alphabeti[sz]e|spelling|formatting|editable format|typos?|palette|translation|"
+    r"(?:file|font) size|how many pages|what page|(?:where can (?:we|i) find|copy of)|"
+    r"(?:email|shorten|copy) (?:the|this|our)|(?:icon|logo) for|"
     r"proofread|(?:copy|translate|rewrite|explain) (?:this|the) (?:sentence|title|text)|"
     r"for spelling|check (?:the )?spelling|(?:for|as) (?:a |an )?(?:background|example) only|"
     r"(?<!assuming )what .{0,90} means|(?:but )?leave (?:that|it|this) to|put something together|"
@@ -96,7 +100,7 @@ _PAIRS = (
             r"timestamps?) .{0,60}(?:show|say|match|support)|suspicious|unusual|concerning|concern|triage|"
             r"closer look|one case|related(?! (?:test )?cases)|connected|same case|"
             r"urgen(?:tly|cy)|prioriti[sz]e for (?:review|investigation)|"
-            r"worth investigating|severity|stand out|corroborate[sd]?|weigh (?:\w+ ){0,4}evidence|"
+            r"worth investigating|severity|corroborate[sd]?|weigh (?:\w+ ){0,4}evidence|"
             r"(?:need|needs|merits?|deserves?) (?:\w+ ){0,3}(?:attention|explanation|look|investigation|review)|"
             r"leave open|least like|out of place|case (?:summary|brief)|(?:weigh|compare) (?:\w+ ){0,3}explanations|"
             r"sequence of (?:\w+ ){0,5}(?:logins?|sign ins?)|(?:usual|normal) (?:\w+ ){0,2}pattern|"
@@ -118,8 +122,8 @@ _PAIRS = (
             r"(?:sketch|propose|design|draft|outline|adapt|recommend) (?:\w+ ){0,6}response (?:plan|"
             r"checklist)|response (?:sequence|procedures?)|first day|hand (?:off|over)|handover|"
             r"after action|recovery checklist|keeping evidence|preserve evidence|escalat(?:e|ion)|notify|"
-            r"notification (?:plan|timeline|deadlines?|requirements?|steps)|first (?:steps|shift|hour)|"
-            r"communications?|responsibilities|"
+            r"notification (?:timeline|deadlines?|requirements?|steps)|first (?:steps|shift|hour)|"
+            r"communications?(?! (?:plan|outline|schedule|template)\b)|responsibilities|"
             r"response decisions?|decision points|containment|exercise timeline|rehears(?:e|al)|roles and decisions|"
             r"coordinat(?:e|ing) (?:the )?response|response timeline|lessons learned|"
             r"update schedule|handing (?:back|over)|handing .{0,65} (?:from|to)|playbook|"
@@ -187,7 +191,7 @@ _PAIRS = (
             r"timestamp conventions?|instrument|emit|"
             r"(?:link|correlate) (?:\w+ ){0,4}log (?:records|entries)|common format|log fields|"
             r"(?:write|add) to (?:\w+ ){0,3}audit log|"
-            r"log (?:format|schema)|logging (?:layout|design|plan|spec(?:ification)?)|retention(?! control)|"
+            r"logging (?:plan|spec(?:ification)?)|"
             r"event (?:identifiers?|fields?|names?)|required fields|(?:should|to) (?:we )?record|"
             r"(?:design|propose|draft|specify|define) (?:\w+ ){0,5}(?:events?|logging|audit trail)|"
             r"(?:logs|events) (?:\w+ ){0,5}flow|missing sources"
@@ -248,6 +252,115 @@ _PAIRS = (
 )
 
 
+# Recognition of a narrower subject permits more natural questions. Keep
+# each decision beside the kind of record it describes. For example, a
+# grant and a job description can establish a role mismatch, but a job
+# description cannot establish this on its own.
+_BRIEFS = (
+    (
+        "soc-analyst",
+        _terms(
+            r"(?:sign in|login) (?:records?|entries|events?|attempts?|history|timeline|batch|times?|locations?)|"
+            r"(?:batch|sample|set|group|list|history|series) of (?:\w+ ){0,3}(?:sign ins|logins)|"
+            r"alert (?:packet|timeline|details|record|queue|history)"
+        ),
+        _terms(
+            r"stands? out|make sense of|out of character|(?:ordinary|usual) (?:activity|use|pattern)|"
+            r"(?:case|alert) (?:open|be closed)|stay open|consistent story|"
+            r"what can (?:we|i) conclude|(?:best|defensible) conclusion|"
+            r"how seriously|triage|(?:ordinary|routine|suspicious) (?:or|based on|given)"
+        ),
+    ),
+    (
+        "incident-responder",
+        _terms(
+            r"outage|tabletop|service (?:interruption|failure|disruption)|incident|"
+            r"(?:mock|simulated|imaginary|practice) (?:disruption|response|emergency)|"
+            r"response (?:team|lead)"
+        ),
+        _terms(
+            r"(?:keep|keeping) (?:\w+ ){1,4}informed|brief (?:our |the )?(?:leadership|managers?|management|staff)|"
+            r"(?:need|want|prepare|draft|outline|create|propose|suggest|draw up|write|build|give) "
+            r"(?:\w+ ){0,5}(?:(?:communication|notification|comms|handoff) (?:plan|outline|schedule|template)|status summary)|"
+            r"(?:schedule|coordinate|plan|separate|timeline of|draft|send|consistent) .{0,90}"
+            r"\b(?:updates?|messages?|notifications?)|(?:messages?|updates?) (?:get|go|consistent)|"
+            r"plan for (?:telling|notifying)"
+        ),
+    ),
+    (
+        "sentinel-kql-engineer",
+        _terms(r"kql|kusto|sentinel query"),
+        _terms(
+            r"(?:how (?:do|can|would) (?:i|we)|help (?:me|us)) (?:count|group|total|sum|average|aggregate)|"
+            r"(?:need|give|write|show|build|produce) .{0,70}\b(?:summary|totals?|counts?) by"
+        ),
+    ),
+    (
+        "identity-specialist",
+        _terms(
+            r"permissions?|access (?:matrix|grid|list|rights)|role (?:chart|notes|assignments?)|"
+            r"sharing matrix|grants|membership list|(?:approval|editor|write) (?:rights?|powers?|access)"
+        ),
+        _terms(
+            r"(?:match|conflict with) .{0,50}\b(?:job|duties|responsibilities)|"
+            r"(?:job|role) .{0,56}\b(?:explain|justify) .{0,30}\bgrants?|"
+            r"(?:overlapping|duplicated|conflicting|unnecessary) (?:approval|editor|access|rights|permission)|"
+            r"(?:rights|grants|roles|permissions) (?:are|look|seem) (?:redundant|unnecessary)|"
+            r"(?:submit|create|request) and approve|see more records|end up with write access|"
+            r"access (?:could|can|should) be (?:made )?narrower|change (?:the|their) own|"
+            r"(?:change|edit) .{0,48}\b(?:only|view)"
+        ),
+    ),
+    (
+        "logging-architect",
+        _terms(
+            r"logging|log (?:design|format|layout|schema|plan|structure)|"
+            r"(?:audit|service|application) (?:events?|logs?)|debug traces|event (?:fields|stream|timestamp)"
+        ),
+        _terms(
+            r"(?:need|want|write|propose|plan|create|choose|suggest|specify|define|design|draft|recommend|review) "
+            r"(?:\w+ ){0,5}(?:(?:logging|log) (?:design|format|layout|schema|structure)|"
+            r"retention(?: (?:period|needs|policy|schedule))?|record lifecycle)|keeping and deleting|"
+            r"(?:common|consistent) .{0,22}\btimestamps?|how long to (?:keep|retain)|"
+            r"what should (?:we|i) (?:keep|store|record)"
+        ),
+    ),
+    (
+        "logging-architect",
+        _terms(r"jobs?|process|application|service|dispatcher|scheduler|events?"),
+        _terms(r"what should (?:\w+ ){1,5}log when|(?:events|fields) (?:should go|belong) in (?:the|its|our) logs?"),
+    ),
+    (
+        "detection-engineer",
+        _terms(
+            r"detector|predictions?|model decisions?|alert (?:rules?|results)|(?:rule|alerts?) .{0,85}\blabels?|"
+            r"(?:labels?|marked cases|known positives)\b.{0,85}\brule"
+        ),
+        _terms(
+            r"(?:accuracy|precision|recall|hit rate)|(?:quality|performance) (?:score|summary|report)|"
+            r"(?:how|does) .{0,55}\bperform|(?:how many|count) .{0,40}\bpositives|"
+            r"(?:most|fewer|more) (?:of the )?mistakes|mostly noise|"
+            r"(?:summari[sz]e|measure|report) how (?:it|they) did"
+        ),
+    ),
+    (
+        "compliance-auditor",
+        _terms(
+            r"audit (?:requirements?|claim|period|sample)|assessors?|"
+            r"(?:met|meet|comply with) (?:the |our )?policy|"
+            r"(?:evidence|assurance) (?:bundle|index|binder|packet)|"
+            r"policy .{0,40}\breview|(?:exercise|practice) (?:requirements?|control)"
+        ),
+        _terms(
+            r"(?:dates?|records?) cover|support (?:\w+ ){0,5}claim|"
+            r"(?:adequate|sufficient|enough) (?:for|to)|establish|prove|"
+            r"unsupported (?:items?|claims?)|(?:claims?|requirements?) (?:have|has) (?:a )?gaps?|"
+            r"(?:lacks?|missing) (?:sufficient )?proof"
+        ),
+    ),
+)
+
+
 def requested_outcomes(text: str) -> frozenset[str]:
     """Match short affirmative requests, leaving other text to the base router."""
     if len(text) > _MAX_TEXT or _QUOTE.search(text):
@@ -259,8 +372,14 @@ def requested_outcomes(text: str) -> frozenset[str]:
     # subject can make a bare upload look like an instruction to review access.
     clauses = re.split(r"[!?;]+|\.(?!\w)", normalized)
     requests = [clause for clause in clauses if _REQUEST.search(clause.strip())]
-    return frozenset(
-        f"cops-{owner}"
+    # Short questions such as "what stands out?" can refer to anything.
+    # Require the subject in the same sentence for those. The more specific
+    # decisions in _PAIRS may still refer to a previously named subject.
+    owners = {
+        owner
         for owner, topic, goal in _PAIRS
         if topic.search(normalized) and any(goal.search(request) for request in requests)
-    )
+    }
+    for request in requests:
+        owners.update(owner for owner, topic, goal in _BRIEFS if topic.search(request) and goal.search(request))
+    return frozenset(f"cops-{owner}" for owner in owners)
