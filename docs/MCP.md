@@ -220,7 +220,13 @@ The response envelope appears in both `structuredContent` and text content;
 responses to stdout and exposes no network listener.
 
 Start uses a private checkout-bound request ID reservation, so an identical
-request can recover after a process stops or its response is lost. Advance
+request can recover after a process stops or its response is lost. When
+simultaneous starts race with SQLite removing its private rollback journal,
+the store checks the filename once more. A missing journal is normal after
+commit. Any replacement must pass the original file checks. Leave journal
+recovery to SQLite. Never delete sidecar files to retry a start.
+
+Advance
 uses an expected version; if a retry conflicts, call `cops_status` to inspect
 the verified version and handoff receipts before deciding what to send next.
 An advance that would grow the response past 1 MiB is rejected before storage;

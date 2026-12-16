@@ -189,6 +189,53 @@ def test_retirement_rejects_hot_capacity_rollback_journal_without_mutation(
     assert journal.read_bytes() == before[journal.relative_to(tmp_path).as_posix()]
 
 
+@pytest.mark.parametrize(
+    "outcome", ("gone", "safe-replacement", "unsafe-replacement", "still-unlinked", "unsafe-original", "immutable")
+)
+def test_duplicate_admission_racing_journal_unlink(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, outcome: str
+) -> None:
+    state_parent, capacity_root = _ready_capacity(tmp_path)
+    store = _bound_store(state_parent, _private(tmp_path / "checkout"), capacity_root, "writer")
+    admitted = _create_run(store, "existing")
+    journal = capacity_root / "reservation-capacity.sqlite3-journal"
+    journal.touch(mode=0o600)
+    with journal.open("rb") as stream:
+        if outcome == "unsafe-original":
+            journal.chmod(0o644)
+        journal.unlink()
+        unlinked = os.fstat(stream.fileno())
+    assert unlinked.st_nlink == 0
+    if outcome in {"safe-replacement", "unsafe-replacement"}:
+        journal.touch()
+        journal.chmod(0o600 if outcome == "safe-replacement" else 0o644)
+
+    real_stat = os.stat
+    observations = 0
+
+    def racing_stat(path: Any, **kwargs: Any) -> os.stat_result:
+        nonlocal observations
+        if path == journal.name:
+            assert kwargs["dir_fd"] >= 0 and kwargs["follow_symlinks"] is False
+            observations += 1
+            if observations == 1 or (observations == 2 and outcome == "still-unlinked"):
+                return unlinked
+        return real_stat(path, **kwargs)
+
+    monkeypatch.setattr(os, "stat", racing_stat)
+    if outcome in {"gone", "safe-replacement"}:
+        assert _create_run(store, "existing") == admitted
+        assert observations >= 2
+    elif outcome == "immutable":
+        with pytest.raises(RunConflict, match="pending recovery"):
+            store._prepare_shared_capacity()
+        assert observations == 1
+    else:
+        with pytest.raises(RunStoreError, match="unsafe private file"):
+            _create_run(store, "existing")
+        assert observations == (1 if outcome == "unsafe-original" else 2)
+
+
 @pytest.mark.parametrize("retry_first", (True, False), ids=("exact-retry", "new-key"))
 def test_runtime_capacity_admission_recovers_hot_shared_rollback_journal(tmp_path: Path, retry_first: bool) -> None:
     state_parent, capacity_root = _ready_capacity(tmp_path)
