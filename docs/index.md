@@ -8,7 +8,7 @@ description: "Universal catalog of 23 offline-first defensive cybersecurity plug
   <img src="assets/cops-logo.png" alt="COPS — Cyber Operations Playbook Suite" width="180">
   <h1 class="cops-hero-title">COPS</h1>
   <p class="cops-hero-tagline">
-    An open-source catalog of 23 defensive cybersecurity plugins, 27 specialist agent profiles, and offline verification tools for AI coding assistants.
+    A source-available catalog of 23 defensive cybersecurity plugins, 27 specialist agent profiles, and offline verification tools for AI coding assistants.
   </p>
   <div class="cops-cta-row">
     <a href="getting-started.html" class="cops-btn cops-btn-primary">5-Minute Quickstart</a>
@@ -18,6 +18,8 @@ description: "Universal catalog of 23 offline-first defensive cybersecurity plug
     <a href="https://github.com/sodejm/cops" class="cops-btn cops-btn-secondary">GitHub Repository</a>
   </div>
 </div>
+
+**v0.1.0 is in draft.** [Review offline results and remaining checks](verification/v0.1.0.md).
 
 ## Why COPS?
 
