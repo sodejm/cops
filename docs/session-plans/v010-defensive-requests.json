@@ -1,6 +1,6 @@
 {
   "stage": "implementation",
-  "request": "Recognize complete questions for seven defensive profiles in #336.",
+  "request": "Recognize complete questions, decisions about supplied records and redaction review requests in #336.",
   "scope": "Local advisory routing and visible clarification choices. This slice does not qualify the entire registry or replace independent evaluation.",
   "setup": "From the repository root, use Python 3.14 and the test dependencies.",
   "constraints": "Preserve legacy phrases, confidence and lead thresholds, advisory-only critical review and the offline boundary.",
@@ -620,6 +620,34 @@
         "cops/routing/_boundaries.py",
         "cops/routing/input_kinds.py",
         "tests/test_defensive_boundaries.py"
+      ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops route",
+      "given": "A supplied record and a specific decision about it, including approval of redactions in an already sanitized report.",
+      "when": "Preview the request offline.",
+      "then": "Offer the reviewer for the requested decision.",
+      "runner": "pytest",
+      "test": "tests/test_defensive_briefs.py::test_supplied_record_and_specific_follow_up",
+      "paths": [
+        "cops/routing/_outcomes.py",
+        "tests/test_defensive_briefs.py",
+        "specs/routing-context-preview.md"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops route",
+      "given": "A report and a separate editorial task, ambiguous reference, or deferred request.",
+      "when": "Preview the request offline.",
+      "then": "Do not infer an evidence review from the background.",
+      "runner": "pytest",
+      "test": "tests/test_defensive_briefs.py::test_context_does_not_turn_an_unrelated_follow_up_into_a_review",
+      "paths": [
+        "cops/routing/_outcomes.py",
+        "tests/test_defensive_briefs.py",
+        "specs/routing-context-preview.md"
       ]
     }
   ],

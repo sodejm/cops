@@ -24,8 +24,8 @@ _REQUEST = re.compile(
     r"(?:^|, )(?:(?:please|kindly) )?"
     r"(?:"
     r"(?:can|will|could|would) you|(?:i|we)(?: (?:want|need|would like)|'d like)|"
-    r"how (?:many|much|often|can|did|does|do|should|would|to)|which|what|who|(?:where|when) (?:can|do|should|would)|"
-    r"(?:can|are|is|does|do|would|should|did) (?:it|they|we|i|the|this|these|those|our|any|anything|anyone|"
+    r"how (?:many|much|often|long should|can|did|does|do|should|would|to)|which|what|who|(?:where|when) (?:can|do|should|would)|"
+    r"(?:can|are|is|does|do|would|should|did) (?:it|its|they|we|i|the|this|these|those|our|any|anything|anyone|"
     r"that|there|one|an?)|"
     r"need|report|triage|spot|draw up|work out|score|judge|lay out|point out|translate|give|fit|match|compute|calculate|tally|mark|make|put|look (?:at|for|over|through)|show|review|check|compare|help|assess|evaluate|explain|tell|flag|include|rank|sort|"
     r"reconstruct|walk (?:me|us) through|measure|trace|summari[sz]e|use|turn|convert|adapt|"
@@ -241,7 +241,10 @@ _PAIRS = (
             r"(?:meets?|back up) (?:\w+ ){0,5}requirements?|document(?:ary support|ed evidence)|(?:dates?|"
             r"period) .{0,80}(?:approvals?|audit)|(?:missing|weakest|strongest) .{0,64}(?:control|evidence)|"
             r"prove|establish|signed off|backs? up (?:the |our )?claim|missing proof|"
-            r"contradictions|lack evidence|satisfy|sufficien(?:t|cy)|enough|meets? (?:the|our|"
+            r"contradictions|lack evidence|satisfy|sufficiency|"
+            r"(?:evidence|proof|documents?|materials?|records?|examples?|paperwork|samples?|packet|checklist|logs?) "
+            r"(?:\w+ ){0,3}(?:enough|sufficient)|(?:enough|sufficient) (?:proof|evidence|support|to (?:prove|show|demonstrate))|"
+            r"meets? (?:the|our|"
             r"a) requirement|trace|review period|"
             r"evidence gaps?|missing evidence|supports? (?:the|our|a) (?:claim|conclusion|control)|"
             r"unsupported|substantiate|supporting records|gap assessment|need proof|approvals? show|"
@@ -363,6 +366,70 @@ _BRIEFS = (
 )
 
 
+# A second sentence may refer to one record in the first. Keep this
+# narrower than _BRIEFS. "What stands out?" or "Is it enough?" could
+# just as easily concern a new subject. Do not resolve chains of references.
+_FOLLOW_UPS = (
+    (
+        "logging-architect",
+        _terms(r"logging|log (?:design|format|layout|schema|plan)|audit events?|event fields?|debug traces?"),
+        _terms(
+            r"retention (?:periods?|needs?|policy|schedule)(?:$| that| for (?:those|these|them|it))|"
+            r"how long should (?:we|i) (?:keep|retain|store) "
+            r"(?:(?:these|those)(?: (?:records|events|logs|fields))?|them|it)$|"
+            r"(?:which ones|what) should (?:we|i) keep (?:for (?:later )?review|to (?:track|explain|trace))"
+        ),
+    ),
+    (
+        "detection-engineer",
+        _terms(r"predictions?|model decisions?|rule (?:fired|triggered)|flagged (?:cases|examples)"),
+        _terms(
+            r"(?:quality|accuracy|performance) (?:report|summary) by class|"
+            r"(?:labels? .{0,62}\b|what (?:is|was) |how (?:is|was) )(?:its|their) (?:precision|recall)|"
+            r"misses and false alarms|false alarms and misses"
+        ),
+    ),
+    (
+        "identity-specialist",
+        _terms(r"sharing matrix|membership list|access (?:matrix|grid)|groups? for (?:each|a) job"),
+        _terms(
+            r"(?:edit|change) .{0,60}\bonly .{0,32}\bview|"
+            r"more access than .{0,28}\b(?:job|jobs|work|duties) (?:require|requires)"
+        ),
+    ),
+    (
+        "compliance-auditor",
+        _terms(r"(?:mock|practice|sample|exercise) (?:audit|requirement|control)|policy and .{0,40}\brecord"),
+        _terms(
+            r"(?:packet|paperwork|records?|evidence|documents?) .{0,38}\b(?:prove|establish|enough|sufficient)|"
+            r"(?:they|these|those) cover (?:the |our )?(?:full )?(?:review period|audit period|stated scope)"
+        ),
+    ),
+    (
+        "soc-analyst",
+        _terms(r"alerts?|logins?|sign ins?"),
+        _terms(
+            r"(?:its|those|these) (?:records?|events?|entries|times?) .{0,30}\b(?:bear that out|out of character)|"
+            r"keep (?:that|this|the) (?:alert|case) open$|how seriously .{0,32}\balert"
+        ),
+    ),
+)
+
+_SANITIZED_REPORT = _terms(
+    r"saniti[sz]ed (?:\w+ ){0,3}reports?|reports? (?:is |are |has |have |already |been ){1,4}saniti[sz]ed"
+)
+_REDACTION = _terms(r"redactions?|masking decisions?|blacked out passages")
+_SIGNOFF = _terms(
+    r"sign ?off|signs? off|approv(?:e|al|ing)|(?:to|should|we|i) (?:document|record)|documenting|recording|"
+    r"(?:redaction|editorial) (?:checks?|plan|checklist|review)|follow up (?:log|worksheet)"
+)
+_INCIDENT_REPORT = _terms(r"incident reports?")
+_OTHER_TASK = _terms(
+    r"translate|translation|(?:print|send|retrieve|locate|find) (?:the|this|a)|"
+    r"(?:another|separate|different|unrelated|other) (?:\w+ ){0,2}(?:report|file|document|draft)"
+)
+
+
 def requested_outcomes(text: str) -> frozenset[str]:
     """Match short affirmative requests, leaving other text to the base router."""
     if len(text) > _MAX_TEXT or _QUOTE.search(text):
@@ -373,21 +440,35 @@ def requested_outcomes(text: str) -> frozenset[str]:
     # Keep filename extensions attached. Dropping ".csv" before testing the
     # subject can make a bare upload look like an instruction to review access.
     clauses = re.split(r"[!?;]+|\.(?!\w)", normalized)
-    requests = [clause for clause in clauses if _REQUEST.search(clause.strip())]
+    parts = [clause.strip() for clause in clauses if clause.strip()]
+    requests = [part for part in parts if _REQUEST.search(part)]
+    signoff = (
+        len(parts) <= 2
+        and len(requests) == 1
+        and _SANITIZED_REPORT.search(normalized)
+        and _REDACTION.search(requests[0])
+        and _SIGNOFF.search(requests[0])
+        and not _OTHER_TASK.search(requests[0])
+    )
+    # On an editorial signoff, "incident report" identifies the document.
+    # A separate incident or response plan still competes for clarification.
+    subject = _INCIDENT_REPORT.sub("report", normalized) if signoff else normalized
     # Short questions such as "what stands out?" can refer to anything.
     # Require the subject in the same sentence for those. The more specific
     # decisions in _PAIRS may still refer to a previously named subject.
     owners = {
         owner
         for owner, topic, goal in _PAIRS
-        if topic.search(normalized) and any(goal.search(request) for request in requests)
+        if topic.search(subject) and any(goal.search(request) for request in requests)
     }
     for request in requests:
         owners.update(owner for owner, topic, goal in _BRIEFS if topic.search(request) and goal.search(request))
+    if signoff:
+        owners.add("secrets-remediation-specialist")
+    if len(parts) == 2 and requests == [parts[1]]:
+        owners.update(owner for owner, topic, goal in _FOLLOW_UPS if topic.search(parts[0]) and goal.search(parts[1]))
     # Paperwork has a separate single-sentence grammar. Never borrow an
     # outcome from another clause or override an existing review request.
-    if not owners:
-        parts = [clause.strip() for clause in clauses if clause.strip()]
-        if len(parts) == 1:
-            return paperwork_outcomes(parts[0])
+    if not owners and len(parts) == 1:
+        return paperwork_outcomes(parts[0])
     return frozenset(f"cops-{owner}" for owner in owners)
