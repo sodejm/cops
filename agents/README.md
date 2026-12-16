@@ -22,7 +22,11 @@ for redacted evidence. A generic reference to a CSV or report leaves the choice 
 For example, “I have the incident recovery document” leaves the objective
 open. “Please review the incident recovery document” requests a review.
 An explicit “Do not coordinate incident recovery” suppresses the inferred
-response recommendation. These rules apply to inference, not manual selection.
+response recommendation. A separate request to review a recovery plan
+can still receive a recommendation when the user asks to delay recovery.
+Withdrawing an alert or incident report review pauses routing before the
+optional classifier runs. Explicitly declared evidence can still guide the
+clarification. Manual specialist selection remains available.
 
 The registry is `agents/registry.json`; the matching Markdown contracts are under `agents/profiles/`. Fixture success and synthetic evidence do not establish production coverage or live validation.
 
