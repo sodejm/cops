@@ -57,6 +57,13 @@ KQL and SPL syntax, planner behavior, workspace or index schemas, provider
 authentication, and production execution require separate authorized integration
 evidence.
 
+## Supplied rule playback
+
+Each input must be a UTF-8 JSON object. A suite must name the evaluated rule
+and give each case a distinct identifier. Invalidate the previous playback
+summary before reading the files. A failed playback must leave no success
+summary even if individual reports remain from an earlier run.
+
 ## One-request fixture review
 
 A plain-language request for bundled Detection Quality fixtures selects the

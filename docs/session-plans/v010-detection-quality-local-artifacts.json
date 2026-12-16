@@ -1,0 +1,90 @@
+{
+  "stage": "implementation",
+  "request": "Complete and qualify the Detection Quality workbench path that evaluates user-supplied local rule and fixture artifacts without contacting a remote system.",
+  "scope": "Harden local artifact parsing, fixture binding, duplicate case handling and stale output behavior; add focused offline acceptance tests and plugin-local operator documentation. Do not access a provider, promote maturity metadata or change another plugin.",
+  "setup": "Run commands from the COPS repository root with Python 3.14 or another supported Python and pytest installed. The acceptance tests create disposable artifact directories and block socket creation.",
+  "constraints": "Treat supplied JSON as untrusted input, fail closed on malformed or misbound artifacts, invalidate stale summaries before a run, and keep the workflow fully offline. Retain beta status until fresh-environment, advertised-host and independent-review gates are complete.",
+  "steps": [
+    {
+      "action": "Validate local JSON objects, require the fixture suite to bind to the requested rule and remove any prior summary before a new playback begins.",
+      "paths": [
+        "plugins/detection-hunting/detection-quality-workbench/scripts/run_demo.py",
+        "plugins/detection-hunting/detection-quality-workbench/detectionquality/evaluator.py"
+      ],
+      "verify": {
+        "command": "pytest -q -p no:cacheprovider plugins/detection-hunting/detection-quality-workbench/tests/test_detection_quality_playback.py",
+        "expected": "The local playback acceptance tests pass, including malformed, misbound, stale-data and offline boundaries."
+      }
+    },
+    {
+      "action": "Reject duplicate fixture case identifiers so one result cannot ambiguously represent multiple cases.",
+      "paths": [
+        "plugins/detection-hunting/detection-quality-workbench/detectionquality/models.py",
+        "plugins/detection-hunting/detection-quality-workbench/tests/test_workbench.py"
+      ],
+      "verify": {
+        "command": "pytest -q -p no:cacheprovider plugins/detection-hunting/detection-quality-workbench/tests/test_workbench.py",
+        "expected": "The workbench unit tests pass, including duplicate case and target-rule binding rejection."
+      }
+    },
+    {
+      "action": "Document the supplied-artifact command, fail-closed behavior and evidence needed before stable promotion.",
+      "paths": [
+        "plugins/detection-hunting/detection-quality-workbench/README.md",
+        "plugins/detection-hunting/detection-quality-workbench/docs/PLAYBOOK.md",
+        "plugins/detection-hunting/detection-quality-workbench/docs/VERIFICATION.md"
+      ],
+      "verify": {
+        "command": "python3.14 plugins/detection-hunting/detection-quality-workbench/scripts/validate_package.py",
+        "expected": "Package validation exits zero and reports the workbench package valid."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "plugins/detection-hunting/detection-quality-workbench/scripts/run_demo.py",
+      "given": "A user copies the packaged KQL rule and fixture suite into a disposable local directory and network sockets are disabled.",
+      "when": "The user runs playback with the copied rule, copied fixtures and a local output directory.",
+      "then": "Playback succeeds using only the supplied files, preserves stale telemetry as a true negative and writes a current passing summary.",
+      "paths": [
+        "plugins/detection-hunting/detection-quality-workbench/scripts/run_demo.py",
+        "plugins/detection-hunting/detection-quality-workbench/detectionquality/evaluator.py",
+        "plugins/detection-hunting/detection-quality-workbench/tests/test_detection_quality_playback.py"
+      ],
+      "runner": "pytest",
+      "test": "plugins/detection-hunting/detection-quality-workbench/tests/test_detection_quality_playback.py::test_supplied_local_artifacts_run_offline_and_reject_stale_telemetry"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "plugins/detection-hunting/detection-quality-workbench/scripts/run_demo.py",
+      "given": "The output directory contains a prior passing summary and the newly supplied fixture is malformed or names a different rule.",
+      "when": "The user reruns local playback with the invalid artifact.",
+      "then": "Playback exits unsuccessfully with a controlled message, emits no traceback and removes the stale passing summary.",
+      "paths": [
+        "plugins/detection-hunting/detection-quality-workbench/scripts/run_demo.py",
+        "plugins/detection-hunting/detection-quality-workbench/detectionquality/evaluator.py",
+        "plugins/detection-hunting/detection-quality-workbench/tests/test_detection_quality_playback.py"
+      ],
+      "runner": "pytest",
+      "test": "plugins/detection-hunting/detection-quality-workbench/tests/test_detection_quality_playback.py::test_playback_rejects_malformed_and_misbinding_supplied_artifacts"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "detectionquality.models.FixtureSuite.from_dict",
+      "given": "A locally supplied fixture suite repeats the same case identifier.",
+      "when": "The workbench parses the fixture suite before evaluation.",
+      "then": "Parsing rejects the ambiguous suite and names the duplicated identifier.",
+      "paths": [
+        "plugins/detection-hunting/detection-quality-workbench/detectionquality/models.py",
+        "plugins/detection-hunting/detection-quality-workbench/tests/test_workbench.py"
+      ],
+      "runner": "pytest",
+      "test": "plugins/detection-hunting/detection-quality-workbench/tests/test_workbench.py::test_fixture_suite_rejects_duplicate_case_ids"
+    }
+  ],
+  "pending": [
+    "A second operator has not repeated playback in a fresh environment during this session.",
+    "Advertised host installation and invocation exercises plus independent review remain required before stable promotion."
+  ]
+}

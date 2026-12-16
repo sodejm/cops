@@ -88,6 +88,22 @@ def test_malformed_rule_raises_error():
         Rule.from_dict({"rule_id": "RULE-TEST"})
 
 
+def test_fixture_suite_rejects_duplicate_case_ids(kql_fixtures: FixtureSuite):
+    """A supplied suite cannot silently overwrite or double-count a case identity."""
+    duplicate = kql_fixtures.cases[0].to_dict()
+    data = kql_fixtures.to_dict()
+    data["cases"].append(duplicate)
+
+    with pytest.raises(QualityError, match="duplicate case IDs"):
+        FixtureSuite.from_dict(data)
+
+
+def test_evaluation_rejects_fixture_suite_for_another_rule(kql_rule: Rule, spl_fixtures: FixtureSuite):
+    """A same-basename artifact must still bind to the rule declared inside it."""
+    with pytest.raises(QualityError, match="Fixture suite targets"):
+        evaluate_rule_suite(kql_rule, spl_fixtures)
+
+
 def test_static_analysis_flags_missing_fields(kql_rule: Rule, kql_fixtures: FixtureSuite):
     """Verify static analysis flags deliberately removed fields and detects schema drift."""
     analysis = analyze_rule_dependencies(kql_rule, list(kql_fixtures.cases))

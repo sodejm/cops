@@ -196,6 +196,10 @@ def evaluate_rule_suite(
     rule: Rule, suite: FixtureSuite, environment: str = "offline_reference_evaluator"
 ) -> dict[str, Any]:
     """Evaluate a complete fixture suite against a rule."""
+    if suite.target_rule_id != rule.rule_id:
+        raise QualityError(
+            f"Fixture suite targets {suite.target_rule_id!r}, not evaluated rule {rule.rule_id!r}"
+        )
     if not suite.cases:
         raise QualityError("Fixture suite must contain at least one case")
     static_checks = analyze_rule_dependencies(rule, list(suite.cases))

@@ -171,10 +171,20 @@ flowchart LR
 ```
 
 The playback rejects empty rule or fixture directories, empty suites, and
-unpaired rule or fixture files. Each packaged platform must exercise a true
+unpaired rule or fixture files. Files are paired by exact basename, and each
+fixture's internal `target_rule_id` must also name the paired rule. Case IDs
+must be unique within a suite. Each packaged platform must exercise a true
 positive, true negative, and schema-error path, including an actual
 `missing_field_error`, with zero false positives and zero false negatives. The
 second pass must produce the same result.
+
+For supplied local artifacts, pass private copies with `--rules-dir` and
+`--fixtures-dir`. The same checks and reports apply. The runner does not fetch
+rules, fixtures, or provider data. Malformed JSON and stale events outside an
+anchored `time_window` are handled locally: malformed input fails the run, and
+stale events remain non-matches. Each run first invalidates an earlier
+`playback-summary.json` in the output directory, so a failed rerun cannot leave
+a stale passing summary as current evidence.
 
 ### Artifact contract
 

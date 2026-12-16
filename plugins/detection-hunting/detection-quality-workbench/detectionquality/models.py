@@ -155,10 +155,21 @@ class FixtureSuite:
                 raise QualityError(f"Missing required fixture suite field: {f}")
         if not data["cases"]:
             raise QualityError("Fixture suite must contain at least one case")
+        cases = tuple(FixtureCase.from_dict(c) for c in data["cases"])
+        seen_case_ids: set[str] = set()
+        duplicate_case_ids: set[str] = set()
+        for case in cases:
+            if case.case_id in seen_case_ids:
+                duplicate_case_ids.add(case.case_id)
+            seen_case_ids.add(case.case_id)
+        if duplicate_case_ids:
+            raise QualityError(
+                f"Fixture suite contains duplicate case IDs: {sorted(duplicate_case_ids)}"
+            )
         return cls(
             fixture_suite_id=data["fixture_suite_id"],
             target_rule_id=data["target_rule_id"],
-            cases=tuple(FixtureCase.from_dict(c) for c in data["cases"]),
+            cases=cases,
             description=data.get("description", ""),
         )
 
