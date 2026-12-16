@@ -16,7 +16,7 @@ def vague_diff_request():
 def clarify_source_diff(decision):
     assert decision.status == "clarification_required"
     assert decision.primary_profile is None
-    assert "What outcome" in decision.clarification["question"]
+    assert decision.clarification["question"] == "Which security concern should I focus on in the patch?"
     (option,) = decision.clarification["options"]
     assert option["specialist_id"] == "cops-appsec-engineer"
     assert option["tools"] == ["python3 -m cops assess application_security"]
