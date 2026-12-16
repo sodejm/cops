@@ -12,7 +12,7 @@ from functools import lru_cache
 
 REQUEST_PREFIX = "request: "
 _LEAD_IN = re.compile(
-    r"^(?:(?:please|kindly|(?:can|could|would|will) you|help(?: me| us)?|"
+    r"^(?:(?:please,?|kindly,?|(?:can|could|would|will) you|help(?: me| us)?|"
     r"(?:i|we) (?:need|want)(?: you)? to|(?:i|we) would like to) ){1,3}"
 )
 _TASK_VERB = (
@@ -150,7 +150,7 @@ def _key(words: str, *, subject: str = "") -> tuple[str, str] | None:
 
 def request_key(text: str) -> tuple[str, str] | None:
     """Retain the whole task apart from explicit courtesies, aliases and known qualifiers."""
-    words = " ".join(text.lower().split()).removesuffix("?").removesuffix(".")
+    words = " ".join(text.lower().split()).removesuffix("?").removesuffix(".").removesuffix("!")
     words = _TERMS.sub(lambda match: _SPELLINGS[match[0]], words)
     words = " ".join(word for word in words.split() if word not in _DETERMINERS)
     if login := _LOGIN_CONTEXT.match(words):

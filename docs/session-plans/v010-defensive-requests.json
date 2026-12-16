@@ -200,6 +200,60 @@
         "specs/routing-context-preview.md",
         "CHANGELOG.md"
       ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops route",
+      "given": "A complete request with courtesy punctuation.",
+      "when": "Ask for an advisory recommendation.",
+      "then": "Keep the same owner and match with or without the punctuation.",
+      "runner": "pytest",
+      "test": "tests/test_defensive_requests.py::test_courtesy_punctuation_preserves_complete_requests",
+      "paths": [
+        "agents/registry.json",
+        "cops/routing/_requests.py",
+        "cops/routing/classifier.py",
+        "tests/test_defensive_requests.py",
+        "agents/README.md",
+        "specs/routing-context-preview.md",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops route",
+      "given": "A whole request matching a registered example with a follow-up.",
+      "when": "Ask for an advisory recommendation.",
+      "then": "Name the owner without adding a follow-up the user did not ask for.",
+      "runner": "pytest",
+      "test": "tests/test_defensive_requests.py::test_reason_omits_unrequested_follow_up",
+      "paths": [
+        "agents/registry.json",
+        "cops/routing/_requests.py",
+        "cops/routing/classifier.py",
+        "tests/test_defensive_requests.py",
+        "agents/README.md",
+        "specs/routing-context-preview.md",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops route",
+      "given": "A request to plan a hunt.",
+      "when": "Ask for an advisory recommendation.",
+      "then": "Ask for the platform and redacted evidence without assuming a query exists.",
+      "runner": "pytest",
+      "test": "tests/test_defensive_requests.py::test_sentinel_planning_question_does_not_assume_a_query",
+      "paths": [
+        "agents/registry.json",
+        "cops/routing/_requests.py",
+        "cops/routing/classifier.py",
+        "tests/test_defensive_requests.py",
+        "agents/README.md",
+        "specs/routing-context-preview.md",
+        "CHANGELOG.md"
+      ]
     }
   ],
   "pending": []

@@ -169,7 +169,8 @@ def _candidate_scores(
                 phrase = trigger.removeprefix(REQUEST_PREFIX)
                 if request and not request_matched and registered_key(phrase) == request:
                     score += 8.0
-                    reasons.append(f"Matched complete request '{phrase}'")
+                    # A longer example may include a follow-up the user did not request.
+                    reasons.append(f"Matched complete request for {profile.display_name}.")
                     request_matched = True
                 continue
             lowered = trigger.lower()

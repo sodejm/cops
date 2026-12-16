@@ -15,6 +15,9 @@ articles, spellings, leading verbs and source descriptions. It keeps an
 explicit account or incident subject when a follow-up depends on it.
 A remaining key needs at least two terms. Extra goals, negation and
 quoted instructions cannot match by substring under this rule.
+A comma after “please” or “kindly” and a final exclamation point
+are optional. Explain the match by naming the specialist. Registry
+examples can include follow-up steps the user has not requested.
 Plain symptom phrases still score independently. Legacy
 `intent_keywords` treat the prefix literally.
 
