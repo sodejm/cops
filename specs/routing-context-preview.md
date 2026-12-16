@@ -46,6 +46,13 @@ at most once per specialist. If multiple pairs match, ask which outcome
 to prioritize before consulting any optional classifier. Preserve an
 explicit specialist selection and any choices tied to declared evidence.
 
+Distinguish a single case from a measurement across cases. “Is this
+alert a false alarm?” asks SOC to judge one alert. “How often was the
+warning a false alarm in the labelled alerts?” asks Detection Quality
+to assess a set. A request to express a summary as a Kusto query can
+name its audience or describe its grouping. Translating the wording of
+a supplied query into another language leaves the specialist unassigned.
+
 Requests can also name an action and its subject, such as checking which
 role assignments grant unnecessary access. The router uses these pairs
 for the same seven profiles and counts a complete request only once.

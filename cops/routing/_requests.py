@@ -82,7 +82,15 @@ def withheld_task(text: str) -> str | None:
         return "The requested action was declined."
     # Translating an aggregation *into* query syntax is authorship. Preserve
     # the usual pause for editing, quotations, or a different target language.
-    if re.fullmatch(r"translate (?:[\w-]+ ){1,14}into (?:a |an )?(?:kql|kusto|sentinel) query[?.!]?", action):
+    first, *context = re.split(r"(?<=[?.!]) ", action, maxsplit=1)
+    if re.fullmatch(
+        r"translate (?:[\w-]+ ){1,14}into (?:a |an )?(?:kql|kusto|sentinel) query"
+        r"(?: for(?: (?!into\b)[\w-]+){1,6})?[?.!]?",
+        first,
+    ) and (
+        not context
+        or re.match(r"^(?:it|the (?:summary|report|table)) (?:groups?|shows?|contains?|lists?)\b", context[0])
+    ):
         return None
     if re.match(r"^(?:translate|rephrase|proofread) (?:this|the|these|my|our)\b", action):
         return "The request concerns only the wording of supplied text."

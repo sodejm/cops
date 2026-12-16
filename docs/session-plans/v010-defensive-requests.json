@@ -18,10 +18,11 @@
         "CHANGELOG.md",
         "cops/routing/_outcomes.py",
         "tests/test_defensive_outcomes.py",
-        "tests/test_defensive_priorities.py"
+        "tests/test_defensive_priorities.py",
+        "tests/test_defensive_decisions.py"
       ],
       "verify": {
-        "command": "python -m pytest -q tests/test_defensive_requests.py tests/test_defensive_outcomes.py tests/test_routing_expansion.py tests/test_defensive_priorities.py && make check check-docs",
+        "command": "python -m pytest -q tests/test_defensive_requests.py tests/test_defensive_outcomes.py tests/test_routing_expansion.py tests/test_defensive_priorities.py tests/test_defensive_decisions.py && make check check-docs",
         "expected": "Routing tests and repository checks pass."
       }
     }
@@ -528,6 +529,36 @@
         "tests/test_defensive_priorities.py",
         "specs/routing-context-preview.md",
         "CHANGELOG.md"
+      ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops route",
+      "given": "A request asks for disposition of one alert or accuracy across labelled cases.",
+      "when": "Ask for an advisory recommendation.",
+      "then": "Recommend SOC for a single case and Detection Quality for a measurement.",
+      "runner": "pytest",
+      "test": "tests/test_defensive_decisions.py::test_evidence_question_selects_owner",
+      "paths": [
+        "cops/routing/_outcomes.py",
+        "cops/routing/_requests.py",
+        "tests/test_defensive_decisions.py",
+        "specs/routing-context-preview.md"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops route",
+      "given": "A request is withdrawn or asks for a prose translation of a supplied query.",
+      "when": "Ask for an advisory recommendation.",
+      "then": "Leave the specialist unassigned.",
+      "runner": "pytest",
+      "test": "tests/test_defensive_decisions.py::test_unrelated_intent_or_context_without_request",
+      "paths": [
+        "cops/routing/_outcomes.py",
+        "cops/routing/_requests.py",
+        "tests/test_defensive_decisions.py",
+        "specs/routing-context-preview.md"
       ]
     }
   ],
