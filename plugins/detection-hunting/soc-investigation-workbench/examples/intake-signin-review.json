@@ -1,0 +1,26 @@
+{
+  "id": "review-402",
+  "step_id": "signin-triage",
+  "outcome": "inconclusive",
+  "coverage": "partial",
+  "cost": 2,
+  "evidence": [
+    {
+      "id": "ev-01",
+      "source": "entra-export",
+      "record_ref": "a00a63873e5d60443dabf1e054539a5c4debb2958e3207a8bc7f5d90b5bb9943",
+      "scope": {
+        "tenant": "tenant-a",
+        "workspace": "workspace-a"
+      },
+      "event_time": "2026-01-01T04:11:30Z",
+      "entities": [
+        "acc-01",
+        "app-01",
+        "ip-01"
+      ],
+      "assessments": [],
+      "summary": "Entra sign-in: success for admin-user@example.com to Microsoft Azure CLI from 198.51.100.42"
+    }
+  ]
+}

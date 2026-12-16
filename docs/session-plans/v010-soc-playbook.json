@@ -1,0 +1,67 @@
+{
+  "stage": "implementation",
+  "request": "Make the offline SOC investigation verification guide reproducible across intake, review and export.",
+  "scope": "The SOC workbench playbook, a linked synthetic result and focused local CLI tests.",
+  "setup": "Run from a trusted Python 3.14+ checkout with the repository test dependencies.",
+  "constraints": "Use only supplied synthetic files in private temporary directories. Keep independent cases separate. No providers, live actions or maturity changes.",
+  "steps": [
+    {
+      "action": "Link a partial sign-in review to the exact normalized record and document separate mailbox and versioned case checks, failures and cleanup.",
+      "paths": [
+        "plugins/detection-hunting/soc-investigation-workbench/docs/VERIFICATION.md",
+        "plugins/detection-hunting/soc-investigation-workbench/examples/intake-signin-review.json",
+        "plugins/detection-hunting/soc-investigation-workbench/tests/test_soc_playbook.py",
+        "docs/session-plans/v010-soc-playbook.json"
+      ],
+      "verify": {
+        "command": "python -m pytest -q plugins/detection-hunting/soc-investigation-workbench/tests/test_soc_playbook.py tests/test_soc_intake_handoff.py tests/test_soc_casework.py tests/test_soc_case_reports.py",
+        "expected": "The source mapping, scope, result and snapshot binding, refusal, recovery, redaction and revision checks pass."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "intake, next, handoff, import, report and export-handoff",
+      "given": "Six synthetic observations from three exports plus an inconclusive review of the first sign-in.",
+      "when": "Follow incident-402 from intake through the report and exported JSON and Markdown.",
+      "then": "All six source references, IDs, times and scope survive the review. The result reuses ev-01. Both views identify the resulting snapshot.",
+      "runner": "pytest",
+      "test": "plugins/detection-hunting/soc-investigation-workbench/tests/test_soc_playbook.py::test_linked_review_reuses_the_source_observation",
+      "paths": [
+        "plugins/detection-hunting/soc-investigation-workbench/docs/VERIFICATION.md",
+        "plugins/detection-hunting/soc-investigation-workbench/examples/intake-signin-review.json",
+        "plugins/detection-hunting/soc-investigation-workbench/tests/test_soc_playbook.py"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "validate and import",
+      "given": "Private copies with scope drift, a missing evidence link or an unsupported conclusion.",
+      "when": "Validate each damaged copy and try importing a conclusion without proof.",
+      "then": "The CLI refuses each input with a contract error. The rejected import creates no output.",
+      "runner": "pytest",
+      "test": "plugins/detection-hunting/soc-investigation-workbench/tests/test_soc_playbook.py::test_invalid_scope_links_and_missing_proof_are_refused",
+      "paths": [
+        "plugins/detection-hunting/soc-investigation-workbench/docs/VERIFICATION.md",
+        "plugins/detection-hunting/soc-investigation-workbench/examples/intake-signin-review.json",
+        "plugins/detection-hunting/soc-investigation-workbench/tests/test_soc_playbook.py"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "export-handoff",
+      "given": "An occupied file, a prior successful export and a fresh path.",
+      "when": "Try both occupied destinations, then export the same reviewed case to a fresh directory.",
+      "then": "Both refusals preserve the original bytes. The fresh JSON and Markdown match the first pair.",
+      "runner": "pytest",
+      "test": "plugins/detection-hunting/soc-investigation-workbench/tests/test_soc_playbook.py::test_handoff_refuses_occupied_paths_and_recovers",
+      "paths": [
+        "plugins/detection-hunting/soc-investigation-workbench/docs/VERIFICATION.md",
+        "plugins/detection-hunting/soc-investigation-workbench/examples/intake-signin-review.json",
+        "plugins/detection-hunting/soc-investigation-workbench/tests/test_soc_playbook.py"
+      ]
+    }
+  ],
+  "pending": []
+}
