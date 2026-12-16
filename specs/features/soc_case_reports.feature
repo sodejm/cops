@@ -30,3 +30,11 @@ Feature: Versioned SOC case reports
     When I ask about the sign-in with the export and a new output directory
     Then the first response includes the unresolved investigation brief
     And the case revision, report, and lifecycle handoffs are saved locally
+
+  Scenario: Clarify a device restriction before using the supplied export
+    Given the redacted Entra fixture with conflicting sign-in observations
+    When I ask whether to assess sign-ins on one device or across the file
+    Then I receive one device scope question without reading or saving records
+    When I explicitly request an assessment of every sign-in in the file
+    Then the first response includes the unresolved investigation brief
+    And the case revision, report, and lifecycle handoffs are saved locally
