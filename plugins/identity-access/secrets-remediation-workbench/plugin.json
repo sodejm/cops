@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "secrets-remediation-workbench",
   "version": "0.1.0",
-  "description": "Assess redacted Git history and identity evidence to plan credential exposure remediation and verify lab revocation.",
+  "description": "Review supplied redacted Git history and identity records offline to plan remediation and assess correction evidence.",
   "author": {
     "name": "Justin Soderberg",
     "url": "https://github.com/sodejm"
