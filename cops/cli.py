@@ -996,14 +996,26 @@ def main(argv: list[str] | None = None, *, root: Path = ROOT) -> int:
                 root=root,
             )
         if args.command == "ask":
+            from .workflows.signin_intake import asks_for_assessment, needs_signin_guidance, request_signin_input
+
             if any(value is not None for value in (args.entra_export, args.output, args.case_id)):
-                if any(value is not None for value in (args.resume, args.reply, args.run_dir)):
-                    parser.error("SOC case options cannot be combined with --resume, --reply, or --run-dir")
+                if any(value is not None for value in (args.resume, args.run_dir)):
+                    parser.error("SOC case options cannot be combined with --resume or --run-dir")
                 if args.entra_export is None or args.output is None:
                     parser.error("a SOC case requires both --entra-export and --output")
+                if asks_for_assessment(args.query):
+                    if args.reply is not None:
+                        parser.error("An explicit sign-in assessment cannot be combined with --reply")
+                elif args.reply is None or not asks_for_assessment(args.reply):
+                    return request_signin_input(args)
+                else:
+                    # Bind the case to the clarified question, not the ambiguous first message.
+                    args.query = args.reply
                 from .workflows.soc_case import command_ask_soc
 
                 return command_ask_soc(args)
+            if args.resume is None and args.run_dir is None and needs_signin_guidance(args.query):
+                return request_signin_input(args)
             from .workflows.detection_quality import command_ask
 
             return command_ask(args, root)
