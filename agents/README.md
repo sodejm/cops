@@ -41,7 +41,10 @@ check the incident timeline.” only the incident choice returns. You
 still need to confirm the evidence before continuing.
 “If it is a false positive, stop the investigation” leaves the review active.
 Likewise, “Check the incident timeline if authorized” cannot reopen a
-canceled review. Put an immediate instruction in a separate sentence.
+canceled review. In “Check the incident timeline to determine if containment
+worked”, the review is immediate. After a cancellation this restores the
+timeline choice and still requires confirmation. Put an immediate
+instruction in a separate sentence.
 These rules recognize
 common phrases and clause boundaries. State one task per request if
 the scope is unclear. Explicit evidence choices and manual specialist

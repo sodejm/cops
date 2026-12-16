@@ -126,6 +126,17 @@ _REVIEW_TASK = re.compile(r"^" + _REVIEW_REQUEST)
 _TASK_SENTENCE = re.compile(r"[;.!?\n]+|\b(?:but|instead|however)\b", re.IGNORECASE)
 _CONDITION = re.compile(r"\b(?:if|unless|when|provided that|in case)\b", re.IGNORECASE)
 
+# "Check if X happened" and "check Y to determine if X happened"
+# describe the question under review. A bare "if" after the evidence
+# instead qualifies the task. Match only the question marker, keeping
+# any later condition visible to the task boundary check.
+_REVIEW_QUESTION = re.compile(
+    rf"(?:^\s*{_REVIEW_REQUEST}|\b(?:to|and)\s+"
+    r"(?:see|determine|assess|establish|identify|verify|confirm|decide|find\s+out|tell\s+(?:me|us)))"
+    r"\s+(?:if|when)\b",
+    re.IGNORECASE,
+)
+
 # Keep lists of evidence together. Split coordinated requests only when
 # the next clause starts a task, so "do not review A or B" cancels both.
 _TASK_BOUNDARY = re.compile(
@@ -142,7 +153,7 @@ def _immediate_clauses(query: str) -> Iterator[str]:
         for clause in _TASK_BOUNDARY.split(sentence):
             # A condition can precede or follow the action. Keep it attached
             # across commas and coordinated verbs until a new independent task.
-            if _CONDITION.search(clause):
+            if _CONDITION.search(_REVIEW_QUESTION.sub("", clause)):
                 break
             yield clause
 
