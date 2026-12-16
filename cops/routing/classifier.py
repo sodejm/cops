@@ -14,7 +14,7 @@ from typing import Protocol
 
 from .catalog import get_specialist, load_specialists_registry
 from .features import RoutingFeatures, extract_routing_features
-from .input_kinds import INPUT_KINDS, describe_evidence, input_guidance
+from .input_kinds import INPUT_KINDS, describe_evidence, incident_pause, input_guidance
 from .models import RoutingCandidate, RoutingDecision, SpecialistProfile
 from .triad import assemble_triad_plan
 
@@ -355,6 +355,12 @@ def route_request(
 
     candidates = _candidate_scores(clean_query, profiles, features)
     top = candidates[0] if candidates else None
+    # Topic keywords alone can exceed the score threshold even after cancellation.
+    # Do not offer an inferred specialist or send such text to an optional classifier.
+    if top and top.profile.id == "cops-incident-responder":
+        pause = incident_pause(clean_query)
+        if pause:
+            return _clarification(clean_query, [], pause, {}, question="Is there another outcome you want help with?")
     runner = candidates[1] if len(candidates) > 1 else None
     question = None
     if evidence_only and guidance:

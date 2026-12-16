@@ -72,3 +72,5 @@ A specialist receipt records a handoff; it never substitutes for those execution
 - Compare the stated affected assets with the supplied incident records.
 - Check the impact assessment against the recorded time window.
 - Prepare an incident handoff with evidence and uncertainty.
+- Assess a ransomware report about shared files being encrypted on a server.
+- Review our response after an employee was phished and clicked a suspicious link.

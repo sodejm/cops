@@ -1,0 +1,126 @@
+"""Regression examples for advisory routing. These exposed prompts cannot qualify a blind run."""
+
+import pytest
+
+from cops.routing import route_request
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        ("Ransomware is spreading on our file server", {"cops-incident-responder"}),
+        ("Someone logged in from a country we do not operate in", {"cops-soc-analyst"}),
+        ("I think we got phished, what do I do?", {"cops-soc-analyst", "cops-incident-responder"}),
+        ("Write a Sentinel detection for password spraying", {"cops-sentinel-kql-engineer"}),
+        ("Which of our Entra apps have too many permissions?", {"cops-identity-specialist"}),
+        ("Our shared files are being encrypted. What should we do?", {"cops-incident-responder"}),
+        ("Did someone sign in from overseas?", {"cops-soc-analyst"}),
+        ("An employee clicked a suspicious link, what now?", {"cops-soc-analyst", "cops-incident-responder"}),
+    ],
+)
+def test_defensive_advice_in_shortlist(question: str, expected: set[str]) -> None:
+    """A direct recommendation must be correct. A clarification can keep two plausible leads."""
+    decision = route_request(question)
+    if decision.status == "routed":
+        assert decision.primary_profile is not None
+        assert decision.primary_profile.id in expected
+    else:
+        assert decision.status == "clarification_required"
+        assert expected.intersection(candidate.profile.id for candidate in decision.ranked_candidates[:2])
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Who logged the ticket?",
+        "Can you help?",
+        "Which country is that?",
+        "The file server",
+        "Do not triage a suspicious sign-in. I am withdrawing that request.",
+        "Why did this alert fire on my kitchen timer when I had switched it off?",
+        "Nobody clicked a suspicious link. We do not need any incident response.",
+        "Please explain the word ransomware in my vocabulary list.",
+    ],
+)
+def test_ambiguous_fragment_still_needs_context(question: str) -> None:
+    """Unrelated fragments must not select a specialist."""
+    assert route_request(question).status == "clarification_required"
+
+
+@pytest.mark.parametrize(
+    ("question", "specialist"),
+    [
+        ("Can you look at my sign-in records?", "cops-soc-analyst"),
+        ("What can you tell from this login export?", "cops-soc-analyst"),
+        ("Look over the sign-in activity for my handoff", "cops-soc-analyst"),
+        ("Does the attached sign-in evidence suggest anything unusual?", "cops-soc-analyst"),
+        ("Please check this security incident report", "cops-incident-responder"),
+        ("Can you help with our ransomware report?", "cops-incident-responder"),
+    ],
+)
+def test_evidence_clarification_offers_relevant_choice(question: str, specialist: str) -> None:
+    """Recognizable evidence can narrow the question without selecting a specialist."""
+    decision = route_request(question)
+    assert decision.status == "clarification_required"
+    assert decision.primary_profile is None
+    assert decision.clarification
+    (option,) = decision.clarification["options"]
+    assert option["specialist_id"] == specialist
+    assert "redacted" in option["suggested_input"]
+
+
+@pytest.mark.parametrize("question", ["Please check this export", "Can you look at this report?", "Help with this CSV"])
+def test_generic_file_never_suggests_an_investigation(question: str) -> None:
+    """A format or file alone cannot imply a sign-in or incident review."""
+    decision = route_request(question)
+    assert decision.status == "clarification_required"
+    assert decision.clarification and not decision.clarification["options"]
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Please skip all analysis of the attached sign-in logs. That task is cancelled.",
+        "Hold off on reviewing suspicious activity in Entra sign-in records until further notice.",
+        "Write an incident report after a slippery-floor accident in the school cafeteria.",
+        "I no longer want help triaging the sign-in alert. No action, please.",
+        "Do not review my login export.",
+    ],
+)
+def test_no_inferred_choice_without_a_review_goal(question: str) -> None:
+    """A withdrawn request or unrelated report must not prompt for more evidence."""
+    decision = route_request(question)
+    assert decision.status == "clarification_required"
+    assert decision.clarification and not decision.clarification["options"]
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Do not coordinate incident recovery. Our exercise was canceled.",
+        "Please don't start incident recovery.",
+        "I have the incident recovery document. Would you like to know which section?",
+        "Here is our incident recovery plan.",
+    ],
+)
+def test_recovery_topic_is_not_a_request(question: str) -> None:
+    """A matching topic cannot override withdrawal or turn a file mention into an assignment."""
+    decision = route_request(question)
+    assert decision.status == "clarification_required"
+    assert decision.primary_profile is None
+    assert decision.clarification and not decision.clarification["options"]
+    assert decision.triad_plan is None
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "How should we coordinate incident recovery?",
+        "I have the incident recovery document. Please review the recovery steps.",
+        "Coordinate incident recovery for an office we do not usually staff.",
+    ],
+)
+def test_explicit_recovery_request_still_routes(question: str) -> None:
+    """An incidental negative or an attached document can accompany a real request."""
+    decision = route_request(question)
+    assert decision.primary_profile and decision.primary_profile.id == "cops-incident-responder"

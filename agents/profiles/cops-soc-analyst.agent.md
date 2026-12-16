@@ -68,3 +68,5 @@ Drafting and offline analysis are advisory. Active execution is retired in this 
 - Compare the alert description with the linked event records.
 - Check where this investigation summary lacks corroboration.
 - Prepare a SOC handoff using the supplied case evidence.
+- Check whether someone logged in from an unexpected country in these sign-in records.
+- Compare the overseas sign-in with earlier account activity.

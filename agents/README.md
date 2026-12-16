@@ -13,6 +13,17 @@ envelope and an assessment timestamp. The `cops run` and `cops demo` commands
 listed in these profiles run bundled fixtures. Report fixture observations
 with their coverage limits and review user-supplied evidence separately.
 
+In advisory routing, examples of unusual sign-in locations and incidents
+such as ransomware contribute to the ranking without becoming direct
+triggers. A high rank in the JSON candidate list alone does not select a
+specialist. When clarification is needed, named sign-in records or a
+security incident report can prompt a relevant choice and a request
+for redacted evidence. A generic reference to a CSV or report leaves the choice open.
+For example, “I have the incident recovery document” leaves the objective
+open. “Please review the incident recovery document” requests a review.
+An explicit “Do not coordinate incident recovery” suppresses the inferred
+response recommendation. These rules apply to inference, not manual selection.
+
 The registry is `agents/registry.json`; the matching Markdown contracts are under `agents/profiles/`. Fixture success and synthetic evidence do not establish production coverage or live validation.
 
 Scoping, clarification, and drafting can start before the user supplies evidence
