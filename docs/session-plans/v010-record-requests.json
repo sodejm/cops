@@ -1,0 +1,52 @@
+{
+  "stage": "implementation",
+  "request": "Route a single supplied document by a named field or coverage question for #336.",
+  "scope": "Advisory attribution, field presence and coverage of a neutral reference for the existing administrative subjects.",
+  "setup": "From the repository root, use Python 3.14 and the test dependencies.",
+  "constraints": "Use only synthetic supplied paperwork. Preserve opt-in, thresholds, prior outcome pairs, classifier precedence and ambiguity holds.",
+  "steps": [
+    {
+      "action": "Reproduce missed attribution and coverage questions. Match one complete record review. Check subjects, alternative requests, incidental mentions, edits and withdrawals.",
+      "paths": [
+        "cops/routing/_paperwork.py",
+        "tests/test_administrative_record_routing.py",
+        "specs/administrative-record-routing.md"
+      ],
+      "verify": {
+        "command": "python -m pytest -q tests/test_administrative_record_routing.py tests/test_offline_evidence_requests.py && make check check-docs",
+        "expected": "The intended owner receives one outcome credit. Ambiguous or incidental requests earn none. All checks pass."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "cops route",
+      "given": "One supplied document with a question about attribution, an individual field or coverage against a neutral reference.",
+      "when": "Request advisory routing with the default registry.",
+      "then": "Suggest the matching advisor before optional classification with one outcome reason.",
+      "runner": "pytest",
+      "test": "tests/test_administrative_record_routing.py::test_administrative_question_identifies_advisor",
+      "paths": [
+        "cops/routing/_paperwork.py",
+        "tests/test_administrative_record_routing.py",
+        "specs/administrative-record-routing.md"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops route",
+      "given": "An unqualified field, a second subject, a choice or an unrelated or withdrawn task.",
+      "when": "Request advisory routing with the default registry.",
+      "then": "Do not grant a paperwork outcome or select a primary profile.",
+      "runner": "pytest",
+      "test": "tests/test_administrative_record_routing.py::test_no_administrative_outcome_without_a_single_record_review",
+      "paths": [
+        "cops/routing/_paperwork.py",
+        "tests/test_administrative_record_routing.py",
+        "specs/administrative-record-routing.md"
+      ]
+    }
+  ],
+  "pending": []
+}

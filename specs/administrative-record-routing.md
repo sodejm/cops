@@ -13,6 +13,14 @@ words in background material, filenames or a different task are
 insufficient. A question about whether records agree counts as a
 comparison. Merely listing two records to review does not.
 
+A question can ask who signed a record, whether a row has a required
+field or which sections cover the requirements in a signed agreement.
+For example, “Which sections of our API guide cover the approved terms?”
+identifies the guide as the subject. The terms supply a neutral reference.
+A different specialist's document as the reference, an instruction to
+edit the record or a bare question about who signed something earns no
+credit from this rule.
+
 The supported subjects are Active Directory, API documentation,
 application patches, cloud policies, test logs, operating system baselines,
 Kubernetes, network policies, redacted remediation records, artifact
