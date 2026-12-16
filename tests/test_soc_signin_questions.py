@@ -907,3 +907,33 @@ def test_explicitly_withdrawn_scope_review_does_not_offer_a_retry(tmp_path, caps
 def test_a_full_scope_reply_cannot_override_a_hold_or_competing_goal(tmp_path, capsys, prevent_read, query):
     ask(tmp_path, capsys, query)
     assert ask(tmp_path, capsys, query, "Review the entire export.")["status"] == "input_required"
+
+
+PENDING_SELECTION = (
+    ("Do these logins seem odd? The note suggests just the flagged entries. We received a full batch.", "flagged"),
+    ("Do these logins seem unusual? We were not told which entry to check.", "specific sign-in"),
+    ("Does this sign-in look unusual? I wasn't told which row was meant.", "specific sign-in"),
+)
+
+
+@pytest.mark.parametrize(("query", "topic"), PENDING_SELECTION)
+def test_pending_selection_keeps_file_closed(tmp_path, capsys, prevent_read, query, topic):
+    response = ask(tmp_path, capsys, query)
+    assert response["status"] == "clarification_required"
+    assert "entire export" in response["question"] and topic in response["question"]
+    assert response["question"].count("?") == 1
+    for reply in (
+        "Review these logins for unusual activity.",
+        "Use all rows in this file for the assessment, except the last one.",
+        "Don't review the file.",
+    ):
+        ask(tmp_path, capsys, query, reply)
+
+
+@pytest.mark.parametrize(("query", "topic"), PENDING_SELECTION)
+@pytest.mark.parametrize(
+    "reply",
+    ["Review all sign-in records in this file, please.", "Use every row in the attached file for the assessment."],
+)
+def test_whole_file_answer_settles_selection(tmp_path, capsys, query, topic, reply):
+    ask(tmp_path, capsys, query, reply, written=True)
