@@ -199,3 +199,105 @@ def test_no_administrative_outcome_without_a_single_record_review(request_text: 
     """Declines, context, alternatives and other goals earn no extra credit."""
     assert not requested_outcomes(request_text)
     assert route_request(request_text).primary_profile is None
+
+
+@pytest.mark.parametrize(
+    ("owner", "request_text"),
+    (
+        (
+            "ad-specialist",
+            "Please list the primary and backup owners of each Active Directory group on this practice sheet.",
+        ),
+        ("ad-specialist", "Which Active Directory teams have different managers on the two supplied rosters?"),
+        (
+            "ad-specialist",
+            "In the attached spreadsheet of Active Directory groups, which rows lack a responsible manager?",
+        ),
+        ("ad-specialist", "Match each Active Directory group in these sample forms to its new owner."),
+        ("api-security-specialist", "Do the clauses in the signed API agreement cover each requirement?"),
+        ("api-security-specialist", "Which parts of this API policy match each signed requirement?"),
+        (
+            "api-security-specialist",
+            "For the annual review, show which sections of our API rules meet the agreed terms.",
+        ),
+        ("appsec-engineer", "Make a table matching the application patch descriptions to the signed checklist."),
+        ("appsec-engineer", "Which parts of our app patch summary match the software review checklist?"),
+        (
+            "cloud-posture-specialist",
+            "Turn the sample cloud service review log into a list of missing approvals by reporting period.",
+        ),
+        (
+            "cloud-posture-specialist",
+            "Prepare a coverage table for our cloud subscription reviews, one row per service.",
+        ),
+        ("forensic-collector", "Make a chronology from this tabletop exercise log."),
+        ("forensic-collector", "Sort the entries in this rehearsal incident log by event date."),
+        ("host-specialist", "Turn our workstation baseline approval forms into a roster, one row per machine."),
+        ("host-specialist", "Tally the workstation baseline approvals from this training register by department."),
+        ("host-specialist", "Count the computer baseline sign-offs in our review ledger by month."),
+        ("forensic-collector", "Turn this rehearsal log into a timeline."),
+        ("kubernetes-specialist", "Count the decisions on the sample Kubernetes namespace applications by office."),
+        ("kubernetes-specialist", "Which Kubernetes namespaces have a second signature on these enclosed sheets?"),
+        ("network-segmentation-specialist", "Sort these practice network separation agreements by approval status."),
+        (
+            "network-segmentation-specialist",
+            "Prepare a sign-off sheet for the network boundary policy from our handbook.",
+        ),
+        ("secrets-remediation-specialist", "Group our masked remediation worksheets by responsible manager."),
+        ("supply-chain-specialist", "List the suppliers in these sample software provenance statements."),
+        ("supply-chain-specialist", "Check this delivery manifest against the enclosed build attestations."),
+        ("threat-intel-analyst", "Which claims in the sample threat bulletin lack a citation?"),
+        ("threat-intel-analyst", "Flag repeated references in the enclosed intelligence brief."),
+        ("tls-crypto-specialist", "Create a renewal diary for these web certificates in the attached sample ledger."),
+        ("tls-crypto-specialist", "Group these SSL certificate renewals by due date."),
+    ),
+)
+def test_record_subject_and_filing_decision(owner: str, request_text: str) -> None:
+    """The whole request ties a specific filing or comparison task to its subject."""
+    assert requested_outcomes(request_text) == {f"cops-{owner}"}
+    decision = route_request(request_text)
+    assert decision.primary_profile and decision.primary_profile.id == f"cops-{owner}"
+    assert not decision.interactive_authorization_required
+
+
+@pytest.mark.parametrize(
+    "request_text",
+    (
+        "List the names on the two supplied rosters.",
+        "Which teams have different managers on these sheets?",
+        "List the owners of each Active Directory group on the guest list.",
+        "In the spreadsheet of office furniture, which rows lack a responsible manager?",
+        "Which Active Directory teams have different managers on the API register?",
+        "From the API rules, make a table of prices.",
+        "For the annual review, decide between the API register and the network policy.",
+        "Turn these cloud subscription reviews into a slide deck.",
+        "Compare the delivery manifest to last year's party list.",
+        "List the owners of for the annual review, the API guide.",
+        "Check our manifest against the policy.",
+        "Check the shipment manifest against the API guide.",
+        "Which API guides have a signature on another document?",
+        "Which API guides have a signature on the roster?",
+        "Count the API guides from this training register by department.",
+        "Sort the entries in this rehearsal log by lunch order.",
+        "Make a chronology from this rehearsal log or print the register.",
+        "Check the Friday lunch orders against the enclosed build attestations.",
+        "Make a chronology of the meeting.",
+        "Sort the entries in the rehearsal log by color.",
+        "Turn our workstation baseline forms into a roster, then invite the managers.",
+        "Group our Kubernetes namespace applications by font.",
+        "Count the decisions in the anonymous sample survey by department.",
+        "Which network separation agreements should I sign?",
+        "Send a renewal reminder to the team named on this certificate.",
+        "Create a renewal diary for these certificates.",
+        "We discussed a list of suppliers from our software provenance statements.",
+        "Please hold off on counting the workstation baseline approvals.",
+        "Which claims in this magazine lack a citation?",
+        "Which claims in the intelligence brief lack a citation? Never mind.",
+        "List the owners in our API policy by birthday.",
+        "Sort our sample Kubernetes namespace decisions by approval date or drop the request.",
+    ),
+)
+def test_no_extra_credit_for_unrelated_filing(request_text: str) -> None:
+    """A field, document, proposed action or alternative alone cannot earn a route."""
+    assert not requested_outcomes(request_text)
+    assert route_request(request_text).primary_profile is None

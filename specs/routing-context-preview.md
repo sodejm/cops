@@ -8,12 +8,19 @@ Legacy `intent_keywords` remain a compatibility input while registries migrate.
 Routing is deterministic by default and combines exact phrases, extracted artifact
 features, BM25 term relevance, and conservative fuzzy matching.
 
-The host, Kubernetes, Active Directory, AppSec, threat intelligence and API
-profiles can match complete requests for supplied administrative records.
-These requests identify both the records and the review goal, such as
-checking a Linux baseline worksheet against a checklist. The result
-recommends an advisor for that document review. Examples are listed in
-the [specialist profile guide](../agents/README.md#administrative-records).
+A request for an offline document review needs both a subject and an
+outcome. The single-sentence rules cover Active Directory, API, application
+patches, cloud, exercise logs, host baselines, Kubernetes, network policy,
+redacted remediation, build provenance, threat intelligence and certificates.
+For instance, “Which Active Directory teams have different managers on the
+two supplied rosters?” names the subject before the source. The rosters
+identify where to look. A second specialist's register cannot serve as a
+neutral source. A request to order exercise records by event date goes to
+the forensic collector. Planning the response exercise is a separate goal.
+
+These rules recommend an advisor only. A topic, a column name or a
+formatting preference alone earns no extra score. See the
+[examples](../agents/README.md#administrative-records).
 
 A canonical symptom beginning with `request: ` matches only a complete
 request. For example, “Investigate an unusual login” also matches “Please
