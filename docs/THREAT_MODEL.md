@@ -18,7 +18,7 @@ Its laboratory, worker and live-dispatch flows describe the archived engine.
 
 - **Original source baseline** `42cb017012934839702ce0b939a5cbc9193271ea`
 - **Adoption** 2026-10-08
-- **Status** Source-based initial model; independent human security review pending.
+- **Status** The owner reviewed the local stdio residuals in [#399](#user-review-and-disposition-record). Independent review of the complete release candidate remains pending.
 
 This model contains attack hypotheses, not validated vulnerability findings.
 Existing canonical security documentation and stricter acceptance gates remain
@@ -241,8 +241,8 @@ requires analyst review and cannot apply a configuration.
 
 The exact integrated revision needs independent human security review, including
 both workbench adapters, admission, storage permissions, claim budget, recovery,
-cancellation races, replay and installed-wheel evidence. The maintainer assignment remains pending before the
-affected release; see [R-DQ-HEADLESS](security/REVIEW_COVERAGE.md). Automated
+cancellation races, replay and installed-wheel evidence. Justin Soderberg owns the review before the
+affected release. See [R-DQ-HEADLESS](security/REVIEW_COVERAGE.md). Automated
 tests and this source-based model do not constitute that review.
 
 ## Generated orchestration agents
@@ -623,8 +623,7 @@ risk acceptance before the affected capability is released; P2 requires schedule
 hardening and validation before expanding exposure. These are qualitative planning
 priorities, not CVSS scores or proof of exploitability.
 
-For every entry below, the human accountable owner is **maintainer/security
-reviewer, assignment pending**. Triage within 30 days of adoption; complete P1
+For every entry below, the human accountable owner is **Justin Soderberg**. Triage within 30 days of adoption; complete P1
 validation before the affected release/capability expansion and schedule P2 within
 90 days. Existing controls do not close the hypothesis without validation.
 
@@ -1241,11 +1240,8 @@ merged source, merged-main CI, and exact-head package/bundle evidence.
 Documentation merge evidence is tracked in #399. Future live provider or bridge
 qualification is separate deployment scope and does not block this local
 source, stdio, and package assessment.
-Independent human validation of the threat model remains separate from the
-owner-authorized implementation-merge batch and does not block an already
-authorized implementation merge. It is nevertheless a hard issue #399 closure
-gate: the issue must remain open until the user records the independent reviewer,
-date, accepted final integrated revision, and disposition of every finding. The
+The [owner’s review](#user-review-and-disposition-record) closed the local
+stdio assessment. Reassess changed boundaries before the next release. The
 [SAFE MCP website](https://www.safemcp.org/) uses
 older `SAFE-*` examples. The current [SAF-MCP registry](https://github.com/secure-agentic-framework/saf-mcp/blob/d3d40297c478d2680d315399b6aaf317e5aa15b8/research/framework-model.yml)
 uses `SAF-*` identifiers and version 2. Its MCP Profile contains 76 active
@@ -1363,19 +1359,22 @@ evidence, and next-review trigger all match.
 | P3 | The 1,024-tombstone ceiling trades availability for retained replay safety. | [Store contract](../specs/orchestration-run-store.spec.md). Store owner and operator review before foreseeable exhaustion or any compaction design. |
 | P3 | Host prompt injection, package provenance, secrets, log custody, backup restore and remote integrations remain deployment decisions. | B1, B2, B3, B5, B6, B8 and B9 above. Deployment owner re-reviews before enabling a new integration, changing distributor, or handling real private data. |
 | P3 | Codex Security evidence is bounded to the identified Standard local snapshot and four surfaces. | [Delivery ledger](security/SAF_MCP_TRACEABILITY.md#correction-delivery-evidence-ledger). Repository owner reviews scanner scope for materially changed surfaces and records the resulting findings. |
-| Process | Independent human code review and independent human residual threat-model review are separate records. | [Review coverage](security/REVIEW_COVERAGE.md). Repository owner records code review by exact revision. The user records residual review in #399. |
+| Process | Independent human code review and independent human residual threat-model review are separate records. | [Review coverage](security/REVIEW_COVERAGE.md). Repository owner records code review by exact revision. The owner recorded residual review in #399. |
 
 #### User review and disposition record
 
-The user will independently review the integrated revision. In
-[#399](https://github.com/sodejm/cops/issues/399), record the reviewer, date,
-accepted full revision, immutable evidence links, and overall decision. Use
-the table below for each finding and residual. Close the issue only after the
-independent review is recorded and every blocking finding is resolved.
+On 2026-12-15 Justin Soderberg (`sodejm`) reviewed
+`0e96f3047806b83dcf3841499537f8bab8e44684` and approved closure of
+[#399](https://github.com/sodejm/cops/issues/399) with no blocking finding. The issue
+records the decisions for B1–B9 and their 76 techniques, including the owners
+and conditions for reassessment. This decision covers offline, host-launched
+local stdio. It leaves native Windows shared capacity disabled pending platform
+review. The scanner evidence applies only to its sealed predecessor.
 
-| Finding or residual | Decision (fix, accept, defer, or out of scope) | Rationale | Owner | Expiry or next-review trigger | Exact evidence |
-| --- | --- | --- | --- | --- | --- |
-| Reviewer entry | | | | | |
+Reassess the affected boundaries when the implementation changes. Include
+the [later admission changes](https://github.com/sodejm/cops/pull/421) in
+the next review. Record the reviewer, date, exact revision, findings, decisions,
+owners, expiry or next trigger, and evidence for each new disposition.
 
 The separate MCP configuration validator and approved worker/laboratory fixtures
 have different trust and authorization boundaries. `cops/mcp_validation.py`
@@ -1431,8 +1430,9 @@ release and quarterly; record next review date when a human accepts the baseline
 Use [Engineering review policy](ENGINEERING_REVIEW.md) for reference frameworks,
 checkpoint commits and exact-revision approval, and
 [Review coverage](security/REVIEW_COVERAGE.md) for the outstanding retroactive
-inventory. Human reviewer/date/accepted revision: **pending**. No residual risk is
-accepted by this initial document.
+inventory. The [local stdio decision](#user-review-and-disposition-record)
+remains limited to the revision and scope recorded there. Review of the full
+model for v0.1.0 remains pending.
 
 ## Raw forensic import abuse cases
 
