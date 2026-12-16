@@ -54,6 +54,18 @@
         "command": "python -m pytest -q tests/test_soc_ask.py",
         "expected": "All 34 exposed journeys pass. Transfer and partial-review requests still pause."
       }
+    },
+    {
+      "action": "Reproduce four failures on dd56f1ea. Recognize terminal qualifiers for explicit assessment requests and replies.",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/fixtures/soc_case/signin_requests.json",
+        "docs/verification/v0.1.0.md"
+      ],
+      "verify": {
+        "command": "python -m pytest -q tests/test_soc_ask.py",
+        "expected": "Clear questions proceed immediately, ambiguous requests take one turn, and refusals stop without file access."
+      }
     }
   ],
   "acceptance": [

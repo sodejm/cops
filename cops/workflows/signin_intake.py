@@ -20,6 +20,10 @@ _REQUEST = re.compile(
     r"(?:check|review|assess|flag|look at|use (?:the )?(?:whole|entire) (?:file|export)|compare|investigate|tell me|determine|verify|"
     r"i (?:want|need) to know|(?:can|could|would|will) you|is|are|was|were|did|does|do|should)\b"
 )
+# A terminal qualification can describe the answer to an assessment.
+# Remove it only when checking for refusals and competing goals. An earlier
+# "not" or "summarize" still blocks both the initial request and a retry.
+_ANSWER_SUFFIX = re.compile(r"\s+(?:or not|and summarize (?:the |your )?findings)[.?!]?$")
 _DECLINED = re.compile(r"\b(?:not|don'?t|never|ignore|avoid|leave .{0,40}unassessed)\b")
 _DIFFERENT_TASK = re.compile(r"\b(?:how many|count|draft|summarize|list|which hours|what time)\b")
 _LIVE_ACTION = re.compile(r"\b(?:live|disable|block|delete|revoke|reset|deploy|suspend|unlock)\b")
@@ -53,6 +57,14 @@ def _normalize(text: str) -> str:
 def needs_new_request(text: str) -> bool:
     """Do not use an assessment reply to override a refusal or a different task."""
     query = _normalize(text)
+    assessment = _ANSWER_SUFFIX.sub("", query)
+    if (
+        assessment != query
+        and _REQUEST.search(assessment)
+        and _SIGNIN.search(assessment)
+        and _ASSESS.search(assessment)
+    ):
+        query = assessment
     return bool(not query or _DECLINED.search(query) or _DIFFERENT_TASK.search(query) or _LIVE_ACTION.search(query))
 
 
