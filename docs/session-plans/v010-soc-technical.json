@@ -20,6 +20,17 @@
         "command": "python -m pytest -q tests/test_pack_soc.py tests/test_soc_case_reports.py tests/step_defs/test_soc_case_reports_steps.py",
         "expected": "Installed views agree with the handoff and an unrelated case keeps its own questions without sign-in hypotheses."
       }
+    },
+    {
+      "action": "Refresh the recorded source digests after correcting installed help.",
+      "paths": [
+        "catalog/features.json",
+        "plugins/detection-hunting/soc-investigation-workbench/org.cops/operations.json"
+      ],
+      "verify": {
+        "command": "python scripts/agent/check_headless_operations.py",
+        "expected": "Both inventories match the source and preserve the existing operation set."
+      }
     }
   ],
   "acceptance": [
@@ -103,6 +114,19 @@
       "paths": [
         "plugins/detection-hunting/soc-investigation-workbench/investigationwb/reports.py",
         "tests/step_defs/test_soc_case_reports_steps.py"
+      ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "Headless feature catalog",
+      "given": "The installed help has changed.",
+      "when": "An operator validates the generated inventory.",
+      "then": "The catalog and operation metadata match the installed command source.",
+      "runner": "pytest",
+      "test": "tests/test_headless_inventory.py::test_generated_metadata_is_closed_current_and_truthful",
+      "paths": [
+        "catalog/features.json",
+        "plugins/detection-hunting/soc-investigation-workbench/org.cops/operations.json"
       ]
     }
   ],
