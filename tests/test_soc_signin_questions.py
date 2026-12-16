@@ -365,3 +365,115 @@ def test_withheld_or_competing_requests_cannot_be_resumed(tmp_path, capsys, prev
     for reply in (None, WHOLE):
         result = ask(tmp_path, capsys, query, reply)
         assert result["status"] == "input_required" and "--reply" not in result["message"]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Looking across the sign-in export, what jumps out as potentially dodgy?",
+        "Take a pass over these logins and see whether any stick out.",
+        "Anything about the attached sign-in history that should give us pause?",
+        "Would any of the login events in the export make you take a second look?",
+        "I want to know if something doesn't fit in the login activity I sent.",
+    ],
+)
+def test_assessment_goal_is_composed_from_request_and_evidence(tmp_path, capsys, query):
+    ask(tmp_path, capsys, query, written=True)
+
+
+@pytest.mark.parametrize(
+    ("unresolved", "topic", "reply"),
+    [
+        (
+            "I haven't worked out whether service identities belong in it.",
+            "service identit",
+            "Use the attachment, in its entirety, for the assessment.",
+        ),
+        (
+            "The edge of the time window is still up in the air.",
+            "time",
+            "Let's go through the complete sign-in history in the file.",
+        ),
+        (
+            "I'm torn on whether it should cover managed laptops.",
+            "managed",
+            "Run the check across everything in that export.",
+        ),
+        (
+            "We're weighing accounts in the help desk against the whole file.",
+            "account",
+            "For the scope, go with all of the events in the file I supplied.",
+        ),
+    ],
+)
+def test_goal_scope_and_answer_are_independent(tmp_path, capsys, monkeypatch, unresolved, topic, reply):
+    query = f"Could you flag anything unusual in these logins? {unresolved}"
+    with monkeypatch.context() as guards:
+
+        def unexpected_read(path):
+            pytest.fail("Unresolved intake opened the local sign-in file")
+
+        guards.setattr("cops.workflows.soc_case.read_json", unexpected_read)
+        first = ask(tmp_path, capsys, query)
+    assert first["status"] == "clarification_required"
+    assert topic in first["question"] and "entire export" in first["question"]
+    ask(tmp_path, capsys, query, reply, written=True)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        'My colleague wrote "could you review the complete login export for anything unusual?"',
+        '"Review the full sign-in history for odd events." That is an example request.',
+        "Would any of the login events in the export make you take a second look? I'm not authorizing a review.",
+        "Take a pass over these logins and flag unusual billing.",
+        "Review all the login events involving managed laptops for anything strange.",
+        "Assess the full sign-in file for unusual activity of one account.",
+        "Review all logins for the payroll app for anomalies.",
+        "I attached the sign-ins. Does the invoice look odd?",
+    ],
+)
+def test_composed_intake_still_blocks_quoted_unrelated_or_limited_requests(tmp_path, capsys, prevent_read, query):
+    ask(tmp_path, capsys, query)
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "Run the check across everything in that export once the owner confirms.",
+        "Let's go through the complete sign-in history involving managed laptops.",
+        "Go with all of the events whose device ID we recognize.",
+        "Review all of the evidence in the attachment for unusual billing.",
+        'My colleague wrote "use the whole file for the assessment."',
+        "The assessment should include the help desk accounts and those in engineering.",
+        "Could you check whether the whole export is available?",
+    ],
+)
+def test_composed_reply_requires_clear_complete_selection(tmp_path, capsys, prevent_read, reply):
+    assert ask(tmp_path, capsys, LIMITED, reply)["status"] == "input_required"
+
+
+@pytest.mark.parametrize(
+    ("query", "reply"),
+    [
+        (
+            "I haven't decided whether I want you to review the whole export. Are these logins odd?",
+            "Review every record in the file for unusual activity.",
+        ),
+        ("Can you assess these sign-ins for odd staff purchases?", None),
+        (
+            "Could you flag anything unusual in these sign-ins? Just look at the first event.",
+            "Go to the end of the export.",
+        ),
+        (
+            "Do these logins look odd? I'm deciding between that group and the whole file.",
+            "Review the entire file. Do not limit it to work hours but do not open it.",
+        ),
+        (
+            "Which part of this travel report should we use after lunch?",
+            "Review every sign-in in the file for unusual activity.",
+        ),
+    ],
+)
+def test_scope_clarification_inherits_only_authorized_intent(tmp_path, capsys, prevent_read, query, reply):
+    assert ask(tmp_path, capsys, query, reply=reply)["status"] == "input_required"
