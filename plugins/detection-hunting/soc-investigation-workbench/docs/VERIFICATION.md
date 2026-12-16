@@ -138,7 +138,11 @@ Check the following against the saved JSON and Markdown.
 
 - `case-a` revision 0 covers `tenant-a` and `account-a` from 00:00 through
   12:00 UTC on 2026-12-14. Two sign-ins conflict. Device coverage is unavailable.
-  Keep `claim-unusual-signin` unresolved with unknown report confidence.
+  In the saved case, check that `claim-unusual-signin` has status
+  `unresolved` and confidence `insufficient`. In the report, the same
+  claim has status `contested` because the observations disagree.
+  Check that the disposition remains unresolved and
+  `report.confidence.level` is `unknown`.
 - Match the case receipt's digest to the shift handoff's `case_digest` and
   `report.case.digest`. Check the case ID and revision in both pairs, and
   `review-queue` as the shift owner. The report has its own revision 1.
