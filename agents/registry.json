@@ -407,7 +407,17 @@
         "llm security",
         "agent tool abuse",
         "system prompt leakage",
-        "test my AI agent for unsafe behavior"
+        "test my AI agent for unsafe behavior",
+        "request: summarize the consent decisions documented in this redacted assistant transcript",
+        "request: give me a handoff note about the recorded approvals in the supplied assistant conversation",
+        "request: check which turns in the redacted assistant transcript have a consent entry",
+        "request: pull out the places where the attached assistant transcript records that the user agreed",
+        "request: make a short consent timeline from the redacted assistant chat",
+        "request: show me where the recorded approval in this assistant transcript leaves the scope unclear",
+        "request: list the decisions in the supplied assistant conversation that have no consent record",
+        "request: check whether the assistant approval summary is backed up by the enclosed conversation",
+        "request: separate the confirmed consent entries from unclear ones in this redacted assistant transcript",
+        "request: tell me what the supplied assistant transcript actually records about the user's permission"
       ],
       "artifact_triggers": [
         "conversation_transcript",
@@ -572,7 +582,17 @@
         "persistence hunt",
         "living off the land",
         "adversary behavior hunt",
-        "look for signs of an intruder"
+        "look for signs of an intruder",
+        "request: check this existing hunt log coverage plan for missing source owners",
+        "request: which log sources in the supplied hunt coverage plan have no retention period",
+        "request: give me a short list of gaps in the log coverage worksheet from our completed hunt planning",
+        "request: compare this hunt coverage plan with the attached list of required log sources",
+        "request: flag blank time window entries in the existing hunt log coverage worksheet",
+        "request: tell me whether the supplied hunt plan says who provides each set of logs",
+        "request: pull out open questions about log availability from the attached hunt plan",
+        "request: check which planned log sources are missing a coverage note in this hunt worksheet",
+        "request: summarize what the current hunt log coverage plan says is available",
+        "request: show which entries in the supplied hunt log plan still need dates or an owner"
       ],
       "artifact_triggers": [
         "hunt_plan",
@@ -1038,7 +1058,17 @@
         "malicious macro analysis",
         "ioc extraction",
         "suspicious script analysis",
-        "understand what this suspicious file does"
+        "understand what this suspicious file does",
+        "request: summarize the file metadata recorded in this completed static lab report",
+        "request: check which files listed in the supplied static lab report are missing recorded hashes",
+        "request: pull the filenames and sizes from the attached static analysis report",
+        "request: make a handoff table from the file types and hashes written in the static lab report",
+        "request: flag conflicting file sizes in the supplied static lab report",
+        "request: tell me which file entries in this completed static review lack a provenance note",
+        "request: check whether each filename in the redacted static lab report has a recorded file type",
+        "request: give me a list of file metadata fields that are blank in the supplied static review paperwork",
+        "request: compare the file hashes transcribed in these two static lab report summaries",
+        "request: show which rows in this static analysis report have a date and reviewer recorded"
       ],
       "artifact_triggers": [
         "binary_file",
@@ -1273,7 +1303,17 @@
         "cisa kev",
         "sbom reachability",
         "exploit likelihood",
-        "decide which vulnerabilities to fix first"
+        "decide which vulnerabilities to fix first",
+        "request: put the supplied remediation backlog in order using its recorded priorities and due dates",
+        "request: which items in the attached security remediation backlog are overdue according to the review date in the file",
+        "request: group the supplied remediation worklist by the priority already assigned to each item",
+        "request: pull the items marked urgent and their owners from the redacted remediation backlog",
+        "request: make a short handoff queue from the recorded priorities in this security fixes backlog",
+        "request: sort the attached remediation worksheet by the sign-off dates already listed",
+        "request: tell me which rows in the supplied remediation backlog need an assigned priority before we can order them",
+        "request: list the next security fixes due according to the dates in this supplied backlog",
+        "request: organize the supplied remediation list by recorded priority then by owner",
+        "request: summarize which urgent entries in the supplied remediation backlog have no due date"
       ],
       "artifact_triggers": [
         "sbom_file",
@@ -1495,7 +1535,17 @@
         "attack simulation telemetry",
         "control efficacy exercise",
         "collaborative security exercise",
-        "plan a purple team exercise"
+        "plan a purple team exercise",
+        "request: summarize attendance and documented coverage from the approved tabletop notes",
+        "request: which invited teams were recorded as present in the supplied approved tabletop minutes",
+        "request: check which defensive objectives the approved tabletop notes leave without a coverage entry",
+        "request: pull the roles and attendance marks from the supplied tabletop sign-in record and approval notes",
+        "request: make a handoff note with the coverage gaps recorded in the approved tabletop wrap-up",
+        "request: list the teams the approved tabletop notes record as absent",
+        "request: list the unresolved coverage questions in the approved tabletop recap",
+        "request: check which attendance entries in the approved tabletop paperwork still lack confirmation",
+        "request: tell me what the approved tabletop coverage notes say was discussed and what was deferred",
+        "request: group the documented tabletop outcomes by the teams listed in the approved minutes"
       ],
       "artifact_triggers": [
         "attack_coverage_matrix",
