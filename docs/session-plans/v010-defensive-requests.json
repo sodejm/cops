@@ -1,0 +1,155 @@
+{
+  "stage": "implementation",
+  "request": "Recognize complete questions for seven defensive profiles in #336.",
+  "scope": "Local advisory routing and visible clarification choices. This slice does not qualify the entire registry or replace independent evaluation.",
+  "setup": "From the repository root, use Python 3.14 and the test dependencies.",
+  "constraints": "Preserve legacy phrases, confidence and lead thresholds, advisory-only critical review and the offline boundary.",
+  "steps": [
+    {
+      "action": "Reproduce missed recommendations. Add opt-in whole-request comparison without changing partial-match relevance. Verify the registry, owner choices and near misses.",
+      "paths": [
+        "agents/registry.json",
+        "cops/routing/_requests.py",
+        "cops/routing/classifier.py",
+        "tests/test_defensive_requests.py",
+        "tests/test_routing_expansion.py",
+        "agents/README.md",
+        "specs/routing-context-preview.md",
+        "CHANGELOG.md"
+      ],
+      "verify": {
+        "command": "python -m pytest -q tests/test_defensive_requests.py tests/test_routing_expansion.py && make check check-docs",
+        "expected": "Routing tests and repository checks pass."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "cops route",
+      "given": "An ordinary question such as 'Why did my sign-in alert fire?'",
+      "when": "Ask for an advisory recommendation.",
+      "then": "Recommend the SOC analyst. Never grant execution authority.",
+      "runner": "pytest",
+      "test": "tests/test_defensive_requests.py::test_standalone_request_selects_owner",
+      "paths": [
+        "agents/registry.json",
+        "cops/routing/_requests.py",
+        "cops/routing/classifier.py",
+        "tests/test_defensive_requests.py",
+        "agents/README.md",
+        "specs/routing-context-preview.md",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops route",
+      "given": "A description of account records before a related question.",
+      "when": "Ask for an advisory recommendation.",
+      "then": "Recommend the SOC analyst for the explicit sign-in goal.",
+      "runner": "pytest",
+      "test": "tests/test_defensive_requests.py::test_login_context_supports_related_questions",
+      "paths": [
+        "agents/registry.json",
+        "cops/routing/_requests.py",
+        "cops/routing/classifier.py",
+        "tests/test_defensive_requests.py",
+        "agents/README.md",
+        "specs/routing-context-preview.md",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops route",
+      "given": "A generic alert without account context, a refusal or a competing goal.",
+      "when": "Ask for an advisory recommendation.",
+      "then": "Ask for clarification without selecting a specialist.",
+      "runner": "pytest",
+      "test": "tests/test_defensive_requests.py::test_quoted_incomplete_and_competing_goals_need_clarification",
+      "paths": [
+        "agents/registry.json",
+        "cops/routing/_requests.py",
+        "cops/routing/classifier.py",
+        "tests/test_defensive_requests.py",
+        "agents/README.md",
+        "specs/routing-context-preview.md",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops route",
+      "given": "Two equivalent registered requests and a legacy keyword.",
+      "when": "Ask for an advisory recommendation.",
+      "then": "Apply one request score per profile and keep legacy keywords literal.",
+      "runner": "pytest",
+      "test": "tests/test_routing_expansion.py::test_complete_requests_are_opt_in_and_count_once",
+      "paths": [
+        "agents/registry.json",
+        "cops/routing/_requests.py",
+        "cops/routing/classifier.py",
+        "tests/test_routing_expansion.py",
+        "agents/README.md",
+        "specs/routing-context-preview.md",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops route",
+      "given": "A tie across owners or a different declared input.",
+      "when": "Ask for an advisory recommendation.",
+      "then": "Retain clarification instead of forcing a request through.",
+      "runner": "pytest",
+      "test": "tests/test_routing_expansion.py::test_complete_requests_respect_ties_and_declared_evidence",
+      "paths": [
+        "agents/registry.json",
+        "cops/routing/_requests.py",
+        "cops/routing/classifier.py",
+        "tests/test_routing_expansion.py",
+        "agents/README.md",
+        "specs/routing-context-preview.md",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops route",
+      "given": "Opening goals from the skills of the seven profiles.",
+      "when": "Ask for an advisory recommendation.",
+      "then": "Recommend an owner or include the relevant owners among the choices.",
+      "runner": "pytest",
+      "test": "tests/test_defensive_requests.py::test_defensive_skill_lead_shows_a_registered_owner",
+      "paths": [
+        "agents/registry.json",
+        "cops/routing/_requests.py",
+        "cops/routing/classifier.py",
+        "tests/test_defensive_requests.py",
+        "agents/README.md",
+        "specs/routing-context-preview.md",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops route",
+      "given": "Every registered whole request in the seven profiles.",
+      "when": "Ask for an advisory recommendation.",
+      "then": "Produce distinct normalized entries per profile and show each owner.",
+      "runner": "pytest",
+      "test": "tests/test_defensive_requests.py::test_complete_request_inventory_is_distinct_and_reaches_its_owners",
+      "paths": [
+        "agents/registry.json",
+        "cops/routing/_requests.py",
+        "cops/routing/classifier.py",
+        "tests/test_defensive_requests.py",
+        "agents/README.md",
+        "specs/routing-context-preview.md",
+        "CHANGELOG.md"
+      ]
+    }
+  ],
+  "pending": []
+}

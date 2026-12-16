@@ -5,6 +5,11 @@
 - Avoid a spurious storage failure when concurrent starts of the same request
   overlap SQLite removing a private rollback journal.
 
+- Recognize complete questions about sign-in alerts, incident response,
+  Sentinel rules, Entra access, logging, detection and audit evidence.
+  Shared goals can prompt a choice. Qualification across the full registry
+  remains open in [#336](https://github.com/sodejm/cops/issues/336).
+
 - Add plain-language clarification choices and next steps to specialist
   routing. Resolve the specialist registry in installed wheels and explain
   which commands require a source checkout. Everyday routing accuracy remains

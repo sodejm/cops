@@ -13,9 +13,18 @@ envelope and an assessment timestamp. The `cops run` and `cops demo` commands
 listed in these profiles run bundled fixtures. Report fixture observations
 with their coverage limits and review user-supplied evidence separately.
 
-In advisory routing, examples of unusual sign-in locations and incidents
-such as ransomware contribute to the ranking without becoming direct
-triggers. A high rank in the JSON candidate list alone does not select a
+For a specific goal, try `cops route "Please check this unusual login."`
+The SOC analyst can match the whole request. "Why did this alert fire?"
+leaves the subject open. The router can also recognize bounded variations
+of questions about incident response, Entra access, Sentinel rules, logging,
+detection and audit evidence.
+
+To add a whole request, put `request: ` followed by an ordinary sentence
+in `symptom_triggers`. Include a subject and a goal. Check the
+[matching rules](../specs/routing-context-preview.md#routing) and test a
+similar question that lacks the subject. Keep broader examples in
+`example_prompts`. Those influence rank without adding a whole-request
+match. A high rank in the JSON candidate list alone does not select a
 specialist. When clarification is needed, named sign-in records or a
 security incident report can prompt a relevant choice and a request
 for redacted evidence. A generic reference to a CSV or report leaves the choice open.

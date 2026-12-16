@@ -12,6 +12,7 @@ from queue import Empty, Queue
 from threading import Thread
 from typing import Protocol
 
+from ._requests import REQUEST_PREFIX, registered_key, request_key
 from .catalog import get_specialist, load_specialists_registry
 from .features import RoutingFeatures, extract_routing_features
 from .input_kinds import INPUT_KINDS, describe_evidence, incident_pause, input_guidance
@@ -73,16 +74,24 @@ def _bounded_classification(classifier: OptionalClassifier, request: ClassifierR
 
 
 def _tokens(text: str) -> tuple[str, ...]:
+    """Extract the lower-case terms used by lexical and artifact scoring."""
     return tuple(re.findall(r"[a-z0-9]+(?:-[a-z0-9]+)*", text.lower()))
 
 
 def _triggers(profile: SpecialistProfile) -> tuple[str, ...]:
+    """Use legacy keywords only for profiles with no canonical symptom list."""
     return profile.symptom_triggers or profile.intent_keywords
 
 
+def _is_request(profile: SpecialistProfile, trigger: str) -> bool:
+    """Only canonical symptoms opt into request syntax. Legacy keywords remain literal."""
+    return bool(profile.symptom_triggers) and trigger.startswith(REQUEST_PREFIX)
+
+
 def _document_terms(profile: SpecialistProfile) -> tuple[str, ...]:
+    """Keep complete requests out of the corpus used for partial matches."""
     parts = (
-        *_triggers(profile),
+        *(term for term in _triggers(profile) if not _is_request(profile, term)),
         *profile.artifact_triggers,
         *profile.example_prompts,
         profile.domain,
@@ -140,7 +149,9 @@ def _candidate_scores(
     profiles: list[SpecialistProfile],
     features: RoutingFeatures,
 ) -> list[RoutingCandidate]:
+    """Score each profile, counting a complete request at most once per owner."""
     query_lower = query.lower()
+    request = request_key(query)
     query_tokens = set(_tokens(query))
     feature_labels = set(features.labels)
     bm25 = _bm25_scores(_tokens(query), profiles)
@@ -152,7 +163,15 @@ def _candidate_scores(
         if score >= 0.75:
             reasons.append(f"BM25 relevance {score:.2f}")
 
+        request_matched = False
         for trigger in _triggers(profile):
+            if _is_request(profile, trigger):
+                phrase = trigger.removeprefix(REQUEST_PREFIX)
+                if request and not request_matched and registered_key(phrase) == request:
+                    score += 8.0
+                    reasons.append(f"Matched complete request '{phrase}'")
+                    request_matched = True
+                continue
             lowered = trigger.lower()
             if lowered in query_lower:
                 # A complete multi-word canonical symptom is sufficient evidence
