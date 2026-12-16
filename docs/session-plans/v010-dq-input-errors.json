@@ -14,7 +14,7 @@
       ],
       "verify": {
         "command": "python -m pytest -q plugins/detection-hunting/detection-quality-workbench/tests/test_workbench.py -k malformed_input",
-        "expected": "All 15 cases pass, including the recovery run for each command and input type."
+        "expected": "All 25 cases pass, including the recovery run for each command and input type."
       }
     }
   ],
@@ -35,7 +35,7 @@
     {
       "kind": "boundary",
       "entrypoint": "plugins/detection-hunting/detection-quality-workbench/detectionquality/cli.py",
-      "given": "A local rule or fixture file contains malformed JSON, invalid UTF-8 or a non-object top-level value.",
+      "given": "A local rule or fixture file contains malformed JSON, invalid UTF-8, a non-object top-level value, an oversized integer or excessive nesting.",
       "when": "An operator runs an applicable evaluate, validate or test-suite command, then restores the valid input and reruns it.",
       "then": "The invalid run returns 2 with a file-type diagnostic and no path or traceback. The restored input succeeds and evaluate writes its JSON report.",
       "paths": [
