@@ -7,7 +7,7 @@ import sys
 from copy import deepcopy
 from pathlib import Path
 
-from pytest_bdd import given, scenarios, then, when
+from pytest_bdd import given, parsers, scenarios, then, when
 
 ROOT = Path(__file__).resolve().parents[2]
 PLUGIN = ROOT / "plugins/detection-hunting/soc-investigation-workbench"
@@ -179,18 +179,29 @@ def request_device_scope(state):
     state["pause"] = run_signin_ask(state, state["query"], clarify=True)
 
 
-@then("I receive one device scope question without reading or saving records")
-def confirm_device_scope(state):
+@when("I ask about suspicious sign-ins and say the account scope is still undecided")
+def request_account_scope(state):
+    state["query"] = "Are these sign-ins suspicious? We haven't decided which accounts to include."
+    state["pause"] = run_signin_ask(state, state["query"], clarify=True)
+
+
+@then(parsers.parse("I receive one {topic} scope question without reading or saving records"))
+def confirm_scope(state, topic):
     result = state["pause"]
     assert result["status"] == "clarification_required"
     assert result["message"].count("?") == 1
-    assert "device" in result["question"] and "entire export" in result["question"]
+    assert topic in result["question"] and "entire export" in result["question"]
     assert not state["output"].exists()
 
 
 @when("I explicitly request an assessment of every sign-in in the file")
 def request_full_scope(state):
     state["response"] = run_signin_ask(state, state["query"], reply="Look at every login and tell me if any seem odd.")
+
+
+@when("I explicitly request a whole-export review of the same concern")
+def request_inherited_review(state):
+    state["response"] = run_signin_ask(state, state["query"], reply="Yes, please review the entire export.")
 
 
 @then("the first response includes the unresolved investigation brief")
