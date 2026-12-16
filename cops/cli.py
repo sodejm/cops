@@ -15,7 +15,15 @@ from pathlib import Path
 from typing import Any
 
 from . import harness
-from .catalog import ROOT, CatalogError, PluginRecord, find_plugin, plugin_records, validate_declared_command
+from .catalog import (
+    BUNDLED_ROOT,
+    ROOT,
+    CatalogError,
+    PluginRecord,
+    find_plugin,
+    plugin_records,
+    validate_declared_command,
+)
 from .coverage import (
     CoverageError,
     evaluate_coverage_gaps,
@@ -924,6 +932,14 @@ def main(argv: list[str] | None = None, *, root: Path = ROOT) -> int:
         from .defensive import command
 
         return command(args, root)
+    if root == BUNDLED_ROOT and args.command in {"list", "info", "doctor", "validate", "demo", "check", "generate"}:
+        print(
+            f"error: 'cops {args.command}' requires a COPS source checkout. "
+            "Run it there with 'python3 -m cops'. "
+            "Use 'cops diagnostics' to check an installed wheel.",
+            file=sys.stderr,
+        )
+        return 1 if args.command == "doctor" else 2
     if args.command == "harness":
         return harness.command(args, root)
     if args.command == "install-skills":

@@ -86,6 +86,20 @@
         "command": "make check-offline-wheel",
         "expected": "The installed console routes the PowerShell review example to the bundled malware analyst and advertises the local malware_static assessment."
       }
+    },
+    {
+      "action": "Provide explicit source checkout instructions for repository validation commands invoked from an installed wheel.",
+      "paths": [
+        "cops/catalog.py",
+        "cops/cli.py",
+        "docs/getting-started.md",
+        "tools/check_offline_wheel.py",
+        "tests/test_headless_distribution.py"
+      ],
+      "verify": {
+        "command": "python3 -m pytest -q tests/test_headless_distribution.py::test_foreign_directory_wheel_exports_bundle_with_work_run_and_delegation tests/test_offline_cli.py::test_doctor_rejects_missing_catalog",
+        "expected": "The installed console explains which commands require a source checkout, lists bundled skills, and preserves missing-catalog errors for explicitly selected source roots."
+      }
     }
   ],
   "acceptance": [
@@ -231,23 +245,39 @@
     },
     {
       "kind": "success",
-      "entrypoint": "cops route from an installed wheel",
+      "entrypoint": "cops route, list --skills, and repository commands from an installed wheel",
       "given": "The COPS wheel is installed in a fresh virtual environment and the caller is outside the source checkout.",
-      "when": "The caller asks for analysis of a suspicious PowerShell script.",
-      "then": "Routing reads the packaged registry and returns the malware analyst with its offline assessment command.",
+      "when": "The caller asks for analysis of a suspicious PowerShell script, lists skills, and invokes commands that depend on source checkout data.",
+      "then": "Routing returns the malware analyst with its offline assessment command, the skill inventory loads, and the source commands return an error with instructions for an installed wheel.",
       "paths": [
+        "cops/catalog.py",
+        "cops/cli.py",
         "cops/routing/catalog.py",
         "tools/check_offline_wheel.py",
         "tests/test_headless_distribution.py"
       ],
       "runner": "pytest",
       "test": "tests/test_headless_distribution.py::test_foreign_directory_wheel_exports_bundle_with_work_run_and_delegation"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops doctor with an explicitly selected source root",
+      "given": "The caller explicitly selects a source root with its required catalog missing.",
+      "when": "The caller runs doctor for that root.",
+      "then": "Doctor reports the missing catalog and exits with status 1.",
+      "paths": [
+        "cops/catalog.py",
+        "cops/cli.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_offline_cli.py::test_doctor_rejects_missing_catalog"
     }
   ],
   "pending": [],
   "validation_evidence": [
     "Baseline 8b5ac64e. The new charter structure, five assessment bindings, and six critical profile tests failed in a clean archive of the original tree. The original charter lacked the common headings, the malware binding pointed to an unavailable run skill, and the routing model had no triad_focus field.",
     "Targeted pytest after implementation covers the 27 charter contracts, explicit CLI and script help, fixed assessment mappings, review roles, and routing clarification. The adapter generator and both drift checks report that the existing generated projections are current.",
-    "Before the installed route fix, the wheel console could not find the specialist registry from a directory outside the checkout. The wheel acceptance and its foreign-directory pytest case exercise the installed console with the same prompt."
+    "Before the installed route fix, the wheel console could not find the specialist registry from a directory outside the checkout. The wheel acceptance and its foreign-directory pytest case exercise the installed console with the same prompt.",
+    "Before the checkout command diagnostic fix, doctor failed from a foreign directory with a missing catalog file. The installed-wheel test now checks all seven checkout-only commands, contributor doctor, and successful wheel skill discovery."
   ]
 }

@@ -9,11 +9,11 @@ from pathlib import Path
 from typing import Any
 
 _SOURCE_ROOT = Path(__file__).resolve().parents[1]
-_BUNDLED_ROOT = Path(__file__).resolve().parent / "_bundle"
+BUNDLED_ROOT = Path(__file__).resolve().parent / "_bundle"
 # Wheels carry the immutable pack inputs used by ``install-skills``.  A source
 # checkout deliberately remains its own authority, so contributor tooling and
 # local edits keep their established repository-relative behavior.
-ROOT = _BUNDLED_ROOT if (_BUNDLED_ROOT / "catalog" / "plugins.json").is_file() else _SOURCE_ROOT
+ROOT = BUNDLED_ROOT if (BUNDLED_ROOT / "catalog" / "plugins.json").is_file() else _SOURCE_ROOT
 
 
 class CatalogError(ValueError):

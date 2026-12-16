@@ -70,6 +70,12 @@ python3 -m cops check soc-investigation-workbench
 These checks establish the packaged offline behavior, not production readiness.
 For a complete investigation, follow [Investigate possible malicious access](investigate-malicious-access.md).
 
+The repository catalog commands (`doctor`, plain `list`, `info`, `demo`, `check`,
+`validate`, and `generate`) require a source checkout. From an installed wheel,
+use `cops diagnostics --package sentinel-hunt-workbench --json` to check a bundled
+workflow or `cops list --skills --json` to browse the runnable skills. Copied
+skill launchers provide their own synthetic demos.
+
 ## What you need at each stage
 
 | Stage | Enough to start | Boundary |
