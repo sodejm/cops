@@ -15,8 +15,12 @@ redacted remediation, build provenance, threat intelligence and certificates.
 For instance, “Which Active Directory teams have different managers on the
 two supplied rosters?” names the subject before the source. The rosters
 identify where to look. A second specialist's register cannot serve as a
-neutral source. A request to order exercise records by event date goes to
-the forensic collector. Planning the response exercise is a separate goal.
+neutral source. The forensic collector can arrange events from a rehearsal
+log, tabletop exercise or fictional incident record in chronological
+order. A request may specify where to place undated entries or keep tied
+events together. A generic activity log, a request to discard records or
+a second task falls outside this rule. Planning a response exercise is
+a separate goal.
 
 These rules recommend an advisor only. A topic, a column name or a
 formatting preference alone earns no extra score. See the
