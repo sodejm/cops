@@ -46,9 +46,11 @@ If the scope is unclear, ask one question that distinguishes the entire export
 from the requested subset, such as a location, device, time range or outcome.
 Leave the export unopened and the output directory absent. Repeat the request
 and file options with `--reply` to explicitly choose a whole-file assessment.
-A mention of the complete file, a tentative choice, or a restricted reply
-cannot broaden the review. A one-event reply must name a single sign-in in the
-supplied file and pass the one-record check. The command does no filtering.
+A mention of the complete file, conditional permission, a competing choice
+or a restricted reply cannot broaden the review. A reply that inherits the
+sign-in subject must explicitly ask for an activity assessment.
+A one-event reply must name a single sign-in in the supplied file and pass
+the one-record check. The command does no filtering.
 For a narrower review, supply a file limited to the intended records.
 A withdrawal or pause on either turn stops the review. An unresolved reply
 returns guidance without another question or any case artifacts.

@@ -100,6 +100,22 @@
         "specs/features/soc_case_reports.feature",
         "tests/step_defs/test_soc_case_reports_steps.py"
       ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "given": "The initial request or reply includes a condition, a competing subset or a different assessment goal.",
+      "when": "A local export is available.",
+      "then": "Leave the file unopened and the output directory absent on both turns.",
+      "runner": "pytest",
+      "test": "tests/test_soc_signin_questions.py::test_unresolved_choice_blocks_both_turns",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md",
+        "specs/features/soc_case_reports.feature",
+        "tests/step_defs/test_soc_case_reports_steps.py"
+      ]
     }
   ],
   "pending": []
