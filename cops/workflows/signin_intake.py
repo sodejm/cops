@@ -210,7 +210,7 @@ _RECORD_SCOPE = re.compile(
 # Distinguish "from this file" from "from London". Removing just the
 # source reference leaves any following condition attached to the record.
 _EVIDENCE_FILE = (
-    rf"(?:(?:the|this|that|my|our) )?(?:(?:same|original|supplied|attached|uploaded|provided|local|"
+    rf"(?:(?:the|this|that|my|our) )?(?:(?:same|original|current|supplied|attached|uploaded|provided|local|"
     rf"redacted|entire|whole|full|complete|sign[ -]?in|log[ -]?in) ){{0,3}}(?:{_FILE}|report)"
 )
 _SOURCE_REFERENCE = re.compile(
@@ -299,6 +299,7 @@ _SCOPE_DIRECTIVE = re.compile(
     rf"(?:{_SCOPE_ACTION}|{_SCOPE_ASSESSMENT}) "
     rf"(?:both (?:shifts|groups|outcomes) and )?{_WHOLE}|"
     rf"(?:{_SCOPE_ACTION} )?across {_BOUND_INPUT} {_EVIDENCE_SOURCE}|"
+    rf"{_BOUND_INPUT} {_EVIDENCE_SOURCE} (?:is|are) in scope|"
     rf"(?:the scope is )?{_BOUND_INPUT} {_EVIDENCE_SOURCE}|"
     rf"treat {_EVIDENCE_FILE} as (?:one|a single) (?:batch|group)|"
     rf"start at the beginning and (?:go|work) (?:through )?to the end of {_BOUND_FILE})\b"
@@ -321,7 +322,7 @@ _REPLY_INCLUSION = re.compile(
     r"includ(?:e|ing) (?:the )?(?:sign[ -]?ins?|logins?|attempts) that went through|"
     r"include the ones with no follow[ -]?up mark(?: as well)?|"
     r"regardless of (?:location|device|where (?:it|they) came from|which (?:place|site|location) is listed)|"
-    r"whatever the (?:result|outcome)|(?:successes and failures|failures and successes)|"
+    r"whatever the (?:result|outcome|location|device)|(?:successes and failures|failures and successes)|"
     r"across all (?:apps|applications)|(?:all|every) (?:the )?accounts?(?: in it)?|"
     r"(?:can you |you can )?review all (?:the )?accounts in it|"
     r"(?:old and new|new and old) (?:records|entries|sign-ins|logins) alike|"
@@ -340,7 +341,7 @@ _REVIEW_VERDICT = (
     rf"any(?: of (?:them|the sign-ins|the logins))?|they) (?:(?:look|seem|are) )?{_ASSESS.pattern}"
 )
 _REPLY_GOAL = re.compile(
-    rf"(?:{_REVIEW_PURPOSE}|"
+    rf"(?:(?:(?:check|review|assess)(?: them)? )?{_REVIEW_PURPOSE}|"
     rf"(?:when you |{_VOICE})?(?:determine|assess|check|see|judge|let me know|tell me|say) (?:whether|if) {_REVIEW_VERDICT}|"
     rf"do {_REVIEW_VERDICT}|"
     rf"(?:flag|note) (?:(?:anything|something) {_ASSESS.pattern}|"
@@ -386,6 +387,7 @@ _REPLY_SCOPE_CONTEXT = re.compile(
 # Lifting a named scope selector is never enough to select the whole file.
 _RELEASE_SELECTOR = re.compile(
     r"(?:ignore the (?:one|single)[ -](?:row|record) (?:note|reference|selector)|"
+    r"without (?:the |that )?(?:noon|morning|lunch|midnight|time) (?:cutoff|filter|limit)|"
     r"there(?:'s| is) no (?:handoff |time |review )?cutoff(?: for this review)?)"
 )
 _COMPLETE_REPLY_CONTEXT = re.compile(r"from the first (?:sign[ -]?in|log[ -]?in|entry|row) to the last")
@@ -500,7 +502,7 @@ _DIRECT_TOPICS = (
         "records for a specific location",
     ),
     (r"\b(?:kiosks?|shared (?:workstations?|computers?))\b", "sign-ins from shared devices such as kiosks"),
-    (r"\b(?:devices?|computers?)\b", "sign-ins from particular devices"),
+    (r"\b(?:devices?|computers?|laptops?|tablets?)\b", "sign-ins from particular devices"),
     (r"\bmanaged laptops?\b", "sign-ins involving managed laptops"),
     (r"\bmobile (?:entries|events|logins|sign[ -]?ins)\b", "mobile sign-ins"),
     (r"\b(?:specific|particular|the email) (?:app|application)s?\b", "sign-ins for a particular app"),
@@ -543,6 +545,9 @@ _OUTCOME_PAIR = re.compile(
     rf"\b(?:{_SUCCESS} (?:and|or|versus) {_FAILURE}|{_FAILURE} (?:and|or|versus) {_SUCCESS})\b"
     r"(?! (?:too|also|as well)\b)"
 )
+# A proposed restriction after "or" is the alternative to the full file,
+# even when the first outcome mentioned is the one that could be added.
+_OUTCOME_LIMIT = re.compile(rf"\bor (?:only|just) (?:the )?(?:(?P<success>{_SUCCESS})|{_FAILURE})\b")
 _OUTCOME_SELECTION = re.compile(r"\b(?:which|what) (?:results?|outcomes?)\b")
 # The unresolved inclusion of a cohort differs from an explicit choice to
 # restrict the review to that cohort. Look for the inclusion cue and its object.
@@ -800,6 +805,8 @@ def _scope_detail(query: str, *, allow_single: bool = False) -> _Scope | None:
     topics = sorted(
         (match.start(), pattern, label) for pattern, label in _DIRECT_TOPICS if (match := re.search(pattern, selection))
     )
+    if limit := _OUTCOME_LIMIT.search(selection):
+        return _Scope("or only successful sign-ins" if limit["success"] else "or only failed sign-ins")
     if (
         unresolved
         and _OUTCOME_PAIR.search(selection)
