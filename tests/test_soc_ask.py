@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from cops.cli import main
+from cops.workflows.signin_intake import requests_single_signin
 
 FIXTURE = Path(__file__).parent / "fixtures/soc_case/redacted_entra_conflict.json"
 QUESTION = "Was this sign-in unusual?"
@@ -165,12 +166,21 @@ def test_ask_cleans_reservation_after_failed_publish(tmp_path, capsys, monkeypat
         "Did anything look off when the employee logged in?",
         "Should I be concerned about how the user signed in?",
         "Please review these sign-ins for unusual activity.",
+        "Does that sign-in look like something I should follow up on?",
+        "Is this login worth following up on?",
+        "Does the sign-in warrant a follow-up?",
+        "I don’t recognise this login. Does it look unusual?",
+        "I do not recognize the sign-in from my file. Was it normal?",
+        "Take a look at these logins and tell me if anything seems off.",
+        "Please have a look at my sign-ins for anything odd.",
     ],
 )
 def test_clear_signin_goal_needs_no_reply(tmp_path, capsys, question):
     output = tmp_path / "answer"
     assert main(["ask", question, "--entra-export", str(FIXTURE), "--output", str(output), "--json"]) == 0
-    assert json.loads(capsys.readouterr().out)["answer"]
+    brief = json.loads(capsys.readouterr().out)["answer"]
+    assert "Disposition: Unresolved" in brief
+    assert "1" * 64 in brief and "2" * 64 in brief
     assert (output / "case").is_dir()
 
 
@@ -348,6 +358,104 @@ def test_partial_review_needs_explicit_scope(tmp_path, capsys, query):
         assert not response.err
         assert json.loads(response.out)["status"] == "input_required"
     assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Can you check if the first or the last login looks normal? I don't know which one they meant.",
+        "Is the sign-in we were talking about odd? I’m not sure if I meant this one or another.",
+        "Should I check the one sign-in or every sign-in in the file for unusual activity? I'm not sure which.",
+        "Does this login look odd? I could mean this one attempt or the account's pattern for the week.",
+        "Can you check if the first or last sign-in looks odd?",
+        "Is the login we were discussing unusual?",
+        "I'm not sure which sign-in to look at. Are any of them abnormal?",
+        "Should I check one sign-in or the entire export for unusual activity?",
+        "Please check whether the single login in the supplied file is unusual.",
+        "Can you check a single suspicious login from the file?",
+        "Review one of these logins for unusual activity.",
+        "Review one record from the sign-in export for unusual activity.",
+    ],
+)
+def test_uncertain_scope_asks_once_then_accepts_explicit_export(tmp_path, capsys, query):
+    output = tmp_path / "answer"
+    args = ["ask", query, "--json", "--output", str(output), "--entra-export"]
+    assert main([*args, "absent"]) == 2
+    response = capsys.readouterr()
+    assert not response.err
+    first = json.loads(response.out)
+    assert first["status"] == "clarification_required"
+    assert first["question"].count("?") == 1 and "entire export" in first["question"]
+    assert first["message"].count("?") == 1
+    assert ' --reply "Check whether the single sign-in in the supplied file was unusual."' in first["message"]
+    assert ' --reply "Review all sign-ins for unusual activity."' in first["message"]
+    assert "absent" not in first["message"] and str(output) not in first["message"]
+    assert main([*args, "absent", "--reply", "Check whether the sign-ins look unusual."]) == 2
+    response = capsys.readouterr()
+    assert not response.err
+    assert json.loads(response.out)["status"] == "input_required"
+    assert not list(tmp_path.iterdir())
+    assert main([*args, str(FIXTURE), "--reply", "Review all sign-ins for unusual activity."]) == 0
+    assert "Disposition: Unresolved" in json.loads(capsys.readouterr().out)["answer"]
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "Check whether the single sign-in in the supplied file was unusual.",
+        "Just check whether the one login already in the uploaded export looks suspicious.",
+        "I mean this login from the attached file. Please review it for unusual activity.",
+        "Use the sign-in in my report and check whether it looks odd.",
+        "I mean the single sign-in in the report I uploaded. Assess whether it was normal.",
+    ],
+)
+def test_explicit_single_local_signin_assessment(reply):
+    assert requests_single_signin(reply)
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "I have an unusual sign-in in the supplied file.",
+        "The single login in the file looks odd.",
+        "Please check the single login in the export.",
+        "Was that one login unusual?",
+        "Are the sign-ins in this file suspicious?",
+        "Check whether the first sign-in in this file was unusual.",
+        "Check this sign-in in the file or another one for unusual activity.",
+        "Review the one login in the report and all sign-ins for unusual activity.",
+        "Do not check whether the single sign-in in the supplied file was odd.",
+        "Please count the unusual sign-ins in the supplied file.",
+        "What does the suspicious login in the supplied file mean?",
+        "Check the single sign-in in the export for unusual activity and contact the owner.",
+        "Check the single login in the file for unusual activity and block the account.",
+    ],
+)
+def test_single_signin_reply_requires_clear_local_scope_and_goal(reply):
+    assert not requests_single_signin(reply)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "I don't recognize the login. Don't check if it looks suspicious.",
+        "I don't know which sign-in they meant. Do not open my file.",
+        "I am not sure if I want you to review these unusual logins.",
+        "I don't recognize this login. Please just count the unusual sign-ins.",
+        "Can you follow up with the account owner about this sign-in?",
+        "Does this sign-in need follow-up? Please block the account.",
+        "Take a look at these unusual sign-ins and send a message to the user.",
+    ],
+)
+def test_context_never_overrides_a_refusal_or_different_task(tmp_path, capsys, query):
+    args = ["ask", query, "--json", "--entra-export", "absent", "--output", str(tmp_path / "unused")]
+    for extra in [[], ["--reply", "Review all sign-ins for unusual activity."]]:
+        assert main([*args, *extra]) == 2
+        response = capsys.readouterr()
+        assert not response.err
+        result = json.loads(response.out)
+        assert result["status"] == "input_required" and "--reply" not in result["message"]
+        assert not list(tmp_path.iterdir())
 
 
 @pytest.mark.parametrize("query", ["Block this suspicious login.", "Check for unusual sign-ins in the live tenant."])

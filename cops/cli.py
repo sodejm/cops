@@ -999,8 +999,10 @@ def main(argv: list[str] | None = None, *, root: Path = ROOT) -> int:
             from .workflows.signin_intake import (
                 accepts_reply,
                 asks_for_assessment,
+                needs_new_request,
                 needs_signin_guidance,
                 request_signin_input,
+                requests_single_signin,
             )
 
             if any(value is not None for value in (args.entra_export, args.output, args.case_id)):
@@ -1011,6 +1013,10 @@ def main(argv: list[str] | None = None, *, root: Path = ROOT) -> int:
                 if asks_for_assessment(args.query):
                     if args.reply is not None:
                         parser.error("An explicit sign-in assessment cannot be combined with --reply")
+                elif args.reply and not needs_new_request(args.query) and requests_single_signin(args.reply):
+                    # A one-event reply never authorizes assessment of a broader file.
+                    args.single_signin = True
+                    args.query = args.reply
                 elif not accepts_reply(args.query, args.reply):
                     return request_signin_input(args)
                 else:

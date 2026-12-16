@@ -1632,7 +1632,10 @@ and native discovery separately. Never infer consent from a client directory.
   such as “the sign-ins were unusual” do not request an assessment.
   The assessment covers the whole export. Recognized references to a
   previous discussion or part of a file require a reply confirming that
-  scope. The operator must narrow the input before review. Recognized live
+  scope. The operator must narrow the input before review. For a recognized
+  one-event reply, the adapter checks the validated snapshot for exactly
+  one observation from the sign-in source. Case creation uses the same
+  snapshot so replacing the file cannot broaden the assessment. Recognized live
   actions stop without an assessment prompt. The prompt echoes neither
   input text nor paths. This language check can misinterpret a request. It
   grants no authority and does not replace input or destination validation.
