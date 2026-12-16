@@ -52,6 +52,16 @@
 | `docs/`, `docs/decisions/` | Operator guidance, architecture, governance, and decisions |
 | `licenses/`, `THIRD_PARTY_NOTICES.md` | Project and imported-foundation attribution |
 
+## Documentation site links
+
+Use relative links from `docs/` so they work in a repository checkout and on
+GitHub. Pages builds only `docs/`. Its post-processor keeps links within `docs/`
+on the site and translates Markdown page paths to HTML. A relative link to a
+committed file or directory elsewhere in the repository becomes a GitHub source
+link pinned to the build checkout's commit. Query strings and fragments carry
+through both translations. Run `python scripts/agent/prepare_pages.py --site _site`
+from the same Git checkout that produced `_site`.
+
 ## Package ownership boundary
 
 The local orchestration store records bounded handoffs and exact evidence bytes

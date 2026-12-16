@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import importlib.util
+import re
+import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,7 +29,7 @@ def test_prepare_pages_purges_md_and_creates_clean_indexes(tmp_path: Path):
 
     getting_started_html = tmp_path / "getting-started.html"
     getting_started_html.write_text(
-        '<html><head><title>Getting Started</title></head><body><h1>Content</h1></body></html>',
+        "<html><head><title>Getting Started</title></head><body><h1>Content</h1></body></html>",
         encoding="utf-8",
     )
 
@@ -34,7 +37,7 @@ def test_prepare_pages_purges_md_and_creates_clean_indexes(tmp_path: Path):
     stray_md.write_text("Stray markdown that should be purged", encoding="utf-8")
 
     not_found_html = tmp_path / "404.html"
-    not_found_html.write_text('<html><body>404</body></html>', encoding="utf-8")
+    not_found_html.write_text("<html><body>404</body></html>", encoding="utf-8")
 
     assert stray_md.exists()
 
@@ -58,6 +61,90 @@ def test_prepare_pages_purges_md_and_creates_clean_indexes(tmp_path: Path):
 
     # 4. Verify 404.html did not create 404/index.html
     assert not (tmp_path / "404" / "index.html").exists()
+
+
+def test_pages_home_links_to_committed_specifications(tmp_path: Path):
+    """Exercise the published homepage's repository-relative specification links."""
+    source = (ROOT / "docs" / "index.md").read_text(encoding="utf-8")
+    spec_links = re.findall(r"\]\(\.\./(specs/[^)]+\.md)\)", source)
+    assert len(spec_links) >= 5
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    home = tmp_path / "index.html"
+    home.write_text("\n".join(f'<a href="../{link}">Specification</a>' for link in spec_links), encoding="utf-8")
+
+    subprocess.run([sys.executable, str(SCRIPT_PATH), "--site", str(tmp_path)], cwd=tmp_path, check=True)
+
+    result = home.read_text(encoding="utf-8")
+    for link in spec_links:
+        subprocess.run(["git", "cat-file", "-e", f"{revision}:{link}"], cwd=ROOT, check=True)
+        assert f'href="https://github.com/sodejm/cops/blob/{revision}/{link}"' in result
+
+
+def test_pages_distinguishes_site_links_from_revision_bound_repository_links(tmp_path: Path, monkeypatch):
+    """Resolve nested files and directories against the committed tree and retain URL suffixes."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    source_dir = repo / "specs" / "reference"
+    source_dir.mkdir(parents=True)
+    (source_dir / "guide & notes.md").write_text("committed", encoding="utf-8")
+    (source_dir / "schema.json").write_text("{}", encoding="utf-8")
+    subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+    subprocess.run(["git", "add", "specs"], cwd=repo, check=True)
+    subprocess.run(
+        [
+            "git",
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.invalid",
+            "-c",
+            "commit.gpgsign=false",
+            "-c",
+            f"core.hooksPath={repo / '.git/hooks'}",
+            "commit",
+            "-qm",
+            "fixture",
+        ],
+        cwd=repo,
+        check=True,
+    )
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
+    (source_dir / "guide & notes.md").unlink()
+    (source_dir / "staged.md").write_text("only staged", encoding="utf-8")
+    subprocess.run(["git", "add", "specs/reference/staged.md"], cwd=repo, check=True)
+    monkeypatch.setattr(prepare_pages, "REPOSITORY_ROOT", repo)
+
+    site = tmp_path / "site"
+    page = site / "section" / "deep" / "page.html"
+    page.parent.mkdir(parents=True)
+    relative_links = {
+        "../../../specs/reference/guide%20%26%20notes.md?mode=plain&amp;x=2#example": (
+            f"https://github.com/sodejm/cops/blob/{revision}/specs/reference/guide%20%26%20notes.md"
+            "?mode=plain&amp;x=2#example"
+        ),
+        "../../../specs/reference/?tab=readme#intro": (
+            f"https://github.com/sodejm/cops/tree/{revision}/specs/reference/?tab=readme#intro"
+        ),
+        "../../../specs/reference/schema.json": f"https://github.com/sodejm/cops/blob/{revision}/specs/reference/schema.json",
+        "../../../specs/reference/staged.md": "../../../specs/reference/staged.md",
+        "../../../../specs/reference/guide%20%26%20notes.md": "../../../../specs/reference/guide%20%26%20notes.md",
+        "../overview.md?lang=en&amp;view=all#intro": "../overview.html?lang=en&amp;view=all#intro",
+        "../overview.html#intro": "../overview.html#intro",
+        "/cops/getting-started.md?lang=en#intro": "/cops/getting-started.html?lang=en#intro",
+        "../../../docs/getting-started.md": "../../getting-started.html",
+        "https://example.invalid/guide.md?mode=plain#intro": "https://example.invalid/guide.md?mode=plain#intro",
+        "//example.invalid/guide.md": "//example.invalid/guide.md",
+        "mailto:reader@example.invalid": "mailto:reader@example.invalid",
+        "#example.md": "#example.md",
+        "?source=guide.md": "?source=guide.md",
+    }
+    page.write_text("\n".join(f"<a href='{link}'>Read</a>" for link in relative_links), encoding="utf-8")
+
+    assert prepare_pages.process_site(site) == 0
+
+    result = page.read_text(encoding="utf-8")
+    assert result.splitlines() == [f"<a href='{link}'>Read</a>" for link in relative_links.values()]
+    assert (page.parent / "page" / "index.html").read_text(encoding="utf-8") == result
 
 
 def test_pages_workflow_uploads_built_site_with_pages_artifact_action():

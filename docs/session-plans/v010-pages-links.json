@@ -1,0 +1,40 @@
+{
+  "stage": "implementation",
+  "request": "Keep Pages links to tracked source outside docs usable at the revision that built the site.",
+  "scope": "The existing Pages post-processor, its tests, and contributor link guidance. Issue #427.",
+  "setup": "Use a Git checkout with Python 3.14 and pytest. The tests create disposable HTML and Git fixtures without network access.",
+  "constraints": "Keep the Pages workflow and artifact layout. Preserve site navigation, external URLs, query strings, and fragments. Use the committed tree from the checkout that built the site.",
+  "steps": [
+    {
+      "action": "Resolve relative links against the source directory. Build GitHub blob or tree URLs for committed targets outside docs and retain existing HTML output for links within docs.",
+      "paths": ["scripts/agent/prepare_pages.py", "tests/test_prepare_pages.py", "docs/REPOSITORY_LAYOUT.md"],
+      "verify": {
+        "command": "python -m pytest -q tests/test_prepare_pages.py",
+        "expected": "At c6967120, both new link tests fail. With source-tree resolution, all four Pages tests pass."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "python scripts/agent/prepare_pages.py --site SITE",
+      "given": "Rendered anchors for the five current specification links in docs/index.md.",
+      "when": "A contributor runs Pages post-processing on the HTML from outside the source checkout.",
+      "then": "Each specification has a GitHub blob URL pinned to the source checkout HEAD and exists at that revision.",
+      "runner": "pytest",
+      "test": "tests/test_prepare_pages.py::test_pages_home_links_to_committed_specifications",
+      "paths": ["scripts/agent/prepare_pages.py", "tests/test_prepare_pages.py", "docs/REPOSITORY_LAYOUT.md"]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "Pages post-processor on nested generated HTML",
+      "given": "Relative links to tracked and staged-only targets, a path above the repository, in-site navigation, and external and fragment-only links.",
+      "when": "The contributor post-processes a nested page at a fixed source commit.",
+      "then": "The tracked file and directory links use the exact commit and preserve URL suffixes. Site Markdown paths become HTML. Out-of-repository, staged-only, and external links retain their original destinations.",
+      "runner": "pytest",
+      "test": "tests/test_prepare_pages.py::test_pages_distinguishes_site_links_from_revision_bound_repository_links",
+      "paths": ["scripts/agent/prepare_pages.py", "tests/test_prepare_pages.py", "docs/REPOSITORY_LAYOUT.md"]
+    }
+  ],
+  "pending": []
+}
