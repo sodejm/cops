@@ -179,9 +179,11 @@ _OBSERVED_EVENT = re.compile(
 # "All" can quantify a subset. Detect selectors anywhere in the request,
 # including after the assessment goal and in a one-record reply. We never
 # open the file to infer whether a requested boundary happens to match it.
+_TIME_SLICE = r"(?:busiest|quietest|first|last) (?:hour|day|week)"
 _TIME_SCOPE = re.compile(
     r"\b(?:before|after|earlier|later|prior to|since|until|till|through|between|within|(?<!add )up to|as of|"
-    r"(?:work|business|office) hours|weekends?|weekdays?|halfway|(?:latest|earliest) (?:day|week)|"
+    rf"(?:morning|afternoon|evening|night) {_RECORD}|(?:start|end) of (?:the |our |a )?shift|"
+    rf"{_TIME_SLICE}|(?:work|business|office) hours|weekends?|weekdays?|halfway|(?:latest|earliest) (?:day|week)|"
     r"during|around|starting|ending|yesterday|today|tonight|overnight|recent(?:ly)?|"
     r"(?:this|last|past|previous|next) (?:\w+ )?(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?|"
     r"mornings?|afternoons?|evenings?|nights?|weekends?)|"
@@ -255,7 +257,9 @@ _ALL_EVIDENCE = (
 _EVIDENCE_SOURCE = rf"(?:in|from) {_EVIDENCE_FILE}{_SUPPLIED_BY_USER}"
 _BOUND_INPUT = rf"(?:{_ALL_RECORDS}|everything|{_DETERMINER}{_COMPLETE} set)"
 _BOUND_FILE = rf"{_EVIDENCE_FILE}{_SUPPLIED_BY_USER}"
-_ENTIRETY = r"(?:,? in (?:full|its entirety)| from (?:the )?(?:start|beginning) to (?:the )?(?:finish|end))"
+_ENTIRETY = (
+    r"(?:,? in (?:full|its entirety)| end[ -]to[ -]end| from (?:the )?(?:start|beginning) to (?:the )?(?:finish|end))"
+)
 _WHOLE_INPUT = (
     rf"(?:{_ALL_EVIDENCE}(?: {_EVIDENCE_SOURCE})?{_SUPPLIED_BY_USER}(?:{_ENTIRETY})?|{_BOUND_FILE}{_ENTIRETY})"
 )
@@ -269,7 +273,8 @@ _SCOPE_ACTION = (
     rf"(?:go with|go ahead with|do|take|cover|include|work through|{_REVIEW_VERB}|read)|"
     r"(?:i|we) mean|run the (?:check|review|assessment) (?:across|on|over)|"
     r"base the (?:review|assessment) on|(?:let's )?(?:widen|broaden) (?:this|it|the scope) to|"
-    r"(?:switch|expand|widen|broaden) the scope to)"
+    r"(?:switch|change) (?:this|that|it|the scope) to(?: an? (?:review|assessment) of)?|"
+    r"(?:expand|widen|broaden) the scope to)"
 )
 _SCOPE_ASSESSMENT = (
     rf"(?:{_VOICE}?look for (?:(?:anything|something) {_ASSESS.pattern}|{_ASSESS.pattern} {_RECORD}) (?:across|in)|"
@@ -336,7 +341,7 @@ _WIDEN_SCOPE = re.compile(
     r"(?:let's )?(?:drop|remove|skip) (?:the |that )?(?P<filter>[\w -]{1,30}) (?:filter|restriction|limit))"
 )
 _REPLY_RELATION = re.compile(
-    r"(?:for (?:the |this )?(?:check|review|assessment)|for that|together|as (?:a whole|one batch))\b"
+    r"(?:for (?:the |this )?(?:check|review|assessment)|for that|in it|together|as (?:a whole|one batch))\b"
 )
 _REPLY_DETAIL = re.compile(
     rf"[,.!?;]+| (?:and )?(?=includ(?:e|ing)\b)|"
@@ -344,11 +349,17 @@ _REPLY_DETAIL = re.compile(
     rf" (?=when you |with (?:all|every) |{_REVIEW_PURPOSE}|across {_WHOLE_INPUT}\b)"
 )
 _SCOPE_COHORT = r"(?:accounts|people|locations|sites|offices|devices|computers)"
+# A past conversation about rows is distinct from a request to exclude rows.
+_NOT_DISCUSSED = re.compile(rf"\bincluding the {_RECORD_UNIT} (?:we|i) (?:didn't|did not) discuss(?=[.!;,]|$)")
 # These scope-only clauses can accompany a complete directive. They never
 # select the complete input themselves.
 _REPLY_SCOPE_CONTEXT = re.compile(
-    rf"(?:for the (?:assessment|review)|drop the (?:cutoff|marker|boundary)|forget the reference to one {_RECORD}|"
-    rf"(?:let's do |include )?all (?:the )?{_SCOPE_COHORT}|"
+    rf"(?:drop the (?:cutoff|marker|boundary)|forget the reference to one {_RECORD}|"
+    rf"(?:let's do |include )?all (?:the )?{_SCOPE_COHORT}(?: represented {_EVIDENCE_SOURCE})?|"
+    rf"cover the {_COMPLETE} (?:exported )?(?:time span|period|date range)|"
+    r"both sides of (?:the )?(?:handover|handoff|shift change)|"
+    r"include the (?:earlier|later) (?:part|portion) (?:too|as well)|"
+    r"including (?:the )?(?:morning|afternoon|evening|night) and everything else (?:recorded )?in it|"
     rf"(?:we want )?both and any other {_RECORD} in (?:it|there)|"
     r"(?:everybody|everyone) in the list|"
     rf"(?:and )?(?:include|use) both (?:device |account )?groups|"
@@ -561,6 +572,9 @@ _MISSING_SCOPE = re.compile(
     r"(?:it(?:'s| is| was)|the review (?:is|was))(?: supposed to)? cover\b|"
     r"(?:there is|there's) no decision on whether (?:to|we|i) include\b|"
     rf"(?:i|we) (?:was(?:n't| not)|were(?:n't| not)|haven't been|have not been) told which (?:specific )?{_RECORD_UNIT}\b|"
+    rf"no timestamp for (?:that|the|this) {_RECORD_UNIT}(?=[.!;,]|$)|"
+    r"(?:gives?|has|states?) no (?:start|end) time(?=[.!;,]|$)|"
+    rf"(?:i|we) (?:don't|do not) have the {_RECORD_UNIT} handy\b|"
     rf"{_UNSPECIFIED_RECORD.pattern})"
 )
 _UNSET_OBJECTIVE = re.compile(
@@ -571,7 +585,8 @@ _SCOPE_ALTERNATIVE = re.compile(
 )
 _SCOPE_TIME_CONTEXT = re.compile(r"\b(?:(?:before|after) (?:a|the) (?:shift )?handoff|which handoff)\b")
 _SCOPED_REVIEW = re.compile(
-    rf"^(?:please )?{_VOICE}?(?:check|review|assess|(?:take a look |have a look |look )(?:over|across|at|through)|quick check on) "
+    rf"^(?:{_OPERATOR_INTENT} a read on|(?:please )?{_VOICE}?(?:check|review|assess|"
+    r"(?:take a look |have a look |look )(?:over|across|at|through)|quick check on)) "
     rf"[^.!?;]{{0,80}}{_SIGNIN.pattern}"
 )
 _REVIEW_CHECK = re.compile(rf"^for (?:the|this) {_SIGNIN.pattern} review, [^.!?;]+[.!?] can you check\?$")
@@ -852,6 +867,7 @@ def _scope_context(clause: str) -> bool:
         or _REPLY_RELATION.fullmatch(clause)
         or _RELEASE_SELECTOR.fullmatch(clause)
         or _COMPLETE_REPLY_CONTEXT.fullmatch(clause)
+        or _NOT_DISCUSSED.fullmatch(clause)
     )
 
 
@@ -871,6 +887,14 @@ def _resolves_scope(original: _Request, reply: str) -> bool:
     subset_condition = re.compile(r"\bif you just look at (?:the |a )?(?:right )?(?:part|slice|subset) of\b")
     if original.scope:
         conditions = _SCOPE_ALTERNATIVE.sub("", conditions)
+        # Only the optional filter is conditional. Never remove "if needed"
+        # when it qualifies the review itself or a permission to proceed.
+        conditions = re.sub(
+            r"\b(?:we|i) could (?:limit|narrow) (?:it|the review) to the "
+            rf"{_TIME_SLICE} if needed(?=[,.!]|$)",
+            "",
+            conditions,
+        )
     if _CONDITIONAL_REVIEW.search(subset_condition.sub("", _COURTESY.sub("", conditions))):
         return False
     if subset_condition.search(conditions):
@@ -885,22 +909,15 @@ def _resolves_scope(original: _Request, reply: str) -> bool:
     choice = re.sub(r", (?=in (?:full|its entirety)\b)", " ", choice)
     choice = re.sub(r"\bfor the scope, ", "", choice)
     choice = re.sub(r"^yes,? ", "", choice)
-    choice = re.sub(
-        rf"^({_WIDEN_SCOPE.pattern}) and (?={_SCOPE_ACTION} {_WHOLE}\b)",
-        r"\1. ",
-        choice,
-    )
+    # Coordinate affirmative directives without treating their conjunction
+    # as a blanket authorization. Each clause must still pass in full.
+    choice = re.sub(rf" and (?={_SCOPE_ACTION} {_WHOLE}\b)", ". ", choice)
     scope = original.scope
     if scope:
         choice = _SCOPE_NAMED_CHOICE.sub(
             lambda match: "review " + match[0].removeprefix("please ").removesuffix(", please"), choice
         )
     # Split a positively quantified cohort from the whole-file directive.
-    choice = re.sub(
-        rf"^((?:let's do |include )all (?:the )?{_SCOPE_COHORT}) and (?={_SCOPE_ACTION} {_WHOLE}\b)",
-        r"\1. ",
-        choice,
-    )
     choice = re.sub(
         rf"^(include all (?:the )?{_SCOPE_COHORT}) and (?={_WHOLE}\b)",
         r"\1. include ",

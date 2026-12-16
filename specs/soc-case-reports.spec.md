@@ -70,6 +70,10 @@ complete supplied export can carry forward the established assessment, including
 one proposed in the scope question for an affirmative sign-in review request.
 A polite whole-file instruction can refer back to that assessment. The words
 “for the assessment” alone establish neither the goal nor the scope.
+A part of the day, a shift boundary or a selected hour also narrows the
+review. A missing timestamp does not grant permission to read every row.
+An explicit whole-file answer may include the previously discussed period
+or group. A condition on permission to review still requires a new request.
 A reply to an objective question must establish the assessment. For an
 unresolved time or account choice, the full period or every account in that
 export can resolve the scope. The reply can include the named cohort or

@@ -937,3 +937,87 @@ def test_pending_selection_keeps_file_closed(tmp_path, capsys, prevent_read, que
 )
 def test_whole_file_answer_settles_selection(tmp_path, capsys, query, topic, reply):
     ask(tmp_path, capsys, query, reply, written=True)
+
+
+@pytest.mark.parametrize(
+    ("query", "reply"),
+    [
+        (
+            "Please review the login they meant. We have no timestamp for the record.",
+            "Widen the scope to every login in this file.",
+        ),
+        (
+            "Can you check the later sign-ins? Our note gives no end time.",
+            "Review the entire file for unusual activity.",
+        ),
+        (
+            "Can you check whether one sign-in was unusual? We don't have the record handy.",
+            "Switch it to an assessment of all logins in this export.",
+        ),
+        (
+            "Are these afternoon logins out of the ordinary?",
+            "Review the file end to end, including the afternoon and everything else in it.",
+        ),
+        (LIMITED, "Cover the entire export and review all sign-ins in it."),
+        (LIMITED, "Include all devices represented in this export. Check all the sign-ins."),
+        (LIMITED, "Use this file in full, including the records we did not discuss."),
+        (LIMITED, "Include the later part too. Assess every login in this export."),
+        (
+            "I need a read on the logins before and after handover. We haven't picked a side.",
+            "Both sides of the handover. Review all logins in the attached export.",
+        ),
+        (
+            "Review the logins. We could limit it to the quietest day if needed.",
+            "Cover the complete time span and assess every sign-in.",
+        ),
+    ],
+)
+def test_explicit_scope_answers_with_compatible_details(tmp_path, capsys, query, reply):
+    assert ask(tmp_path, capsys, query)["status"] == "clarification_required"
+    ask(tmp_path, capsys, query, reply, written=True)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Are the afternoon logins unusual?",
+        "Can you assess sign-ins at the start of our shift?",
+        "Does anything look odd about the logins during the busiest hour?",
+    ],
+)
+def test_plain_language_times_pause_for_a_time_choice(tmp_path, capsys, prevent_read, query):
+    question = ask(tmp_path, capsys, query)["question"]
+    assert "time range" in question and question.count("?") == 1
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "Include all accounts represented in this file.",
+        "Please include the later part too.",
+        "Cover the entire time span.",
+        "Both sides of the handover.",
+        "Cover the whole file and assess all sign-ins from the night shift.",
+        "Change it to a review of every login before the handover.",
+        "Review the file end to end except for the earliest entry.",
+        "Review the whole file and assess every sign-in in it if the owner agrees.",
+        "Review the full export, excluding the rows we did not discuss.",
+        "Do not use the full export, including the entries we did not discuss.",
+        "Review all logins, including the records we did not discuss permission to share.",
+        "Review the full export and stop. Review all logins in it.",
+    ],
+)
+def test_context_alone_and_restricted_answers_keep_input_closed(tmp_path, capsys, prevent_read, reply):
+    ask(tmp_path, capsys, LIMITED, reply)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Review the later sign-ins. We have no permission to read the file.",
+        "Check this login, but stop. I have no timestamp for the record.",
+        "Please check these sign-ins if needed. We could limit it to the last day.",
+    ],
+)
+def test_missing_scope_does_not_remove_a_hold(tmp_path, capsys, prevent_read, query):
+    ask(tmp_path, capsys, query, "Assess all sign-ins for unusual activity.")
