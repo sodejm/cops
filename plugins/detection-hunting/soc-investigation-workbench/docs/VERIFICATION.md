@@ -73,8 +73,10 @@ Compare both JSON and Markdown exports with the case revision. Confirm the
 handoff binds the same case ID, revision, and digest, and names the next owner.
 Confirm the report retains conflicting sign-ins and unavailable device coverage
 without calling the case benign. Repeat each export with identical inputs; the
-existing version should be returned. Change one field and confirm the command
-refuses to overwrite that version. Record the file permissions, output digests,
+existing version should be returned. Change the disposition at the same report
+revision and confirm the command refuses to overwrite it. Change the next owner
+on the shift transfer and confirm a new content-addressed JSON and Markdown pair
+appears. Verify the earlier pair and case revision remain byte-identical. Record the file permissions, output digests,
 and any failed or unperformed step.
 
 ## Acceptance criteria

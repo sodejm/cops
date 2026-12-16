@@ -7,6 +7,7 @@ or complete inventory coverage.
 
 For version comparison, the evaluator accepts dotted numeric installed versions
 and affected-range clauses with `<`, `<=`, `>`, `>=`, or `==`, joined by commas.
+A bare dotted numeric clause also denotes equality.
 An unsupported or incomplete clause, or an unsupported installed version, must
 produce `unknown_version` and an investigation item. The evaluator must not
 silently discard a clause and confirm a vulnerability.

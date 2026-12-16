@@ -39,11 +39,12 @@ def write_report_version(out_dir: Path, report: Mapping[str, object]) -> dict[st
     try:
         for path, content in files.items():
             descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            # Roll back even a partial export if a write, flush or sync fails.
+            written.append(path)
             with os.fdopen(descriptor, "wb") as stream:
                 stream.write(content)
                 stream.flush()
                 os.fsync(stream.fileno())
-            written.append(path)
     except BaseException:
         for path in written:
             path.unlink(missing_ok=True)
