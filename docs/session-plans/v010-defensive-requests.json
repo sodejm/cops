@@ -17,10 +17,11 @@
         "specs/routing-context-preview.md",
         "CHANGELOG.md",
         "cops/routing/_outcomes.py",
-        "tests/test_defensive_outcomes.py"
+        "tests/test_defensive_outcomes.py",
+        "tests/test_defensive_priorities.py"
       ],
       "verify": {
-        "command": "python -m pytest -q tests/test_defensive_requests.py tests/test_defensive_outcomes.py tests/test_routing_expansion.py && make check check-docs",
+        "command": "python -m pytest -q tests/test_defensive_requests.py tests/test_defensive_outcomes.py tests/test_routing_expansion.py tests/test_defensive_priorities.py && make check check-docs",
         "expected": "Routing tests and repository checks pass."
       }
     }
@@ -495,6 +496,38 @@
         "CHANGELOG.md",
         "cops/routing/_outcomes.py",
         "tests/test_defensive_outcomes.py"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops route",
+      "given": "The user leaves competing tasks unresolved.",
+      "when": "Ask for an advisory recommendation.",
+      "then": "Ask about priority before invoking an optional classifier.",
+      "runner": "pytest",
+      "test": "tests/test_defensive_priorities.py::test_explicit_priority_requires_a_user_choice",
+      "paths": [
+        "cops/routing/_requests.py",
+        "cops/routing/classifier.py",
+        "tests/test_defensive_priorities.py",
+        "specs/routing-context-preview.md",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops route",
+      "given": "The user requests related steps for one subject.",
+      "when": "Ask for an advisory recommendation.",
+      "then": "Keep the review with the owner of that subject.",
+      "runner": "pytest",
+      "test": "tests/test_defensive_priorities.py::test_one_review_can_have_related_steps",
+      "paths": [
+        "cops/routing/_requests.py",
+        "cops/routing/classifier.py",
+        "tests/test_defensive_priorities.py",
+        "specs/routing-context-preview.md",
+        "CHANGELOG.md"
       ]
     }
   ],

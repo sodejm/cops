@@ -96,6 +96,14 @@ An instruction to omit names does not withdraw a review. A declared
 input can still supply choices. These checks use a limited set of
 verbs and sentence patterns and do not interpret arbitrary prose.
 
+Ask which task to do first when the user gives separate reviews
+equal priority, asks for a choice between two activities or names
+different subjects without choosing one. For example, “Is this about
+permission roles or missing audit evidence?” leaves the task open.
+A rule review can still include both syntax and field names. A new
+review of the audit evidence would require a separate decision.
+Check these choices before using a provider or a score to break a tie.
+
 For “review X or check Y”, ask which task to prioritize without calling
 the optional classifier. With no evidence guidance, score up to three
 explicit actions separately. Offer the distinct specialists in request

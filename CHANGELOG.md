@@ -15,6 +15,8 @@
   Ask which input to use when the request leaves a version or scope open.
   Distinguish requested outputs from filenames, background material and
   undecided choices about which result to produce.
+  Ask which review to do first when a request gives equal priority
+  to different tasks or leaves the subject undecided.
   Qualification across the full registry remains open in [#336](https://github.com/sodejm/cops/issues/336).
 
 - Add plain-language clarification choices and next steps to specialist

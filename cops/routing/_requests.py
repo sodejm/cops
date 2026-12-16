@@ -93,6 +93,55 @@ def withheld_task(text: str) -> str | None:
     return None
 
 
+# A choice can be phrased as two activities or as a question about the
+# subject of a review. Alternatives within one task ("syntax or spelling")
+# should not require a new decision about the task itself.
+_ACTIVITY = re.compile(
+    r"\b(?:auditing|checking|reviewing|collecting|preparing|investigating|assessing|tracing|"
+    r"audit|review|investigation|assessment)\b"
+)
+_PRIORITY = re.compile(
+    r"\b(?:equal (?:priority|attention|weight)|two (?:different|separate) (?:tasks|reviews|requests)|"
+    r"neither (?:one )?(?:has priority|comes first))\b"
+)
+_ADDITIONAL_AUDIT = re.compile(r"\band audit whether\b.{1,160}\bas well\b")
+_SECOND_REQUEST = re.compile(rf"\b(?:and also|(?:i|we) also (?:need|want) you to) (?=(?:{_TASK_VERB}|audit|answer) )")
+_ABOUT = re.compile(r"\b(?:is (?:it|this|that)|(?:this|it|that) is) about ")
+_BETWEEN = re.compile(r"\b(?:choose|decide|pick) between ")
+_REVIEW_SUBJECTS = (
+    re.compile(r"\b(?:access|permissions?|grants?|roles?)\b"),
+    re.compile(r"\b(?:audit|evidence|compliance)\b"),
+    re.compile(r"\b(?:logging|retention)\b"),
+    re.compile(r"\b(?:sign[ -]?in|login|alert|incident)\b"),
+    re.compile(r"\b(?:sentinel|kql|rule|query)\b"),
+)
+
+
+def _distinct_subjects(first: str, second: str) -> bool:
+    """Require two recognizable subjects without a common review topic."""
+    left = {topic for topic in _REVIEW_SUBJECTS if topic.search(first)}
+    right = {topic for topic in _REVIEW_SUBJECTS if topic.search(second)}
+    return bool(left and right and left.isdisjoint(right))
+
+
+def competing_tasks(text: str) -> bool:
+    """Detect requests that explicitly leave the order or subject undecided."""
+    action = " ".join(text.lower().split())
+    if _PRIORITY.search(action) or _ADDITIONAL_AUDIT.search(action):
+        return True
+    if choice := _BETWEEN.search(action):
+        first, _, second = action[choice.end() :].partition(" and ")
+        if _ACTIVITY.search(first) and _ACTIVITY.search(second):
+            return True
+    if subject := _ABOUT.search(action):
+        first, _, second = action[subject.end() :].partition(" or ")
+        if _distinct_subjects(first, second):
+            return True
+    if another := _SECOND_REQUEST.search(action):
+        return _distinct_subjects(action[: another.start()], action[another.end() :])
+    return False
+
+
 def alternative_tasks(text: str) -> list[str]:
     """Separate up to three explicit tasks, retaining an overflow marker."""
     action = _LEAD_IN.sub("", " ".join(text.lower().split()))

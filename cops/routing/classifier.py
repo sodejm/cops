@@ -13,7 +13,15 @@ from threading import Thread
 from typing import Protocol
 
 from ._outcomes import requested_outcomes
-from ._requests import REQUEST_PREFIX, alternative_tasks, missing_target, registered_key, request_key, withheld_task
+from ._requests import (
+    REQUEST_PREFIX,
+    alternative_tasks,
+    competing_tasks,
+    missing_target,
+    registered_key,
+    request_key,
+    withheld_task,
+)
 from .catalog import get_specialist, load_specialists_registry
 from .features import RoutingFeatures, extract_routing_features
 from .input_kinds import INPUT_KINDS, describe_evidence, incident_pause, input_guidance
@@ -428,6 +436,13 @@ def route_request(
         # Preserve input guidance, but do not have a provider make that choice.
         deterministic_reason = "The request leaves the input or scope undecided."
         question = "Which input or scope should the review use?"
+        if not guidance and not input_kinds:
+            return _clarification(clean_query, [], deterministic_reason, {}, question=question)
+        candidates = []
+        top = None
+    elif competing_tasks(clean_query):
+        deterministic_reason = "The request leaves competing tasks to prioritize."
+        question = "Which task should the review prioritize?"
         if not guidance and not input_kinds:
             return _clarification(clean_query, [], deterministic_reason, {}, question=question)
         candidates = []
