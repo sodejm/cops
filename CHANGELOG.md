@@ -10,8 +10,9 @@
 - Track local SOC investigations across case revisions, seven role handoffs and
   four report formats. Use `cops ask` or the installed review skill to start from a
   redacted sign-in export. Live refresh remains outside the offline workflow.
-  Technical assessments show both sign-in hypotheses and the report's open
-  questions alongside the disposition, including when revisiting an older report.
+  Technical assessment v2 shows both sign-in hypotheses and open questions.
+  Saved v1 assessments retain their original rendering unless the operator
+  selects the newer view.
 - Reject inconsistent Detection Quality fixtures and keep uncertain Exposure
   Triage matches unresolved. Neither workflow contacts a provider.
 

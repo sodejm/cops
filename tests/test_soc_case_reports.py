@@ -1,5 +1,6 @@
 """Focused unit tests for deterministic versioned SOC reports."""
 
+import json
 import os
 import sys
 from copy import deepcopy
@@ -141,6 +142,38 @@ def test_technical_view_preserves_open_questions_without_inventing_signin_hypoth
     markdown = render_markdown(report, template_id="technical-assessment")
     assert "Did related resource access occur?" in markdown
     assert "Expected account use" not in markdown and "Unexpected sign-in activity" not in markdown
+
+
+def test_technical_v1_replays_until_an_explicit_v2_request(tmp_path):
+    original = snapshot()
+    original["claims"][0]["claim_id"] = "claim-unusual-signin"
+    legacy = build_report(original, **report_input(template_id="technical-assessment"))
+    legacy["template"]["version"] = 1
+    before = deepcopy(legacy)
+    assert "### Hypotheses considered" not in render_markdown(legacy)
+    assert "## Open questions" not in render_markdown(legacy)
+    assert json.loads(render_json(legacy))["report"] == before
+    assert write_report_version(tmp_path, legacy)["status"] == "written"
+
+    selected = json.loads(render_json(legacy, template_id="technical-assessment"))
+    current = selected["report"]
+    assert current["template"] == selected["template"] == {"id": "technical-assessment", "version": 2}
+    assert current == {**before, "template": current["template"]}
+    assert "Expected account use" in render_markdown(current)
+    assert "Did related resource access occur?" in render_markdown(current)
+    with pytest.raises(ReportError, match="different content"):
+        write_report_version(tmp_path, current)
+    assert write_report_version(tmp_path / "v2", current)["status"] == "written"
+    assert write_report_version(tmp_path, legacy)["status"] == "unchanged"
+    assert legacy == before
+
+
+@pytest.mark.parametrize("version", [True, 1.0, 0, 3, "1"])
+def test_technical_view_rejects_invalid_versions(version):
+    report = build_report(snapshot(), **report_input(template_id="technical-assessment"))
+    report["template"]["version"] = version
+    with pytest.raises(ReportError):
+        render_markdown(report)
 
 
 def test_identical_follow_up_reuses_record_and_new_evidence_revises_it():

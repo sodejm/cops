@@ -1635,9 +1635,11 @@ and native discovery separately. Never infer consent from a client directory.
   evidence-empty interpretation revision first. Versioned handoffs validate the
   template version and transition, exact case ID/revision/digest, allowed evidence
   references, roles, ownership, open work, and limitations before producing JSON
-  and Markdown views from the same envelope. The technical report labels both
+  and Markdown views from the same envelope. The v2 technical report labels both
   sign-in hypotheses separately from findings. It uses the same fixed choices
   as the review handoff and the report's validated, redacted open questions.
+  Replay preserves validated v1 records. Explicit selection uses v2 without
+  overwriting v1 files. Unsupported versions fail before rendering.
   This presentation change reads no additional evidence or external data.
   Network-denial tests patch socket creation. The implementation imports no
   provider SDK and makes no provider call.
