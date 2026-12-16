@@ -110,6 +110,11 @@ An instruction to omit names does not withdraw a review. A declared
 input can still supply choices. These checks use a limited set of
 verbs and sentence patterns and do not interpret arbitrary prose.
 
+A future condition can qualify a stop or restart. For example, “Stop
+the review when our manager replies” leaves the current request in place.
+Both the evidence parser and the general cancellation check use the same
+clause boundaries. “Cancel it” withdraws a request immediately.
+
 A recognized cancellation with no other active evidence choice keeps
 the existing `clarification_required` wire status. The message puts
 the review on hold and asks for no reply. The result offers no

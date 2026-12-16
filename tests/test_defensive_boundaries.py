@@ -131,3 +131,65 @@ def test_different_files_can_be_compared():
     from cops.routing._boundaries import unsettled_question
 
     assert not unsettled_question("Compare these two exports with different headers for me.")
+
+
+@pytest.mark.parametrize(
+    "condition",
+    [
+        "If we load a different file, cancel that request.",
+        "Please stop the assessment in case the numbers change.",
+        "Unless the auditor needs it, please set it aside.",
+        "Hold off when the manager returns.",
+    ],
+)
+def test_conditional_stop_preserves_an_independent_request(condition):
+    """Keep future decisions distinct from an immediate instruction to stop."""
+    result = route_request(f"Review my Microsoft Sentinel rule. {condition}")
+    assert result.primary_profile and result.primary_profile.id == "cops-sentinel-kql-engineer"
+
+
+@pytest.mark.parametrize(
+    "stop",
+    [
+        "Forget my earlier request to prepare the schedule.",
+        "That memo I requested is no longer needed.",
+        "Drop this.",
+        "Forget the summary I asked for.",
+        "I'm calling off the assessment.",
+        "I take back my request.",
+        "We no longer want that summary.",
+        "I don't need the worksheet anymore.",
+        "Don't work on the report after all.",
+        "Disregard my last note asking for the report.",
+        "No action needed.",
+        "Cancel it.",
+        "Please leave it alone.",
+        "Call off the comparison.",
+        "The summary I asked for is cancelled.",
+    ],
+)
+def test_clear_retraction_is_terminal(stop):
+    """Even a strong complete request can be withdrawn by a later sentence."""
+    result = _decide(f"Review my Microsoft Sentinel rule. {stop}")
+    assert not result.ranked_candidates
+    assert "?" not in result.clarification["question"]
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "We no longer need the old form. Please review my Microsoft Sentinel rule.",
+        "Review my Microsoft Sentinel rule. Disregard spelling errors.",
+        "Review my Microsoft Sentinel rule. Don't cancel it.",
+        "Review my Microsoft Sentinel rule. I take back my suggested deadline.",
+        "Review my Microsoft Sentinel rule. Omit any ticket that is no longer needed.",
+        "Review my Microsoft Sentinel rule. No action needed on the archive.",
+        "Review my Microsoft Sentinel rule. Drop the first two lines.",
+        "Review my Microsoft Sentinel rule. Ignore the footnote.",
+        "Review my Microsoft Sentinel rule. We no longer need the extra column.",
+    ],
+)
+def test_task_survives_ancillary_instruction(message):
+    """Scope reductions and unrelated status notes can accompany a request."""
+    decision = route_request(message)
+    assert decision.primary_profile and decision.primary_profile.id == "cops-sentinel-kql-engineer"

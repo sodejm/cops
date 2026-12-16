@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import re
 
+from .input_kinds import immediate_clauses
+
 # Limit a cancellation to a command or a first-person withdrawal. In
 # particular, "should we cancel?" and "skip names" still have a task.
 _STOP = re.compile(
@@ -16,6 +18,20 @@ _STOP = re.compile(
     r"(?:cancel|withdraw|scratch|drop|stop|skip) (?:[\w'-]+ ){0,5}"
     r"(?:review|request|ask|assessment|question|investigation|assessing|judging|reviewing)|"
     r"(?:i|we)(?:'ll| will) leave (?:[\w'-]+ ){1,6}(?:unopened|untouched)|"
+    r"(?:cancel|drop|forget|scratch) (?:it|this|that)(?: job| task)?$|"
+    r"(?:disregard|ignore|forget|(?:i|we) take back) (?:my |our |the |that |this |last |earlier |previous ){1,4}"
+    r"(?:request|ask|question|note asking|what (?:i|we) said)|"
+    r"(?:i|we) take back what (?:i|we) said about|"
+    r"(?:(?:i|we)(?:'m|'re| am| are) (?:cancell?ing|calling off)|call off) (?:the |that |this |my |our )?"
+    r"(?:request|assessment|review|comparison|report|summary|investigation)|"
+    r"forget (?:[\w'-]+ ){1,8}(?:i|we) (?:asked for|requested)|"
+    r"(?:i|we) no longer (?:want|need) (?:(?:this|that|it)$|(?:[\w'-]+ ){0,4}"
+    r"(?:summary|review|breakdown|report|comparison|analysis|assessment|schedule|timeline|dates?))|"
+    r"(?:i|we) (?:don't|do not) need .{1,70} (?:anymore|any more)$|"
+    r"(?:do not|don't) work on .{1,70} after all$|"
+    r"(?:the|this|that|my|our) (?:[\w'-]+ ){0,6}(?:request|report|assessment|summary|memo|worksheet|review)"
+    r" (?:[\w'-]+ ){0,12}(?:is|was|has been) (?:no longer needed|cancell?ed)$|"
+    r"no action (?:is )?(?:needed|required)$|leave (?:it|this|that) alone$|"
     r"leave (?:[\w'-]+ ){1,6}(?:untouched|unopened|deferred|as it is)|"
     r"leave (?:[\w'-]+ ){0,4}(?:query|report|assessment) blank|"
     r"(?:do not|don't) (?:run|prepare|make|give|write|draft) (?:[\w'-]+ ){0,6}"
@@ -27,19 +43,18 @@ _STOP = re.compile(
 
 def stand_down(text: str) -> bool:
     """Recognize a request to defer work, including a trailing retraction."""
-    normalized = " ".join(text.lower().replace("’", "'").split())
-    # A later affirmative request for a document review can coexist with
-    # a hold on an operation. The normal evidence checks still apply.
-    stop = None
-    for withdrawal in _STOP.finditer(normalized):
-        stop = withdrawal
-    if not stop:
-        return False
-    return not re.search(
-        r"(?:[.;!?] |\bbut )(?:please |(?:could|can|would) you )?"
-        r"(?:check|review|assess|examine|draft|write)\b",
-        normalized[stop.end() :],
-    )
+    stopped = False
+    # Follow the same sentence and conditional boundaries as evidence
+    # withdrawal. A future instruction must neither end nor restart work.
+    for clause in immediate_clauses(text):
+        normalized = " ".join(clause.lower().replace("’", "'").split())
+        if _STOP.search(normalized):
+            stopped = True
+        elif stopped and re.match(
+            r"(?:please |(?:could|can|would) you )?(?:check|review|assess|examine|draft|write)\b", normalized
+        ):
+            stopped = False
+    return stopped
 
 
 # An unresolved user choice is different from an unknown fact that the
