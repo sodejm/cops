@@ -12,6 +12,7 @@
   Explain complete matches without suggesting unrelated follow-up tasks.
   Use the subject of an earlier sentence to interpret a specific question.
   Ask for a priority when the request names competing outcomes.
+  Ask which input to use when the request leaves a version or scope open.
   Qualification across the full registry remains open in [#336](https://github.com/sodejm/cops/issues/336).
 
 - Add plain-language clarification choices and next steps to specialist

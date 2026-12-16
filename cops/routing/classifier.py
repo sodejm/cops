@@ -13,7 +13,7 @@ from threading import Thread
 from typing import Protocol
 
 from ._outcomes import requested_outcomes
-from ._requests import REQUEST_PREFIX, alternative_tasks, registered_key, request_key, withheld_task
+from ._requests import REQUEST_PREFIX, alternative_tasks, missing_target, registered_key, request_key, withheld_task
 from .catalog import get_specialist, load_specialists_registry
 from .features import RoutingFeatures, extract_routing_features
 from .input_kinds import INPUT_KINDS, describe_evidence, incident_pause, input_guidance
@@ -423,6 +423,15 @@ def route_request(
             if withdrawn and guidance
             else pause
         )
+    elif missing_target(clean_query):
+        # Even a perfect topic match cannot pick a missing version or scope.
+        # Preserve input guidance, but do not have a provider make that choice.
+        deterministic_reason = "The request leaves the input or scope undecided."
+        question = "Which input or scope should the review use?"
+        if not guidance and not input_kinds:
+            return _clarification(clean_query, [], deterministic_reason, {}, question=question)
+        candidates = []
+        top = None
     elif tasks := alternative_tasks(clean_query):
         # A high topic score cannot choose between two explicit actions. Preserve
         # evidence-based options below, without asking a provider to decide.
