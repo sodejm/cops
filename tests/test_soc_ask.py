@@ -380,3 +380,14 @@ def test_handoff_requests_cannot_start_an_assessment(tmp_path, capsys, query):
     assert not response.err
     assert json.loads(response.out)["status"] == "clarification_required"
     assert not list(tmp_path.iterdir())
+
+
+def test_ask_help_distinguishes_detection_review_from_soc_output(capsys):
+    """Checkout users can choose the appropriate directory option before opening a case."""
+    with pytest.raises(SystemExit) as exit_info:
+        main(["ask", "--help"])
+    assert exit_info.value.code == 0
+    help_text = " ".join(capsys.readouterr().out.split())
+    assert "--resume RUN_DIR resume a saved Detection Quality review" in help_text
+    assert "--run-dir RUN_DIR start a Detection Quality review in this new directory" in help_text
+    assert "--output OUTPUT save the SOC case" in help_text

@@ -66,6 +66,20 @@
         "command": "python -m pytest -q tests/test_soc_ask.py",
         "expected": "Clear questions proceed immediately, ambiguous requests take one turn, and refusals stop without file access."
       }
+    },
+    {
+      "action": "Align checkout instructions and help with local review and case options.",
+      "paths": [
+        "cops/cli.py",
+        "tests/test_soc_ask.py",
+        "README.md",
+        "docs/getting-started.md",
+        "docs/detection-quality-pilot.md"
+      ],
+      "verify": {
+        "command": "python -m pytest -q tests/test_soc_ask.py",
+        "expected": "Help identifies the two Detection Quality flags and the SOC output option."
+      }
     }
   ],
   "acceptance": [
@@ -151,6 +165,22 @@
       "paths": [
         "cops/workflows/signin_intake.py",
         "tests/test_soc_ask.py"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "given": "A checkout with no installed command.",
+      "when": "The reader runs python3 -m cops ask --help.",
+      "then": "Distinguish Detection Quality review directories from SOC case output.",
+      "runner": "pytest",
+      "test": "tests/test_soc_ask.py::test_ask_help_distinguishes_detection_review_from_soc_output",
+      "paths": [
+        "cops/cli.py",
+        "tests/test_soc_ask.py",
+        "README.md",
+        "docs/getting-started.md",
+        "docs/detection-quality-pilot.md"
       ]
     }
   ],
