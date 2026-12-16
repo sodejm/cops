@@ -6,6 +6,7 @@ import json
 
 import pytest
 
+from cops.routing import load_specialists_registry
 from cops.routing._requests import request_key
 from cops.routing.catalog import get_specialist
 from cops.routing.classifier import route_request
@@ -53,6 +54,15 @@ def test_offline_record_request_keys_are_distinct_and_routable(owner: str) -> No
     assert len(whole_requests) >= 10
     for request_text in whole_requests:
         result = route_request(request_text)
+        # The published planning lead belongs to both reviewers. Every
+        # record-specific request below must still select its single owner.
+        if request_key(request_text) == request_key("Plan a threat hunt."):
+            owners = {p.id for p in load_specialists_registry() if "plan-sentinel-hunt" in p.skills}
+            assert len(owners) == 2 and profile.id in owners
+            assert result.status == "clarification_required" and result.primary_profile is None
+            assert result.clarification and not result.interactive_authorization_required
+            assert {item["specialist_id"] for item in result.clarification["options"]} == owners
+            continue
         assert result.status == "routed", request_text
         assert result.primary_profile is not None, request_text
         assert result.primary_profile.id == profile.id, request_text
