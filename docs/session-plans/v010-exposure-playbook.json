@@ -1,7 +1,7 @@
 {
   "stage": "implementation",
   "request": "Give an independent operator a repeatable qualification exercise for the bundled synthetic Exposure Triage demo and direct CLI.",
-  "scope": "Update the Exposure Triage verification guide and this handoff. Use the existing bundle, demo, CLI and tests.",
+  "scope": "Make the synthetic verification guide repeatable and exercise its duplicate and partial input assertions through the local CLI.",
   "setup": "Use a trusted checkout with the project prerequisites, Bash and python3 resolving to Python 3.14 or newer.",
   "constraints": "Keep the bundled fixture immutable and make every variant inside a newly created private workspace. No external services or live checks.",
   "steps": [
@@ -19,11 +19,12 @@
       "action": "Describe how to reproduce duplicate and partial-bundle behavior and verify protected output, recovery and cleanup.",
       "paths": [
         "plugins/vulnerability-management/exposure-triage-workbench/docs/VERIFICATION.md",
-        "docs/session-plans/v010-exposure-playbook.json"
+        "docs/session-plans/v010-exposure-playbook.json",
+        "plugins/vulnerability-management/exposure-triage-workbench/tests/test_workbench.py"
       ],
       "verify": {
         "command": "python3 -m pytest -q plugins/vulnerability-management/exposure-triage-workbench/tests/test_workbench.py tests/step_defs/test_exposure_triage_local_evidence_steps.py",
-        "expected": "The existing local behavior tests pass. Execute all Bash blocks from the guide to verify the additional private-copy assertions and full cleanup."
+        "expected": "A duplicate row adds one repeated queue entry. Omitting either collection yields an empty queue. Execute the guide for the private-copy recovery and cleanup checks."
       }
     }
   ],
@@ -52,6 +53,32 @@
       ],
       "runner": "pytest",
       "test": "plugins/vulnerability-management/exposure-triage-workbench/tests/test_workbench.py::test_cli_private_output_refuses_existing_file_and_symlink"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "Exposure Triage JSON report on the bundled synthetic inventory",
+      "given": "A private copy contains a repeated first component row",
+      "when": "The offline CLI writes a report for each input in a fresh directory",
+      "then": "Seven rows become eight with exactly one extra copy of the first entry. The original input bytes remain unchanged.",
+      "paths": [
+        "plugins/vulnerability-management/exposure-triage-workbench/tests/test_workbench.py",
+        "plugins/vulnerability-management/exposure-triage-workbench/docs/VERIFICATION.md"
+      ],
+      "runner": "pytest",
+      "test": "plugins/vulnerability-management/exposure-triage-workbench/tests/test_workbench.py::test_cli_retains_duplicate_fixture_row"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "Exposure Triage partial input playback",
+      "given": "A private copy omits the component or advisory list",
+      "when": "The offline CLI writes its report",
+      "then": "The resulting queue is empty. The playbook requires a separate completeness check.",
+      "paths": [
+        "plugins/vulnerability-management/exposure-triage-workbench/tests/test_workbench.py",
+        "plugins/vulnerability-management/exposure-triage-workbench/docs/VERIFICATION.md"
+      ],
+      "runner": "pytest",
+      "test": "plugins/vulnerability-management/exposure-triage-workbench/tests/test_workbench.py::test_cli_partial_bundle_can_produce_empty_queue"
     }
   ],
   "baseline_evidence": "The original guide documented a baseline with a temporary directory but described the input mutations, expected queue and recovery at a high level. The revised Bash blocks were replayed from the checkout and matched both demo reports to direct output, exercised five private input variants, refused overwrite and symlink destinations, recovered the original assessment and removed the private workspace.",
