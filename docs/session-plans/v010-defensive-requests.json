@@ -23,10 +23,13 @@
         "tests/test_defensive_decisions.py",
         "cops/routing/_boundaries.py",
         "tests/test_defensive_boundaries.py",
-        "cops/routing/input_kinds.py"
+        "cops/routing/input_kinds.py",
+        "cops/routing/_paperwork.py",
+        "tests/test_administrative_record_routing.py",
+        "docs/SKILLS.md"
       ],
       "verify": {
-        "command": "python -m pytest -q tests/test_defensive_requests.py tests/test_defensive_briefs.py tests/test_defensive_outcomes.py tests/test_routing_expansion.py tests/test_defensive_priorities.py tests/test_defensive_decisions.py tests/test_defensive_boundaries.py tests/test_defensive_routing.py && make check check-docs",
+        "command": "python -m pytest -q tests/test_administrative_record_routing.py tests/test_defensive_requests.py tests/test_defensive_briefs.py tests/test_defensive_outcomes.py tests/test_routing_expansion.py tests/test_defensive_priorities.py tests/test_defensive_decisions.py tests/test_defensive_boundaries.py tests/test_defensive_routing.py && make check check-docs",
         "expected": "Routing tests and repository checks pass."
       }
     }
@@ -647,6 +650,34 @@
       "paths": [
         "cops/routing/_outcomes.py",
         "tests/test_defensive_briefs.py",
+        "specs/routing-context-preview.md"
+      ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops route",
+      "given": "A supplied document with an identified subject and a specific filing or comparison request.",
+      "when": "Preview the complete question offline.",
+      "then": "Recommend its reviewer and leave execution unauthorized.",
+      "runner": "pytest",
+      "test": "tests/test_administrative_record_routing.py::test_record_subject_and_filing_decision",
+      "paths": [
+        "cops/routing/_paperwork.py",
+        "tests/test_administrative_record_routing.py",
+        "specs/routing-context-preview.md"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops route",
+      "given": "A similar form with no subject, an unrelated task, a pause or an alternative.",
+      "when": "Preview the complete question offline.",
+      "then": "Select no primary and grant no outcome credit.",
+      "runner": "pytest",
+      "test": "tests/test_administrative_record_routing.py::test_no_extra_credit_for_unrelated_filing",
+      "paths": [
+        "cops/routing/_paperwork.py",
+        "tests/test_administrative_record_routing.py",
         "specs/routing-context-preview.md"
       ]
     }

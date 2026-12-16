@@ -122,6 +122,12 @@ the document and what you want checked.
 | AppSec | Check the supplied patch notes against the signed review checklist. |
 | Threat intelligence | Check the supplied threat summary to see whether the cited reports support the attribution. |
 | API security | Check the supplied API policy notes against the approved service rules. |
+| Cloud posture | Turn the sample cloud service review log into a list of missing approvals by reporting period. |
+| Forensic collection | Sort the entries in this rehearsal incident log by event date. |
+| Network segmentation | Sort these practice network separation agreements by approval status. |
+| Secrets remediation | Group our masked remediation worksheets by responsible manager. |
+| Supply chain | List the suppliers in these sample software provenance statements. |
+| TLS and cryptography | Group these SSL certificate renewals by due date. |
 | AI assessment | Summarize the consent decisions documented in this redacted assistant transcript. |
 | Threat hunting | Check this existing hunt log coverage plan for missing source owners. |
 | Static file analysis | Summarize the file metadata recorded in this completed static lab report. |

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 
-from ._paperwork import paperwork_outcomes
+from ._paperwork import orders_exercise_records, paperwork_outcomes
 
 _MAX_TEXT = 512
 
@@ -453,6 +453,10 @@ def requested_outcomes(text: str) -> frozenset[str]:
     # On an editorial signoff, "incident report" identifies the document.
     # A separate incident or response plan still competes for clarification.
     subject = _INCIDENT_REPORT.sub("report", normalized) if signoff else normalized
+    # An exercise log can describe a response or be the input to a
+    # chronology. Only an explicit, standalone filing request settles this.
+    if len(parts) == 1 and orders_exercise_records(parts[0]):
+        return frozenset({"cops-forensic-collector"})
     # Short questions such as "what stands out?" can refer to anything.
     # Require the subject in the same sentence for those. The more specific
     # decisions in _PAIRS may still refer to a previously named subject.
