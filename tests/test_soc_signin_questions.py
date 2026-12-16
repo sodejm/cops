@@ -50,6 +50,8 @@ def prevent_read(monkeypatch):
         "Does this login history look like business as usual?",
         "Can you tell me if the sign-ins are out-of-character?",
         "Check the sign-ins and tell me if they seem routine.",
+        "Do these sign-ins seem ordinary or unusual?",
+        "Check if the sign-ins seem normal or suspicious.",
     ],
 )
 def test_clear_question_uses_supplied_file(tmp_path, capsys, query):
@@ -105,6 +107,8 @@ def test_explicit_confirmation_resolves_scope(tmp_path, capsys, reply):
         "Look through all sign-ins from the attached file for unusual activity before noon.",
         "Check all logins for unusual activity. Focus on one location.",
         "Use the whole file as background. Check these sign-ins for unusual activity.",
+        "Review the whole file for unusual expenses.",
+        "Check every record for suspicious purchases.",
         "Assess the single sign-in in this file for unusual activity on one device.",
     ],
 )
@@ -117,6 +121,11 @@ def test_unresolved_reply_cannot_authorize_a_broader_review(tmp_path, capsys, pr
     "query",
     [
         "Review every login for unusual activity. Stop.",
+        "Review all logins for unusual activity. I've changed my mind.",
+        "Review all sign-ins for strange activity. Scratch that.",
+        "Review all sign-ins for unusual activity. Actually, no.",
+        "Check whether sign-ins look normal. No review for now.",
+        "Go through all sign-ins and tell me if anything looks odd. No need to read the file.",
         "Pause the assessment. Do these sign-ins look ordinary?",
         "I decline the review. Are all sign-ins strange?",
         "Please cancel. Check the whole sign-in export for anything suspicious.",
@@ -128,3 +137,26 @@ def test_withdrawal_blocks_both_turns(tmp_path, capsys, prevent_read, query):
     for initial, reply in ((query, None), (query, WHOLE), (LIMITED, query)):
         result = ask(tmp_path, capsys, initial, reply)
         assert result["status"] == "input_required" and "--reply" not in result["message"]
+
+
+@pytest.mark.parametrize(
+    "request_text",
+    [
+        "Review all logins for unusual activity or just some of them.",
+        "Review all logins for unusual activity if the team agrees.",
+        "Review all logins for unusual activity when I give permission.",
+        "Review all logins for unusual activity, subject to approval.",
+        "Review the whole export and tell me if the logins seem routine, once approved.",
+        "Review all sign-ins for anything unusual when we're ready.",
+        "Review all logins for unusual activity or the last two.",
+        "Review the entire file for unusual sign-ins, or check a subset.",
+        "Assess every login. Is the attached file formatted in an unusual way?",
+        "Check the single sign-in in this file for anything unusual if authorized.",
+        "Check all sign-ins for unusual activity but leave out the last few.",
+        "Check all sign-ins for unusual formatting.",
+        "Use the whole file for context. Are these sign-ins odd?",
+    ],
+)
+def test_unresolved_choice_blocks_both_turns(tmp_path, capsys, prevent_read, request_text):
+    ask(tmp_path, capsys, request_text)
+    assert ask(tmp_path, capsys, LIMITED, request_text)["status"] == "input_required"

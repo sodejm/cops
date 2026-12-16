@@ -41,9 +41,12 @@ _UNCERTAIN_SCOPE = re.compile(
     r"(?:which|(?:whether|if) (?:(?:i|we|you) (?:mean|meant)|that(?:'s| is) (?:meant|supposed) to|"
     r"to (?:include|stick to|focus on)))\b"
 )
+# A scope without filters does not decline a review. Leave any other
+# negative in the same request intact, including a final "actually, no".
+_NO_FILTER = re.compile(r"\bno (?:(?:time|event|record) (?:or (?:time|event|record) )?)?filters?\b")
 _DECLINED = re.compile(
     r"\b(?:not|don'?t|never|ignore|avoid|leave .{0,40}unassessed|pause|stop|cancel|decline|hold off|"
-    r"wait|disregard|abort|withdraw|never mind)\b"
+    r"wait|disregard|abort|withdraw|never mind|scratch that|changed (?:my|our) mind|no|nope)\b"
 )
 _DIFFERENT_TASK = re.compile(
     r"\b(?:how many|count|draft|summarize|list|which hours|what time|"
@@ -54,13 +57,18 @@ _LIVE_ACTION = re.compile(r"\b(?:live|disable|block|delete|revoke|reset|deploy|s
 # slice cannot identify the intended records in this stateless command.
 _LIMITED_SCOPE = re.compile(
     r"\b(?:that one|(?:we|you|i) (?:talked about|discussed|mentioned|(?:were|was) (?:talking about|discussing))|"
-    r"(?:this|that) one (?:attempt |login |sign-in )?or|"
-    r"or (?:look at |check |review )?(?:(?:the )?(?:whole|entire)|every|all|another)|"
+    r"or|once|when [^,.?!]{0,36}\b(?:ready|approve[ds]?|approval|authori[sz]ed|permission|confirm|say|ask)|"
     r"(?:earlier|previous|last) (?:chat|conversation)|"
     r"(?:part|portion|subset|section|slice) of|only|focus on|stick to|"
     r"^should (?:i|we) (?:check|review|assess|use|include)|"
-    r"maybe|perhaps|if (?:i|we|you) (?:have|are|can|may)|unless|provided that)\b"
+    r"maybe|perhaps|if|unless|provided that|subject to|pending (?:approval|permission))\b"
 )
+# In "tell me if these logins seem odd", "if" introduces the question.
+# A second "if" may still place a condition on permission to read.
+_ASSESSMENT_IF = re.compile(r"\b(?:tell me|know|check|see|determine|verify|assess|say|decide) if\b")
+# A choice of assessment outcomes ("normal or suspicious") does not
+# introduce a choice of records. Other alternatives need clarification.
+_ANSWER_CHOICES = re.compile(rf"{_ASSESS.pattern} or {_ASSESS.pattern}")
 # "All" can quantify a subset. Detect selectors anywhere in the request,
 # including after the assessment goal and in a one-record reply. We never
 # open the file to infer whether a requested boundary happens to match it.
@@ -75,7 +83,7 @@ _TIME_SCOPE = re.compile(
 _RECORD = r"(?:sign[ -]?ins?|log[ -]?ins?|records?|rows?|events?|attempts?|entries|entry)"
 _RECORD_SCOPE = re.compile(
     r"\b(?:exclude|excluding|omit|skip|except|other than|apart from|(?:restrict|limit)(?:ed)? to|"
-    r"matching|where|whose|failed|successful|latest|earliest|newest|oldest|from|"
+    r"leave out|leaving out|matching|where|whose|failed|successful|latest|earliest|newest|oldest|from|"
     rf"(?:first|last|second|third|fourth|fifth|top|bottom|\d+(?:st|nd|rd|th)) (?:\w+ )?{_RECORD}|"
     rf"{_RECORD} (?:with|without|on|by|at|in|that|which|(?:#|number )?\d+))\b"
 )
@@ -138,6 +146,7 @@ _HANDOFF_CONTEXT = re.compile(
 _OTHER_GOAL = re.compile(
     r"\b(?:instead|without|except|rather than|how (?:do|can|should|to)|"
     r"what (?:is|does|are|should|do)|explain|define|handoff|"
+    r"(?:as |for )(?:context|background|reference)|schema|format(?:ting|ted)?|missing fields|duplicates|"
     r"hand (?:it |this )?(?:over|off)|write a rule)\b"
 )
 
@@ -151,6 +160,7 @@ def _scope_detail(query: str, *, allow_single: bool = False) -> str | None:
     """Describe a missing scope using fixed labels, never the private input."""
     # The reply may be the first turn that names sign-ins. A time limit
     # in the original account question still applies to that review.
+    conditions = _ANSWER_CHOICES.sub("", _NO_FILTER.sub("", _ANSWER_SUFFIX.sub("", query)))
     selection = _INCLUSIVE.sub("", _COVERAGE_CONTEXT.sub("", query))
     selection = _SOURCE_REFERENCE.sub("", selection)
     if re.search(r"\blocations?\b", selection):
@@ -164,7 +174,7 @@ def _scope_detail(query: str, *, allow_single: bool = False) -> str | None:
     if _TIME_SCOPE.search(selection):
         return "a specific time range"
     if (
-        _LIMITED_SCOPE.search(query)
+        _LIMITED_SCOPE.search(_ASSESSMENT_IF.sub("", conditions))
         or _RECORD_SCOPE.search(selection)
         or (not allow_single and _SINGLE_SCOPE.search(query))
         or (_SIGNIN.search(query) and _UNCERTAIN_SCOPE.search(query))
@@ -207,7 +217,7 @@ def needs_new_request(text: str) -> bool:
     assessment = _ANSWER_SUFFIX.sub("", query)
     if assessment != query and _requests_assessment(assessment) and _SIGNIN.search(assessment):
         query = assessment
-    decision = _UNFAMILIAR_SIGNIN.sub("", query)
+    decision = _NO_FILTER.sub("", _UNFAMILIAR_SIGNIN.sub("", query))
     if _SIGNIN.search(query):
         decision = _UNCERTAIN_SCOPE.sub("", decision)
     return bool(not query or _DECLINED.search(decision) or _DIFFERENT_TASK.search(query) or _LIVE_ACTION.search(query))
@@ -249,9 +259,10 @@ def accepts_reply(question: str, reply: str | None) -> bool:
     # The sign-in subject can carry over from the question. Both the
     # assessment and the affirmative choice of scope must come from the reply.
     answer = _normalize(reply)
+    activity_goal = re.search(r"\b(?:unusual|suspicious|abnormal)[ -]activity\b", answer)
     return bool(
         _WHOLE_REQUEST.search(answer)
-        and (_SIGNIN.search(original) or _SIGNIN.search(answer))
+        and (_SIGNIN.search(answer) or (_SIGNIN.search(original) and activity_goal))
         and not needs_new_request(reply)
         and not _scope_detail(answer)
         and not _OTHER_GOAL.search(answer)
