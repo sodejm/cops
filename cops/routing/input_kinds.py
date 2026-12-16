@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
 
 # Map operator vocabulary to registry IDs. Descriptions help users redact and
 # describe an artifact without pasting its contents into the request.
@@ -122,22 +123,35 @@ _REVIEW_REQUEST = (
 )
 _REVIEW_TASK = re.compile(r"^" + _REVIEW_REQUEST)
 
+_TASK_SENTENCE = re.compile(r"[;.!?\n]+|\b(?:but|instead|however)\b", re.IGNORECASE)
+_CONDITION = re.compile(r"\b(?:if|unless|when|provided that|in case)\b", re.IGNORECASE)
+
 # Keep lists of evidence together. Split coordinated requests only when
 # the next clause starts a task, so "do not review A or B" cancels both.
 _TASK_BOUNDARY = re.compile(
-    r"[;.!?\n]+|\b(?:but|instead|however)\b"
-    r"|(?:,|\b(?:and|then)\b)\s*"
-    rf"(?={_REVIEW_REQUEST}|{_DIRECTIVE_PREFIX}"
+    r"(?:,|\b(?:and|then)\b)\s*"
+    rf"(?={_CONDITION.pattern}|{_REVIEW_REQUEST}|{_DIRECTIVE_PREFIX}"
     r"(?:do not|don['’]?t|no longer|cancel|withdraw|skip|stop|hold off|never mind|no action)\b)",
     re.IGNORECASE,
 )
+
+
+def _immediate_clauses(query: str) -> Iterator[str]:
+    """Keep current instructions separate from conditional stops and restarts."""
+    for sentence in _TASK_SENTENCE.split(query):
+        for clause in _TASK_BOUNDARY.split(sentence):
+            # A condition can precede or follow the action. Keep it attached
+            # across commas and coordinated verbs until a new independent task.
+            if _CONDITION.search(clause):
+                break
+            yield clause
 
 
 def _withdrawn_kinds(query: str, kinds: tuple[str, ...]) -> tuple[set[str], bool]:
     """Track the latest explicit task per kind and whether any task was withdrawn."""
     withdrawn: set[str] = set()
     saw_withdrawal = False
-    for clause in _TASK_BOUNDARY.split(query):
+    for clause in _immediate_clauses(query):
         words = " ".join(re.findall(r"[a-z0-9]+", clause.lower()))
         targets = {_KIND_BY_PHRASE[phrase] for phrase in _EVIDENCE_PHRASE.findall(words)}
         # "Don't cancel" preserves the task. A separate refusal still applies.
