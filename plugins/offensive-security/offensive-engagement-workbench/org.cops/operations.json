@@ -31,7 +31,7 @@
       "plugin_id": "offensive-engagement-workbench",
       "reason": "An external agent interprets this skill; its presence is not executable coverage.",
       "source": "plugins/offensive-security/offensive-engagement-workbench/skills/historical-contract-inspection/SKILL.md",
-      "source_digest": "459162f3b94b2eaa5e9da8ac03db51c5661b326324ec34dad75f6743b678b66c"
+      "source_digest": "0fcace869ed6f6a1d4acaf007711f738aa688695cb2890f104186de748bc2e32"
     }
   ],
   "limitations": [

@@ -186,7 +186,7 @@ redelivery is operation-specifically idempotent.
 
 Two inert declarations, `cops.features.list` and `cops.features.info`, complete
 the 28-operation registry. They query a persisted, generated inventory rather
-than scanning plugin code at runtime. The reviewed snapshot contains 273 rows
+than scanning plugin code at runtime. The reviewed snapshot contains 278 rows
 across 23 package manifests and uses only `implemented`,
 `externally_delegated`, `blocked_by_prerequisite`, and `unsupported` states.
 One dynamic CLI declaration remains explicit and unsupported, so every response

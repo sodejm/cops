@@ -1,0 +1,103 @@
+{
+  "stage": "implementation",
+  "request": "Reconcile offline inventory after the SOC and routing changes for v0.1.0.",
+  "scope": "Generated manifests, inventory tests, installed checks and referenced documentation.",
+  "setup": "Activate Python 3.14 and install requirements.txt.",
+  "constraints": "Keep all 28 operation IDs and the existing unresolved declaration. No execution authority.",
+  "steps": [
+    {
+      "action": "Regenerate the operation metadata and compare source, bundle and wheel expectations.",
+      "paths": [
+        ".specify/project-context.md",
+        "ARCHITECTURE.md",
+        "CHANGELOG.md",
+        "README.md",
+        "catalog/features.json",
+        "docs/HEADLESS_AGENT_WORKFLOWS.md",
+        "docs/SECURITY_MODEL.md",
+        "docs/THREAT_MODEL.md",
+        "docs/issue334-reconciliation.md",
+        "docs/security/REVIEW_COVERAGE.md",
+        "plugins/detection-hunting/detection-quality-workbench/org.cops/operations.json",
+        "plugins/detection-hunting/sentinel-hunt-workbench/org.cops/operations.json",
+        "plugins/detection-hunting/soc-investigation-workbench/org.cops/operations.json",
+        "plugins/offensive-security/attack-surface-planner/org.cops/operations.json",
+        "plugins/offensive-security/offensive-engagement-workbench/org.cops/operations.json",
+        "plugins/offensive-security/web-api-assessment-workbench/org.cops/operations.json",
+        "specs/headless-interface.spec.md",
+        "tests/test_headless_distribution.py",
+        "tests/test_headless_inventory.py",
+        "tools/check_offline_wheel.py"
+      ],
+      "verify": {
+        "command": "python scripts/agent/check_headless_operations.py",
+        "expected": "278 feature rows, 23 plugins and 28 operations."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "Read the headless feature inventory.",
+      "given": "The regenerated package metadata.",
+      "when": "The local inventory is queried.",
+      "then": "The metadata matches the reviewed source and inventory.",
+      "runner": "pytest",
+      "test": "tests/test_headless_inventory.py::test_generated_metadata_is_closed_current_and_truthful",
+      "paths": [
+        ".specify/project-context.md",
+        "ARCHITECTURE.md",
+        "CHANGELOG.md",
+        "README.md",
+        "catalog/features.json",
+        "docs/HEADLESS_AGENT_WORKFLOWS.md",
+        "docs/SECURITY_MODEL.md",
+        "docs/THREAT_MODEL.md",
+        "docs/issue334-reconciliation.md",
+        "docs/security/REVIEW_COVERAGE.md",
+        "plugins/detection-hunting/detection-quality-workbench/org.cops/operations.json",
+        "plugins/detection-hunting/sentinel-hunt-workbench/org.cops/operations.json",
+        "plugins/detection-hunting/soc-investigation-workbench/org.cops/operations.json",
+        "plugins/offensive-security/attack-surface-planner/org.cops/operations.json",
+        "plugins/offensive-security/offensive-engagement-workbench/org.cops/operations.json",
+        "plugins/offensive-security/web-api-assessment-workbench/org.cops/operations.json",
+        "specs/headless-interface.spec.md",
+        "tests/test_headless_distribution.py",
+        "tests/test_headless_inventory.py",
+        "tools/check_offline_wheel.py"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "Read the headless feature inventory.",
+      "given": "The regenerated package metadata.",
+      "when": "The local inventory is queried.",
+      "then": "Unknown declarations stay unsupported and completeness stays false.",
+      "runner": "pytest",
+      "test": "tests/test_headless_inventory.py::test_dynamic_and_unresolved_declarations_remain_explicitly_unsupported",
+      "paths": [
+        ".specify/project-context.md",
+        "ARCHITECTURE.md",
+        "CHANGELOG.md",
+        "README.md",
+        "catalog/features.json",
+        "docs/HEADLESS_AGENT_WORKFLOWS.md",
+        "docs/SECURITY_MODEL.md",
+        "docs/THREAT_MODEL.md",
+        "docs/issue334-reconciliation.md",
+        "docs/security/REVIEW_COVERAGE.md",
+        "plugins/detection-hunting/detection-quality-workbench/org.cops/operations.json",
+        "plugins/detection-hunting/sentinel-hunt-workbench/org.cops/operations.json",
+        "plugins/detection-hunting/soc-investigation-workbench/org.cops/operations.json",
+        "plugins/offensive-security/attack-surface-planner/org.cops/operations.json",
+        "plugins/offensive-security/offensive-engagement-workbench/org.cops/operations.json",
+        "plugins/offensive-security/web-api-assessment-workbench/org.cops/operations.json",
+        "specs/headless-interface.spec.md",
+        "tests/test_headless_distribution.py",
+        "tests/test_headless_inventory.py",
+        "tools/check_offline_wheel.py"
+      ]
+    }
+  ],
+  "pending": []
+}

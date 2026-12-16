@@ -111,7 +111,7 @@ Additional inventory and distribution regressions cover the following boundaries
 - `tests/test_headless_distribution.py::test_bundle_runs_work_run_and_delegation_across_cli_mcp_restart`
 - `tests/test_headless_distribution.py::test_foreign_directory_wheel_exports_bundle_with_work_run_and_delegation`
 
-The current catalog has 28 operation declarations and 273 feature rows across
+The current catalog has 28 operation declarations and 278 feature rows across
 23 packages and `cops-core`. Of these rows, 28 are implemented, 40 are
 externally delegated and 205 are unsupported. One unresolved dynamic CLI
 declaration remains explicitly unsupported. `package_feature_complete` stays

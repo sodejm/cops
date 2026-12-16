@@ -329,7 +329,7 @@ dynamic declarations, launch a skill, write state, contact a network service,
 or authorize execution. Both explicitly return `execution_authorized: false`
 and `package_feature_complete: false`.
 
-The generated snapshot covers 273 feature rows and one operations manifest for
+The generated snapshot covers 278 feature rows and one operations manifest for
 each of the 23 catalog packages. Its closed status vocabulary distinguishes
 implemented behavior, external delegation, a blocked prerequisite, and
 unsupported behavior. An unresolved dynamic CLI declaration is retained as

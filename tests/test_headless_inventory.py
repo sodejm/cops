@@ -115,11 +115,11 @@ def test_feature_inventory_covers_exactly_the_23_catalog_packages_without_comple
     before = _snapshot(operator)
     features, final_page = _all_features(operator)
 
-    assert len(features) == 273
+    assert len(features) == 278
     assert {feature["plugin_id"] for feature in features} == set(PLUGIN_IDS) | {"cops-core"}
     assert len({feature["feature_id"] for feature in features}) == len(features)
     assert {feature["headless_status"] for feature in features} <= STATUSES
-    assert final_page["summary"]["total"] == 273
+    assert final_page["summary"]["total"] == 278
     assert final_page["execution_authorized"] is False
     assert final_page["package_feature_complete"] is False
     assert final_page["unresolved_declarations"]
@@ -168,7 +168,7 @@ def test_generated_metadata_is_closed_current_and_truthful() -> None:
     operation_catalog = json.loads((ROOT / "catalog/operations.json").read_text(encoding="utf-8"))
     assert feature_catalog["schema_version"] == "cops.feature-inventory/v1"
     assert feature_catalog["package_feature_complete"] is False
-    assert len(feature_catalog["features"]) == 273
+    assert len(feature_catalog["features"]) == 278
     assert operation_catalog["schema_version"] == "cops.operation-catalog/v1"
     assert len(operation_catalog["operations"]) == 28
 

@@ -175,7 +175,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "An external agent interprets this skill; its presence is not executable coverage.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/adapt-sentinel-hunt/SKILL.md",
-      "source_digest": "3155f30f2dcb0a4544567399f508174ffe206a6c3c905b1a6134999d4dbf1efd"
+      "source_digest": "691585014b5c5e1399a660bceca87c855cd8df0bb05c872f31d1e3591d3b0239"
     },
     {
       "feature_id": "skill:plugins/detection-hunting/sentinel-hunt-workbench/skills/author-sentinel-kql/SKILL.md",
@@ -185,7 +185,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "An external agent interprets this skill; its presence is not executable coverage.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/author-sentinel-kql/SKILL.md",
-      "source_digest": "816fe4eb9c2caf67370bd298ba375e70c3ad1f4d1e989710fd89fac104a4ac0a"
+      "source_digest": "a519c313af64ac4e96e258e1ab93a62812cfb0e7d20310151a9f6d315db32ae6"
     },
     {
       "feature_id": "skill:plugins/detection-hunting/sentinel-hunt-workbench/skills/plan-sentinel-hunt/SKILL.md",
@@ -195,7 +195,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "An external agent interprets this skill; its presence is not executable coverage.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/plan-sentinel-hunt/SKILL.md",
-      "source_digest": "b074e7849e0f86d6fcefa75a771c57cb65624f1909296fb8e2928bfd8e9c2fef"
+      "source_digest": "32ab8ffe1f64f319025aaf778bba779c02b23d7173e40b4416eb0632728774bd"
     },
     {
       "feature_id": "skill:plugins/detection-hunting/sentinel-hunt-workbench/skills/review-sentinel-hunt/SKILL.md",
@@ -205,7 +205,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "An external agent interprets this skill; its presence is not executable coverage.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/review-sentinel-hunt/SKILL.md",
-      "source_digest": "27a6dc5d5860d6bf9fb63ca7b93b12c57ab6251994b045f136421ad9391decb3"
+      "source_digest": "f0207abc2a13024de1823ea25c3744bf80292162fc4ee3b92e902e0afe1e78d5"
     },
     {
       "feature_id": "skill:plugins/detection-hunting/sentinel-hunt-workbench/skills/test-sentinel-hunt/SKILL.md",
@@ -215,7 +215,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "An external agent interprets this skill; its presence is not executable coverage.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/test-sentinel-hunt/SKILL.md",
-      "source_digest": "959b0ab1aba04306f1ccc96913cda038d3dc21b4ba4887889046f6ee3d883bd1"
+      "source_digest": "921af470c9f7925221e9d71c9264ec561ddae5daf82da0444880f3fa79cdfa15"
     },
     {
       "feature_id": "skill:plugins/detection-hunting/sentinel-hunt-workbench/skills/validate-sentinel-hunt/SKILL.md",
@@ -225,7 +225,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "An external agent interprets this skill; its presence is not executable coverage.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/validate-sentinel-hunt/SKILL.md",
-      "source_digest": "17d01c4334dcd9fa8ca4656a7602b66a7ad93f213622cb5e1a7febd6b6e5eca1"
+      "source_digest": "f97143f90f6aef29a2e285844c699ca335b865f437a9409421af6a10f23b01ac"
     },
     {
       "feature_id": "step:plugins/detection-hunting/sentinel-hunt-workbench/skills/adapt-sentinel-hunt/SKILL.md:19",
@@ -237,7 +237,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "This prose step has no reviewed typed-operation binding.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/adapt-sentinel-hunt/SKILL.md",
-      "source_digest": "3155f30f2dcb0a4544567399f508174ffe206a6c3c905b1a6134999d4dbf1efd"
+      "source_digest": "691585014b5c5e1399a660bceca87c855cd8df0bb05c872f31d1e3591d3b0239"
     },
     {
       "feature_id": "step:plugins/detection-hunting/sentinel-hunt-workbench/skills/adapt-sentinel-hunt/SKILL.md:20",
@@ -249,7 +249,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "This prose step has no reviewed typed-operation binding.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/adapt-sentinel-hunt/SKILL.md",
-      "source_digest": "3155f30f2dcb0a4544567399f508174ffe206a6c3c905b1a6134999d4dbf1efd"
+      "source_digest": "691585014b5c5e1399a660bceca87c855cd8df0bb05c872f31d1e3591d3b0239"
     },
     {
       "feature_id": "step:plugins/detection-hunting/sentinel-hunt-workbench/skills/adapt-sentinel-hunt/SKILL.md:21",
@@ -261,7 +261,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "This prose step has no reviewed typed-operation binding.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/adapt-sentinel-hunt/SKILL.md",
-      "source_digest": "3155f30f2dcb0a4544567399f508174ffe206a6c3c905b1a6134999d4dbf1efd"
+      "source_digest": "691585014b5c5e1399a660bceca87c855cd8df0bb05c872f31d1e3591d3b0239"
     },
     {
       "feature_id": "step:plugins/detection-hunting/sentinel-hunt-workbench/skills/adapt-sentinel-hunt/SKILL.md:22",
@@ -273,7 +273,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "This prose step has no reviewed typed-operation binding.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/adapt-sentinel-hunt/SKILL.md",
-      "source_digest": "3155f30f2dcb0a4544567399f508174ffe206a6c3c905b1a6134999d4dbf1efd"
+      "source_digest": "691585014b5c5e1399a660bceca87c855cd8df0bb05c872f31d1e3591d3b0239"
     },
     {
       "feature_id": "step:plugins/detection-hunting/sentinel-hunt-workbench/skills/adapt-sentinel-hunt/SKILL.md:23",
@@ -285,7 +285,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "This prose step has no reviewed typed-operation binding.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/adapt-sentinel-hunt/SKILL.md",
-      "source_digest": "3155f30f2dcb0a4544567399f508174ffe206a6c3c905b1a6134999d4dbf1efd"
+      "source_digest": "691585014b5c5e1399a660bceca87c855cd8df0bb05c872f31d1e3591d3b0239"
     },
     {
       "feature_id": "step:plugins/detection-hunting/sentinel-hunt-workbench/skills/adapt-sentinel-hunt/SKILL.md:24",
@@ -297,7 +297,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "This prose step has no reviewed typed-operation binding.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/adapt-sentinel-hunt/SKILL.md",
-      "source_digest": "3155f30f2dcb0a4544567399f508174ffe206a6c3c905b1a6134999d4dbf1efd"
+      "source_digest": "691585014b5c5e1399a660bceca87c855cd8df0bb05c872f31d1e3591d3b0239"
     },
     {
       "feature_id": "step:plugins/detection-hunting/sentinel-hunt-workbench/skills/adapt-sentinel-hunt/SKILL.md:25",
@@ -309,7 +309,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "This prose step has no reviewed typed-operation binding.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/adapt-sentinel-hunt/SKILL.md",
-      "source_digest": "3155f30f2dcb0a4544567399f508174ffe206a6c3c905b1a6134999d4dbf1efd"
+      "source_digest": "691585014b5c5e1399a660bceca87c855cd8df0bb05c872f31d1e3591d3b0239"
     },
     {
       "feature_id": "step:plugins/detection-hunting/sentinel-hunt-workbench/skills/author-sentinel-kql/SKILL.md:19",
@@ -321,7 +321,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "This prose step has no reviewed typed-operation binding.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/author-sentinel-kql/SKILL.md",
-      "source_digest": "816fe4eb9c2caf67370bd298ba375e70c3ad1f4d1e989710fd89fac104a4ac0a"
+      "source_digest": "a519c313af64ac4e96e258e1ab93a62812cfb0e7d20310151a9f6d315db32ae6"
     },
     {
       "feature_id": "step:plugins/detection-hunting/sentinel-hunt-workbench/skills/author-sentinel-kql/SKILL.md:20",
@@ -333,7 +333,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "This prose step has no reviewed typed-operation binding.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/author-sentinel-kql/SKILL.md",
-      "source_digest": "816fe4eb9c2caf67370bd298ba375e70c3ad1f4d1e989710fd89fac104a4ac0a"
+      "source_digest": "a519c313af64ac4e96e258e1ab93a62812cfb0e7d20310151a9f6d315db32ae6"
     },
     {
       "feature_id": "step:plugins/detection-hunting/sentinel-hunt-workbench/skills/author-sentinel-kql/SKILL.md:21",
@@ -345,7 +345,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "This prose step has no reviewed typed-operation binding.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/author-sentinel-kql/SKILL.md",
-      "source_digest": "816fe4eb9c2caf67370bd298ba375e70c3ad1f4d1e989710fd89fac104a4ac0a"
+      "source_digest": "a519c313af64ac4e96e258e1ab93a62812cfb0e7d20310151a9f6d315db32ae6"
     },
     {
       "feature_id": "step:plugins/detection-hunting/sentinel-hunt-workbench/skills/author-sentinel-kql/SKILL.md:22",
@@ -357,7 +357,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "This prose step has no reviewed typed-operation binding.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/author-sentinel-kql/SKILL.md",
-      "source_digest": "816fe4eb9c2caf67370bd298ba375e70c3ad1f4d1e989710fd89fac104a4ac0a"
+      "source_digest": "a519c313af64ac4e96e258e1ab93a62812cfb0e7d20310151a9f6d315db32ae6"
     },
     {
       "feature_id": "step:plugins/detection-hunting/sentinel-hunt-workbench/skills/author-sentinel-kql/SKILL.md:23",
@@ -369,7 +369,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "This prose step has no reviewed typed-operation binding.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/author-sentinel-kql/SKILL.md",
-      "source_digest": "816fe4eb9c2caf67370bd298ba375e70c3ad1f4d1e989710fd89fac104a4ac0a"
+      "source_digest": "a519c313af64ac4e96e258e1ab93a62812cfb0e7d20310151a9f6d315db32ae6"
     },
     {
       "feature_id": "step:plugins/detection-hunting/sentinel-hunt-workbench/skills/author-sentinel-kql/SKILL.md:24",
@@ -381,7 +381,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "This prose step has no reviewed typed-operation binding.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/author-sentinel-kql/SKILL.md",
-      "source_digest": "816fe4eb9c2caf67370bd298ba375e70c3ad1f4d1e989710fd89fac104a4ac0a"
+      "source_digest": "a519c313af64ac4e96e258e1ab93a62812cfb0e7d20310151a9f6d315db32ae6"
     },
     {
       "feature_id": "step:plugins/detection-hunting/sentinel-hunt-workbench/skills/author-sentinel-kql/SKILL.md:25",
@@ -393,7 +393,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "This prose step has no reviewed typed-operation binding.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/author-sentinel-kql/SKILL.md",
-      "source_digest": "816fe4eb9c2caf67370bd298ba375e70c3ad1f4d1e989710fd89fac104a4ac0a"
+      "source_digest": "a519c313af64ac4e96e258e1ab93a62812cfb0e7d20310151a9f6d315db32ae6"
     },
     {
       "feature_id": "step:plugins/detection-hunting/sentinel-hunt-workbench/skills/author-sentinel-kql/SKILL.md:26",
@@ -405,7 +405,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "This prose step has no reviewed typed-operation binding.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/author-sentinel-kql/SKILL.md",
-      "source_digest": "816fe4eb9c2caf67370bd298ba375e70c3ad1f4d1e989710fd89fac104a4ac0a"
+      "source_digest": "a519c313af64ac4e96e258e1ab93a62812cfb0e7d20310151a9f6d315db32ae6"
     },
     {
       "feature_id": "step:plugins/detection-hunting/sentinel-hunt-workbench/skills/plan-sentinel-hunt/SKILL.md:28",
@@ -417,7 +417,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "This prose step has no reviewed typed-operation binding.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/plan-sentinel-hunt/SKILL.md",
-      "source_digest": "b074e7849e0f86d6fcefa75a771c57cb65624f1909296fb8e2928bfd8e9c2fef"
+      "source_digest": "32ab8ffe1f64f319025aaf778bba779c02b23d7173e40b4416eb0632728774bd"
     },
     {
       "feature_id": "step:plugins/detection-hunting/sentinel-hunt-workbench/skills/plan-sentinel-hunt/SKILL.md:29",
@@ -429,7 +429,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "This prose step has no reviewed typed-operation binding.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/plan-sentinel-hunt/SKILL.md",
-      "source_digest": "b074e7849e0f86d6fcefa75a771c57cb65624f1909296fb8e2928bfd8e9c2fef"
+      "source_digest": "32ab8ffe1f64f319025aaf778bba779c02b23d7173e40b4416eb0632728774bd"
     },
     {
       "feature_id": "step:plugins/detection-hunting/sentinel-hunt-workbench/skills/plan-sentinel-hunt/SKILL.md:30",
@@ -441,7 +441,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "This prose step has no reviewed typed-operation binding.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/plan-sentinel-hunt/SKILL.md",
-      "source_digest": "b074e7849e0f86d6fcefa75a771c57cb65624f1909296fb8e2928bfd8e9c2fef"
+      "source_digest": "32ab8ffe1f64f319025aaf778bba779c02b23d7173e40b4416eb0632728774bd"
     },
     {
       "feature_id": "step:plugins/detection-hunting/sentinel-hunt-workbench/skills/plan-sentinel-hunt/SKILL.md:31",
@@ -453,7 +453,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "This prose step has no reviewed typed-operation binding.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/plan-sentinel-hunt/SKILL.md",
-      "source_digest": "b074e7849e0f86d6fcefa75a771c57cb65624f1909296fb8e2928bfd8e9c2fef"
+      "source_digest": "32ab8ffe1f64f319025aaf778bba779c02b23d7173e40b4416eb0632728774bd"
     },
     {
       "feature_id": "step:plugins/detection-hunting/sentinel-hunt-workbench/skills/plan-sentinel-hunt/SKILL.md:32",
@@ -465,7 +465,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "This prose step has no reviewed typed-operation binding.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/plan-sentinel-hunt/SKILL.md",
-      "source_digest": "b074e7849e0f86d6fcefa75a771c57cb65624f1909296fb8e2928bfd8e9c2fef"
+      "source_digest": "32ab8ffe1f64f319025aaf778bba779c02b23d7173e40b4416eb0632728774bd"
     },
     {
       "feature_id": "step:plugins/detection-hunting/sentinel-hunt-workbench/skills/plan-sentinel-hunt/SKILL.md:33",
@@ -477,7 +477,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "This prose step has no reviewed typed-operation binding.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/plan-sentinel-hunt/SKILL.md",
-      "source_digest": "b074e7849e0f86d6fcefa75a771c57cb65624f1909296fb8e2928bfd8e9c2fef"
+      "source_digest": "32ab8ffe1f64f319025aaf778bba779c02b23d7173e40b4416eb0632728774bd"
     },
     {
       "feature_id": "step:plugins/detection-hunting/sentinel-hunt-workbench/skills/plan-sentinel-hunt/SKILL.md:34",
@@ -489,7 +489,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "This prose step has no reviewed typed-operation binding.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/plan-sentinel-hunt/SKILL.md",
-      "source_digest": "b074e7849e0f86d6fcefa75a771c57cb65624f1909296fb8e2928bfd8e9c2fef"
+      "source_digest": "32ab8ffe1f64f319025aaf778bba779c02b23d7173e40b4416eb0632728774bd"
     },
     {
       "feature_id": "step:plugins/detection-hunting/sentinel-hunt-workbench/skills/plan-sentinel-hunt/SKILL.md:35",
@@ -501,7 +501,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "This prose step has no reviewed typed-operation binding.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/plan-sentinel-hunt/SKILL.md",
-      "source_digest": "b074e7849e0f86d6fcefa75a771c57cb65624f1909296fb8e2928bfd8e9c2fef"
+      "source_digest": "32ab8ffe1f64f319025aaf778bba779c02b23d7173e40b4416eb0632728774bd"
     },
     {
       "feature_id": "step:plugins/detection-hunting/sentinel-hunt-workbench/skills/review-sentinel-hunt/SKILL.md:19",
@@ -513,7 +513,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "This prose step has no reviewed typed-operation binding.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/review-sentinel-hunt/SKILL.md",
-      "source_digest": "27a6dc5d5860d6bf9fb63ca7b93b12c57ab6251994b045f136421ad9391decb3"
+      "source_digest": "f0207abc2a13024de1823ea25c3744bf80292162fc4ee3b92e902e0afe1e78d5"
     },
     {
       "feature_id": "step:plugins/detection-hunting/sentinel-hunt-workbench/skills/review-sentinel-hunt/SKILL.md:20",
@@ -525,7 +525,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "This prose step has no reviewed typed-operation binding.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/review-sentinel-hunt/SKILL.md",
-      "source_digest": "27a6dc5d5860d6bf9fb63ca7b93b12c57ab6251994b045f136421ad9391decb3"
+      "source_digest": "f0207abc2a13024de1823ea25c3744bf80292162fc4ee3b92e902e0afe1e78d5"
     },
     {
       "feature_id": "step:plugins/detection-hunting/sentinel-hunt-workbench/skills/review-sentinel-hunt/SKILL.md:21",
@@ -537,7 +537,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "This prose step has no reviewed typed-operation binding.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/review-sentinel-hunt/SKILL.md",
-      "source_digest": "27a6dc5d5860d6bf9fb63ca7b93b12c57ab6251994b045f136421ad9391decb3"
+      "source_digest": "f0207abc2a13024de1823ea25c3744bf80292162fc4ee3b92e902e0afe1e78d5"
     },
     {
       "feature_id": "step:plugins/detection-hunting/sentinel-hunt-workbench/skills/review-sentinel-hunt/SKILL.md:22",
@@ -549,7 +549,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "This prose step has no reviewed typed-operation binding.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/review-sentinel-hunt/SKILL.md",
-      "source_digest": "27a6dc5d5860d6bf9fb63ca7b93b12c57ab6251994b045f136421ad9391decb3"
+      "source_digest": "f0207abc2a13024de1823ea25c3744bf80292162fc4ee3b92e902e0afe1e78d5"
     },
     {
       "feature_id": "step:plugins/detection-hunting/sentinel-hunt-workbench/skills/review-sentinel-hunt/SKILL.md:23",
@@ -561,7 +561,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "This prose step has no reviewed typed-operation binding.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/review-sentinel-hunt/SKILL.md",
-      "source_digest": "27a6dc5d5860d6bf9fb63ca7b93b12c57ab6251994b045f136421ad9391decb3"
+      "source_digest": "f0207abc2a13024de1823ea25c3744bf80292162fc4ee3b92e902e0afe1e78d5"
     },
     {
       "feature_id": "step:plugins/detection-hunting/sentinel-hunt-workbench/skills/review-sentinel-hunt/SKILL.md:24",
@@ -573,7 +573,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "This prose step has no reviewed typed-operation binding.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/review-sentinel-hunt/SKILL.md",
-      "source_digest": "27a6dc5d5860d6bf9fb63ca7b93b12c57ab6251994b045f136421ad9391decb3"
+      "source_digest": "f0207abc2a13024de1823ea25c3744bf80292162fc4ee3b92e902e0afe1e78d5"
     },
     {
       "feature_id": "step:plugins/detection-hunting/sentinel-hunt-workbench/skills/review-sentinel-hunt/SKILL.md:25",
@@ -585,7 +585,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "This prose step has no reviewed typed-operation binding.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/review-sentinel-hunt/SKILL.md",
-      "source_digest": "27a6dc5d5860d6bf9fb63ca7b93b12c57ab6251994b045f136421ad9391decb3"
+      "source_digest": "f0207abc2a13024de1823ea25c3744bf80292162fc4ee3b92e902e0afe1e78d5"
     },
     {
       "feature_id": "step:plugins/detection-hunting/sentinel-hunt-workbench/skills/test-sentinel-hunt/SKILL.md:19",
@@ -597,7 +597,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "This prose step has no reviewed typed-operation binding.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/test-sentinel-hunt/SKILL.md",
-      "source_digest": "959b0ab1aba04306f1ccc96913cda038d3dc21b4ba4887889046f6ee3d883bd1"
+      "source_digest": "921af470c9f7925221e9d71c9264ec561ddae5daf82da0444880f3fa79cdfa15"
     },
     {
       "feature_id": "step:plugins/detection-hunting/sentinel-hunt-workbench/skills/test-sentinel-hunt/SKILL.md:20",
@@ -609,7 +609,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "This prose step has no reviewed typed-operation binding.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/test-sentinel-hunt/SKILL.md",
-      "source_digest": "959b0ab1aba04306f1ccc96913cda038d3dc21b4ba4887889046f6ee3d883bd1"
+      "source_digest": "921af470c9f7925221e9d71c9264ec561ddae5daf82da0444880f3fa79cdfa15"
     },
     {
       "feature_id": "step:plugins/detection-hunting/sentinel-hunt-workbench/skills/test-sentinel-hunt/SKILL.md:21",
@@ -621,7 +621,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "This prose step has no reviewed typed-operation binding.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/test-sentinel-hunt/SKILL.md",
-      "source_digest": "959b0ab1aba04306f1ccc96913cda038d3dc21b4ba4887889046f6ee3d883bd1"
+      "source_digest": "921af470c9f7925221e9d71c9264ec561ddae5daf82da0444880f3fa79cdfa15"
     },
     {
       "feature_id": "step:plugins/detection-hunting/sentinel-hunt-workbench/skills/test-sentinel-hunt/SKILL.md:22",
@@ -633,7 +633,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "This prose step has no reviewed typed-operation binding.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/test-sentinel-hunt/SKILL.md",
-      "source_digest": "959b0ab1aba04306f1ccc96913cda038d3dc21b4ba4887889046f6ee3d883bd1"
+      "source_digest": "921af470c9f7925221e9d71c9264ec561ddae5daf82da0444880f3fa79cdfa15"
     },
     {
       "feature_id": "step:plugins/detection-hunting/sentinel-hunt-workbench/skills/test-sentinel-hunt/SKILL.md:23",
@@ -645,7 +645,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "This prose step has no reviewed typed-operation binding.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/test-sentinel-hunt/SKILL.md",
-      "source_digest": "959b0ab1aba04306f1ccc96913cda038d3dc21b4ba4887889046f6ee3d883bd1"
+      "source_digest": "921af470c9f7925221e9d71c9264ec561ddae5daf82da0444880f3fa79cdfa15"
     },
     {
       "feature_id": "step:plugins/detection-hunting/sentinel-hunt-workbench/skills/test-sentinel-hunt/SKILL.md:24",
@@ -657,7 +657,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "This prose step has no reviewed typed-operation binding.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/test-sentinel-hunt/SKILL.md",
-      "source_digest": "959b0ab1aba04306f1ccc96913cda038d3dc21b4ba4887889046f6ee3d883bd1"
+      "source_digest": "921af470c9f7925221e9d71c9264ec561ddae5daf82da0444880f3fa79cdfa15"
     },
     {
       "feature_id": "step:plugins/detection-hunting/sentinel-hunt-workbench/skills/validate-sentinel-hunt/SKILL.md:19",
@@ -669,7 +669,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "This prose step has no reviewed typed-operation binding.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/validate-sentinel-hunt/SKILL.md",
-      "source_digest": "17d01c4334dcd9fa8ca4656a7602b66a7ad93f213622cb5e1a7febd6b6e5eca1"
+      "source_digest": "f97143f90f6aef29a2e285844c699ca335b865f437a9409421af6a10f23b01ac"
     },
     {
       "feature_id": "step:plugins/detection-hunting/sentinel-hunt-workbench/skills/validate-sentinel-hunt/SKILL.md:20",
@@ -681,7 +681,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "This prose step has no reviewed typed-operation binding.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/validate-sentinel-hunt/SKILL.md",
-      "source_digest": "17d01c4334dcd9fa8ca4656a7602b66a7ad93f213622cb5e1a7febd6b6e5eca1"
+      "source_digest": "f97143f90f6aef29a2e285844c699ca335b865f437a9409421af6a10f23b01ac"
     },
     {
       "feature_id": "step:plugins/detection-hunting/sentinel-hunt-workbench/skills/validate-sentinel-hunt/SKILL.md:21",
@@ -693,7 +693,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "This prose step has no reviewed typed-operation binding.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/validate-sentinel-hunt/SKILL.md",
-      "source_digest": "17d01c4334dcd9fa8ca4656a7602b66a7ad93f213622cb5e1a7febd6b6e5eca1"
+      "source_digest": "f97143f90f6aef29a2e285844c699ca335b865f437a9409421af6a10f23b01ac"
     },
     {
       "feature_id": "step:plugins/detection-hunting/sentinel-hunt-workbench/skills/validate-sentinel-hunt/SKILL.md:22",
@@ -705,7 +705,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "This prose step has no reviewed typed-operation binding.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/validate-sentinel-hunt/SKILL.md",
-      "source_digest": "17d01c4334dcd9fa8ca4656a7602b66a7ad93f213622cb5e1a7febd6b6e5eca1"
+      "source_digest": "f97143f90f6aef29a2e285844c699ca335b865f437a9409421af6a10f23b01ac"
     },
     {
       "feature_id": "step:plugins/detection-hunting/sentinel-hunt-workbench/skills/validate-sentinel-hunt/SKILL.md:23",
@@ -717,7 +717,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "This prose step has no reviewed typed-operation binding.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/validate-sentinel-hunt/SKILL.md",
-      "source_digest": "17d01c4334dcd9fa8ca4656a7602b66a7ad93f213622cb5e1a7febd6b6e5eca1"
+      "source_digest": "f97143f90f6aef29a2e285844c699ca335b865f437a9409421af6a10f23b01ac"
     },
     {
       "feature_id": "step:plugins/detection-hunting/sentinel-hunt-workbench/skills/validate-sentinel-hunt/SKILL.md:24",
@@ -729,7 +729,7 @@
       "plugin_id": "sentinel-hunt-workbench",
       "reason": "This prose step has no reviewed typed-operation binding.",
       "source": "plugins/detection-hunting/sentinel-hunt-workbench/skills/validate-sentinel-hunt/SKILL.md",
-      "source_digest": "17d01c4334dcd9fa8ca4656a7602b66a7ad93f213622cb5e1a7febd6b6e5eca1"
+      "source_digest": "f97143f90f6aef29a2e285844c699ca335b865f437a9409421af6a10f23b01ac"
     }
   ],
   "limitations": [

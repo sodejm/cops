@@ -234,7 +234,7 @@ filtering, pagination, and lookup are inert catalog reads and MUST NOT import a
 plugin command, resolve a dynamic declaration, launch a skill, or infer
 completion from the absence of an entry.
 
-The checked-in generated snapshot contains 273 feature rows across exactly 23
+The checked-in generated snapshot contains 278 feature rows across exactly 23
 package manifests. Every row records `feature_id`, `plugin_id`, `kind`,
 `source`, `source_digest`, `headless_status`, `operation_ids`, and `reason`.
 Operation rows additionally record `operation_owner`; CLI rows may record

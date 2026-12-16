@@ -56,7 +56,7 @@
       "plugin_id": "web-api-assessment-workbench",
       "reason": "An external agent interprets this skill; its presence is not executable coverage.",
       "source": "plugins/offensive-security/web-api-assessment-workbench/skills/web-api-inventory-and-replay/SKILL.md",
-      "source_digest": "e9b45373e65d816914df402a814408c7320b8ff961fcba42ad5f89afebe2ba3e"
+      "source_digest": "950bc0b3864e6f9b00eeed73cd7ef1b93da46a6c7e7ba083590fb850201df77f"
     }
   ],
   "limitations": [
