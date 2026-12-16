@@ -57,10 +57,19 @@ INPUT_KINDS = tuple(_INPUT_GUIDANCE)
 
 _KIND_BY_PHRASE = {phrase: kind for kind, (_, phrases, _) in _INPUT_GUIDANCE.items() for phrase in phrases}
 _EVIDENCE_PHRASE = re.compile(r"\b(?:" + "|".join(map(re.escape, _KIND_BY_PHRASE)) + r")\b")
-# Suppress inferred incident and sign-in prompts after a withdrawal. This
-# changes only the clarification choices, never a user's explicit input kind.
+# Require a withdrawn task or review verb. Negated account details and
+# constraints such as "do not include personal data" still permit a review.
 _WITHDRAWN = re.compile(
-    r"\b(?:cancel(?:led|ed)?|withdraw|hold off|skip|no longer|no action|do not|don ?t|never mind)\b"
+    r"\b(?:"
+    r"(?:do not|don ?t|no longer (?:want|need)(?: help| to)?) "
+    r"(?:review|check|investigate|triage|analy[sz]e|look at|triaging|reviewing|investigating)"
+    r"|(?:cancel|withdraw|stop|skip|hold off(?: on)?) "
+    r"(?:(?:this|that|the|all|my|our|any) )?(?:review|analysis|investigation|request|task|triage|reviewing|checking)"
+    r"|(?:skip|cancel|withdraw) (?:(?:the|this|that|my|our) )?(?:" + _EVIDENCE_PHRASE.pattern + r")"
+    r"|(?:cancel|never mind|no action)(?: please)?$"
+    r"|(?:request|review|task) (?:is |was )?(?:cancelled|canceled|withdrawn)"
+    r"|never mind(?: about)? (?:reviewing|checking|investigating|the review)"
+    r")\b"
 )
 _GENERIC_REQUEST_WORDS = frozenset(
     "a an and at can check could examine for have help i inspect look me my our please "
