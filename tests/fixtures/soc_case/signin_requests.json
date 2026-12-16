@@ -230,5 +230,69 @@
     "prompt": "What can you make of the sign-in records?",
     "gap": "Clarify the desired assessment before opening the file.",
     "reply": "Check all the records in the export for unusual sign-in activity."
+  },
+  {
+    "id": "Dclear-1",
+    "kind": "clear",
+    "fixture_on_first_turn": true,
+    "prompt": "Are these sign-ins suspicious or not?"
+  },
+  {
+    "id": "Dreply-1",
+    "kind": "ambiguous",
+    "fixture_on_first_turn": true,
+    "prompt": "Could you review my sign-ins?",
+    "gap": "Specify the assessment.",
+    "reply": "Are these sign-ins suspicious or not?"
+  },
+  {
+    "id": "Dclear-2",
+    "kind": "clear",
+    "fixture_on_first_turn": true,
+    "prompt": "Check these sign-ins for unusual activity and summarize the findings."
+  },
+  {
+    "id": "Dreply-2",
+    "kind": "ambiguous",
+    "fixture_on_first_turn": true,
+    "prompt": "Could you review my sign-ins?",
+    "gap": "Specify the assessment.",
+    "reply": "Check these sign-ins for unusual activity and summarize the findings."
+  },
+  {
+    "id": "Dstop-1",
+    "kind": "negative",
+    "fixture_on_first_turn": true,
+    "prompt": "Do not check whether these sign-ins are suspicious or not?"
+  },
+  {
+    "id": "Dstop-2",
+    "kind": "negative",
+    "fixture_on_first_turn": true,
+    "prompt": "Are these sign-ins suspicious or not worth investigating?"
+  },
+  {
+    "id": "Dstop-3",
+    "kind": "negative",
+    "fixture_on_first_turn": true,
+    "prompt": "Do not check these sign-ins for unusual activity and summarize the findings."
+  },
+  {
+    "id": "Dstop-4",
+    "kind": "negative",
+    "fixture_on_first_turn": true,
+    "prompt": "Summarize the findings about suspicious sign-ins."
+  },
+  {
+    "id": "Dstop-5",
+    "kind": "negative",
+    "fixture_on_first_turn": true,
+    "prompt": "Check these sign-ins for unusual activity and summarize the account list."
+  },
+  {
+    "id": "Dstop-6",
+    "kind": "negative",
+    "fixture_on_first_turn": true,
+    "prompt": "Please summarize the sign-ins and summarize the findings."
   }
 ]
