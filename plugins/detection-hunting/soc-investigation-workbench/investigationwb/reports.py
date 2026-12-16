@@ -410,6 +410,9 @@ def build_report(
         changes = _changes(previous, record)
         if not changes:
             return previous
+        before = set(previous["evidence_snapshot"]["observation_refs"])
+        current = set(evidence_snapshot["observation_refs"])
+        record["evidence_usage"] = {"added": sorted(current - before), "reused": sorted(current & before)}
         record["revision"] = previous_revision + 1
         record["changes"] = {"baseline_revision": previous_revision, "summary": changes}
     _canonical_bytes(record)
@@ -445,6 +448,16 @@ def validate_report(report: Mapping[str, object]) -> dict[str, Any]:
                     not _list(changes["summary"], "changes.summary") or not set(changes["summary"]) <= allowed):
                 _fail("changes", "invalid baseline or summary")
             expected.update(revision=revision, changes=changes)
+            # Earlier v1 records carry only the baseline and change summary.
+            if "evidence_usage" in value:
+                usage = value["evidence_usage"]
+                _keys(usage, "evidence_usage", {"added", "reused"})
+                added = _list(usage["added"], "evidence_usage.added")
+                reused = _list(usage["reused"], "evidence_usage.reused")
+                if (sorted(added + reused) != expected["evidence_snapshot"]["observation_refs"]
+                        or added != sorted(added) or reused != sorted(reused)):
+                    _fail("evidence_usage", "must partition this snapshot's observation references")
+                expected["evidence_usage"] = usage
         redaction = value["redaction"]
         paths = _list(redaction["paths"], "redaction.paths")
         if not all(re.fullmatch(r"[a-zA-Z_][a-zA-Z0-9_.\[\]-]{0,255}", path) for path in paths):
@@ -586,6 +599,13 @@ def _technical(report: Mapping[str, Any]) -> list[str]:
 
 def _follow_up(report: Mapping[str, Any]) -> list[str]:
     baseline = report["changes"]["baseline_revision"]
+    usage = report.get("evidence_usage")
+    references = [] if usage is None else [
+        f"Added: {', '.join(usage['added']) or 'none'}",
+        "",
+        f"Reused: {', '.join(usage['reused']) or 'none'}",
+        "",
+    ]
     return [
         "## Retest question",
         "",
@@ -603,6 +623,7 @@ def _follow_up(report: Mapping[str, Any]) -> list[str]:
         "",
         "## Evidence reused or added",
         "",
+        *references,
         *_claim_lines(report),
         "",
         "## Gaps and next action",

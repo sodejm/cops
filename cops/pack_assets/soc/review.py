@@ -258,6 +258,7 @@ def demo_input(facet, assets):
 def _soc_case_main():
     """Run the bounded case and report slice shipped with the review facet."""
     from investigationwb.case_commands import add_case_commands, run_case_command
+    from investigationwb.engine import ContractError
 
     parser = argparse.ArgumentParser(description="Create local SOC case and report files without provider access.")
     add_case_commands(parser.add_subparsers(dest="command", required=True))
@@ -266,6 +267,13 @@ def _soc_case_main():
         result = run_case_command(args, read_json)
         print(json.dumps(result, sort_keys=True, allow_nan=False))
         return 0
+    except ContractError as exc:
+        # Only the case contract uses constant, input-free diagnostics.
+        failure = {"error": "invalid_local_evidence"}
+        if args.command in {"case-handoff", "case-resume", "case-followup"}:
+            failure["message"] = str(exc)
+        print(json.dumps(failure), file=sys.stderr)
+        return 2
     except ValueError, TypeError, KeyError, OSError, RecursionError, OverflowError:
         print('{"error":"invalid_local_evidence"}', file=sys.stderr)
         return 2

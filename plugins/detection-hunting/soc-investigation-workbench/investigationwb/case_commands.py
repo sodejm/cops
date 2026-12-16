@@ -146,7 +146,10 @@ def run_case_command(args, read_json):
         require(transfer["template_id"] == "shift-resume/v1", "Resume requires a shift handoff.")
         reference = transfer["details"]["report"]
         if reference:
-            require(previous is not None and reference == {
+            # A default brief can be reproduced when the operator saved only
+            # the transfer. Later revisions require their exact JSON export.
+            previous = previous or _automatic_report(case)
+            require(reference == {
                 "id": previous["report_id"], "revision": previous["revision"]},
                 "Supply the exact report referenced by this shift handoff.")
         return {"brief": build_investigation_brief(case), "handoff": render_handoff_markdown(transfer),

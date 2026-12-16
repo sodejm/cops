@@ -115,6 +115,8 @@ def _details(case, template, report_ref, followup_ref):
 def _envelope(case, template_id, producer, receiver, owner, report_ref=None, followup_ref=None):
     start, end = _template(template_id)
     template = template_id.removesuffix("/v1")
+    require(case["stage"] == "analysis" or start in {"any", case["stage"]},
+            "Handoff transition does not match the case stage.")
     for role in (producer, receiver, owner):
         _alias(role)
     if report_ref is not None:
