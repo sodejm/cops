@@ -21,7 +21,7 @@
       "plugin_id": "soc-investigation-workbench",
       "reason": "No reviewed structured binding exists for this public CLI entrypoint.",
       "source": "plugins/detection-hunting/soc-investigation-workbench/investigationwb/case_commands.py",
-      "source_digest": "84d0d1efc8b2d41f6de54cfab0ea579903ba3569af97fa77125cbaaa48042d7c"
+      "source_digest": "db8b4b95c21bb915226cd09860c4f1a323a466b45ddeba3c13ab7b876d5c65f7"
     },
     {
       "command": "case-handoff",
@@ -33,7 +33,7 @@
       "plugin_id": "soc-investigation-workbench",
       "reason": "No reviewed structured binding exists for this public CLI entrypoint.",
       "source": "plugins/detection-hunting/soc-investigation-workbench/investigationwb/case_commands.py",
-      "source_digest": "84d0d1efc8b2d41f6de54cfab0ea579903ba3569af97fa77125cbaaa48042d7c"
+      "source_digest": "db8b4b95c21bb915226cd09860c4f1a323a466b45ddeba3c13ab7b876d5c65f7"
     },
     {
       "command": "case-report",
@@ -45,7 +45,7 @@
       "plugin_id": "soc-investigation-workbench",
       "reason": "No reviewed structured binding exists for this public CLI entrypoint.",
       "source": "plugins/detection-hunting/soc-investigation-workbench/investigationwb/case_commands.py",
-      "source_digest": "84d0d1efc8b2d41f6de54cfab0ea579903ba3569af97fa77125cbaaa48042d7c"
+      "source_digest": "db8b4b95c21bb915226cd09860c4f1a323a466b45ddeba3c13ab7b876d5c65f7"
     },
     {
       "command": "case-followup",
@@ -57,19 +57,19 @@
       "plugin_id": "soc-investigation-workbench",
       "reason": "No reviewed structured binding exists for this public CLI entrypoint.",
       "source": "plugins/detection-hunting/soc-investigation-workbench/investigationwb/case_commands.py",
-      "source_digest": "84d0d1efc8b2d41f6de54cfab0ea579903ba3569af97fa77125cbaaa48042d7c"
+      "source_digest": "db8b4b95c21bb915226cd09860c4f1a323a466b45ddeba3c13ab7b876d5c65f7"
     },
     {
       "command": "case-resume",
-      "feature_id": "cli:plugins/detection-hunting/soc-investigation-workbench/investigationwb/case_commands.py:69",
+      "feature_id": "cli:plugins/detection-hunting/soc-investigation-workbench/investigationwb/case_commands.py:73",
       "headless_status": "unsupported",
       "kind": "cli",
-      "line": 69,
+      "line": 73,
       "operation_ids": [],
       "plugin_id": "soc-investigation-workbench",
       "reason": "No reviewed structured binding exists for this public CLI entrypoint.",
       "source": "plugins/detection-hunting/soc-investigation-workbench/investigationwb/case_commands.py",
-      "source_digest": "84d0d1efc8b2d41f6de54cfab0ea579903ba3569af97fa77125cbaaa48042d7c"
+      "source_digest": "db8b4b95c21bb915226cd09860c4f1a323a466b45ddeba3c13ab7b876d5c65f7"
     },
     {
       "command": null,
