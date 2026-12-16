@@ -43,8 +43,22 @@ or `python3 -m cops doctor` if you need environment diagnostics.
 
 If you know what evidence you have but are unsure how to ask, try
 `python3 -m cops explain "Can you take a look?" --input-kind source-diff`.
-The preview asks what you want to learn and shows the specialist, tool, and
-redacted input to prepare.
+The preview shows a scope question or a plain-language interpretation and first
+step. Add `--details` for registered tools and input tiers.
+
+For a Detection Quality review, start with `python3 -m cops ask "Check these detections"`.
+If you choose the packaged fixtures, repeat the original request and include your answer.
+
+```bash
+python3 -m cops ask "Check these detections" --reply "Both bundled Sentinel and Splunk examples"
+```
+
+A request that already names the two packaged suites can start the review
+directly. The report summarizes gaps across the synthetic examples.
+
+```bash
+python3 -m cops ask "Review both bundled Sentinel and Splunk fixtures"
+```
 
 For a packaged example with synthetic local evidence:
 

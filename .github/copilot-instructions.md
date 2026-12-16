@@ -10,6 +10,8 @@ automatically. Root policy takes precedence over generated Squad defaults.
 
 ## Detection Quality requests
 
-When an operator asks to review the bundled detection fixtures, send the original ask to `cops/request`. On acceptance, continue with its run ID in the same turn. Report the run ID, case counts, gaps by platform, and which suites were evaluated or reused.
+When an operator asks to check detections, send the original request unchanged to `cops/request`. If it returns a scope question with choices, ask that one question and wait. Then send the original request and the operator’s verbatim answer in `reply`. If the tool returns `input_required`, relay the missing evidence and pause the review.
+
+On acceptance, use the interpretation and first step in plain language and continue with the run ID in the same turn. Report the run ID, synthetic case counts, gaps by platform, and which suites were evaluated or reused.
 
 When asked to resume, use the matching run ID in this chat. If several runs match, ask which one. If the ID is missing, ask for the saved ID. Start a fresh review only when the operator requests one. The optional COPS agent uses the same tool.

@@ -6,36 +6,106 @@ import argparse
 import json
 import sys
 from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import Path
-from typing import Any
 
-from .catalog import get_specialist, load_specialists_registry
-from .classifier import route_request
-from .input_kinds import INPUT_KINDS
+from .catalog import UnknownSpecialistError, get_specialist, load_specialists_registry
+from .classifier import _clarification, route_request, select_specialist
+from .detection_quality import QUESTION, SCOPE_OPTIONS, needs_suite_choice, route_bundled_review
+from .input_kinds import INPUT_KINDS, input_guidance
+from .models import RoutingDecision
 from .model_advisor import COMPLEXITIES, EFFORTS, TASK_KINDS, ModelCatalogError, advise_models, load_catalog
 
 
-def add_input_kind_arguments(parser: argparse.ArgumentParser) -> None:
+def add_journey_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--input-kind",
         choices=INPUT_KINDS,
         action="append",
         help="describe the evidence available for review (repeatable)",
     )
+    parser.add_argument("--select", metavar="SPECIALIST_ID", help="apply your specialist choice to the original query")
+    parser.add_argument("--details", action="store_true", help="show routing rationale and advisory details")
 
 
-def render_clarification(clarification: dict[str, Any]) -> None:
-    print(clarification["question"])
-    for option in clarification["options"]:
-        print(f"  {option['display_name']} ({option['specialist_id']})")
-        print(f"    Purpose: {option['purpose']}")
-        if "suggested_input" in option:
-            print(f"    Suggested input: {option['suggested_input']}")
-        if option["tools"]:
-            print(f"    Tools: {', '.join(option['tools'])}")
-        permissions = ", ".join(option["required_permissions"]) or "none declared"
-        print(f"    Permissions: {permissions}")
-    print(f"  Evidence categories: {', '.join(clarification['supported_input_kinds'])}")
+def render_decision(decision: RoutingDecision, *, details: bool = False) -> None:
+    next_steps = decision.next_steps or {}
+    print(f"Interpretation — {next_steps['interpretation']}")
+    if decision.clarification:
+        print(decision.clarification["question"])
+        for label in decision.clarification.get("scope_options", ()):
+            print(f"  {label}")
+        for option in decision.clarification["options"]:
+            print(f"  {option['label']} — {option['one_line_purpose']}")
+            print(f"    Reply — {option['approval_in_words']}")
+            if details:
+                print(f"    Specialist ID — {option['specialist_id']}")
+                if option.get("suggested_input"):
+                    print(f"    Suggested input — {option['suggested_input']}")
+                for tool in option["tools"]:
+                    print(f"    Command — {tool}")
+    elif decision.primary_profile:
+        profile = decision.primary_profile
+        print(f"{profile.display_name} — {profile.one_line_purpose}")
+        if details:
+            print(f"  Specialist ID — {profile.id}")
+            for tool in profile.tools:
+                print(f"  Command — {tool}")
+            for label, tier in (("Discuss", "to_discuss"), ("Analyze", "to_analyze"), ("Execute", "to_execute")):
+                items = next_steps["you_provide"].get(tier, [])
+                if items:
+                    print(f"  {label} — {', '.join(items)}")
+            if decision.interactive_authorization_required:
+                print("  Execution would require separate interactive authorization.")
+    print(f"First step — {next_steps['first_step']}")
+    if decision.triad_plan:
+        plan = decision.triad_plan
+        for role, member in (("Primary", plan.primary), ("Skeptic", plan.skeptic), ("Auditor", plan.auditor)):
+            print(f"  {role} — {member.display_name} — {member.one_line_purpose}")
+        if details:
+            for step in plan.handoff_steps:
+                print(f"  {step}")
+    if details:
+        if decision.ranked_candidates:
+            print(f"Routing confidence — {decision.confidence * 100:.1f}%")
+        for reason in decision.match_reasons:
+            print(f"  {reason}")
+
+
+def route_for_cli(args: argparse.Namespace, registry_path: Path | None = None) -> RoutingDecision:
+    critical = getattr(args, "critical", False)
+    if args.select is not None:
+        return select_specialist(args.query, args.select, registry_path=registry_path, force_critical=critical)
+    kinds = tuple(args.input_kind or ())
+    if not kinds and needs_suite_choice(args.query):
+        decision = _clarification(
+            args.query, [], "The request does not specify which detections to review.", {}, question=QUESTION,
+        )
+        return replace(
+            decision,
+            clarification={**decision.clarification, "scope_options": list(SCOPE_OPTIONS)},
+            next_steps={**decision.next_steps, "first_step": "Reply with your choice to the review request."},
+        )
+    bundled = route_bundled_review(args.query, registry_path=registry_path, force_critical=critical)
+    if bundled and (not kinds or set(kinds) == {"detection-rule"}):
+        return bundled
+    general = route_request(args.query, registry_path=registry_path, force_critical=critical, input_kinds=kinds)
+    if bundled:
+        candidates = list(bundled.ranked_candidates)
+        candidates.extend(c for c in general.ranked_candidates if c.profile.id != bundled.primary_profile.id)
+        return _clarification(
+            args.query,
+            candidates,
+            "The stated goal and declared evidence do not identify the same single specialist.",
+            input_guidance(kinds),
+            question="Which outcome should the review prioritize?",
+        )
+    return general
+
+
+def emit_selection_error(args: argparse.Namespace, error: UnknownSpecialistError) -> int:
+    print(json.dumps({"error": error.code}) if args.json else f"{error.code}: {error}", file=sys.stderr)
+    return 2
 
 
 def add_model_arguments(parser: argparse.ArgumentParser) -> None:
@@ -133,26 +203,10 @@ def command_route(args: argparse.Namespace) -> int:
     except ModelCatalogError as exc:
         print(f"Model advice error: {exc}", file=sys.stderr)
         return 2
-    from .detection_quality import route_bundled_review
-
-    input_kinds = tuple(getattr(args, "input_kind", None) or ())
-    bundled = route_bundled_review(args.query, force_critical=args.critical)
-    if bundled and input_kinds and set(input_kinds) != {"detection-rule"}:
-        from .classifier import _clarification
-        from .input_kinds import input_guidance
-
-        general = route_request(args.query, force_critical=args.critical, input_kinds=input_kinds)
-        candidates = list(bundled.ranked_candidates)
-        candidates.extend(c for c in general.ranked_candidates if c.profile.id != bundled.primary_profile.id)
-        decision = _clarification(
-            args.query,
-            candidates,
-            "The stated goal and declared evidence do not identify the same single specialist.",
-            input_guidance(input_kinds),
-            question="Which outcome should the review prioritize?",
-        )
-    else:
-        decision = bundled or route_request(args.query, force_critical=args.critical, input_kinds=input_kinds)
+    try:
+        decision = route_for_cli(args)
+    except UnknownSpecialistError as exc:
+        return emit_selection_error(args, exc)
     out = decision.to_dict()
     if advice is not None:
         out["model_advice"] = advice
@@ -161,39 +215,7 @@ def command_route(args: argparse.Namespace) -> int:
         print(json.dumps(out, indent=2))
         return 0
 
-    if decision.status == "clarification_required":
-        print("\n" + "=" * 65)
-        print("  COPS SPECIALIST ROUTING CLARIFICATION")
-        print("=" * 65)
-        print(f"  Query / Intent     : {decision.query}")
-        print(f"  Status             : {decision.status}")
-        print(f"  Routing Confidence : {decision.confidence * 100:.1f}%")
-        for reason in decision.match_reasons:
-            print(f"  Reason             : {reason}")
-        if decision.clarification:
-            print()
-            render_clarification(decision.clarification)
-        print("=" * 65 + "\n")
-        return 0
-
-    p = decision.primary_profile
-    assert p is not None
-    print("\n" + "=" * 65)
-    print("  COPS SPECIALIST ROUTING DECISION")
-    print("=" * 65)
-    print(f"  Query / Intent     : {decision.query}")
-    print(f"  Selected Profile   : {p.display_name} ({p.id})")
-    print(f"  Confidence         : {decision.confidence * 100:.1f}%")
-    print(f"  Primary Plugin     : {p.primary_plugin}")
-    print(f"  Operational Domain : {p.domain}")
-    print(f"  Criticality Level  : {decision.criticality.upper()}")
-    print(f"  Interactive Auth   : {'REQUIRED' if decision.interactive_authorization_required else 'Not Required'}")
-    print(f"  Recommended Skills : {', '.join(decision.recommended_skills)}")
-
-    print("\n  Matching Rationales:")
-    for reason in decision.match_reasons:
-        print(f"    * {reason}")
-
+    render_decision(decision, details=args.details)
     if advice is not None:
         print(f"\n  Model Advice (advisory only): {advice['status']}")
         print(f"    {advice['task']['reason']}")
@@ -205,17 +227,6 @@ def command_route(args: argparse.Namespace) -> int:
             print(f"    Excluded {model_id}: {', '.join(reasons)}")
         print(f"    Next: {advice['next_action']}")
 
-    if decision.triad_plan:
-        tp = decision.triad_plan
-        print("\n  [!] CRITICAL TASK DETECTED - TRIAD ORCHESTRATION ASSEMBLED:")
-        print(f"    * Primary Specialist : {tp.primary.display_name} ({tp.primary.specialist_id})")
-        print(f"    * Domain Skeptic     : {tp.skeptic.display_name} ({tp.skeptic.specialist_id})")
-        print(f"    * Evidence Auditor   : {tp.auditor.display_name} ({tp.auditor.specialist_id})")
-        print("\n  Triad Handoff Sequence:")
-        for step in tp.handoff_steps:
-            print(f"    {step}")
-
-    print("=" * 65 + "\n")
     return 0
 
 
@@ -248,7 +259,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     route_p.add_argument("query", help="Security task description or natural language query")
     route_p.add_argument("--critical", action="store_true", help="Force critical criticality level (triad)")
     route_p.add_argument("--json", action="store_true", help="Output JSON format")
-    add_input_kind_arguments(route_p)
+    add_journey_arguments(route_p)
     add_model_arguments(route_p)
     route_p.set_defaults(func=command_route)
 

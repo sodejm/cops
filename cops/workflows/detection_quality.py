@@ -16,7 +16,16 @@ from cops._schema_validation import validate
 from cops.catalog import find_plugin, load_json
 from cops.evidence.canonical import digest
 from cops.routing.catalog import get_specialist
-from cops.routing.detection_quality import SKILL, SPECIALIST, WORKBENCH, route_bundled_review
+from cops.routing.detection_quality import (
+    QUESTION,
+    SCOPE_OPTIONS,
+    SKILL,
+    SPECIALIST,
+    WORKBENCH,
+    chooses_bundled_suites,
+    needs_suite_choice,
+    route_bundled_review,
+)
 
 STAGES = ("RULE-KQL-ENTRA-ANOMALOUS-SIGNIN", "RULE-SPL-DEFENDER-POWERSHELL-EXEC")
 GAPS = {"missing_field_error", "false_negative", "false_positive"}
@@ -246,17 +255,42 @@ def review_package(root: Path, query: str | None) -> Path | None:
     return root / find_plugin(WORKBENCH, root).path
 
 
-def clarification() -> dict:
+def bind_review_query(query: str, reply: str | None) -> str | None:
+    """Resolve one positive suite choice against the original fixture request."""
+    if reply is None:
+        return query
+    if needs_suite_choice(query) and chooses_bundled_suites(reply):
+        return EXAMPLE
+    return None
+
+
+def clarification(query: str, reply: str | None) -> dict:
+    if needs_suite_choice(query):
+        if reply is None:
+            return {
+                "status": "clarification_required",
+                "question": QUESTION,
+                "message": QUESTION,
+                "options": list(SCOPE_OPTIONS),
+            }
+        return {
+            "status": "input_required",
+            "message": "A separate review needs the platform and redacted rule data for the detections you chose.",
+        }
     return {"status": "clarification_required", "message": f"For both packaged fixture sets, ask: {EXAMPLE}"}
 
 
 def command_ask(args, root: Path) -> int:
     try:
-        if args.resume is not None and args.run_dir is not None:
-            raise ValueError("Use the original run directory with --resume.")
-        package = review_package(root, args.query if args.resume is None else None)
+        if args.resume is not None:
+            if args.run_dir is not None or args.reply is not None:
+                raise ValueError("Use the original run directory with --resume.")
+            package = review_package(root, None)
+        else:
+            bound_query = bind_review_query(args.query, args.reply)
+            package = review_package(root, bound_query) if bound_query is not None else None
         if package is None:
-            result = clarification()
+            result = clarification(args.query, args.reply)
         else:
             result = run_review(package, args.resume or args.run_dir, args.resume is not None)
     except (ValueError, KeyError, OSError, sqlite3.Error, subprocess.SubprocessError) as exc:

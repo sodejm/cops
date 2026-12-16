@@ -284,12 +284,12 @@ def _merge_inventories(inventories: list[ApiInventory], name: str) -> ApiInvento
 
 def register_expansion_commands(commands: Any) -> None:
     from .assessments.__main__ import add_assessment_arguments, add_report_arguments
-    from .routing.cli import add_input_kind_arguments
+    from .routing.cli import add_journey_arguments
 
     explain = commands.add_parser("explain", help="preview advisory routing and evidence requirements")
     explain.add_argument("query")
     explain.add_argument("--json", action="store_true")
-    add_input_kind_arguments(explain)
+    add_journey_arguments(explain)
     explain.add_argument("--workspace", type=Path, help="collect bounded local context descriptors")
     assess = commands.add_parser("assess", help="assess bounded offline artifacts")
     add_assessment_arguments(assess)
@@ -411,14 +411,13 @@ def dispatch_expansion_command(args: argparse.Namespace, root: Path) -> int:
         if args.command == "explain":
             from .context import collect_repository_context
             from .preview import build_execution_preview, render_preview
-            from .routing import route_request
-            from .routing.cli import render_clarification
+            from .routing.catalog import UnknownSpecialistError
+            from .routing.cli import emit_selection_error, render_decision, route_for_cli
 
-            decision = route_request(
-                args.query,
-                registry_path=root / "agents/registry.json",
-                input_kinds=tuple(args.input_kind or ()),
-            )
+            try:
+                decision = route_for_cli(args, root / "agents/registry.json")
+            except UnknownSpecialistError as exc:
+                return emit_selection_error(args, exc)
             preview = build_execution_preview(decision).to_dict()
             document = {"routing": decision.to_dict(), "preview": preview}
             if args.workspace is not None:
@@ -426,12 +425,9 @@ def dispatch_expansion_command(args: argparse.Namespace, root: Path) -> int:
             if args.json:
                 print(json.dumps(document, indent=2, sort_keys=True))
             else:
-                print(render_preview(preview))
-                print("Routing: " + decision.status)
-                if decision.clarification:
-                    print("Clarification required")
-                    print(decision.clarification["reason"])
-                    render_clarification(decision.clarification)
+                render_decision(decision, details=args.details)
+                if args.details:
+                    print(render_preview(preview))
             return 0
         if args.command == "report":
             if args.report_command == "artifact":

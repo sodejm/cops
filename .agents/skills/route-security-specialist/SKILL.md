@@ -47,12 +47,18 @@ Keep `xhigh`, `max`, and `ultra` as explicit manual choices.
      each known evidence category. For example, use `--input-kind source-diff`
      for a pull request diff. Add `--json` for structured automation pipelines.
 
-2. **Evaluate Routing Decision**:
-   - Review the selected profile, confidence score, and primary plugin.
-   - If clarification is required, use the returned question. Show the suggested
-     specialists, tools, and redacted inputs so the user can clarify their goal.
-     Wait for that clarification before selecting a specialist.
-   - For high-confidence matches, adopt the persona and operational charter defined in `agents/profiles/<specialist-id>.agent.md`.
+2. **Evaluate the routing decision**
+   - For a clear match, present `next_steps.interpretation` and
+     `next_steps.first_step`. Use `next_steps.you_provide` to identify any missing evidence.
+   - For clarification, ask `clarification.question` and show each option’s
+     `label` and `one_line_purpose`. If the operator chooses a listed specialist,
+     send the same original request with `--select <specialist-id>`.
+   - Use `--details` when the operator needs tool names, identifiers, scores or
+     all input tiers. For a clear match, consult the registered profile’s charter
+     in `agents/profiles/<specialist-id>.agent.md`.
+   - For the bundled Detection Quality review, use the local `cops/request` tool
+     or `cops ask`. Carry the original request through clarification and pass
+     the operator’s verbatim answer as `reply` or `--reply`, respectively.
 
 3. **Review Critical Tasks with Advisory Roles**:
    - Critical profiles return the compatibility field `triad_plan`, describing three offline review roles:

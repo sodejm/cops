@@ -12,7 +12,7 @@ from queue import Empty, Queue
 from threading import Thread
 from typing import Protocol
 
-from .catalog import load_specialists_registry
+from .catalog import get_specialist, load_specialists_registry
 from .features import RoutingFeatures, extract_routing_features
 from .input_kinds import INPUT_KINDS, describe_evidence, input_guidance
 from .models import RoutingCandidate, RoutingDecision, SpecialistProfile
@@ -205,6 +205,41 @@ def _clarification(
     question: str | None = None,
 ) -> RoutingDecision:
     shortlist = candidates[:3]
+    eligible = [
+        candidate for candidate in shortlist
+        if candidate.profile.id in guidance or candidate.confidence >= MIN_ROUTE_CONFIDENCE
+    ]
+    options = [
+        {
+            "specialist_id": candidate.profile.id,
+            "display_name": candidate.profile.display_name,
+            "label": candidate.profile.display_name,
+            "one_line_purpose": candidate.profile.one_line_purpose,
+            "you_provide": {
+                tier: list(items) for tier, items in candidate.profile.you_provide.items()
+            },
+            "approval_in_words": f"Use {candidate.profile.display_name}",
+            **(
+                {"suggested_input": guidance[candidate.profile.id]}
+                if candidate.profile.id in guidance
+                else {}
+            ),
+            "tools": list(candidate.profile.tools),
+            "purpose": candidate.profile.purpose or candidate.profile.description,
+            "required_permissions": list(candidate.profile.required_permissions),
+            "interactive_authorization_required": candidate.profile.interactive_authorization_required,
+        }
+        for candidate in eligible
+    ]
+    clarification_question = question or (
+        eligible[0].profile.clarifying_question
+        if len(options) == 1
+        else (
+            "What outcome should this evidence help you reach?"
+            if guidance
+            else "What outcome do you want, and what kind of evidence do you have?"
+        )
+    )
     return RoutingDecision(
         query=query,
         primary_profile=None,
@@ -217,29 +252,22 @@ def _clarification(
         ranked_candidates=tuple(shortlist),
         clarification={
             "reason": reason,
-            "question": question or (
-                "What outcome should this evidence help you reach?"
-                if guidance
-                else "What outcome do you want, and what kind of evidence do you have?"
-            ),
+            "question": clarification_question,
+            "free_word_reply": "Reply with an option, specialist ID, or describe your goal in your own words.",
             "supported_input_kinds": list(INPUT_KINDS),
-            "options": [
-                {
-                    "specialist_id": candidate.profile.id,
-                    "display_name": candidate.profile.display_name,
-                    **(
-                        {"suggested_input": guidance[candidate.profile.id]}
-                        if candidate.profile.id in guidance
-                        else {}
-                    ),
-                    "tools": list(candidate.profile.tools),
-                    "purpose": candidate.profile.purpose or candidate.profile.description,
-                    "required_permissions": list(candidate.profile.required_permissions),
-                    "interactive_authorization_required": candidate.profile.interactive_authorization_required,
-                }
-                for candidate in shortlist
-                if candidate.profile.id in guidance or candidate.confidence >= MIN_ROUTE_CONFIDENCE
-            ],
+            "options": options,
+        },
+        next_steps={
+            "interpretation": "The request needs one material detail before a specialist can be selected.",
+            "first_step": (
+                "Choose one offered option or answer in your own words."
+                if options else "Answer the question in your own words."
+            ),
+            "you_provide": {
+                "to_discuss": ["Your intended outcome and known constraints"],
+                "to_analyze": ["The kind of redacted local evidence available"],
+                "to_execute": ["A local artifact path and permission to read it"],
+            },
         },
     )
 
@@ -250,6 +278,8 @@ def _routed(
     candidates: list[RoutingCandidate],
     registry_path: Path | None,
     force_critical: bool,
+    *,
+    selection: bool = False,
 ) -> RoutingDecision:
     profile = candidate.profile
     is_critical = profile.is_critical or force_critical
@@ -265,7 +295,29 @@ def _routed(
         triad_plan=triad_plan,
         status="routed",
         ranked_candidates=tuple(candidates[:5]),
+        next_steps={
+            "interpretation": (
+                f"You selected {profile.display_name} for your original request."
+                if selection
+                else f"{profile.display_name} is the suggested specialist for this request."
+            ),
+            "first_step": profile.first_step,
+            "you_provide": {tier: list(items) for tier, items in profile.you_provide.items()},
+        },
     )
+
+
+def select_specialist(
+    query: str,
+    specialist_id: str,
+    *,
+    registry_path: Path | None = None,
+    force_critical: bool = False,
+) -> RoutingDecision:
+    """Bind an explicit registry choice to the original request without scoring."""
+    profile = get_specialist(specialist_id, registry_path)
+    candidate = RoutingCandidate(profile, 0.0, 0.0, ("Operator selected this registered specialist.",))
+    return _routed(query, candidate, [], registry_path, force_critical, selection=True)
 
 
 def route_request(

@@ -9,9 +9,12 @@ import unittest
 from pathlib import Path
 
 from cops.catalog import ROOT
+from cops.cli import main
 from cops.workflows.detection_quality import STAGES
 
 ASK = "Check whether our Sentinel and Splunk detections catch the bundled cases."
+AMBIGUOUS = "Check these detections"
+BOTH_BUNDLED = "Both bundled Sentinel and Splunk examples"
 # The crash happens before the second evaluation. Both evaluator invocations
 # use the real implementation and are counted outside the coordinator process.
 TRACE = """
@@ -127,6 +130,44 @@ class CopilotTests(unittest.TestCase):
             )
             self.assertNotIn(raw, json.dumps([ticket, report]))
 
+    def test_clarification_binds_synthetic_review(self):
+        with tempfile.TemporaryDirectory() as raw, CopilotClient(Path(raw), trace=True) as chat:
+            state = Path(raw)
+            clarification = chat.call(request=AMBIGUOUS)
+            self.assertEqual(clarification["status"], "clarification_required")
+            self.assertEqual(clarification["question"], clarification["message"])
+            self.assertEqual(clarification["question"].count("?"), 1)
+            self.assertEqual(clarification["options"], [BOTH_BUNDLED, "My own rule data"])
+            self.assertEqual(list(state.iterdir()), [])
+
+            ticket = chat.call(request=AMBIGUOUS, reply="Please use both bundled Splunk and Sentinel examples.")
+            self.assertEqual(ticket["status"], "accepted")
+            self.assertIn("both bundled", ticket["interpretation"])
+            self.assertIn("summarize gaps", ticket["first_step"])
+            self.assertFalse((state / "calls").exists())
+            report = chat.call(run_id=ticket["run_id"])
+            self.assertEqual(report["status"], "verified")
+            self.assertEqual(report["totals"]["total_cases"], 18)
+            self.assertEqual([suite["missing_fields"] for suite in report["suites"]], [["IPAddress"], ["ScriptBlockText"]])
+            self.assertEqual(len({suite["receipt_digest"] for suite in report["suites"]}), 2)
+            self.assertEqual((state / "calls").read_text().splitlines(), list(STAGES))
+
+    def test_other_replies_leave_suites_unstarted(self):
+        with tempfile.TemporaryDirectory() as raw, CopilotClient(Path(raw), trace=True) as chat:
+            for reply in (
+                "Sentinel only", "My own rule data", "Do not use both bundled Sentinel and Splunk examples",
+                BOTH_BUNDLED + " and deploy them",
+            ):
+                with self.subTest(reply=reply):
+                    result = chat.call(request=AMBIGUOUS, reply=reply)
+                    self.assertEqual(result["status"], "input_required")
+                    self.assertNotIn("question", result)
+            self.assertEqual(chat.call(reply=BOTH_BUNDLED)["status"], "failed")
+            self.assertEqual(chat.call(request=AMBIGUOUS, reply=BOTH_BUNDLED, run_id="0" * 32)["status"], "failed")
+            self.assertEqual(chat.call(request="Do not check these detections", reply=BOTH_BUNDLED)["status"],
+                             "clarification_required")
+            self.assertEqual(list(Path(raw).iterdir()), [])
+
     def test_workspace_registration(self):
         for adapter in (
             ".github/agents/cops.agent.md",
@@ -134,6 +175,17 @@ class CopilotTests(unittest.TestCase):
             ".github/copilot-instructions.md",
         ):
             self.assertIn("cops/request", (ROOT / adapter).read_text())
+        for adapter in (
+            ".github/copilot-instructions.md",
+            ".github/agents/cops.agent.md",
+            ".claude/agents/cops-orchestrator.md",
+            ".codex/agents/cops-orchestrator.toml",
+            ".cursor/agents/cops-orchestrator.md",
+            "agents/profiles/cops-orchestrator.agent.md",
+        ):
+            instructions = (ROOT / adapter).read_text()
+            self.assertIn("operator’s verbatim answer in `reply`", instructions, adapter)
+            self.assertIn("`input_required`", instructions, adapter)
         config = json.loads((ROOT / ".mcp.json").read_text())["mcpServers"]["cops"]
         self.assertEqual(
             config["tools"], ["request", "cops.list_skills", "cops.run_skill", "cops.run_flow", "cops.resume"]
@@ -178,3 +230,20 @@ class CopilotTests(unittest.TestCase):
             one, two = chat.call(request=ASK), chat.call(request=ASK)
             self.assertNotEqual(one["run_id"], two["run_id"])
             self.assertEqual(chat.call(run_id=one["run_id"])["run_id"], one["run_id"])
+
+
+def test_cli_ask_keeps_original_query_on_reply(tmp_path, capsys):
+    run_dir = tmp_path / "review"
+    arguments = ["ask", AMBIGUOUS, "--run-dir", str(run_dir), "--json"]
+    assert main(arguments) == 2
+    clarification = json.loads(capsys.readouterr().out)
+    assert clarification["status"] == "clarification_required"
+    assert clarification["question"].count("?") == 1
+    assert main([*arguments, "--reply", "My own rule data"]) == 2
+    assert json.loads(capsys.readouterr().out)["status"] == "input_required"
+    assert not run_dir.exists()
+    assert main([*arguments, "--reply", BOTH_BUNDLED]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["status"] == "verified"
+    assert result["totals"]["total_cases"] == 18
+    assert len({suite["receipt_digest"] for suite in result["suites"]}) == 2
