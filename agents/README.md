@@ -108,6 +108,23 @@ collector, detection engineer and compliance auditor. Choose the review that
 fits the result you need. Routing recommends a specialist or asks a question.
 It takes a separate step to review any evidence.
 
+## Administrative records
+
+Use these recommendations for reviews of supplied, offline paperwork. Name
+the document and what you want checked.
+
+| Specialist | Example request |
+| --- | --- |
+| Host | Check the supplied Linux baseline worksheet against our checklist. |
+| Kubernetes | Check the supplied Kubernetes worksheet against the approved namespace list. |
+| Active Directory | Check the supplied Active Directory group owner list against the signed directory records. |
+| AppSec | Check the supplied patch notes against the signed review checklist. |
+| Threat intelligence | Check the supplied threat summary to see whether the cited reports support the attribution. |
+| API security | Check the supplied API policy notes against the approved service rules. |
+
+Each match recommends a specialist for the requested document review.
+Read the specialist charter for evidence expectations before sharing records.
+
 ## Review a registry change
 
 For [#336](https://github.com/sodejm/cops/issues/336), aim for at least 15

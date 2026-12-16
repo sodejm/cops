@@ -104,7 +104,17 @@
         "sudo policy",
         "suid binary",
         "windows service permissions",
-        "check this computer for security weaknesses"
+        "check this computer for security weaknesses",
+        "request: Review the supplied Linux baseline worksheet against our checklist",
+        "request: Review the supplied Windows baseline sign-off for missing review dates",
+        "request: Which rows in the supplied Linux baseline have no approval initials",
+        "request: Compare the supplied Windows baseline register with the signed exception list",
+        "request: Does the supplied Linux baseline record name the team that approved it",
+        "request: Summarize the differences between these two approved Windows baseline sheets",
+        "request: Match the machines on the supplied Linux baseline sheet to the listed record owners",
+        "request: Are any review dates missing from the attached Linux server baseline register",
+        "request: Compare the attached Windows baseline approval notes with the inventory record dates",
+        "request: Which supplied Windows baseline records still need an owner listed"
       ],
       "artifact_triggers": [
         "sudoers_file",
@@ -320,7 +330,17 @@
         "managed control plane",
         "kubernetes assessment",
         "cluster access scope",
-        "review my Kubernetes cluster"
+        "review my Kubernetes cluster",
+        "request: Review the supplied Kubernetes worksheet against the approved namespace list",
+        "request: Does the supplied Kubernetes approval form name the same cluster as the handover notes",
+        "request: Reconcile the names on the attached Kubernetes worksheet with the signed cluster list",
+        "request: Which namespaces on the supplied Kubernetes worksheet have no team listed",
+        "request: Compare the Kubernetes handover sheet with the attached scope approval",
+        "request: Do the Kubernetes approval notes cover the namespaces in this supplied worksheet",
+        "request: Summarize the approved scope shown in these Kubernetes handover documents",
+        "request: Are any owner names missing from this supplied Kubernetes namespace register",
+        "request: Compare the environment names in the two supplied Kubernetes approval forms",
+        "request: Which entries in the attached Kubernetes scope paperwork lack a review date"
       ],
       "artifact_triggers": [
         "kubeconfig_metadata",
@@ -1089,7 +1109,17 @@
         "forest trust boundary",
         "domain group membership",
         "directory privilege path",
-        "review our Active Directory permissions"
+        "review our Active Directory permissions",
+        "request: Review the supplied Active Directory group owner list against the signed directory records",
+        "request: Compare the attached Active Directory group register with the approved role sheet",
+        "request: Which groups in the supplied Active Directory register have no owner listed",
+        "request: Does the attached Active Directory handover list the same owners as the sign-off form",
+        "request: Summarize the ownership changes in these two supplied Active Directory worksheets",
+        "request: Match the Active Directory groups on the supplied approval form to their documented business roles",
+        "request: Which review dates are missing from the supplied Active Directory group owner worksheet",
+        "request: Compare the names in the supplied Active Directory role appendix with the signed handover",
+        "request: Do the supplied Active Directory records show who approved the listed group owners",
+        "request: Summarize what changed between these two versions of the Active Directory ownership register"
       ],
       "artifact_triggers": [
         "bloodhound_export",
@@ -1311,7 +1341,17 @@
         "sast finding",
         "security diff review",
         "taint analysis",
-        "check whether this patch introduces a security bug"
+        "check whether this patch introduces a security bug",
+        "request: Review the supplied patch notes against the signed review checklist",
+        "request: Do the attached application patch notes include the review dates from the sign-off sheet",
+        "request: Match the patch entries in the supplied application release notes to their test receipts",
+        "request: Compare the supplied application patch summary with the previous release handover",
+        "request: Which changes in the attached application changelog are missing a sign-off reference",
+        "request: Does the attached application patch handover list an owner for every documented change",
+        "request: Summarize the review status shown in these application patch records",
+        "request: Reconcile the patch versions in the supplied application notes and test receipts",
+        "request: Where do the supplied application patch notes and approval form disagree about dates",
+        "request: Which items in the supplied application release summary lack a review record"
       ],
       "artifact_triggers": [
         "source_diff",
@@ -1378,7 +1418,17 @@
         "campaign tracking",
         "stix correlation",
         "misp enrichment",
-        "find context for this threat indicator"
+        "find context for this threat indicator",
+        "request: Review the supplied threat summary to see whether the cited reports support the attribution",
+        "request: Which claims in the supplied threat intelligence summary have no citation",
+        "request: Compare the source dates in the attached threat briefing with the dates in the cited excerpts",
+        "request: Do these supplied source excerpts support the group named in the threat report",
+        "request: Summarize where the supplied threat briefings disagree about who was responsible",
+        "request: Does the attached threat write-up say which report first made the attribution",
+        "request: Match the claims in the supplied threat memo to their supporting passages",
+        "request: Which citations in the attached threat briefing are missing a publisher name",
+        "request: Compare the stated confidence in the supplied threat summary with the confidence in its source notes",
+        "request: Does the supplied attribution note distinguish direct reporting from later summaries"
       ],
       "artifact_triggers": [
         "stix_bundle",
@@ -2103,7 +2153,17 @@
         "rest api security",
         "graphql security",
         "api rate limiting",
-        "list the endpoints in this API specification"
+        "list the endpoints in this API specification",
+        "request: Review the supplied API policy notes against the approved service rules",
+        "request: Compare the usage limits in the attached API documentation with the signed service policy",
+        "request: Does the attached API handover list the same policy revision as the approval form",
+        "request: Which sections of the supplied API policy worksheet lack a review date",
+        "request: Match the rules in the attached OpenAPI documentation excerpt to their approved policy references",
+        "request: Do the supplied API consumer terms and policy appendix describe the same usage limits",
+        "request: Summarize the wording changes in these two versions of the API policy",
+        "request: Which exceptions in the supplied API policy register have no sign-off reference",
+        "request: Compare the service names in the supplied API policy note and the signed approval sheet",
+        "request: Does the attached API documentation cover the usage rules in the supplied policy"
       ],
       "artifact_triggers": [
         "har_file",
