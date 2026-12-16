@@ -14,6 +14,7 @@ The COPS router recommends a specialist profile for your host assistant to use. 
 
 ## Dynamic local routing (`cops route`)
 
+The installed `cops route` command uses the specialist registry bundled in the wheel.
 The router selects a profile by an explicit profile ID or by deterministic matches
 against the profile's symptom, artifact, anti-trigger, and example-prompt metadata.
 It extracts only routing-safe feature categories, then combines exact trigger,

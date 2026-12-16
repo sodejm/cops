@@ -12,6 +12,8 @@ from pathlib import Path, PurePosixPath
 
 import pytest
 
+from tools.check_offline_wheel import assert_specialist_route
+
 ROOT = Path(__file__).resolve().parents[1]
 SOC_CASE = json.loads((ROOT / "plugins/detection-hunting/soc-investigation-workbench/examples/case.json").read_text())
 SOC_OBSERVATION = json.loads(
@@ -418,6 +420,8 @@ def test_foreign_directory_wheel_exports_bundle_with_work_run_and_delegation(tmp
     )
     assert install.returncode == 0, (install.stdout, install.stderr)
     installed_operator = _runtime(tmp_path / "installed", python, pythonpath=None)
+    cops = venv / ("Scripts/cops.exe" if os.name == "nt" else "bin/cops")
+    assert_specialist_route(cops, installed_operator["cwd"])
     bundle = _export(installed_operator, tmp_path / "wheel-bundle")
     _exercise_work_run_delegation(bundle, _standalone_operator(installed_operator))
 
