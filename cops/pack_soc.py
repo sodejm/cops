@@ -36,6 +36,7 @@ def _spec(source, plugin, category, facet, description, assets, workflow, extra_
 
 _SOC_ASSETS = ("investigationwb/__init__.py", "investigationwb/engine.py", "examples/case.json")
 _SOC_CASE_ASSETS = _SOC_ASSETS + (
+    "investigationwb/case_commands.py",
     "investigationwb/casework.py", "investigationwb/reports.py",
     "investigationwb/report_files.py", "investigationwb/versioned_handoff.py",
 )
@@ -87,7 +88,17 @@ a final malicious/benign verdict, independently verify evidence, or qualify a hu
 To start a local immutable case from an already-redacted Entra export, run
 `case-start --question "Was this sign-in unusual?" --entra-export <export.json>
 --case-id <opaque-alias> --case-dir <private-directory>`. The input contract is
-shown in `assets/fixtures/redacted_entra_conflict.json`. Use `case-handoff
+shown in `assets/fixtures/redacted_entra_conflict.json`. Show the returned
+`answer` directly. The initial brief needs no template or handoff selection.
+Add `--out-dir <private-directory>` to save the report, `--template
+technical-assessment` for detail or `--handoff-dir <private-directory>` to
+save all local transitions including a shift transfer. Resume with `case-resume
+<case.json> --handoff <shift.json> --previous-report <report.json>`. Use
+`case-followup <case.json> --question "What changed?" --previous-report
+<report.json>` to reopen that exact snapshot. Add `--entra-export <new.json>
+--out-dir <private-directory>` for new evidence in the original scope. Use
+`--scope-changed` to pause for confirmation before moving to a different scope.
+Use `case-handoff
 <case-revision.json> --template shift-resume/v1 --producing-role soc-analyst
 --receiving-role incident-reviewer --next-owner review-queue --out-dir
 <private-directory>` for a versioned local JSON and Markdown handoff. To export a versioned

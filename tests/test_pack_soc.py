@@ -426,3 +426,85 @@ def test_claim_structure_checks_track_published_schema(installed):
         document = {**claims(), "claims": [claim]}
         result = run(installed, "threat-intelligence-enrichment", "review", write_input(installed, document))
         assert (result.returncode == 0) == validator.is_valid(claim)
+
+
+def test_installed_soc_default_lifecycle_and_older_followup(installed):
+    skill = "soc-investigation-review"
+    fixture = installed / skill / "assets/fixtures/redacted_entra_conflict.json"
+    reports, transfers = installed / "reports", installed / "handoffs"
+    question = "Did the scoped user sign in unexpectedly?"
+    start = ("case-start", "--question", question, "--entra-export", fixture,
+             "--case-id", "case-demo", "--case-dir", installed / "cases",
+             "--out-dir", reports, "--handoff-dir", transfers)
+    result = successful(run(installed, skill, *start))
+    assert "Unresolved" in result["answer"] and "unavailable" in result["answer"]
+    assert "investigation-brief" in result["answer"] and question not in json.dumps(result)
+    assert len(result["handoffs"]) == 6
+    expected = ("ask-interpretation", "interpretation-collection", "collection-analysis",
+                "analysis-review", "review-report", "shift-resume")
+    for item, name in zip(result["handoffs"], expected, strict=True):
+        data, human = [Path(path).read_text() for path in item["paths"]]
+        transfer = json.loads(data)
+        assert transfer["template_id"] == name + "/v1"
+        assert transfer["case_digest"] == result["case_digest"]
+        assert all(ref in human for ref in transfer["allowed_evidence_refs"])
+        assert all(value in human for value in ("account-a", "unavailable", "case-analyst"))
+        assert "device-a" not in data + human and question not in data + human
+    replay = successful(run(installed, skill, *start))
+    assert all(item["status"] == "unchanged" for item in replay["handoffs"])
+    baseline = Path(result["report_export"]["paths"][0])
+    original = baseline.read_bytes()
+    report = json.loads(original)["report"]
+    case = result["case_path"]
+    resume = ("--handoff", result["handoffs"][-1]["paths"][0], "--previous-report", baseline)
+    assert successful(run(installed, skill, "case-resume", case, *resume))["answer"] == result["answer"]
+    follow = ("case-followup", case, "--question", "What changed?", "--previous-report", baseline,
+              "--handoff-dir", transfers)
+    changed = json.loads(fixture.read_text())
+    changed["exported_at"] = "2026-12-14T12:05:00Z"
+    changed["coverage"][1]["status"] = "complete"
+    changed["observations"].pop()
+    evidence = write_input(installed, changed)
+    update = successful(run(installed, skill, *follow, "--entra-export", evidence,
+                            "--out-dir", reports, "--template", "follow-up-retest"))
+    assert update["report_revision"] == 2 and update["brief"]["revision"] == 1
+    assert update["report_id"] == result["report_id"]
+    assert "Baseline revision: 1" in update["answer"] and "evidence snapshot" in update["answer"]
+    transfer = json.loads(Path(update["handoffs"][0]["paths"][0]).read_text())
+    assert transfer["template_id"] == "followup-analysis/v1" and transfer["case_revision"] == 0
+    assert transfer["details"]["report"]["revision"] == 1
+    assert update["handoffs"][1]["status"] == "written"
+    rejected(run(installed, skill, "case-resume", update["case_path"], *resume))
+    older = successful(run(installed, skill, *follow, "--template", "technical-assessment"))
+    assert older["report_revision"] == 1 and older["case_digest"] == result["case_digest"]
+    assert report["evidence_snapshot"]["digest"] in older["answer"] and "technical-assessment" in older["answer"]
+    assert baseline.read_bytes() == original
+    clarify = successful(run(installed, skill, *follow, "--scope-changed"))
+    assert clarify["status"] == "interpretation"
+    transfer = json.loads(Path(clarify["handoffs"][0]["paths"][0]).read_text())
+    assert transfer["template_id"] == "followup-interpretation/v1"
+
+
+@pytest.mark.parametrize("status", ["complete", "partial", "stale", "error", "unavailable", "narrow"])
+def test_installed_soc_empty_coverage_survives_resume(installed, status):
+    skill = "soc-investigation-review"
+    source = json.loads((installed / skill / "assets/fixtures/redacted_entra_conflict.json").read_text())
+    source["coverage"] = source["coverage"][:1]
+    source["observations"] = []
+    if status == "narrow":
+        source["coverage"][0]["start"] = "2026-12-14T01:00:00Z"
+    else:
+        source["coverage"][0]["status"] = status
+    started = successful(run(installed, skill, "case-start", "--question", "Was this sign-in unusual?",
+                             "--entra-export", write_input(installed, source),
+                             "--case-id", "case-empty", "--case-dir", installed / "cases",
+                             "--handoff-dir", installed / "transfers", "--out-dir", installed / "reports"))
+    resumed = successful(run(installed, skill, "case-resume", started["case_path"], "--handoff",
+                             started["handoffs"][-1]["paths"][0], "--previous-report",
+                             started["report_export"]["paths"][0]))
+    assert started["brief"] == resumed["brief"]
+    assert ("partial" if status == "narrow" else status) in resumed["handoff"]
+    if status == "complete":
+        assert "No matching sign-ins in the supplied entra-signins export from 2026-12-14T00:00:00Z" in resumed["answer"]
+    else:
+        assert "Unresolved" in resumed["answer"] and "No matching sign-ins" not in resumed["answer"]

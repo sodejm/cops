@@ -24,7 +24,7 @@ _ID = re.compile(r"^[a-z][a-z0-9_-]{0,63}$")
 _DIGEST = re.compile(r"^[0-9a-f]{64}$")
 _TIME = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 _CLAIM_STATUSES = {"observation", "assessment", "unknown", "contested"}
-_COVERAGE_STATUSES = {"complete", "partial", "unavailable", "error"}
+_COVERAGE_STATUSES = {"complete", "partial", "unavailable", "error", "stale"}
 _CONFIDENCE = {"low", "moderate", "high", "unknown"}
 _SENSITIVE_KEY = re.compile(
     r"(?:authorization|cookie|credential|password|passwd|private_key|secret|"
@@ -34,7 +34,7 @@ _SENSITIVE_KEY = re.compile(
 )
 _SECRET_VALUE = re.compile(
     r"(?i)\b(password|passwd|secret|api[_-]?key|access[_-]?token|"
-    r"refresh[_-]?token|authorization)\s*[:=]\s*([^\s,;]+)"
+    r"refresh[_-]?token|authorization|cookie|token)\s*[:=]\s*(?:(?:bearer|basic)\s+)?([^\s,;]+)"
 )
 
 
@@ -132,7 +132,9 @@ def _sanitize(value: Any, path: str, redacted: list[str]) -> Any:
             return f"{match.group(1)}=[REDACTED]"
 
         clean = _SECRET_VALUE.sub(replace, value)
-        if changed:
+        clean = re.sub(r"(?i)\b(?:bearer|basic)\s+[a-z0-9._~+/=-]+", "[REDACTED]", clean)
+        clean = re.sub(r"[^\s@]+@[^\s@]+", "[REDACTED]", clean)
+        if changed or clean != value:
             redacted.append(path)
         return clean
     return value
@@ -257,6 +259,8 @@ def _normalize_snapshot(snapshot: Mapping[str, object]) -> tuple[dict[str, Any],
                 for ref in _list(entry.get("conflicting_refs", []), f"{path}.conflicting_refs")
             }
         )
+        if set(supporting) & set(conflicting):
+            _fail(path, "evidence cannot both support and contradict the same claim")
         if not set(supporting + conflicting) <= ref_set:
             _fail(path, "references an observation outside the evidence snapshot")
         if status in {"observation", "assessment", "contested"} and not supporting:
@@ -395,10 +399,14 @@ def build_report(
         },
     }
     if previous_report is not None:
-        previous = copy.deepcopy(dict(previous_report))
+        previous = validate_report(previous_report)
         if previous.get("schema_version") != REPORT_SCHEMA or previous.get("report_id") != report_id:
             _fail("previous_report", "must be an earlier revision of the same report")
         previous_revision = _integer(previous.get("revision"), "previous_report.revision", minimum=1)
+        if (previous["case"]["revision"] > normalized["revision"] or
+                previous["case"]["revision"] == normalized["revision"] and
+                any(previous[key] != record[key] for key in ("case", "scope", "evidence_snapshot"))):
+            _fail("previous_report", "case revision or evidence snapshot does not match")
         changes = _changes(previous, record)
         if not changes:
             return previous
@@ -408,8 +416,50 @@ def build_report(
     return record
 
 
+def validate_report(report: Mapping[str, object]) -> dict[str, Any]:
+    """Rebuild the record before rendering stored or externally supplied JSON."""
+    try:
+        value = copy.deepcopy(dict(report))
+        case = value["case"]
+        evidence = value["evidence_snapshot"]
+        snapshot = {
+            "schema_version": INPUT_SCHEMA, "case_id": case["id"], "revision": case["revision"],
+            "case_digest": case["digest"], "scope": value["scope"],
+            "evidence": {key: evidence[key] for key in ("source_counts", "source_coverage", "observation_refs")},
+            "claims": value["claims"], "limitations": value["limitations"],
+        }
+        expected = build_report(
+            snapshot, question=value["question"], disposition=value["disposition"],
+            confidence=value["confidence"]["level"], confidence_basis=value["confidence"]["basis"],
+            next_action=value["next"]["action"], next_owner=value["next"]["owner"],
+            template_id=value["template"]["id"], open_questions=value["open_questions"],
+            recommendations=value["recommendations"],
+        )
+        revision = _integer(value["revision"], "revision", minimum=1)
+        if revision > 1:
+            changes = value["changes"]
+            _keys(changes, "changes", {"baseline_revision", "summary"})
+            allowed = {"case revision", "case digest", "evidence snapshot", "scope", "disposition",
+                       "confidence", "claims", "limitations", "open questions", "recommendations", "next action"}
+            if (_integer(changes["baseline_revision"], "baseline_revision", minimum=1) != revision - 1 or
+                    not _list(changes["summary"], "changes.summary") or not set(changes["summary"]) <= allowed):
+                _fail("changes", "invalid baseline or summary")
+            expected.update(revision=revision, changes=changes)
+        redaction = value["redaction"]
+        paths = _list(redaction["paths"], "redaction.paths")
+        if not all(re.fullmatch(r"[a-zA-Z_][a-zA-Z0-9_.\[\]-]{0,255}", path) for path in paths):
+            _fail("redaction", "invalid field path")
+        expected["redaction"] = {"policy": "cops-soc-report-redaction/v1",
+                                 "state": "applied" if paths else "verified", "paths": sorted(set(paths))}
+        if _canonical_bytes(expected) != _canonical_bytes(value):
+            _fail("report", "record is incomplete, inconsistent or unredacted")
+        return value
+    except (KeyError, TypeError, AttributeError, IndexError) as exc:
+        raise ReportError("report: invalid or missing fields") from exc
+
+
 def _presentation(report: Mapping[str, object], template_id: str | None) -> dict[str, Any]:
-    copy_report = copy.deepcopy(dict(report))
+    copy_report = validate_report(report)
     if copy_report.get("schema_version") != REPORT_SCHEMA:
         _fail("report.schema_version", f"must be {REPORT_SCHEMA}")
     selected = template_id or copy_report.get("template", {}).get("id")

@@ -101,6 +101,25 @@
         "plugins/detection-hunting/soc-investigation-workbench/docs/workflow.md",
         "cops/pack_soc.py"
       ]
+    },
+    {
+      "action": "Unify the local and installed case commands, lifecycle, resumption and follow-up validation.",
+      "paths": [
+        "cops/pack_assets/soc/review.py",
+        "cops/pack_soc.py",
+        "tests/test_pack_soc.py",
+        "specs/soc-case-reports.spec.md",
+        "plugins/detection-hunting/soc-investigation-workbench/README.md",
+        "plugins/detection-hunting/soc-investigation-workbench/investigationwb/case_commands.py",
+        "plugins/detection-hunting/soc-investigation-workbench/investigationwb/casework.py",
+        "plugins/detection-hunting/soc-investigation-workbench/investigationwb/cli.py",
+        "plugins/detection-hunting/soc-investigation-workbench/investigationwb/reports.py",
+        "plugins/detection-hunting/soc-investigation-workbench/investigationwb/versioned_handoff.py"
+      ],
+      "verify": {
+        "command": "python3.14 -m pytest tests/test_pack_soc.py::test_installed_soc_default_lifecycle_and_older_followup",
+        "expected": "A redacted offline case returns the default answer, preserves earlier revisions and can resume from a shift."
+      }
     }
   ],
   "acceptance": [
@@ -223,6 +242,27 @@
         "plugins/detection-hunting/soc-investigation-workbench/investigationwb/cli.py",
         "plugins/detection-hunting/soc-investigation-workbench/investigationwb/report_files.py",
         "tests/test_pack_soc.py"
+      ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "The shipped SOC review runner starts from one supplied sign-in export.",
+      "given": "Conflicting observations and missing device coverage.",
+      "when": "The operator starts, resumes and follows up with new evidence, then reopens the earlier report.",
+      "then": "The automatic answer, handoffs and old or new evidence remain bound to the requested revisions.",
+      "runner": "pytest",
+      "test": "tests/test_pack_soc.py::test_installed_soc_default_lifecycle_and_older_followup",
+      "paths": [
+        "cops/pack_assets/soc/review.py",
+        "cops/pack_soc.py",
+        "tests/test_pack_soc.py",
+        "specs/soc-case-reports.spec.md",
+        "plugins/detection-hunting/soc-investigation-workbench/README.md",
+        "plugins/detection-hunting/soc-investigation-workbench/investigationwb/case_commands.py",
+        "plugins/detection-hunting/soc-investigation-workbench/investigationwb/casework.py",
+        "plugins/detection-hunting/soc-investigation-workbench/investigationwb/cli.py",
+        "plugins/detection-hunting/soc-investigation-workbench/investigationwb/reports.py",
+        "plugins/detection-hunting/soc-investigation-workbench/investigationwb/versioned_handoff.py"
       ]
     }
   ],

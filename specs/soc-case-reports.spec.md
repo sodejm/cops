@@ -15,7 +15,7 @@ claims, and limitations. Raw provider records, query text, credentials, and
 direct identifiers are outside the contract.
 
 Source coverage entries identify the source alias, status (`complete`, `partial`,
-`unavailable`, or `error`), time window, and result count. A complete empty
+`stale`, `unavailable`, or `error`), time window, and result count. A complete empty
 source is represented by `complete` and a result count of zero; it is never
 silently converted into evidence for a negative conclusion. Claim status is
 `observation`, `assessment`, `unknown`, or `contested`. Factual claims reference
@@ -23,6 +23,13 @@ supporting observation digests; contested claims also reference conflicting
 observation digests. Unknown claims carry no claim-level references; source
 coverage and opaque observation inventory remain visible without implying a
 finding.
+
+The installed review runner and workbench share `case-start`, `case-resume`
+and `case-followup`. The automatic brief qualifies a complete zero count by
+source and window. A narrower source window is partial. Resume requires the
+exact case binding and the report referenced by the shift transfer. The
+installed lifecycle and coverage tests in `tests/test_pack_soc.py` exercise
+these commands with a synthetic export and denied network operations.
 
 ## Report record
 
