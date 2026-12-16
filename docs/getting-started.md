@@ -146,21 +146,67 @@ sign-ins. It may ask you to rephrase. Only the clarified question contributes
 to the request digest. The command keeps no conversation between calls.
 It cannot change an account or retrieve current data.
 
-For a packaged example with synthetic local evidence:
+### Try the synthetic example
+
+From the **source checkout**, run the synthetic SOC example and package checks.
 
 ```bash
 python3 -m cops demo soc-investigation-workbench
 python3 -m cops check soc-investigation-workbench
 ```
 
-These checks establish the packaged offline behavior, not production readiness.
+These commands exercise the checkout with synthetic inputs.
 For a complete investigation, follow [Investigate possible malicious access](investigate-malicious-access.md).
 
-The repository catalog commands (`doctor`, plain `list`, `info`, `demo`, `check`,
-`validate`, and `generate`) require a source checkout. From an installed wheel,
-use `cops diagnostics --package sentinel-hunt-workbench --json` to check a bundled
-workflow or `cops list --skills --json` to browse the runnable skills. Copied
-skill launchers provide their own synthetic demos.
+**Using the installed wheel?** Run `cops list --skills --json` to browse the
+runnable skills or `cops diagnostics --package sentinel-hunt-workbench --json`
+to check a bundled workflow. Copied skill launchers offer their own synthetic
+demos. The installed CLI requires a checkout for `doctor`, plain `list`,
+`info`, `demo`, `check`, `validate` and `generate`. If you see that message,
+switch to the repository root and use `python3 -m cops` as shown above.
+
+## Check the wheel and standalone bundle
+
+If the v0.1.0 release provides these assets, put
+`cops-0.1.0-py3-none-any.whl`, `cops-headless-0.1.0.tar.gz`, `sbom.cdx.json`
+and `SHA256SUMS` in an otherwise empty private directory. Confirm the origin
+of `SHA256SUMS` through a trusted release channel before running any commands.
+Check that it lists exactly those three assets. Matching hashes establish that
+the files agree with that manifest. They cannot authenticate its publisher.
+
+From that directory, use a POSIX shell with `shasum`, `mktemp` and Python 3.14
+with `venv` and `ensurepip` available. The example uses bundled synthetic
+fixtures and needs no accounts, tokens or case files.
+
+```sh
+(
+  set -eu
+  umask 077
+  shasum -a 256 -c SHA256SUMS
+  work=$(mktemp -d "$PWD/cops-check.XXXXXXXX")
+  printf 'Disposable directory: %s\n' "$work"
+  python3.14 -I -m venv "$work/venv"
+  "$work/venv/bin/python" -I -m pip --isolated --disable-pip-version-check \
+    install --no-index --no-deps ./cops-0.1.0-py3-none-any.whl
+  mkdir "$work/standalone"
+  python3.14 -I -m tarfile --filter data -e cops-headless-0.1.0.tar.gz "$work/standalone"
+  launcher="$work/standalone/cops-headless-0.1.0/cops_headless.py"
+  python3.14 -I -B "$launcher" --verify
+  prompt='Review both bundled Sentinel and Splunk fixtures'
+  "$work/venv/bin/cops" ask "$prompt"
+  python3.14 -I -B "$launcher" ask "$prompt"
+)
+```
+
+Look for three `OK` lines and a standalone status of `verified`. Both commands
+should report the same Sentinel and Splunk results. The bundled example
+evaluates 15 of 18 synthetic cases. The other three demonstrate schema errors.
+Stop on any failed check.
+
+The printed `cops-check.*` directory holds this run's virtual environment and
+standalone copy. Once finished, remove only that exact directory, including
+after a failed installation. Keep the original downloads and manifest. No
+virtual environment activation or system-wide uninstall is needed.
 
 ## What you need at each stage
 

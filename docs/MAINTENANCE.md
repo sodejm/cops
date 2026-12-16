@@ -5,7 +5,7 @@
 1. Work in a focused branch or worktree and preserve unrelated local changes.
 2. Update the specification and acceptance scenarios when observable behavior changes.
 3. Keep implementation and documentation inside the owning package where possible.
-4. Run the package demo and checks.
+4. Run the package demo and checks from the root of the source checkout.
 5. Regenerate derived host indexes when the catalog changes.
 6. Run the complete repository gate.
 
@@ -25,7 +25,7 @@ Acceptance criteria:
 - generated indexes are current and were not independently edited;
 - every package's declared checks pass;
 - BDD scenarios cover the changed behavior and meaningful misuse boundaries;
-- offline, isolated laboratory, installed-host, and live evidence claims remain distinct;
+- offline, installed-host and live results are recorded separately from archived lab evidence;
 - no credentials, private investigation data, or generated caches are committed.
 
 ## Release review
@@ -33,11 +33,12 @@ Acceptance criteria:
 For each changed package, review its maturity, limitations, input/output contract,
 permission needs, deterministic results, and version. A repository check can award
 structural or offline evidence only. Require a dated, reproducible evidence record
-before changing host-installation or live-integration status. Laboratory readiness
-also requires `make check-laboratory` with verified isolation, actual activity,
-collected telemetry and restored baseline. An unavailable isolation boundary or
-skipped required check leaves the affected capability incomplete; `make check`
-remains portable and cannot award laboratory readiness.
+before changing host-installation or live-integration status. The
+[lab engine was retired](decisions/0002-lab-engine-retirement.md). Keep its
+results with the archived revision. For distribution changes, run
+`make check-headless` and `make check-offline-wheel` in the prepared contributor
+environment. Record checkout, installed wheel and standalone results separately.
+If a prerequisite is missing, record the affected check as incomplete.
 
 CI runs the full contributor gate on supported Python versions and an operator
 smoke test on Linux, macOS, and Windows. The operator checks run without test
@@ -94,6 +95,7 @@ For PARK upgrades, compare upstream with the revision in
 preserve COPS-specific packages, checks, specifications, and licensing. Do not run
 a project generator over this configured repository.
 
+## Offline evidence checks
 
 For network evidence, retain the inventory completeness assertion, observation
 window and TTL alongside its digest. Recollect expired flow/DNS evidence before
@@ -101,12 +103,13 @@ reassessment. A parsed policy or reachable HTTP service cannot establish that a
 kernel firewall or Kubernetes CNI enforced the intended packet boundary.
 
 For cryptographic verification, retain the exact optional `cryptography` version
-in `pyproject.toml`, the adapter registry and the laboratory lockfile. Revalidate
-chain policy and token corrections after upgrades, synchronize the portable
-runtimes, and repeat `make check-laboratory` with the rebuilt pinned image.
-Do not infer remote acceptance from local verification results.
+in `pyproject.toml`, `cops/adapters/artifacts.py` and the verification code.
+After upgrades, synchronize the portable runtimes and rerun
+`python3 -m pytest tests/test_crypto_inputs.py tests/test_jwt_verification.py`
+with the declared dependency installed. These checks cover local trust policy.
+Remote acceptance requires separate evidence.
 
 Credential pattern updates must preserve pattern IDs and fingerprint domains or
 document their migration. Review false positives and unsupported formats, and
-never treat a pattern match as provider authentication evidence. The pinned Git
-scanner and ephemeral revocation service have separate acceptance evidence.
+never treat a pattern match as provider authentication evidence. Keep
+historical revocation service results separate from local scanner results.

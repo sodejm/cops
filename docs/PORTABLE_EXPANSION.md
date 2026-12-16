@@ -161,14 +161,14 @@ Independent supported peers are still assessed.
 ## Optional EVTX runtime
 
 The EVTX adapter is a repository CLI capability. Portable plugin exports do not
-silently bundle its parser. The strict laboratory source snapshot includes the
-synthetic `.evtx` correction fixtures; its separately provisioned runtime pins
-both parser dependencies. Missing prerequisites fail the binary acceptance case.
+bundle its parser. The `evtx` extra in `pyproject.toml` pins the two parser
+dependencies. Record which prerequisites were installed and which cases ran
+when reporting `tests/test_evtx_import.py` results.
 
 ## Kubernetes acceptance prerequisites
 
 Portable exports contain offline Kubernetes assessment and walkthrough assets.
-They do not bundle K3s or start a privileged node. The repository's required
-laboratory gate separately uses the registered, digest-pinned images for Linux
-amd64 or arm64. Provision them explicitly on a dedicated lab host using
-[the runbook](KUBERNETES_LABORATORY.md); missing images cannot become a skipped pass.
+They do not bundle K3s or start a privileged node. The
+[former Kubernetes lab](KUBERNETES_LABORATORY.md) is archived. Keep results
+from that revision separate from offline assessments. A policy prediction alone
+cannot establish enforcement on a cluster.
