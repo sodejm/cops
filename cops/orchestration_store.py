@@ -227,13 +227,15 @@ def _private_dir(fd: int) -> None:
         raise RunStoreError("unsafe private directory")
 
 
+def _private_file_permissions(metadata: os.stat_result) -> bool:
+    """Check file type, owner and mode separately from the live link count."""
+    return (
+        stat.S_ISREG(metadata.st_mode) and metadata.st_uid == os.geteuid() and stat.S_IMODE(metadata.st_mode) == 0o600
+    )
+
+
 def _file_metadata(metadata: os.stat_result) -> None:
-    if (
-        not stat.S_ISREG(metadata.st_mode)
-        or metadata.st_uid != os.geteuid()
-        or stat.S_IMODE(metadata.st_mode) != 0o600
-        or metadata.st_nlink != 1
-    ):
+    if not _private_file_permissions(metadata) or metadata.st_nlink != 1:
         raise RunStoreError("unsafe private file")
 
 
@@ -528,6 +530,15 @@ class RunStore:
         for suffix in ("-journal", "-wal", "-shm"):
             try:
                 metadata = os.stat(name + suffix, dir_fd=run_fd, follow_symlinks=False)
+                # SQLite can unlink its rollback journal during stat. Recheck the
+                # name once and apply the usual checks to any replacement.
+                if (
+                    suffix == "-journal"
+                    and allow_journal
+                    and metadata.st_nlink == 0
+                    and _private_file_permissions(metadata)
+                ):
+                    metadata = os.stat(name + suffix, dir_fd=run_fd, follow_symlinks=False)
             except FileNotFoundError:
                 continue
             if suffix == "-journal" and not allow_journal:

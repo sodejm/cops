@@ -1,0 +1,49 @@
+{
+  "stage": "implementation",
+  "request": "Allow identical concurrent starts during SQLite rollback journal removal.",
+  "scope": "Local run store used by the CLI and stdio MCP. No storage migration.",
+  "setup": "From the repository root with Python 3.14 and the test dependencies on POSIX.",
+  "constraints": "Preserve immutable reads and strict file checks. Never retry the write or delete a journal.",
+  "steps": [
+    {
+      "action": "Recheck a vanished private rollback journal once during recoverable access. Three regression cases failed on c518f9a9 before the change.",
+      "paths": [
+        "cops/orchestration_store.py",
+        "tests/test_orchestration_immutable_read_sidecars.py"
+      ],
+      "verify": {
+        "command": "python -m pytest -q tests/test_orchestration_immutable_read_sidecars.py tests/test_operations_headless.py::test_duplicate_admission_one_run",
+        "expected": "All clients see one run. Unsafe sidecars fail closed."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "CLI and local stdio MCP start",
+      "given": "Four clients with an identical request and an empty shared reservation pool.",
+      "when": "The clients start concurrently.",
+      "then": "All four receive the same ready run without extra receipts.",
+      "runner": "pytest",
+      "test": "tests/test_operations_headless.py::test_duplicate_admission_one_run",
+      "paths": [
+        "cops/orchestration_store.py",
+        "tests/test_operations_headless.py"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "RunStore shared-capacity admission and inspection",
+      "given": "A disappearing journal, a valid or unsafe replacement, a second unlink or an immutable reader.",
+      "when": "The store checks the rollback journal.",
+      "then": "A vanished private journal and a safe replacement allow retry. Unsafe metadata and immutable recovery are rejected.",
+      "runner": "pytest",
+      "test": "tests/test_orchestration_immutable_read_sidecars.py::test_duplicate_admission_racing_journal_unlink",
+      "paths": [
+        "cops/orchestration_store.py",
+        "tests/test_orchestration_immutable_read_sidecars.py"
+      ]
+    }
+  ],
+  "pending": []
+}

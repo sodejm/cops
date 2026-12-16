@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Avoid a spurious storage failure when concurrent starts of the same request
+  overlap SQLite removing a private rollback journal.
+
 - Add plain-language clarification choices and next steps to specialist
   routing. Resolve the specialist registry in installed wheels and explain
   which commands require a source checkout. Everyday routing accuracy remains

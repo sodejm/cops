@@ -175,6 +175,13 @@ prevent two competing advances from both committing, and verified replay
 detects changed evidence and binding metadata. Private file permissions and
 symlink checks protect against accidental disclosure and path redirection;
 same-user processes and the local OS remain within the trust boundary.
+
+During recovery-capable access, SQLite can unlink a rollback journal while
+the store reads its metadata. Only an owner-held regular file with mode
+`0600` and zero links permits one more lookup relative to the same directory
+without following symlinks. The journal must then be absent or pass every
+original check, including a single link. Immutable reads still reject even
+a transient journal and never perform recovery.
 Integrity hashes detect alteration but do not authenticate a contributor or
 protect against an attacker with control of the same user account and code.
 
