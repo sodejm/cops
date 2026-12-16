@@ -1614,6 +1614,9 @@ and native discovery separately. Never infer consent from a client directory.
 - Existing evidence / limitation: The first offline slice accepts an exact
   allowlisted redacted schema with opaque aliases, bounded UTC scope, coverage,
   and digest-only observation references. Raw or unknown fields fail closed.
+  The `ask` adapter requires an explicit export and a new output directory,
+  rejects fixture and resume options, and passes the question and file to the
+  same case-start validator. It loads the workbench from the package root.
   Conflicting observations and unavailable or partial coverage remain unresolved;
   only complete zero-result sign-in coverage can record `not_observed`. Owner-only
   revision files are exclusively created, content-addressed, linked to their

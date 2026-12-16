@@ -8,8 +8,8 @@
   under evaluation in [#336](https://github.com/sodejm/cops/issues/336).
 
 - Track local SOC investigations across case revisions, seven role handoffs and
-  four report formats. The installed review skill accepts a redacted sign-in
-  export. Live refresh remains outside the offline workflow.
+  four report formats. Use `cops ask` or the installed review skill to start from a
+  redacted sign-in export. Live refresh remains outside the offline workflow.
 - Reject inconsistent Detection Quality fixtures and keep uncertain Exposure
   Triage matches unresolved. Neither workflow contacts a provider.
 

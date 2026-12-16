@@ -59,6 +59,9 @@ python3 -m cops demo sentinel-hunt-workbench
 python3 -m cops check sentinel-hunt-workbench
 ```
 
+For a local sign-in brief, pass a redacted export to `cops ask` with
+`--entra-export` and save the case in a new directory with `--output`.
+
 Read the full [Getting Started Guide](getting-started.md) for detailed step-by-step instructions.
 
 ---

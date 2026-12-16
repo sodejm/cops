@@ -50,7 +50,7 @@ def command_ask_soc(args: Namespace) -> int:
     )
     try:
         result = _case_runner()(start_args, read_json)
-    except (ImportError, ValueError, TypeError, KeyError, OSError, RecursionError, OverflowError):
+    except ImportError, ValueError, TypeError, KeyError, OSError, RecursionError, OverflowError:
         # Case-start validates before saving. Remove only an empty directory
         # created for this invocation, leaving any saved evidence intact.
         with suppress(OSError):
