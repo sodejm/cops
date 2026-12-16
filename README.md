@@ -160,7 +160,7 @@ This integrity boundary is not complete installed-environment attestation; the
 interpreter, standard library, operating system, and undeclared resources remain
 outside it.
 
-The generated snapshot maps 273 feature rows across 23 package manifests. It
+The generated snapshot maps 278 feature rows across 23 package manifests. It
 retains one unresolved dynamic CLI declaration as unsupported and therefore
 reports `package_feature_complete: false`; absence is never inferred as
 completion. `cops.features.list` and `cops.features.info` read that persisted

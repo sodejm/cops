@@ -623,7 +623,7 @@ def _assert_headless_tools(command: list[str], cwd: Path, state_home: Path) -> N
         if (
             not isinstance(page, list)
             or not isinstance(summary, dict)
-            or summary.get("total") != 273
+            or summary.get("total") != 278
             or summary.get("unresolved_declarations") != 1
             or not isinstance(cli_result.get("unresolved_declarations"), list)
             or len(cli_result["unresolved_declarations"]) != 1
@@ -635,11 +635,11 @@ def _assert_headless_tools(command: list[str], cwd: Path, state_home: Path) -> N
         next_offset = cli_result.get("next_offset")
         if next_offset is None:
             break
-        if not isinstance(next_offset, int) or next_offset <= offset or next_offset > 273:
+        if not isinstance(next_offset, int) or next_offset <= offset or next_offset > 278:
             raise AcceptanceError("installed feature pagination did not advance")
         offset = next_offset
     feature_ids = [row.get("feature_id") for row in features if isinstance(row, dict)]
-    if len(features) != 273 or len(feature_ids) != 273 or len(set(feature_ids)) != 273:
+    if len(features) != 278 or len(feature_ids) != 278 or len(set(feature_ids)) != 278:
         raise AcceptanceError("installed feature pagination omitted or duplicated a feature")
     plugin_ids = {
         record["id"] for record in json.loads((source / "catalog/plugins.json").read_text(encoding="utf-8"))["plugins"]
@@ -868,7 +868,7 @@ def check(wheel_directory: Path) -> dict[str, object]:
         "headless_operations": "installed CLI and MCP bidirectional fixed fixture oracle verified"
         if run_store_result.startswith("installed")
         else "not exercised: POSIX no-follow directory access unavailable",
-        "headless_tools": "installed CLI and MCP 40 assessment cases, SOC, and 273 feature inventory verified",
+        "headless_tools": "installed CLI and MCP 40 assessment cases, SOC, and 278 feature inventory verified",
         "standalone_bundle": (
             "deterministic export, clean-environment CLI/MCP replay, and tamper rejection verified"
             if run_store_result.startswith("installed")

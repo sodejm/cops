@@ -154,7 +154,7 @@ def test_metadata_covers_all_catalog_packages_without_completion_claims() -> Non
     operations = json.loads((ROOT / "catalog/operations.json").read_text())
     manifests = sorted(ROOT.glob("plugins/*/*/org.cops/operations.json"))
     assert len(plugins) == len(manifests) == 23
-    assert len(features["features"]) == 273
+    assert len(features["features"]) == 278
     assert len(operations["operations"]) == 28
     assert features["package_feature_complete"] is False
     assert features["unresolved_declarations"]

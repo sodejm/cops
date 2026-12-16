@@ -146,7 +146,7 @@ person, process, package, or peer.
 
 `cops.features.list` and `cops.features.info` query a generated, persisted
 snapshot. They do not scan source trees, import plugin code, create lifecycle
-state, or authorize execution. The snapshot contains 273 feature rows across 23
+state, or authorize execution. The snapshot contains 278 feature rows across 23
 package manifests. Its closed `headless_status` values are `implemented`,
 `externally_delegated`, `blocked_by_prerequisite`, and `unsupported`.
 

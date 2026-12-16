@@ -128,7 +128,7 @@ lists local regression tests and their limits.
 The generated headless inventory describes exactly 28 operations: the 19
 stateless operations, seven durable lifecycle/delegation operations, and the
 inert `cops.features.list` and `cops.features.info` discovery operations. The
-reviewed catalog currently maps 273 feature rows across 23 package manifests,
+reviewed catalog currently maps 278 feature rows across 23 package manifests,
 plus the `cops-core` filter. Rows use only `implemented`,
 `externally_delegated`, `blocked_by_prerequisite`, or `unsupported`. One dynamic
 CLI declaration remains explicit and unsupported. Both discovery results report
@@ -1151,7 +1151,7 @@ evaluation requires a separately validated adapter and request context.
 - Inherent impact: High; likelihood: Medium; priority: P1 before distribution or
   release claims.
 - Existing evidence / limitation: Generation closes the catalog at 28
-  operations, 273 feature rows, 23 package manifests, and four operation schemas.
+  operations, 278 feature rows, 23 package manifests, and four operation schemas.
   It retains the one unresolved dynamic CLI declaration as unsupported and keeps
   `package_feature_complete: false`. The exporter requires a new absolute output
   destination and writes a closed sorted inventory. Its launcher verifies safe
@@ -1597,3 +1597,66 @@ against conflicts and ordinary errors. They cannot protect against another
 process racing filesystem updates or an interrupted system. Recover into a
 fresh directory after an interruption. Verify server registration, privileges
 and native discovery separately. Never infer consent from a client directory.
+
+## Local SOC case revisions and lifecycle handoffs
+
+### T42: Redacted case substitution, revision overwrite, or handoff confusion
+
+- Attack path / prerequisite: An imported Entra file contains raw identity fields,
+  observations outside the declared account or UTC window, incomplete coverage
+  presented as a negative result, or conflicting evidence hidden from review. A
+  caller may retry with changed content, overwrite a revision, substitute a case
+  or revision in a handoff, or alter a template transition while recomputing its
+  local digest.
+- Inherent impact: High for a misleading incident conclusion or disclosure;
+  likelihood: Medium when locally supplied artifacts cross role or shift
+  boundaries; priority: P1 before remote collection or automated response.
+- Existing evidence / limitation: The first offline slice accepts an exact
+  allowlisted redacted schema with opaque aliases, bounded UTC scope, coverage,
+  and digest-only observation references. Raw or unknown fields fail closed.
+  Conflicting observations and unavailable or partial coverage remain unresolved;
+  only complete zero-result sign-in coverage can record `not_observed`. Owner-only
+  revision files are exclusively created, content-addressed, linked to their
+  predecessor, and idempotent only for exact retries. Scope changes create an
+  evidence-empty interpretation revision first. Versioned handoffs validate the
+  template version and transition, exact case ID/revision/digest, allowed evidence
+  references, roles, ownership, open work, and limitations before producing JSON
+  and Markdown views from the same envelope. Network-denial tests patch socket
+  creation; the implementation imports no provider SDK and makes no provider call.
+- Proposed mitigation and validation: Keep hostile unknown-field, cross-scope,
+  replay, overwrite, re-sealed transition, cross-case reference, and network-denial
+  regressions. Before remote collection, add separately authorized provider
+  adapters, source authenticity and completeness evidence, durable transaction
+  recovery, an analyst approval boundary, and independent security review.
+- Residual risk / status: Local SHA-256 digests establish internal consistency,
+  not source authenticity, non-repudiation, or protection from another process
+  running as the same user. Input redaction is caller responsibility. POSIX modes
+  do not establish an equivalent Windows ACL. This slice does not contact Entra,
+  Sentinel, endpoints, or any other system; it performs no response action and
+  does not establish a benign verdict.
+
+## Versioned SOC case report boundary
+
+The SOC report formatter consumes a caller-supplied, redacted mapping and creates
+one validated report record plus deterministic Markdown or JSON. It performs no
+provider call, network access, socket access, shell execution, or file write.
+Report templates select presentation only; they cannot add evidence, change a
+claim, or grant execution authority. Case and evidence digests plus opaque
+evidence references detect content identity within this contract but do not
+authenticate an analyst, source, case history, or transfer.
+
+Closed fields, bounded lists and text, canonical JSON, explicit source coverage,
+and claim-to-observation references constrain malformed or misleading exports.
+Sensitive-key filtering and credential-pattern replacement reduce accidental
+disclosure, but they are not a substitute for upstream redaction or DLP. The
+caller must exclude raw provider records, request text, direct identifiers, and
+secrets before constructing the report input. Same-user processes, the local
+Python runtime, supplied aliases, and analyst judgments remain trusted.
+
+Complete empty coverage records that no results were returned in one bounded
+source and interval. It does not prove absence outside that boundary. Partial,
+unavailable, and error coverage remains visible and cannot establish a broad
+negative conclusion. Confidence and dispositions are analyst-supplied labels,
+not calibrated probabilities or verified truth. Local deterministic tests do
+not qualify live provider coverage, source authorization, independent identity,
+or independent human security review.

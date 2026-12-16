@@ -55,7 +55,7 @@
       "plugin_id": "attack-surface-planner",
       "reason": "An external agent interprets this skill; its presence is not executable coverage.",
       "source": "plugins/offensive-security/attack-surface-planner/skills/network-passive-discovery/SKILL.md",
-      "source_digest": "34bb43c15cd22d0b11430113909ca135b413d2393fa2f1dd17e98453920d9688"
+      "source_digest": "ef59b8d132e7e573ab0ea7f91586fc5ea29298f365e1f1d6f85ca7960792a129"
     }
   ],
   "limitations": [

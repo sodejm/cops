@@ -46,7 +46,7 @@ indexes must never become independent sources of truth.
 The shared `tools` CLI and standard-library stdio MCP expose exactly 28 operations:
 19 stateless supplied-data transforms, seven durable run/delegation operations,
 and the inert `cops.features.list` and `cops.features.info` inventory routes. The
-generated inventory currently contains 273 feature rows and one manifest for each
+generated inventory currently contains 278 feature rows and one manifest for each
 of the 23 catalog packages. Its single unresolved dynamic CLI declaration remains
 explicitly unsupported, and inventory results always report
 `execution_authorized: false` and `package_feature_complete: false`.

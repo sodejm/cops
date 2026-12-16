@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Track local SOC investigations across case revisions, seven role handoffs and
+  four report formats. The installed review skill accepts a redacted sign-in
+  export. Live refresh remains outside the offline workflow.
+- Reject inconsistent Detection Quality fixtures and keep uncertain Exposure
+  Triage matches unresolved. Neither workflow contacts a provider.
+
 - Add one immutable catalog of 19 stateless supplied-data operations behind the
   `cops tools` CLI and local stdio MCP: ten artifact assessments, six SOC case
   transformations, and three work-request helpers. Closed schemas and bounded
@@ -25,7 +31,7 @@
   Detection Quality specialist-return receipt remains idempotent for an exact
   typed return.
 - Add two inert feature-inventory operations to complete the fixed 28-operation
-  registry. Generate 273 explicit feature rows, the operations catalog, four
+  registry. Generate 278 explicit feature rows, the operations catalog, four
   operation schemas, and 23 package manifests from reviewed inputs. Preserve
   one unresolved dynamic CLI declaration as unsupported and keep
   `package_feature_complete=false`; inventory queries never scan or import
