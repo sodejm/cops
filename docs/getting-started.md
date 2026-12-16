@@ -123,6 +123,8 @@ creates no case. A malformed file returns `invalid_local_evidence`.
 
 A reply such as “Review all sign-ins before 04:16 for unusual activity”
 still limits the time range. The command pauses on a recognized limit.
+If you ask about account activity before noon, a reply that says “Check
+these sign-ins for unusual activity” keeps the noon cutoff in effect.
 Prepare a redacted file with only the intended records and check its time
 window before confirming a review of the whole file.
 
