@@ -89,7 +89,9 @@ _INCOMPLETE = rf"{_ENUMERATE} (?:the )?{_ENTRIES} (?:without|lacking|with (?:no|
 _CREDITS = r"(?:(?:each|the) )?(?:citations?|footnotes?|references?|source credits?)"
 _BIBLIOGRAPHY = r"its (?:own )?(?:bibliography|reference list|source list|list of sources)"
 # A leading source is only relevant to a request for its fields or rows.
-_FROM_SOURCE = rf"(?:{_CREATE}|{_LIST}|{_INCOMPLETE}|{_WHICH}{_ENTRIES} {_STATUS}|(?:group|sort) {_ENTRIES} by {_FIELD})"
+_FROM_SOURCE = (
+    rf"(?:{_CREATE}|{_LIST}|{_INCOMPLETE}|{_WHICH}{_ENTRIES} {_STATUS}|(?:group|sort) {_ENTRIES} by {_FIELD})"
+)
 _GROUP = r"(?: by (?:department|office))?"
 # These subjects need a source to identify the records being discussed.
 # A trailing location must not attach to an already complete document.
