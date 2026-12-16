@@ -997,8 +997,8 @@ def main(argv: list[str] | None = None, *, root: Path = ROOT) -> int:
             )
         if args.command == "ask":
             from .workflows.signin_intake import (
+                accepts_reply,
                 asks_for_assessment,
-                needs_new_request,
                 needs_signin_guidance,
                 request_signin_input,
             )
@@ -1011,7 +1011,7 @@ def main(argv: list[str] | None = None, *, root: Path = ROOT) -> int:
                 if asks_for_assessment(args.query):
                     if args.reply is not None:
                         parser.error("An explicit sign-in assessment cannot be combined with --reply")
-                elif needs_new_request(args.query) or args.reply is None or not asks_for_assessment(args.reply):
+                elif not accepts_reply(args.query, args.reply):
                     return request_signin_input(args)
                 else:
                     # Bind the case to the clarified question, not the ambiguous first message.

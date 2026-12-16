@@ -1630,7 +1630,10 @@ and native discovery separately. Never infer consent from a client directory.
   supplies the question for the request digest. A recognized refusal or a
   request for a count or draft cannot be overridden with a reply. Statements
   such as “the sign-ins were unusual” do not request an assessment.
-  The prompt echoes neither
+  The assessment covers the whole export. Recognized references to a
+  previous discussion or part of a file require a reply confirming that
+  scope. The operator must narrow the input before review. Recognized live
+  actions stop without an assessment prompt. The prompt echoes neither
   input text nor paths. This language check can misinterpret a request. It
   grants no authority and does not replace input or destination validation.
   A new ask case stages all files in a private sibling directory in a trusted

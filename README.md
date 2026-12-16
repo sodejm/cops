@@ -100,7 +100,7 @@ For a local sign-in case, use a redacted export in the [supported format](docs/g
 cops ask "Was this sign-in unusual?" --entra-export ./redacted.json --output ./signin-review
 ```
 
-If the goal is unclear, `cops ask` can ask one question before opening the file. A recognized refusal stops the review. Repeat the original request with [a specific reply and the file options](docs/getting-started.md#clarify-a-sign-in-request).
+The review covers the whole export. Supply only the records you want assessed. If the goal or scope is unclear, `cops ask` can ask one question before opening the file. A recognized refusal stops the review. Repeat the original request with [a specific reply and the file options](docs/getting-started.md#clarify-a-sign-in-request).
 
 In Copilot chat, ask “Check whether our Sentinel and Splunk detections catch the bundled cases.” COPS selects the workbench and skill, evaluates both fixture sets and reports the gaps. If interrupted, say “Resume my review” in the same chat. [Detection Quality pilot](docs/detection-quality-pilot.md)
 
