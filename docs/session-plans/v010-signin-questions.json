@@ -98,6 +98,34 @@
     {
       "kind": "success",
       "entrypoint": "cops ask",
+      "given": "An unresolved local sign-in review scope and an affirmative response selecting every record with compatible context.",
+      "when": "The user replies after the scope question.",
+      "then": "Open the supplied export once and return a grounded whole-file report.",
+      "runner": "pytest",
+      "test": "tests/test_soc_signin_questions.py::test_context_can_accompany_an_explicit_whole_file_reply",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "given": "The available export is wider than an unresolved time, account or record subset.",
+      "when": "The user responds with another partial or unidentified selection.",
+      "then": "Explain how to confirm the whole export or supply only the intended records and leave the export and output untouched.",
+      "runner": "pytest",
+      "test": "tests/test_soc_signin_questions.py::test_unsettled_scope_has_a_safe_next_input",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops ask",
       "given": "A scope clarification and a supplied file.",
       "when": "The user explicitly confirms a whole-file assessment.",
       "then": "Assess every record and display the saved result.",

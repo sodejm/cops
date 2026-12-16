@@ -51,28 +51,27 @@ offer the entire export or a review excluding that group. When choosing
 between successes and failures, offer the entire export and each named
 outcome separately. A request can describe unsettled scope separately from
 its assessment request. Ask about the relevant event, account population,
-shift, time boundary, event marker or outcome before starting the review. A quoted record
-selector attributed to a request or handoff leaves scope unresolved. Quoted
-directions cannot authorize a review. If the requested
+shift, time boundary, event marker or outcome before starting the review. A
+quoted record selector attributed to a request or handoff leaves scope
+unresolved. Quoted directions cannot authorize a review. If the requested
 assessment is unclear, ask what to assess in the supplied sign-ins.
 Leave the export unopened and the output directory absent. Repeat the request
 and file options with `--reply` to explicitly choose a whole-file assessment.
 A mention of the complete file, conditional permission, a competing choice
-or a restricted reply cannot broaden the review. If the original question
-establishes the assessment, the reply can carry that assessment forward by
-explicitly choosing the complete supplied evidence. A reply to an objective
-question must establish the assessment. For an unresolved time
-or account choice, that can mean the full period or every account in that
-export, provided the choice resolves the remaining scope. A reply can
-explicitly include a named administrative or privileged account group and
-all remaining accounts in the same export when that inclusion is the only
-open scope question. A different task,
-a bare affirmation or the inclusion of another subset leaves the export unopened.
+or a restricted reply cannot broaden the review. An explicit choice of the
+complete supplied export can carry forward the established assessment, including
+one proposed in the scope question for an affirmative sign-in review request.
+A reply to an objective question must establish the assessment. For an
+unresolved time or account choice, the full period or every account in that
+export can resolve the scope. The reply can include the named cohort or
+outcome if it also explicitly selects the whole export. A different task, a
+bare affirmation or the inclusion of another subset leaves the export unopened.
 A one-event reply must name a single sign-in in the supplied file and pass
 the one-record check. The command does no filtering.
 For a narrower review, supply a file limited to the intended records.
 A withdrawal or pause on either turn stops the review. An unresolved reply
-returns guidance without another question or any case artifacts.
+returns guidance on choosing the whole export or supplying a file containing
+only the intended records. It leaves the export unopened and creates no case.
 
 ## Report record
 

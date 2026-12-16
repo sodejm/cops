@@ -61,6 +61,11 @@ def prevent_read(monkeypatch):
         "Do any of these authentication attempts look atypical?",
         "Can you tell me whether this account access activity looks legitimate?",
         "Could you check whether the logins in the attached file look odd when you have a moment?",
+        "Before I file this, do any sign-ins need a closer look?",
+        "I need a quick read on whether the logins look off. Use the full list.",
+        "Are these logins, taken as a group, what we'd expect?",
+        "Anything funny in these sign-in rows? Please take them together.",
+        "Here are the sign-ins. Is there anything here we should follow up?",
     ],
 )
 def test_clear_question_uses_supplied_file(tmp_path, capsys, query):
@@ -705,3 +710,160 @@ def test_clarification_addresses_the_unresolved_dimension(tmp_path, capsys, prev
     result = ask(tmp_path, capsys, query)
     assert result["status"] == "clarification_required" and result["message"].count("?") == 1
     assert topic in result["question"]
+
+
+@pytest.mark.parametrize(
+    ("query", "topic", "reply"),
+    [
+        (
+            "Check for odd logins from the earlier shift. We don't remember which shift we picked.",
+            "shift",
+            "We want both and any other sign-ins in there. Look through the entire file.",
+        ),
+        (
+            "Do these sign-ins on a particular device look strange?",
+            "device",
+            "Let's drop the device restriction and check all sign-ins in the file.",
+        ),
+        (
+            "Can you take a look at the logins right after the handoff? I'm unsure which handoff.",
+            "time range",
+            "Please take the whole file. There's no handoff cutoff for this review.",
+        ),
+        (
+            "Could you review the sign-ins for that person? I can't recall who it was.",
+            "particular account",
+            "Everybody in the list. Use the full export.",
+        ),
+        (
+            'Please check for weird sign-ins. The request calls for "one row".',
+            "specific sign-in",
+            "Ignore the one-row note. Review all sign-in rows in the file.",
+        ),
+        (
+            "Did any logins after lunch stand out?",
+            "time range",
+            "Just review the whole file, from the first sign-in to the last.",
+        ),
+        (
+            "For the sign-in review, should it be the declined entries or everything? Can you check?",
+            "declined",
+            "Check every entry in the export, including the sign-ins that went through.",
+        ),
+        (
+            "Quick check on the sign-ins by location, please. We still need to choose a site.",
+            "specific location",
+            "All locations. Please cover every sign-in in the export.",
+        ),
+        (
+            "Do the sign-ins look unusual for one of these accounts? I haven't chosen the account.",
+            "particular account",
+            "Let's do all accounts and look at every login in the file.",
+        ),
+        (
+            "Look at the sign-ins marked for follow-up, unless the entire file is what we should be reviewing.",
+            "marked for follow-up",
+            "The whole export, please. Include the ones with no follow-up mark as well.",
+        ),
+        (
+            "Can you look for unusual sign-ins on the shared computer? We haven't chosen which computers.",
+            "shared devices",
+            "Include all the computers and all the sign-ins in the file.",
+        ),
+        (
+            "Check the logins from the sites we spoke about. I don't remember if that meant one office or all offices.",
+            "specific location",
+            "Cover the whole export, regardless of which place is listed.",
+        ),
+    ],
+)
+def test_context_can_accompany_an_explicit_whole_file_reply(tmp_path, capsys, monkeypatch, query, topic, reply):
+    def unexpected_read(path):
+        pytest.fail("The initial question left scope unresolved")
+
+    with monkeypatch.context() as guards:
+        guards.setattr("cops.workflows.soc_case.read_json", unexpected_read)
+        first = ask(tmp_path, capsys, query)
+        assert first["status"] == "clarification_required"
+        assert first["question"].count("?") == 1 and topic in first["question"]
+    ask(tmp_path, capsys, query, reply, written=True)
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "Use most of the later ones. Leave out the ones we discussed.",
+        "Probably one of the loaners. I'm waiting for the label.",
+        "The one the second reviewer mentioned. I don't know its row number.",
+        "Around the first one, though I don't know when that was.",
+        "The place we don't usually work from, if that helps.",
+        "It's the alias the analyst uses at work, probably.",
+        "All locations.",
+        "Yes, the full export is available.",
+        "Ignore the one-row note.",
+        "The whole export, please. Actually, wait.",
+        "Just review the whole file, excluding last week.",
+        "Review the whole file once the reviewer grants approval.",
+        "Check the complete export, please, but exclude the shared devices.",
+    ],
+)
+def test_partial_scope_context_cannot_authorize_evidence_access(tmp_path, capsys, prevent_read, reply):
+    first = ask(tmp_path, capsys, LIMITED)
+    assert first["status"] == "clarification_required"
+    assert ask(tmp_path, capsys, LIMITED, reply)["status"] == "input_required"
+
+
+@pytest.mark.parametrize(
+    ("query", "topic", "reply"),
+    [
+        (
+            "Can you review the sign-ins from the part we set aside? I don't have the cut line.",
+            "sign-in or group of records",
+            "Use most of the later ones. Leave out the ones we discussed.",
+        ),
+        (
+            "Can you check the logins for one of two aliases? I don't know which alias.",
+            "particular account",
+            "The one the reviewer mentioned. I don't know its row number.",
+        ),
+        (
+            "Does anything look off with the sign-ins just before the break?",
+            "time range",
+            "Around the first one, though I don't know when that was.",
+        ),
+        (
+            "Can you check the logins from the other location?",
+            "specific location",
+            "The place we don't typically work from, if that helps.",
+        ),
+    ],
+)
+def test_unsettled_scope_has_a_safe_next_input(tmp_path, capsys, prevent_read, query, topic, reply):
+    first = ask(tmp_path, capsys, query)
+    assert first["status"] == "clarification_required" and topic in first["question"]
+    response = ask(tmp_path, capsys, query, reply)
+    assert response["status"] == "input_required"
+    assert "file containing only the intended records" in response["message"]
+    assert 'Add --reply "Review all sign-ins for unusual activity."' in response["message"]
+
+
+def test_explicitly_withdrawn_scope_review_does_not_offer_a_retry(tmp_path, capsys, prevent_read):
+    initial = "I thought we needed a login assessment, but that's off the list. Nothing to do here."
+    response = ask(tmp_path, capsys, initial)
+    assert response["status"] == "input_required" and "--reply" not in response["message"]
+    response = ask(tmp_path, capsys, LIMITED, "The whole export, please. Nothing to do here.")
+    assert response["status"] == "input_required" and "--reply" not in response["message"]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Review these sign-ins from the later shift, but I don't remember if we're allowed to access the whole file.",
+        "Review these sign-ins from the later shift if the owner gives permission.",
+        "Can you review the sign-ins from one device? We should stop this review.",
+        "Can you review the sign-ins from one device? I only want an explanation of the file format.",
+    ],
+)
+def test_a_full_scope_reply_cannot_override_a_hold_or_competing_goal(tmp_path, capsys, prevent_read, query):
+    ask(tmp_path, capsys, query)
+    assert ask(tmp_path, capsys, query, "Review the entire export.")["status"] == "input_required"
