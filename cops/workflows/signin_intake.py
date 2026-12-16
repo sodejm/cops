@@ -142,6 +142,7 @@ _ANSWER_CHOICES = re.compile(
 )
 _REVIEW_CONTEXT = re.compile(
     r", if anything(?=,|[.?!]|$),?|"
+    r"(?<=\brequest) from (?:my|our|the) team\b|"
     r"\bwhen (?:you|we) compar(?:e|ing) (?:accounts|locations|devices|times|results)"
     r"(?: and (?:accounts|locations|devices|times|results))* across (?:the |this )?(?:export|file|records)\b|"
     r"\bwhen you (?:check|review|assess)(?=[.!?]|$)|"
@@ -355,7 +356,41 @@ _DIRECT_TOPICS = (
     (r"\bremote (?:logins|sign[ -]?ins)\b", "remote sign-ins"),
     (r"\b(?:marked|flagged|rated) (?:as )?(?:high[ -]risk|risky)\b", "records marked as risky"),
 )
-_ADMIN_SCOPE = re.compile(rf"\b(?:admin(?:istrative)?|privileged) (?:accounts|{_RECORD})\b")
+_ADMIN_GROUP = r"(?:admin(?:istrative)?|privileged)"
+_ADMIN_SCOPE = re.compile(rf"\b{_ADMIN_GROUP} (?:accounts|{_RECORD})\b")
+_ACCOUNT_REST = (
+    r"(?:(?:everybody|everyone) else|all (?:the )?other accounts|every other account|"
+    r"(?:all (?:the )?|the )remaining accounts)"
+)
+# A named cohort and its complete remainder must refer to the same supplied
+# export. Keep the administrative and privileged account terms distinct.
+_ACCOUNT_PARTITIONS = tuple(
+    (
+        re.compile(rf"\b(?:the )?{group} accounts\b"),
+        re.compile(
+            rf"{_SCOPE_ANSWER}{_VOICE}?(?:include|cover|review|assess|check) "
+            rf"(?:(?:the )?{group} accounts and {_ACCOUNT_REST}|"
+            rf"{_ACCOUNT_REST} and (?:the )?{group} accounts) {_EVIDENCE_SOURCE}"
+        ),
+    )
+    for group in (r"admin(?:istrative)?", "privileged")
+)
+_SUCCESS = rf"(?:success(?:es)?|successful(?: {_RECORD})?)"
+_FAILURE = rf"(?:failures?|failed(?: {_RECORD})?)"
+_OUTCOME_PAIR = re.compile(
+    rf"\b(?:{_SUCCESS} (?:and|or|versus) {_FAILURE}|{_FAILURE} (?:and|or|versus) {_SUCCESS})\b"
+    r"(?! (?:too|also|as well)\b)"
+)
+_OUTCOME_SELECTION = re.compile(r"\b(?:which|what) (?:results?|outcomes?)\b")
+# The unresolved inclusion of a cohort differs from an explicit choice to
+# restrict the review to that cohort. Look for the inclusion cue and its object.
+_INCLUSION_QUESTION = re.compile(
+    r"\b(?:whether|if) (?:(?:to|(?:it|the (?:scope|review)) "
+    r"(?:should|would|is meant to)|it\x27s meant to|(?:i|we) should) include "
+    r"(?P<object>[^.!?;,]+)|(?:those|they|these) (?:are|should be) (?:part of|in scope|included)\b)"
+)
+_REFERENTIAL_INCLUSION = re.compile(rf"(?:them|those|these)(?: {_RECORD})?")
+_INCLUSION_LIMIT = re.compile(r"\b(?:only|just|or)\b")
 _ACCOUNT_SCOPE = re.compile(
     r"\b(?:which|one|specific|other|all|my|our|first|last) (?:\w+ )?accounts?\b|"
     r"\b(?:account was singled out|accounts in)\b"
@@ -386,8 +421,9 @@ _CHOOSE_BETWEEN = re.compile(
 
 @dataclass(frozen=True)
 class _Scope:
-    label: str
+    alternative: str
     dimension_answer: re.Pattern[str] | None = None
+    partition_answer: re.Pattern[str] | None = None
 
 
 def _normalize(text: str) -> str:
@@ -442,9 +478,32 @@ def _time_detail(selection: str, unresolved: bool) -> str | None:
         preposition = "on the " if relative["boundary"] == "day of" else ""
         return f"sign-ins {preposition}{relative['boundary']} the {relative['event']}"
     if _TIME_SCOPE.search(_CHOOSE_BETWEEN.sub("", selection)) or (
-        unresolved and re.search(r"\b(?:period|stretch|cutoff|time (?:range|window))\b", selection)
+        unresolved
+        and re.search(
+            r"\b(?:period|stretch|cutoff|time (?:range|window)|(?:which|what) (?:days|dates|hours))\b",
+            selection,
+        )
     ):
         return "a specific time range"
+    return None
+
+
+def _account_partition(query: str, selection: str) -> re.Pattern[str] | None:
+    """Identify a single unresolved choice to include an account group or its remainder."""
+    uncertain = list(_UNCERTAIN_SCOPE.finditer(query))
+    if len(uncertain) != 1:
+        return None
+    clause = _SENTENCE.split(query[uncertain[0].start() :], maxsplit=1)[0]
+    inclusion = _INCLUSION_QUESTION.search(clause)
+    target = inclusion["object"] if inclusion else None
+    if not target or _INCLUSION_LIMIT.search(target):
+        return None
+    cohorts = [(group, answer) for group, answer in _ACCOUNT_PARTITIONS if group.search(selection)]
+    if len(cohorts) != 1:
+        return None
+    group, answer = cohorts[0]
+    if group.search(target) or re.search(rf"\b{_ACCOUNT_REST}\b", target):
+        return answer
     return None
 
 
@@ -469,33 +528,46 @@ def _scope_detail(query: str, *, allow_single: bool = False) -> _Scope | None:
         or _CHOOSE_BETWEEN.search(selection)
     )
     cohort = next((label for pattern, label in _SCOPE_TOPICS if re.search(pattern, selection)), None)
-    # Render the earliest explicit subset. For a paired cohort, retain both
-    # sides from the question instead of displaying just the latter one.
-    if direct := min(
-        ((match.start(), label) for pattern, label in _DIRECT_TOPICS if (match := re.search(pattern, selection))),
-        default=None,
+    topics = sorted(
+        (match.start(), pattern, label) for pattern, label in _DIRECT_TOPICS if (match := re.search(pattern, selection))
+    )
+    if (
+        unresolved
+        and _OUTCOME_PAIR.search(selection)
+        and (_OUTCOME_SELECTION.search(selection) or _CHOOSE_BETWEEN.search(selection))
     ):
-        label = direct[1]
+        return _Scope("only successful sign-ins or only failed sign-ins")
+    if topics:
+        _, pattern, label = topics[0]
         if label == "remote sign-ins" and cohort and "remote" in cohort:
             label = cohort
-        return _Scope(label)
+        if inclusion := _INCLUSION_QUESTION.search(query):
+            target = inclusion["object"]
+            refers_to_cohort = target is None or _REFERENTIAL_INCLUSION.fullmatch(target)
+            named_inclusion = target and re.search(pattern, target) and not _INCLUSION_LIMIT.search(target)
+            if named_inclusion or (refers_to_cohort and len(topics) == 1 and not cohort):
+                return _Scope(f"or exclude {label}")
+        return _Scope(f"or only {label}")
     time = _time_detail(selection, unresolved)
-    if _ADMIN_SCOPE.search(selection) or (unresolved and _ACCOUNT_SCOPE.search(selection)):
-        label = (
-            "sign-ins for administrative accounts"
-            if _ADMIN_SCOPE.search(selection)
-            else "sign-ins for a particular account"
-        )
+    administrative = _ADMIN_SCOPE.search(selection)
+    if administrative or (unresolved and _ACCOUNT_SCOPE.search(selection)):
+        if administrative:
+            group = "privileged" if administrative[0].startswith("privileged") else "administrative"
+            label = f"sign-ins for {group} accounts"
+        else:
+            label = "sign-ins for a particular account"
         dimension = _ACCOUNT_SELECTION if not (time or cohort or record_selector) else None
-        return _Scope(label, dimension)
+        # An account-only answer cannot also settle devices, locations or timing.
+        partition = _account_partition(query, selection) if dimension else None
+        return _Scope(f"or only {label}", dimension, partition)
     if time:
         dimension = _TIME_SELECTION if not (cohort or record_selector) else None
-        return _Scope(time, dimension)
+        return _Scope(f"or only {time}", dimension)
     if unresolved:
-        return _Scope(cohort or "a specific sign-in or group of records")
+        return _Scope(f"or only {cohort or 'a specific sign-in or group of records'}")
     # A timing restriction still matters when it contains a choice idiom.
     if _TIME_SCOPE.search(selection):
-        return _Scope("a specific time range")
+        return _Scope("or only a specific time range")
     return None
 
 
@@ -599,8 +671,10 @@ def _resolves_scope(original: _Request, reply: str) -> bool:
         r"\1. ",
         choice,
     )
-    dimension = original.scope.dimension_answer
-    if inherited_goal and dimension and dimension.fullmatch(choice):
+    scope = original.scope
+    if inherited_goal and any(
+        answer and answer.fullmatch(choice) for answer in (scope.dimension_answer, scope.partition_answer)
+    ):
         return True
 
     assessed = False
@@ -686,7 +760,7 @@ def request_signin_input(args: Namespace) -> int:
     detail = _interpret(args.query).scope or _interpret(args.reply or "").scope
     confirm_scope = not clear and detail is not None
     if confirm_scope:
-        question = f"Should I assess the entire export for unusual sign-ins, or only {detail.label}?"
+        question = f"Should I assess the entire export for unusual sign-ins, {detail.alternative}?"
         guidance += " For a narrower review, supply a file containing only the intended records."
         guidance += ' For one record, add --reply "Check whether the single sign-in in the supplied file was unusual."'
         guidance += ' Add --reply "Review all sign-ins for unusual activity." to assess the entire supplied file.'
