@@ -170,9 +170,10 @@ An archived technical report still renders with version 1 when opened with
 to render version 2 from that same record. Use a fresh output directory for
 the new view. The original JSON and Markdown pair remains available for replay.
 
-For new evidence use `case-followup` with the original case and report as above. These files record an
-analyst's assessment of supplied local evidence; they do not verify an account
-or make a remote query.
+When new evidence changes the case, `case-followup` opens the new revision as
+an investigation brief unless you select a template. The files record an
+analyst's assessment of supplied local evidence. This workflow makes no remote
+query and cannot verify an account.
 
 Versioned handoffs use `cops.soc-handoff/v1` and one named `/v1` template:
 `ask-interpretation`, `interpretation-collection`, `collection-analysis`,

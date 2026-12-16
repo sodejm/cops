@@ -148,6 +148,17 @@ def test_soc_real_input_and_shared_evaluator(installed):
     assert "not independent evaluators" in SOURCES["soc-investigation-review"]["workflow"]
 
 
+def test_installed_soc_template_help_distinguishes_replay(installed):
+    skill = "soc-investigation-review"
+    start = run(installed, skill, "case-start", "--help")
+    follow = run(installed, skill, "case-followup", "--help")
+    assert start.returncode == follow.returncode == 0
+    assert "The default is an investigation brief." in " ".join(start.stdout.split())
+    help_text = " ".join(follow.stdout.split())
+    assert "Reuse the saved view for unchanged evidence." in help_text
+    assert "New evidence defaults to an investigation brief." in help_text
+
+
 def test_installed_soc_case_to_versioned_report_offline(installed):
     skill = "soc-investigation-review"
     export = installed / skill / "assets/fixtures/redacted_entra_conflict.json"

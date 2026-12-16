@@ -8,6 +8,7 @@
     {
       "action": "Share the sign-in alternatives with technical views and show outstanding questions without revising saved findings.",
       "paths": [
+        "plugins/detection-hunting/soc-investigation-workbench/investigationwb/case_commands.py",
         "plugins/detection-hunting/soc-investigation-workbench/investigationwb/casework.py",
         "plugins/detection-hunting/soc-investigation-workbench/investigationwb/reports.py",
         "plugins/detection-hunting/soc-investigation-workbench/investigationwb/versioned_handoff.py",
@@ -22,6 +23,19 @@
     }
   ],
   "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "Installed SOC review help",
+      "given": "An operator choosing a view for a saved case.",
+      "when": "The operator reads case-start and case-followup help.",
+      "then": "Help distinguishes a new brief from replay of a saved view.",
+      "runner": "pytest",
+      "test": "tests/test_pack_soc.py::test_installed_soc_template_help_distinguishes_replay",
+      "paths": [
+        "plugins/detection-hunting/soc-investigation-workbench/investigationwb/case_commands.py",
+        "tests/test_pack_soc.py"
+      ]
+    },
     {
       "kind": "success",
       "entrypoint": "The installed SOC review command reads one redacted local Entra fixture.",
