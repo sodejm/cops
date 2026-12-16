@@ -59,6 +59,7 @@ _KIND_BY_PHRASE = {phrase: kind for kind, (_, phrases, _) in _INPUT_GUIDANCE.ite
 _EVIDENCE_PHRASE = re.compile(r"\b(?:" + "|".join(map(re.escape, _KIND_BY_PHRASE)) + r")\b")
 # Require a withdrawn task or review verb. Negated account details and
 # constraints such as "do not include personal data" still permit a review.
+_NEGATED_CANCELLATION = re.compile(r"\b(?:do not|don ?t|never) (?:cancel|withdraw|stop|skip|hold off)\b")
 _WITHDRAWN = re.compile(
     r"\b(?:"
     r"(?:do not|don ?t|no longer (?:want|need)(?: help| to)?) "
@@ -113,20 +114,30 @@ _TASK_BOUNDARY = re.compile(
     r"(?:do not|don['’]?t|cancel|withdraw|skip|stop|review|check|investigate|triage|look at|never mind)\b)",
     re.IGNORECASE,
 )
+_REVIEW_TASK = re.compile(
+    r"^(?:(?:please|could you|can you|would you) ){0,2}"
+    r"(?:review|check|investigate|triage|analy[sz]e|assess|evaluate|look at)\b"
+)
 
 
-def _withdrawn_kinds(query: str, kinds: tuple[str, ...]) -> set[str]:
-    """Scope a withdrawal to the named evidence, or pause everything for a bare cancellation."""
+def _withdrawn_kinds(query: str, kinds: tuple[str, ...]) -> tuple[set[str], bool]:
+    """Track the latest explicit task per kind and whether any task was withdrawn."""
     withdrawn: set[str] = set()
+    saw_withdrawal = False
     for clause in _TASK_BOUNDARY.split(query):
         words = " ".join(re.findall(r"[a-z0-9]+", clause.lower()))
-        if not _WITHDRAWN.search(words):
-            continue
         targets = {_KIND_BY_PHRASE[phrase] for phrase in _EVIDENCE_PHRASE.findall(words)}
-        if not targets:
-            return set(kinds)
-        withdrawn.update(targets)
-    return withdrawn
+        # "Don't cancel" preserves the task. A separate refusal still applies.
+        if _WITHDRAWN.search(_NEGATED_CANCELLATION.sub(" ", words)):
+            if not targets:
+                return set(kinds), True
+            withdrawn.update(targets)
+            saw_withdrawal = True
+        elif _REVIEW_TASK.match(words):
+            # A new review can use the same evidence kind as a canceled one.
+            # A bare mention of another document cannot reopen that review.
+            withdrawn.difference_update(targets)
+    return withdrawn, saw_withdrawal
 
 
 def describe_evidence(query: str) -> tuple[tuple[str, ...], bool, bool]:
@@ -136,12 +147,12 @@ def describe_evidence(query: str) -> tuple[tuple[str, ...], bool, bool]:
     kinds = tuple(dict.fromkeys(_KIND_BY_PHRASE[phrase] for phrase in phrases))
     # Pause inference even when another review survives. Its evidence can
     # guide clarification without sending canceled text to a classifier.
-    withdrawn = set()
+    saw_withdrawal = False
     if {"alert", "incident-timeline"}.intersection(kinds):
-        withdrawn = _withdrawn_kinds(query, kinds)
+        withdrawn, saw_withdrawal = _withdrawn_kinds(query, kinds)
         kinds = tuple(kind for kind in kinds if kind not in withdrawn)
     remaining = set(_EVIDENCE_PHRASE.sub(" ", normalized).split())
-    return kinds, bool(kinds) and remaining <= _GENERIC_REQUEST_WORDS, bool(withdrawn)
+    return kinds, bool(kinds) and remaining <= _GENERIC_REQUEST_WORDS, saw_withdrawal
 
 
 def input_guidance(kinds: tuple[str, ...]) -> dict[str, str]:

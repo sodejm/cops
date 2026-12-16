@@ -27,6 +27,10 @@ can still receive a recommendation when the user asks to delay recovery.
 Withdrawing an alert or incident report review pauses routing before the
 optional classifier runs. For example, “Review my sign-in alert. Do not
 review the policy document” keeps the alert choice in the clarification.
+“Do not cancel the review” keeps the review active. After withdrawing
+one alert, ask explicitly to review another alert to restore that choice.
+Mentioning another alert alone leaves the review paused. COPS tracks
+evidence categories here and cannot identify individual documents.
 A bare “Never mind” pauses the whole request. These rules recognize
 common phrases and clause boundaries. State one task per request if
 the scope is unclear. Explicit evidence choices and manual specialist
