@@ -126,12 +126,13 @@ def scoped():
 
 @given("a redacted local Entra case request", target_fixture="local_case_state")
 def redacted_local_case_request():
-    supplied = json.loads(
-        (ROOT / "tests/fixtures/soc_case/redacted_entra_conflict.json").read_text()
-    )
+    supplied = json.loads((ROOT / "tests/fixtures/soc_case/redacted_entra_conflict.json").read_text())
     question = "Did account-a have an unusual sign-in this morning?"
-    return {"export": supplied, "question": question,
-            "case": create_case_revision(question, supplied, case_id="case-a")}
+    return {
+        "export": supplied,
+        "question": question,
+        "case": create_case_revision(question, supplied, case_id="case-a"),
+    }
 
 
 @when("the immutable case and versioned handoff are created")
@@ -139,8 +140,11 @@ def create_local_case_handoff(local_case_state, tmp_path):
     case = local_case_state["case"]
     local_case_state["receipt"] = write_case_revision(tmp_path / "case", case)
     local_case_state["handoff"] = build_handoff(
-        case, template_id="analysis-review/v1", producing_role="soc-analyst",
-        receiving_role="incident-reviewer", next_owner="review-queue",
+        case,
+        template_id="analysis-review/v1",
+        producing_role="soc-analyst",
+        receiving_role="incident-reviewer",
+        next_owner="review-queue",
     )
 
 
@@ -151,8 +155,7 @@ def local_case_boundaries_are_explicit(local_case_state):
     assert local_case_state["receipt"]["status"] == "written"
     assert case["claims"][0]["status"] == "unresolved"
     assert case["claims"][0]["conflicting_refs"]
-    assert any(item["status"] == "unavailable"
-               for item in case["evidence"]["source_coverage"])
+    assert any(item["status"] == "unavailable" for item in case["evidence"]["source_coverage"])
     assert handoff["case_digest"] == case["case_digest"]
 
 
@@ -160,13 +163,16 @@ def local_case_boundaries_are_explicit(local_case_state):
 def retry_and_change_local_scope(local_case_state):
     case = local_case_state["case"]
     local_case_state["prior_bytes"] = json.dumps(case, sort_keys=True)
-    local_case_state["retry"] = revise_case(
-        case, local_case_state["question"], local_case_state["export"]
-    )
+    local_case_state["retry"] = revise_case(case, local_case_state["question"], local_case_state["export"])
     local_case_state["revised"] = change_scope(
-        case, "Check the prior day instead",
-        {"tenant_alias": "tenant-a", "account_alias": "account-a",
-         "start": "2026-12-13T00:00:00Z", "end": "2026-12-14T00:00:00Z"},
+        case,
+        "Check the prior day instead",
+        {
+            "tenant_alias": "tenant-a",
+            "account_alias": "account-a",
+            "start": "2026-12-13T00:00:00Z",
+            "end": "2026-12-14T00:00:00Z",
+        },
         recorded_at="2026-12-14T12:10:00Z",
     )
 
@@ -194,8 +200,7 @@ def report_input_is_redacted_and_explicit(local_case_state):
     assert snapshot["schema_version"] == "cops.soc-report-input/v1"
     assert snapshot["claims"][0]["status"] == "contested"
     assert snapshot["claims"][0]["conflicting_refs"]
-    assert any(item["status"] == "unavailable"
-               for item in snapshot["evidence"]["source_coverage"])
+    assert any(item["status"] == "unavailable" for item in snapshot["evidence"]["source_coverage"])
     assert local_case_state["question"] not in encoded
     assert "device-a" not in encoded
 
@@ -203,8 +208,10 @@ def report_input_is_redacted_and_explicit(local_case_state):
 @when("a handoff binding or transition is changed")
 def tamper_local_handoff(local_case_state):
     handoff = build_handoff(
-        local_case_state["case"], template_id="analysis-review/v1",
-        producing_role="soc-analyst", receiving_role="incident-reviewer",
+        local_case_state["case"],
+        template_id="analysis-review/v1",
+        producing_role="soc-analyst",
+        receiving_role="incident-reviewer",
         next_owner="review-queue",
     )
     handoff["transition"] = {"from": "review", "to": "report"}

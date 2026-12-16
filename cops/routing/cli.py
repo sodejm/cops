@@ -13,8 +13,8 @@ from .catalog import UnknownSpecialistError, get_specialist, load_specialists_re
 from .classifier import _clarification, route_request, select_specialist
 from .detection_quality import QUESTION, SCOPE_OPTIONS, needs_suite_choice, route_bundled_review
 from .input_kinds import INPUT_KINDS, input_guidance
-from .models import RoutingDecision
 from .model_advisor import COMPLEXITIES, EFFORTS, TASK_KINDS, ModelCatalogError, advise_models, load_catalog
+from .models import RoutingDecision
 
 
 def add_journey_arguments(parser: argparse.ArgumentParser) -> None:
@@ -79,7 +79,11 @@ def route_for_cli(args: argparse.Namespace, registry_path: Path | None = None) -
     kinds = tuple(args.input_kind or ())
     if not kinds and needs_suite_choice(args.query):
         decision = _clarification(
-            args.query, [], "The request does not specify which detections to review.", {}, question=QUESTION,
+            args.query,
+            [],
+            "The request does not specify which detections to review.",
+            {},
+            question=QUESTION,
         )
         return replace(
             decision,

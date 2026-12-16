@@ -17,8 +17,7 @@ raise SystemExit(main({facet!r}, assets))
 '''
 
 
-def _spec(source, plugin, category, facet, description, assets, workflow, extra_assets=None,
-          instructions=None):
+def _spec(source, plugin, category, facet, description, assets, workflow, extra_assets=None, instructions=None):
     return {
         "source_skill": source,
         "plugin_id": plugin,
@@ -29,7 +28,8 @@ def _spec(source, plugin, category, facet, description, assets, workflow, extra_
         "demo": "scripts/run_demo.py",
         "extra_assets": {**_HELPER, **(extra_assets or {})},
         "launcher": _launcher(facet),
-        "instructions": instructions or "This installed facet is an offline static review. Follow references/workflow.md for its exact input and command boundary.",
+        "instructions": instructions
+        or "This installed facet is an offline static review. Follow references/workflow.md for its exact input and command boundary.",
         "workflow": workflow,
     }
 
@@ -37,8 +37,10 @@ def _spec(source, plugin, category, facet, description, assets, workflow, extra_
 _SOC_ASSETS = ("investigationwb/__init__.py", "investigationwb/engine.py", "examples/case.json")
 _SOC_CASE_ASSETS = _SOC_ASSETS + (
     "investigationwb/case_commands.py",
-    "investigationwb/casework.py", "investigationwb/reports.py",
-    "investigationwb/report_files.py", "investigationwb/versioned_handoff.py",
+    "investigationwb/casework.py",
+    "investigationwb/reports.py",
+    "investigationwb/report_files.py",
+    "investigationwb/versioned_handoff.py",
 )
 _SOC_CONTEXT = """
 Use sanitized aliases and content-hashed entity keys in a saved SOC case. The
@@ -109,6 +111,7 @@ device evidence" --out-dir <private-directory>`. The four template IDs are
 `investigation-brief`, `technical-assessment`, `follow-up-retest`, and
 `shift-case-update`; select one with `--template`. Use `--previous-report` with
 the earlier JSON export to revise the assessment of the same case revision.
+Reuse the question from the earlier JSON report (`report.question`).
 For new same-scope evidence, use case-followup with the original case and report
 as shown above. A scope change pauses the CLI. It cannot create the linked
 empty revision available through the Python API. Inputs must be regular local JSON files of at most 1 MiB. Output files
@@ -116,8 +119,7 @@ are owner-only on POSIX and exact retries leave them unchanged. Reports present
 the operator's disposition; they do not verify it or contact a provider.
 """
         + _SOC_CONTEXT,
-        extra_assets={"tests/fixtures/soc_case/redacted_entra_conflict.json":
-                      "fixtures/redacted_entra_conflict.json"},
+        extra_assets={"tests/fixtures/soc_case/redacted_entra_conflict.json": "fixtures/redacted_entra_conflict.json"},
         instructions="This installed facet reviews saved evidence and creates local case and report files. Follow references/workflow.md for its input and command boundary.",
     ),
     _spec(

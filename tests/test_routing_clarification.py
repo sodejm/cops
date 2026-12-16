@@ -108,8 +108,13 @@ def test_routing_skill_uses_shared_journey_fields():
     canonical = (ROOT / ".agents" / relative).read_text()
     assert (ROOT / ".claude" / relative).read_text() == canonical
     for field in (
-        "next_steps.interpretation", "next_steps.first_step", "next_steps.you_provide",
-        "clarification.question", "label", "one_line_purpose", "--select <specialist-id>",
+        "next_steps.interpretation",
+        "next_steps.first_step",
+        "next_steps.you_provide",
+        "clarification.question",
+        "label",
+        "one_line_purpose",
+        "--select <specialist-id>",
     ):
         assert f"`{field}`" in canonical
     assert get_specialist(APPSEC).first_step not in canonical

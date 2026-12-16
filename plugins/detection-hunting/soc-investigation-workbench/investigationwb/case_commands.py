@@ -80,8 +80,9 @@ def _automatic_report(case, previous=None):
         action = "Confirm whether the account owner expected this activity."
     elif claim["status"] == "not_observed":
         scope = case["scope"]
-        disposition = (f"No matching sign-ins in the supplied entra-signins export from "
-                       f"{scope['start']} to {scope['end']}.")
+        disposition = (
+            f"No matching sign-ins in the supplied entra-signins export from {scope['start']} to {scope['end']}."
+        )
         basis = "Full supplied sign-in coverage for this window only."
         action = "Confirm that the scoped account and window match the question."
     else:
@@ -89,10 +90,14 @@ def _automatic_report(case, previous=None):
         basis = " ".join(case["limitations"]) or "No conclusive observations."
         action = "Review conflicting evidence and supply any missing coverage."
     return build_report(
-        build_report_snapshot(case), previous_report=previous,
+        build_report_snapshot(case),
+        previous_report=previous,
         question=previous["question"] if previous else "Was sign-in activity unusual for the scoped account?",
-        disposition=disposition, confidence="unknown" if claim["status"] == "unresolved" else "moderate",
-        confidence_basis=basis, next_action=action, next_owner="case-analyst",
+        disposition=disposition,
+        confidence="unknown" if claim["status"] == "unresolved" else "moderate",
+        confidence_basis=basis,
+        next_action=action,
+        next_owner="case-analyst",
         open_questions=["Could this be expected account activity?"] if claim["status"] == "unresolved" else [],
         recommendations=[action],
     )
@@ -103,18 +108,23 @@ def _read_report(envelope, case):
     report = validate_report(envelope["report"])
     require(json.loads(render_json(report)) == envelope, "Invalid report export envelope.")
     expected = _automatic_report(case)
-    require(all(report[key] == expected[key] for key in
-                ("case", "scope", "evidence_snapshot", "claims", "limitations")),
-            "Report does not describe the supplied case and evidence.")
+    require(
+        all(report[key] == expected[key] for key in ("case", "scope", "evidence_snapshot", "claims", "limitations")),
+        "Report does not describe the supplied case and evidence.",
+    )
     return report
 
 
 def _present(args, case, report, stages):
     view = args.template or report["template"]["id"]
     presentation = json.loads(render_json(report, template_id=view))["report"]
-    result = {"brief": build_investigation_brief(case), "case_digest": case["case_digest"],
-              "report_id": report["report_id"], "report_revision": report["revision"],
-              "answer": render_markdown(presentation)}
+    result = {
+        "brief": build_investigation_brief(case),
+        "case_digest": case["case_digest"],
+        "report_id": report["report_id"],
+        "report_revision": report["revision"],
+        "answer": render_markdown(presentation),
+    }
     if args.command == "case-start" or args.entra_export:
         directory = args.case_dir or args.case.parent
         saved = write_case_revision(directory, case)
@@ -137,8 +147,13 @@ def run_case_command(args, read_json):
 
     case = validate_case_revision(read_json(args.case))
     if args.command == "case-handoff":
-        record = build_handoff(case, template_id=args.template, producing_role=args.producing_role,
-                               receiving_role=args.receiving_role, next_owner=args.next_owner)
+        record = build_handoff(
+            case,
+            template_id=args.template,
+            producing_role=args.producing_role,
+            receiving_role=args.receiving_role,
+            next_owner=args.next_owner,
+        )
         return write_handoff_version(args.out_dir, record)
     previous = _read_report(read_json(args.previous_report), case) if args.previous_report else None
     if args.command == "case-resume":
@@ -149,16 +164,22 @@ def run_case_command(args, read_json):
             # A default brief can be reproduced when the operator saved only
             # the transfer. Later revisions require their exact JSON export.
             previous = previous or _automatic_report(case)
-            require(reference == {
-                "id": previous["report_id"], "revision": previous["revision"]},
-                "Supply the exact report referenced by this shift handoff.")
-        return {"brief": build_investigation_brief(case), "handoff": render_handoff_markdown(transfer),
-                "answer": render_markdown(previous or _automatic_report(case))}
+            require(
+                reference == {"id": previous["report_id"], "revision": previous["revision"]},
+                "Supply the exact report referenced by this shift handoff.",
+            )
+        return {
+            "brief": build_investigation_brief(case),
+            "handoff": render_handoff_markdown(transfer),
+            "answer": render_markdown(previous or _automatic_report(case)),
+        }
     if args.command == "case-followup":
         stages = build_lifecycle(case, previous, followup_question=args.question, scope_changed=args.scope_changed)
         if args.scope_changed:
-            require(not args.entra_export and not args.out_dir,
-                    "Confirm the new scope before collecting evidence or exporting another report.")
+            require(
+                not args.entra_export and not args.out_dir,
+                "Confirm the new scope before collecting evidence or exporting another report.",
+            )
             result = {"status": "interpretation", "answer": "Confirm scope and supply a new redacted export."}
             if args.handoff_dir:
                 result["handoffs"] = [write_handoff_version(args.handoff_dir, stages[0])]
@@ -172,11 +193,16 @@ def run_case_command(args, read_json):
                 stages.extend(build_lifecycle(case, report))
         return _present(args, case, report, stages)
     report = build_report(
-        build_report_snapshot(case), question=args.question,
-        disposition=args.disposition, confidence=args.confidence,
-        confidence_basis=args.confidence_basis, next_action=args.next_action,
-        next_owner=args.next_owner, open_questions=args.open_question,
-        recommendations=args.recommendation, template_id=args.template,
+        build_report_snapshot(case),
+        question=args.question,
+        disposition=args.disposition,
+        confidence=args.confidence,
+        confidence_basis=args.confidence_basis,
+        next_action=args.next_action,
+        next_owner=args.next_owner,
+        open_questions=args.open_question,
+        recommendations=args.recommendation,
+        template_id=args.template,
         previous_report=previous,
     )
     return write_report_version(args.out_dir, report)

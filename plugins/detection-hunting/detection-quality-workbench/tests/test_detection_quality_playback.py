@@ -128,18 +128,14 @@ socket.socket.connect_ex = _blocked
         encoding="utf-8",
     )
     env = os.environ.copy()
-    env["PYTHONPATH"] = os.pathsep.join(
-        path for path in (str(network_guard), env.get("PYTHONPATH", "")) if path
-    )
+    env["PYTHONPATH"] = os.pathsep.join(path for path in (str(network_guard), env.get("PYTHONPATH", "")) if path)
     out_dir = tmp_path / "quality-output"
 
     completed = _run_playback(rules_dir, fixtures_dir, out_dir, env=env)
 
     assert completed.returncode == 0, completed.stderr
     report = json.loads(
-        (out_dir / "rules" / "RULE-KQL-ENTRA-ANOMALOUS-SIGNIN" / "report.json").read_text(
-            encoding="utf-8"
-        )
+        (out_dir / "rules" / "RULE-KQL-ENTRA-ANOMALOUS-SIGNIN" / "report.json").read_text(encoding="utf-8")
     )
     stale = next(case for case in report["case_results"] if case["case_id"] == "CASE-WINDOW-OUTSIDE")
     assert stale["actual_match"] is False

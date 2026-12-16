@@ -73,7 +73,11 @@ def load_specialists_registry(registry_path: Path | None = None) -> list[Special
                 example_prompts=tuple(str(k) for k in entry.get("example_prompts", ())),
                 purpose=str(entry.get("purpose", entry["description"])),
                 required_permissions=tuple(str(k) for k in entry.get("required_permissions", ())),
-                **{key: str(entry[key]) for key in ("one_line_purpose", "clarifying_question", "first_step") if key in entry},
+                **{
+                    key: str(entry[key])
+                    for key in ("one_line_purpose", "clarifying_question", "first_step")
+                    if key in entry
+                },
                 you_provide={
                     str(tier): tuple(str(item) for item in items)
                     for tier, items in entry.get("you_provide", {}).items()

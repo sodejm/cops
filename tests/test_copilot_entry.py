@@ -148,14 +148,18 @@ class CopilotTests(unittest.TestCase):
             report = chat.call(run_id=ticket["run_id"])
             self.assertEqual(report["status"], "verified")
             self.assertEqual(report["totals"]["total_cases"], 18)
-            self.assertEqual([suite["missing_fields"] for suite in report["suites"]], [["IPAddress"], ["ScriptBlockText"]])
+            self.assertEqual(
+                [suite["missing_fields"] for suite in report["suites"]], [["IPAddress"], ["ScriptBlockText"]]
+            )
             self.assertEqual(len({suite["receipt_digest"] for suite in report["suites"]}), 2)
             self.assertEqual((state / "calls").read_text().splitlines(), list(STAGES))
 
     def test_other_replies_leave_suites_unstarted(self):
         with tempfile.TemporaryDirectory() as raw, CopilotClient(Path(raw), trace=True) as chat:
             for reply in (
-                "Sentinel only", "My own rule data", "Do not use both bundled Sentinel and Splunk examples",
+                "Sentinel only",
+                "My own rule data",
+                "Do not use both bundled Sentinel and Splunk examples",
                 BOTH_BUNDLED + " and deploy them",
             ):
                 with self.subTest(reply=reply):
@@ -164,8 +168,10 @@ class CopilotTests(unittest.TestCase):
                     self.assertNotIn("question", result)
             self.assertEqual(chat.call(reply=BOTH_BUNDLED)["status"], "failed")
             self.assertEqual(chat.call(request=AMBIGUOUS, reply=BOTH_BUNDLED, run_id="0" * 32)["status"], "failed")
-            self.assertEqual(chat.call(request="Do not check these detections", reply=BOTH_BUNDLED)["status"],
-                             "clarification_required")
+            self.assertEqual(
+                chat.call(request="Do not check these detections", reply=BOTH_BUNDLED)["status"],
+                "clarification_required",
+            )
             self.assertEqual(list(Path(raw).iterdir()), [])
 
     def test_workspace_registration(self):

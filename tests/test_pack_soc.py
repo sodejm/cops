@@ -153,18 +153,37 @@ def test_installed_soc_case_to_versioned_report_offline(installed):
     export = installed / skill / "assets/fixtures/redacted_entra_conflict.json"
     case_dir = installed / "case-revisions"
     report_dir = installed / "case-reports"
-    start_args = ("case-start", "--question", "Was this sign-in unusual?",
-                  "--entra-export", str(export), "--case-id", "case-a",
-                  "--case-dir", str(case_dir))
+    start_args = (
+        "case-start",
+        "--question",
+        "Was this sign-in unusual?",
+        "--entra-export",
+        str(export),
+        "--case-id",
+        "case-a",
+        "--case-dir",
+        str(case_dir),
+    )
     started = successful(run(installed, skill, *start_args))
     assert started["status"] == "written"
     assert successful(run(installed, skill, *start_args))["status"] == "unchanged"
     case_path = Path(started["case_path"])
     assert case_path.is_file()
     handoff_dir = installed / "case-handoffs"
-    handoff_args = ("case-handoff", str(case_path), "--template", "shift-resume/v1",
-                    "--producing-role", "soc-analyst", "--receiving-role", "incident-reviewer",
-                    "--next-owner", "review-queue", "--out-dir", str(handoff_dir))
+    handoff_args = (
+        "case-handoff",
+        str(case_path),
+        "--template",
+        "shift-resume/v1",
+        "--producing-role",
+        "soc-analyst",
+        "--receiving-role",
+        "incident-reviewer",
+        "--next-owner",
+        "review-queue",
+        "--out-dir",
+        str(handoff_dir),
+    )
     handoff = successful(run(installed, skill, *handoff_args))
     assert handoff["status"] == "written"
     assert successful(run(installed, skill, *handoff_args))["status"] == "unchanged"
@@ -174,10 +193,22 @@ def test_installed_soc_case_to_versioned_report_offline(installed):
     assert bad_template.returncode == 2 and not bad_template.stdout
     assert "version" in json.loads(bad_template.stderr)["message"]
     assert len(list(handoff_dir.iterdir())) == 2
-    report_args = ("case-report", str(case_path), "--question", "Was this sign-in unusual?",
-                   "--disposition", "Unresolved pending device evidence",
-                   "--confidence", "unknown", "--confidence-basis", "Device coverage is unavailable",
-                   "--next-action", "Review device evidence", "--out-dir", str(report_dir))
+    report_args = (
+        "case-report",
+        str(case_path),
+        "--question",
+        "Was this sign-in unusual?",
+        "--disposition",
+        "Unresolved pending device evidence",
+        "--confidence",
+        "unknown",
+        "--confidence-basis",
+        "Device coverage is unavailable",
+        "--next-action",
+        "Review device evidence",
+        "--out-dir",
+        str(report_dir),
+    )
     first = successful(run(installed, skill, *report_args))
     assert first["status"] == "written" and first["revision"] == 1
     assert successful(run(installed, skill, *report_args))["status"] == "unchanged"
@@ -187,8 +218,7 @@ def test_installed_soc_case_to_versioned_report_offline(installed):
     original = json_path.read_bytes()
     assert exported["report"]["case"]["digest"] == started["case_digest"]
     assert "Device coverage is unavailable" in markdown_path.read_text()
-    second_args = (*report_args, "--previous-report", str(json_path),
-                   "--open-question", "Did the device state change?")
+    second_args = (*report_args, "--previous-report", str(json_path), "--open-question", "Did the device state change?")
     second = successful(run(installed, skill, *second_args))
     assert second["status"] == "written" and second["revision"] == 2
     assert json_path.read_bytes() == original
@@ -197,15 +227,43 @@ def test_installed_soc_case_to_versioned_report_offline(installed):
 def test_installed_soc_case_report_rejects_bad_previous_export(installed):
     skill = "soc-investigation-review"
     export = installed / skill / "assets/fixtures/redacted_entra_conflict.json"
-    started = successful(run(installed, skill, "case-start", "--question", "Was this sign-in unusual?",
-                             "--entra-export", str(export), "--case-id", "case-a",
-                             "--case-dir", str(installed / "case-revisions")))
+    started = successful(
+        run(
+            installed,
+            skill,
+            "case-start",
+            "--question",
+            "Was this sign-in unusual?",
+            "--entra-export",
+            str(export),
+            "--case-id",
+            "case-a",
+            "--case-dir",
+            str(installed / "case-revisions"),
+        )
+    )
     wrong = installed / "wrong-report.json"
     wrong.write_text('{"schema_version":"not-a-report","report":{}}')
-    result = run(installed, skill, "case-report", started["case_path"], "--question", "Was this sign-in unusual?",
-                 "--disposition", "Unresolved", "--confidence", "unknown", "--confidence-basis", "No device coverage",
-                 "--next-action", "Review device evidence", "--previous-report", str(wrong),
-                 "--out-dir", str(installed / "case-reports"))
+    result = run(
+        installed,
+        skill,
+        "case-report",
+        started["case_path"],
+        "--question",
+        "Was this sign-in unusual?",
+        "--disposition",
+        "Unresolved",
+        "--confidence",
+        "unknown",
+        "--confidence-basis",
+        "No device coverage",
+        "--next-action",
+        "Review device evidence",
+        "--previous-report",
+        str(wrong),
+        "--out-dir",
+        str(installed / "case-reports"),
+    )
     rejected(result)
     assert not (installed / "case-reports").exists()
 
@@ -437,15 +495,33 @@ def test_installed_soc_default_lifecycle_and_older_followup(installed):
     fixture = installed / skill / "assets/fixtures/redacted_entra_conflict.json"
     reports, transfers = installed / "reports", installed / "handoffs"
     question = "Did the scoped user sign in unexpectedly?"
-    start = ("case-start", "--question", question, "--entra-export", fixture,
-             "--case-id", "case-demo", "--case-dir", installed / "cases",
-             "--out-dir", reports, "--handoff-dir", transfers)
+    start = (
+        "case-start",
+        "--question",
+        question,
+        "--entra-export",
+        fixture,
+        "--case-id",
+        "case-demo",
+        "--case-dir",
+        installed / "cases",
+        "--out-dir",
+        reports,
+        "--handoff-dir",
+        transfers,
+    )
     result = successful(run(installed, skill, *start))
     assert "Unresolved" in result["answer"] and "unavailable" in result["answer"]
     assert "investigation-brief" in result["answer"] and question not in json.dumps(result)
     assert len(result["handoffs"]) == 6
-    expected = ("ask-interpretation", "interpretation-collection", "collection-analysis",
-                "analysis-review", "review-report", "shift-resume")
+    expected = (
+        "ask-interpretation",
+        "interpretation-collection",
+        "collection-analysis",
+        "analysis-review",
+        "review-report",
+        "shift-resume",
+    )
     for item, name in zip(result["handoffs"], expected, strict=True):
         data, human = [Path(path).read_text() for path in item["paths"]]
         transfer = json.loads(data)
@@ -463,21 +539,39 @@ def test_installed_soc_default_lifecycle_and_older_followup(installed):
     resume = ("--handoff", result["handoffs"][-1]["paths"][0], "--previous-report", baseline)
     assert successful(run(installed, skill, "case-resume", case, *resume))["answer"] == result["answer"]
     assert successful(run(installed, skill, "case-resume", case, *resume[:2]))["answer"] == result["answer"]
-    follow = ("case-followup", case, "--question", "What changed?", "--previous-report", baseline,
-              "--handoff-dir", transfers)
+    follow = (
+        "case-followup",
+        case,
+        "--question",
+        "What changed?",
+        "--previous-report",
+        baseline,
+        "--handoff-dir",
+        transfers,
+    )
     changed = json.loads(fixture.read_text())
     changed["exported_at"] = "2026-12-14T12:05:00Z"
     changed["coverage"][1]["status"] = "complete"
     changed["observations"].pop()
     evidence = write_input(installed, changed)
-    update = successful(run(installed, skill, *follow, "--entra-export", evidence,
-                            "--out-dir", reports, "--template", "follow-up-retest"))
+    update = successful(
+        run(
+            installed,
+            skill,
+            *follow,
+            "--entra-export",
+            evidence,
+            "--out-dir",
+            reports,
+            "--template",
+            "follow-up-retest",
+        )
+    )
     assert update["report_revision"] == 2 and update["brief"]["revision"] == 1
     assert update["report_id"] == result["report_id"]
     assert "Reused: " + changed["observations"][0]["ref"] in update["answer"]
     assert "Added: none" in update["answer"]
-    missing = run(installed, skill, "case-resume", update["case_path"],
-                  "--handoff", update["handoffs"][-1]["paths"][0])
+    missing = run(installed, skill, "case-resume", update["case_path"], "--handoff", update["handoffs"][-1]["paths"][0])
     assert missing.returncode == 2 and not missing.stdout
     assert "exact report" in json.loads(missing.stderr)["message"]
     assert "Baseline revision: 1" in update["answer"] and "evidence snapshot" in update["answer"]
@@ -508,16 +602,42 @@ def test_installed_soc_empty_coverage_survives_resume(installed, status):
         source["coverage"][0]["start"] = "2026-12-14T01:00:00Z"
     else:
         source["coverage"][0]["status"] = status
-    started = successful(run(installed, skill, "case-start", "--question", "Was this sign-in unusual?",
-                             "--entra-export", write_input(installed, source),
-                             "--case-id", "case-empty", "--case-dir", installed / "cases",
-                             "--handoff-dir", installed / "transfers", "--out-dir", installed / "reports"))
-    resumed = successful(run(installed, skill, "case-resume", started["case_path"], "--handoff",
-                             started["handoffs"][-1]["paths"][0], "--previous-report",
-                             started["report_export"]["paths"][0]))
+    started = successful(
+        run(
+            installed,
+            skill,
+            "case-start",
+            "--question",
+            "Was this sign-in unusual?",
+            "--entra-export",
+            write_input(installed, source),
+            "--case-id",
+            "case-empty",
+            "--case-dir",
+            installed / "cases",
+            "--handoff-dir",
+            installed / "transfers",
+            "--out-dir",
+            installed / "reports",
+        )
+    )
+    resumed = successful(
+        run(
+            installed,
+            skill,
+            "case-resume",
+            started["case_path"],
+            "--handoff",
+            started["handoffs"][-1]["paths"][0],
+            "--previous-report",
+            started["report_export"]["paths"][0],
+        )
+    )
     assert started["brief"] == resumed["brief"]
     assert ("partial" if status == "narrow" else status) in resumed["handoff"]
     if status == "complete":
-        assert "No matching sign-ins in the supplied entra-signins export from 2026-12-14T00:00:00Z" in resumed["answer"]
+        assert (
+            "No matching sign-ins in the supplied entra-signins export from 2026-12-14T00:00:00Z" in resumed["answer"]
+        )
     else:
         assert "Unresolved" in resumed["answer"] and "No matching sign-ins" not in resumed["answer"]

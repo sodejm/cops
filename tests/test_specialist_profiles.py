@@ -128,7 +128,9 @@ def test_specialist_registry_schema():
         assert len(specialist["one_line_purpose"].split()) <= 12
         assert specialist["clarifying_question"].count("?") == 1
         guidance = (
-            specialist["one_line_purpose"], specialist["clarifying_question"], specialist["first_step"],
+            specialist["one_line_purpose"],
+            specialist["clarifying_question"],
+            specialist["first_step"],
             *(item for items in specialist["you_provide"].values() for item in items),
         )
         for text in guidance:
@@ -198,7 +200,16 @@ def test_profile_tools_are_runnable_repository_entry_points():
             parts = shlex.split(tool)
             if parts[:3] == ["python3", "-m", "cops"]:
                 subcommand = parts[3]
-                assert subcommand in {"assess", "demo", "discovery", "forensic", "report", "run", "telemetry", "web-api"}
+                assert subcommand in {
+                    "assess",
+                    "demo",
+                    "discovery",
+                    "forensic",
+                    "report",
+                    "run",
+                    "telemetry",
+                    "web-api",
+                }
                 if subcommand == "run":
                     assert parts[4] in skill_ids, f"unknown runnable skill for {profile.id}: {tool}"
                 if subcommand == "demo":

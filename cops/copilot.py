@@ -62,9 +62,8 @@ TOOLS = [
 
 
 def request(arguments: dict) -> dict:
-    if (
-        set(arguments) in ({"request"}, {"request", "reply"})
-        and all(isinstance(value, str) for value in arguments.values())
+    if set(arguments) in ({"request"}, {"request", "reply"}) and all(
+        isinstance(value, str) for value in arguments.values()
     ):
         query, answer = arguments["request"], arguments.get("reply")
         bound_query = bind_review_query(query, answer)
@@ -81,7 +80,10 @@ def request(arguments: dict) -> dict:
         }
     if set(arguments) == {"run_id"} and isinstance(arguments["run_id"], str):
         return resume(arguments["run_id"], ROOT)
-    return {"status": "failed", "message": "Supply the original request with any clarification reply, or one valid run ID."}
+    return {
+        "status": "failed",
+        "message": "Supply the original request with any clarification reply, or one valid run ID.",
+    }
 
 
 def reply(message: object) -> dict | None:
