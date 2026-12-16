@@ -1,0 +1,94 @@
+{
+  "stage": "implementation",
+  "request": "Show operators supplied evidence coverage and repeated identifiers when reviewing Exposure Triage output for issue #426.",
+  "scope": "Expose static names and counts in the Markdown report and a separate JSON CLI diagnostic while preserving the v1 report and evaluation behavior.",
+  "setup": "Use Python 3.14 or newer from a trusted checkout with the repository test prerequisites.",
+  "constraints": "Use only offline synthetic records and fresh private copies. Preserve evaluator behavior, v1 schema and output destinations.",
+  "steps": [
+    {
+      "action": "Preserve collection presence during intake and share coverage counts between Markdown and JSON CLI standard error.",
+      "paths": [
+        "plugins/vulnerability-management/exposure-triage-workbench/exposuretriage/models.py",
+        "plugins/vulnerability-management/exposure-triage-workbench/exposuretriage/ingestion.py",
+        "plugins/vulnerability-management/exposure-triage-workbench/exposuretriage/reporting.py",
+        "plugins/vulnerability-management/exposure-triage-workbench/exposuretriage/cli.py",
+        "plugins/vulnerability-management/exposure-triage-workbench/tests/test_workbench.py",
+        "docs/session-plans/v010-report-coverage.json"
+      ],
+      "verify": {
+        "command": "python3 -m pytest -q plugins/vulnerability-management/exposure-triage-workbench/tests/test_workbench.py tests/step_defs/test_exposure_triage_local_evidence_steps.py",
+        "expected": "The direct CLI shows omitted, empty and populated collections and counts repeated identifiers separately from valid JSON. Report data, queue order and output protection match their prior behavior."
+      }
+    },
+    {
+      "action": "Document the scope check and run package verification using private copies.",
+      "paths": [
+        "plugins/vulnerability-management/exposure-triage-workbench/README.md",
+        "plugins/vulnerability-management/exposure-triage-workbench/docs/PLAYBOOK.md",
+        "plugins/vulnerability-management/exposure-triage-workbench/docs/VERIFICATION.md"
+      ],
+      "verify": {
+        "command": "python3 -m cops check exposure-triage-workbench",
+        "expected": "The package gate passes. Following the verification guide additionally confirms matching playback results and checks covered, missing, empty, unmatched and repeated evidence."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "boundary",
+      "entrypoint": "Exposure Triage direct offline CLI",
+      "given": "Separate private bundles with each evidence array omitted or explicitly empty",
+      "when": "The operator emits both JSON and Markdown",
+      "then": "Coverage distinguishes omitted from supplied empty while the JSON reports agree after excluding generation time.",
+      "paths": [
+        "plugins/vulnerability-management/exposure-triage-workbench/exposuretriage/models.py",
+        "plugins/vulnerability-management/exposure-triage-workbench/exposuretriage/ingestion.py",
+        "plugins/vulnerability-management/exposure-triage-workbench/exposuretriage/reporting.py",
+        "plugins/vulnerability-management/exposure-triage-workbench/exposuretriage/cli.py",
+        "plugins/vulnerability-management/exposure-triage-workbench/tests/test_workbench.py",
+        "docs/session-plans/v010-report-coverage.json"
+      ],
+      "runner": "pytest",
+      "test": "plugins/vulnerability-management/exposure-triage-workbench/tests/test_workbench.py::test_cli_reports_collection_coverage"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "Exposure Triage direct offline CLI",
+      "given": "An unmatched private bundle with all four collections populated",
+      "when": "The operator validates it and writes a v1 JSON report to a fresh private destination",
+      "then": "The report queue is empty and only standard error describes the supplied record counts. Reusing the destination fails without another coverage diagnostic.",
+      "paths": [
+        "plugins/vulnerability-management/exposure-triage-workbench/exposuretriage/reporting.py",
+        "plugins/vulnerability-management/exposure-triage-workbench/exposuretriage/cli.py",
+        "plugins/vulnerability-management/exposure-triage-workbench/README.md",
+        "plugins/vulnerability-management/exposure-triage-workbench/docs/PLAYBOOK.md",
+        "plugins/vulnerability-management/exposure-triage-workbench/docs/VERIFICATION.md",
+        "plugins/vulnerability-management/exposure-triage-workbench/tests/test_workbench.py"
+      ],
+      "runner": "pytest",
+      "test": "plugins/vulnerability-management/exposure-triage-workbench/tests/test_workbench.py::test_cli_complete_bundle_without_matches"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "Exposure Triage direct offline CLI",
+      "given": "A private copy contains one repeated record in an evidence collection",
+      "when": "The operator generates the JSON report",
+      "then": "The diagnostic shows one extra occurrence and omits identifier values. Adding the repeated component preserves the eighth queue row and discloses its repeated queue ID.",
+      "paths": [
+        "plugins/vulnerability-management/exposure-triage-workbench/exposuretriage/reporting.py",
+        "plugins/vulnerability-management/exposure-triage-workbench/exposuretriage/cli.py",
+        "plugins/vulnerability-management/exposure-triage-workbench/README.md",
+        "plugins/vulnerability-management/exposure-triage-workbench/docs/PLAYBOOK.md",
+        "plugins/vulnerability-management/exposure-triage-workbench/docs/VERIFICATION.md",
+        "plugins/vulnerability-management/exposure-triage-workbench/tests/test_workbench.py"
+      ],
+      "runner": "pytest",
+      "test": "plugins/vulnerability-management/exposure-triage-workbench/tests/test_workbench.py::test_cli_discloses_repeated_evidence"
+    }
+  ],
+  "baseline_evidence": "At 60ea1757 all nine coverage checks failed because success produced no diagnostic. Its seven-row assessment had two P1, three P4 and two unresolved items. The original omitted, empty and populated-but-unmatched cases could return the same empty queue.",
+  "pending": [],
+  "delivery_pending": [
+    "Lead qualification of the integrated revision and packaged CLI."
+  ]
+}
