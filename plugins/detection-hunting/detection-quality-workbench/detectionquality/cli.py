@@ -45,12 +45,20 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _read_json(path: Path, *, artifact: str) -> dict:
+    """Read a local JSON object with path-free diagnostics for invalid data."""
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        content = path.read_text(encoding="utf-8")
     except UnicodeDecodeError:
         raise QualityError(f"{artifact} must be encoded as UTF-8.") from None
+
+    try:
+        data = json.loads(content)
     except json.JSONDecodeError as exc:
         raise QualityError(f"{artifact} contains invalid JSON at line {exc.lineno}, column {exc.colno}.") from None
+    except ValueError:
+        raise QualityError(f"{artifact} contains a JSON number that exceeds parser limits.") from None
+    except RecursionError:
+        raise QualityError(f"{artifact} contains JSON nested beyond parser limits.") from None
     if not isinstance(data, dict):
         raise QualityError(f"{artifact} must contain a JSON object.")
     return data

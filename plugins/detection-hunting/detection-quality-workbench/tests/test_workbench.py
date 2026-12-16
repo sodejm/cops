@@ -244,8 +244,10 @@ def test_cli_execution(rules_dir: Path, fixtures_dir: Path, tmp_path: Path):
         (b"{", "contains invalid JSON at line 1, column 2."),
         (b"\xff", "must be encoded as UTF-8."),
         (b"null", "must contain a JSON object."),
+        (b'{"value":' + b"1" * 10000 + b"}", "contains a JSON number that exceeds parser limits."),
+        (b'{"value":' + b"[" * 100000 + b"0" + b"]" * 100000 + b"}", "contains JSON nested beyond parser limits."),
     ],
-    ids=["invalid-json", "invalid-utf8", "non-object"],
+    ids=["invalid-json", "invalid-utf8", "non-object", "oversized-integer", "deeply-nested"],
 )
 def test_cli_rejects_malformed_input_and_recovers(
     command: str,
