@@ -89,6 +89,25 @@ are retired. See the [specialist guide](../docs/specialist-agents.md) for review
 roles and [skill bindings](../docs/SKILLS.md#specialist-workflow-bindings) for
 the local assessment commands.
 
+## Request a review of supplied evidence
+
+Name the evidence and the result you want from the review. These requests
+cover local, advisory work with synthetic or redacted inputs.
+
+| Evidence | Example request |
+| --- | --- |
+| Test event logs | Make a timeline from the supplied test event logs. |
+| TLS certificate inventory | Check which TLS certificates expire first in the supplied inventory. |
+| Build provenance records | Check which source revision produced the artifact in the supplied build records. |
+| Redacted exposure summary | Draft a remediation checklist from the redacted exposure summary. |
+| Approved network policy summary | Draft an allowed traffic table from the approved network policy summary. |
+| Cloud policy summary | Make a cloud policy evidence checklist from the supplied policy summary. |
+
+“Check whether our test event reaches the logs” applies to the forensic
+collector, detection engineer and compliance auditor. Choose the review that
+fits the result you need. Routing recommends a specialist or asks a question.
+It takes a separate step to review any evidence.
+
 ## Review a registry change
 
 For [#336](https://github.com/sodejm/cops/issues/336), aim for at least 15

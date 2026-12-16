@@ -80,7 +80,7 @@
       "plugin_id": "secrets-remediation-workbench",
       "reason": "An external agent interprets this skill; its presence is not executable coverage.",
       "source": "plugins/identity-access/secrets-remediation-workbench/skills/secrets-remediation-workbench/SKILL.md",
-      "source_digest": "7dc5c4cef806f14b4336ad1d998d9a48d2fb9364226c9d29731f18496c8a293d"
+      "source_digest": "0b4990a4366547965ccb3d7f16fa0283d9204e0062dc7b21efdf230eac2af999"
     }
   ],
   "limitations": [
