@@ -12,7 +12,7 @@ Rules:
    directories outside docs/ on GitHub at the documentation checkout's commit.
 3. For every HTML page (e.g. getting-started.html), create a clean directory index
    (e.g. getting-started/index.html) so requests with or without trailing slashes
-   resolve cleanly.
+   resolve cleanly. Adjust relative links and resources for that extra directory.
 """
 
 from __future__ import annotations
@@ -29,6 +29,9 @@ from urllib.parse import quote, unquote, urlsplit
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 REPOSITORY_URL = "https://github.com/sodejm/cops"
 HREF = re.compile(r"""(?P<attribute>(?<![\w:-])href\s*=\s*)(?P<quote>["'])(?P<url>.*?)(?P=quote)""", re.IGNORECASE)
+ALIAS_URL = re.compile(
+    r"""(?P<attribute>(?<![\w:-])(?:href|src)\s*=\s*)(?P<quote>["'])(?P<url>.*?)(?P=quote)""", re.IGNORECASE
+)
 
 
 def _read_source_tree() -> tuple[str, dict[str, str]]:
@@ -86,6 +89,20 @@ def _rewrite_href(href: str, page_dir: str, revision: str, targets: dict[str, st
     return f"{path[:-3]}.html{suffix}" if path.endswith(".md") else f"{path}{suffix}"
 
 
+def _rebase_alias_url(match: re.Match[str]) -> str:
+    """Keep a relative href or src pointed at the same target from a directory alias."""
+    url = match["url"]
+    try:
+        destination = urlsplit(unescape(url))
+    except ValueError:
+        return match[0]
+    if destination.scheme or destination.netloc or not destination.path or destination.path.startswith(("/", "\\")):
+        return match[0]
+    link = url.lstrip()
+    spacing = url[: len(url) - len(link)]
+    return f"{match['attribute']}{match['quote']}{spacing}../{link}{match['quote']}"
+
+
 def process_site(site_dir: Path) -> int:
     if not site_dir.is_dir():
         print(f"Error: site directory does not exist: {site_dir}", file=sys.stderr)
@@ -137,10 +154,8 @@ def process_site(site_dir: Path) -> int:
             try:
                 dir_index.parent.mkdir(parents=True, exist_ok=True)
                 # Copy the full HTML content so direct directory hits render without redirect hops
-                dir_index.write_text(
-                    html_path.read_text(encoding="utf-8"),
-                    encoding="utf-8",
-                )
+                content = html_path.read_text(encoding="utf-8")
+                dir_index.write_text(ALIAS_URL.sub(_rebase_alias_url, content), encoding="utf-8")
                 created_indexes += 1
             except Exception as err:
                 print(f"Warning: could not create {dir_index}: {err}", file=sys.stderr)

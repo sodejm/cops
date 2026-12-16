@@ -8,6 +8,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT_PATH = ROOT / "scripts" / "agent" / "prepare_pages.py"
 
@@ -144,7 +146,56 @@ def test_pages_distinguishes_site_links_from_revision_bound_repository_links(tmp
 
     result = page.read_text(encoding="utf-8")
     assert result.splitlines() == [f"<a href='{link}'>Read</a>" for link in relative_links.values()]
-    assert (page.parent / "page" / "index.html").read_text(encoding="utf-8") == result
+    alias = (page.parent / "page" / "index.html").read_text(encoding="utf-8")
+    for link in relative_links.values():
+        if link.startswith("https://github.com/sodejm/cops/"):
+            assert f"<a href='{link}'>Read</a>" in alias
+
+
+@pytest.mark.parametrize("directory", [".", "section/deep"])
+def test_directory_alias_preserves_relative_navigation_and_assets(tmp_path: Path, directory: str):
+    """Generated aliases resolve from one level deeper than the original page."""
+    page = tmp_path / directory / "guide.html"
+    page.parent.mkdir(parents=True, exist_ok=True)
+    site_links = [
+        (
+            '<a href="overview.md?view=full&amp;sort=asc#intro">',
+            '<a href="../overview.html?view=full&amp;sort=asc#intro">',
+        ),
+        ("<a href='../topics/#intro'>", "<a href='../../topics/#intro'>"),
+        ('<a href="./other.html">', '<a href=".././other.html">'),
+        ('<img src="assets/diagram%20one.png?v=2">', '<img src="../assets/diagram%20one.png?v=2">'),
+        ('<link href="styles/site.css">', '<link href="../styles/site.css">'),
+        ('<script src="../scripts/site.js?v=3">', '<script src="../../scripts/site.js?v=3">'),
+    ]
+    unchanged = [
+        '<a href="#intro">',
+        '<a href="?view=compact#intro">',
+        '<a href="/cops/other.html#intro">',
+        '<a href="https://example.invalid/page.html?mode=plain#intro">',
+        '<img src="//example.invalid/diagram.png">',
+        '<img src="data:image/png;base64,AAAA">',
+        '<img data-src="assets/placeholder.png">',
+    ]
+    page.write_text("\n".join([source for source, _ in site_links] + unchanged), encoding="utf-8")
+    existing_index = page.parent / "overview" / "index.html"
+    existing_index.parent.mkdir()
+    existing_index.write_text('<a href="details.html">', encoding="utf-8")
+    other = page.parent / "overview.html"
+    other.write_text("<p>Overview</p>", encoding="utf-8")
+
+    assert prepare_pages.process_site(tmp_path) == 0
+
+    assert (
+        page.read_text(encoding="utf-8").splitlines()
+        == [source.replace("overview.md", "overview.html") for source, _ in site_links] + unchanged
+    )
+    alias = page.parent / "guide" / "index.html"
+    assert alias.read_text(encoding="utf-8").splitlines() == [target for _, target in site_links] + unchanged
+    assert existing_index.read_text(encoding="utf-8") == '<a href="details.html">'
+
+    assert prepare_pages.process_site(tmp_path) == 0
+    assert alias.read_text(encoding="utf-8").splitlines() == [target for _, target in site_links] + unchanged
 
 
 def test_pages_workflow_uploads_built_site_with_pages_artifact_action():

@@ -1,6 +1,6 @@
 {
   "stage": "implementation",
-  "request": "Keep Pages links to tracked source outside docs usable at the revision that built the site.",
+  "request": "Keep Pages links to tracked source outside docs usable at the revision that built the site and keep site navigation and assets usable from generated directory aliases.",
   "scope": "The existing Pages post-processor, its tests, and contributor link guidance. Issue #427.",
   "setup": "Use a Git checkout with Python 3.14 and pytest. The tests create disposable HTML and Git fixtures without network access.",
   "constraints": "Keep the Pages workflow and artifact layout. Preserve site navigation, external URLs, query strings, and fragments. Use the committed tree from the checkout that built the site.",
@@ -11,6 +11,14 @@
       "verify": {
         "command": "python -m pytest -q tests/test_prepare_pages.py",
         "expected": "At c6967120, both new link tests fail. With source-tree resolution, all four Pages tests pass."
+      }
+    },
+    {
+      "action": "Adjust relative href and src attributes when generating a directory alias one level below its original page.",
+      "paths": ["scripts/agent/prepare_pages.py", "tests/test_prepare_pages.py"],
+      "verify": {
+        "command": "python -m pytest -q tests/test_prepare_pages.py",
+        "expected": "At cece7fd0, both new directory alias cases fail. With alias link rewriting, all six Pages tests pass."
       }
     }
   ],
@@ -34,6 +42,16 @@
       "runner": "pytest",
       "test": "tests/test_prepare_pages.py::test_pages_distinguishes_site_links_from_revision_bound_repository_links",
       "paths": ["scripts/agent/prepare_pages.py", "tests/test_prepare_pages.py", "docs/REPOSITORY_LAYOUT.md"]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "Pages post-processor on rendered root and nested HTML pages",
+      "given": "Rendered pages with relative navigation and resources, fragment-only, query-only, absolute and external URLs, and an existing directory index.",
+      "when": "The contributor generates directory aliases and repeats post-processing.",
+      "then": "New aliases keep the destinations of relative links and resources, including queries and fragments. Same-page links remain local to the alias. Absolute and external URLs, original HTML asset references and existing directory indexes retain their behavior.",
+      "runner": "pytest",
+      "test": "tests/test_prepare_pages.py::test_directory_alias_preserves_relative_navigation_and_assets",
+      "paths": ["scripts/agent/prepare_pages.py", "tests/test_prepare_pages.py"]
     }
   ],
   "pending": []
