@@ -663,6 +663,7 @@
       "test": "tests/test_administrative_record_routing.py::test_record_subject_and_filing_decision",
       "paths": [
         "cops/routing/_paperwork.py",
+        "cops/routing/_outcomes.py",
         "tests/test_administrative_record_routing.py",
         "specs/routing-context-preview.md"
       ]
@@ -677,6 +678,7 @@
       "test": "tests/test_administrative_record_routing.py::test_no_extra_credit_for_unrelated_filing",
       "paths": [
         "cops/routing/_paperwork.py",
+        "cops/routing/_outcomes.py",
         "tests/test_administrative_record_routing.py",
         "specs/routing-context-preview.md"
       ]
