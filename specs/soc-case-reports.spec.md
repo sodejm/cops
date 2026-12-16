@@ -49,7 +49,8 @@ from the requested subset, such as an account group, device, time range or
 outcome. For an unresolved choice about whether to include a named group,
 offer the entire export or a review excluding that group. When choosing
 between successes and failures, offer the entire export and each named
-outcome separately. An unsettled scope blocks file access even if stated separately.
+outcome separately. An unsettled scope blocks file access even if stated separately. A stated work
+shift or an unfilled shift selection requires a time-scope question.
 Leave the export unopened and the output directory absent. Repeat the request
 and file options with `--reply` to explicitly choose a whole-file assessment.
 A mention of the complete file, conditional permission, a competing choice

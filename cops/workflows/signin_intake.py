@@ -412,6 +412,18 @@ _TIME_WINDOW = re.compile(
     r"\b(?:last|past|previous) (?:(?:one|two|three|four|five|six|seven|eight|nine|ten|\d{1,2}) )?"
     r"(?:minutes?|hours?|days?|weeks?|months?)\b"
 )
+_SHIFT = r"(?:work )?shifts?"
+_NO_SHIFT_SELECTED = re.compile(
+    rf"\bno {_SHIFT} (?:is |was )?(?:selected|specified|chosen|assigned)\b"
+)
+_SHIFT_SELECTION = re.compile(
+    rf"\b(?:(?:which|what) {_SHIFT}|"
+    rf"(?:during|for|by|only) (?:a |one |the )?(?:(?:day|night|morning|evening|"
+    rf"afternoon|overnight|first|second|third|this|last|previous|next|specific|selected) ){{0,2}}{_SHIFT}(?![\w\x27-])|"
+    rf"{_SHIFT} (?:field )?(?:(?:is|was|stays|remains|left) ){{0,2}}(?:blank|unset|unselected|undecided|unspecified)|"
+    rf"{_NO_SHIFT_SELECTED.pattern}|without a {_SHIFT} (?:selected|specified|chosen|assigned)|"
+    rf"leav(?:e|es|ing) (?:the )?{_SHIFT} (?:field )?(?:blank|unset|unspecified))\b"
+)
 _TIME_RELATIVE = re.compile(r"\b(?P<boundary>day of|around) the (?P<event>alert|incident|event)\b")
 _CHOOSE_BETWEEN = re.compile(
     r"\b(?:choos(?:e|ing)|pick(?:ed|ing)?|torn|undecided|decid(?:e|ing)|settled|"
@@ -458,6 +470,8 @@ def _requests_assessment(query: str, request: re.Pattern[str] = _REQUEST) -> boo
 
 def _time_detail(selection: str, unresolved: bool) -> str | None:
     """Describe known windows using only bounded vocabulary from the question."""
+    if _SHIFT_SELECTION.search(selection):
+        return "sign-ins during a specific shift"
     if unresolved and re.search(r"\bbefore and after (?:a|the) (?:password )?reset\b", selection):
         return "sign-ins from one side of the password reset"
     explicit = re.search(
@@ -584,6 +598,8 @@ def _blocked(query: str, assessment: bool) -> bool:
     # request a count. Leave a separate instruction to count intact.
     decision = _UNCERTAIN_COUNT.sub(r"\1", decision)
     decision = _UNCERTAIN_SCOPE.sub("", _VERDICT_UNCERTAINTY.sub("", decision))
+    # An empty time selection is a scope question. Keep other refusals.
+    decision = _NO_SHIFT_SELECTED.sub("", decision)
     return bool(
         not query
         or _DECLINED.search(decision)

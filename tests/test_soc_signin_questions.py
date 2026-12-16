@@ -213,6 +213,23 @@ def test_unsettled_scope_blocks_export_before_open(tmp_path, capsys, prevent_rea
     assert ask(tmp_path, capsys, query, "I have the whole export.")["status"] == "input_required"
 
 
+@pytest.mark.parametrize(
+    "scope",
+    [
+        "The export covers more than one shift and the request form leaves the shift blank.",
+        "Our review is for the evening shift.",
+        "There is no shift selected on the work order.",
+    ],
+)
+def test_shift_scope_leaves_export_unopened(tmp_path, capsys, prevent_read, scope):
+    query = f"Can you check if the sign-ins were abnormal? {scope}"
+    answer = ask(tmp_path, capsys, query)
+    assert answer["status"] == "clarification_required"
+    assert answer["question"].count("?") == 1
+    assert "entire export" in answer["question"] and "shift" in answer["question"]
+    assert ask(tmp_path, capsys, query, "Review the evening shift.")["status"] == "input_required"
+
+
 def test_whole_file_review_directive_inherits_assessment(tmp_path, capsys):
     ask(tmp_path, capsys, LIMITED, "Yes, please review the full file.", written=True)
 
