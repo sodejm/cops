@@ -8,6 +8,13 @@ Legacy `intent_keywords` remain a compatibility input while registries migrate.
 Routing is deterministic by default and combines exact phrases, extracted artifact
 features, BM25 term relevance, and conservative fuzzy matching.
 
+The host, Kubernetes, Active Directory, AppSec, threat intelligence and API
+profiles can match complete requests for supplied administrative records.
+These requests identify both the records and the review goal, such as
+checking a Linux baseline worksheet against a checklist. The result
+recommends an advisor for that document review. Examples are listed in
+the [specialist profile guide](../agents/README.md#administrative-records).
+
 A canonical symptom beginning with `request: ` matches only a complete
 request. For example, “Investigate an unusual login” also matches “Please
 check this suspicious sign-in.” The comparison allows known courtesies,

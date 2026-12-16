@@ -1,0 +1,68 @@
+{
+  "stage": "implementation",
+  "request": "Recommend one of six existing specialists for clearly requested reviews of supplied administrative records in #336.",
+  "scope": "Advisory cops route matches for host baseline records, Kubernetes scope paperwork, Active Directory ownership records, application patch notes, threat attribution sourcing and API policy paperwork.",
+  "setup": "From the repository root, use Python 3.14 with the repository test dependencies.",
+  "constraints": "All examples use offline supplied paperwork. Keep the classifier, existing triggers, specialist bindings, permissions, actions and skill instructions unchanged.",
+  "steps": [
+    {
+      "action": "Run the new CLI, registry and clarification assertions against b04eb1c1. The seven example routes and six trigger inventory checks failed as expected. All four clarification cases passed.",
+      "paths": ["tests/test_policy_review_intake.py"],
+      "verify": {
+        "command": "python -m pytest -o addopts='' -q tests/test_policy_review_intake.py",
+        "expected": "Before the registry change, 13 failures and 4 passes reproduce missing recommendations and incomplete trigger inventories."
+      }
+    },
+    {
+      "action": "Add ten complete administrative review requests to each of the six profiles. Add the corresponding user examples and scope documentation.",
+      "paths": [
+        "agents/registry.json",
+        "agents/README.md",
+        "specs/routing-context-preview.md",
+        "tests/test_policy_review_intake.py"
+      ],
+      "verify": {
+        "command": "python -m pytest -o addopts='' -q tests/test_policy_review_intake.py",
+        "expected": "All 17 cases pass, including owner, registered skill, exact request, trigger inventory and clarification checks."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "cops route --json",
+      "given": "A request to check the supplied Linux baseline worksheet against a checklist or one of the equivalent scoped examples in the other profiles.",
+      "when": "The operator asks for a recommendation, using ordinary courtesies and punctuation.",
+      "then": "The JSON recommends the correct registered advisor and lists its existing skill in an advisory decision with a complete-request explanation.",
+      "runner": "pytest",
+      "test": "tests/test_policy_review_intake.py::test_policy_review_names_registered_owner_and_skill",
+      "paths": [
+        "agents/registry.json",
+        "agents/README.md",
+        "specs/routing-context-preview.md",
+        "tests/test_policy_review_intake.py"
+      ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops route",
+      "given": "The registered complete requests for all six profiles.",
+      "when": "The operator submits each complete request individually.",
+      "then": "Each request recommends its intended owner. Each profile has more than 15 distinct symptom triggers after normalization.",
+      "runner": "pytest",
+      "test": "tests/test_policy_review_intake.py::test_policy_review_has_distinct_routable_symptom_triggers",
+      "paths": ["agents/registry.json", "tests/test_policy_review_intake.py"]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops route",
+      "given": "A document mentioned without a goal, a withdrawn review, a quoted request to rephrase or two competing review options.",
+      "when": "The operator asks for guidance.",
+      "then": "The router asks for clarification and gives no primary recommendation or complete-request match.",
+      "runner": "pytest",
+      "test": "tests/test_policy_review_intake.py::test_policy_review_requires_one_requested_goal",
+      "paths": ["agents/registry.json", "tests/test_policy_review_intake.py"]
+    }
+  ],
+  "pending": []
+}
