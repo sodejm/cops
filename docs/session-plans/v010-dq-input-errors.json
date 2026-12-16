@@ -1,0 +1,52 @@
+{
+  "stage": "implementation",
+  "request": "Return a controlled input error for malformed JSON or invalid UTF-8 in the Detection Quality workbench CLI.",
+  "scope": "The offline evaluate, validate and test-suite commands and their rule and fixture JSON inputs.",
+  "setup": "Run pytest from the repository root. The test copies the bundled synthetic KQL inputs into a disposable directory.",
+  "constraints": "Use local inputs. Keep paths and tracebacks out of malformed input diagnostics.",
+  "steps": [
+    {
+      "action": "Apply and document a shared UTF-8 JSON object reader across the direct workbench commands.",
+      "paths": [
+        "plugins/detection-hunting/detection-quality-workbench/detectionquality/cli.py",
+        "plugins/detection-hunting/detection-quality-workbench/tests/test_workbench.py",
+        "plugins/detection-hunting/detection-quality-workbench/README.md"
+      ],
+      "verify": {
+        "command": "python -m pytest -q plugins/detection-hunting/detection-quality-workbench/tests/test_workbench.py -k malformed_input",
+        "expected": "All 15 cases pass, including the recovery run for each command and input type."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "plugins/detection-hunting/detection-quality-workbench/detectionquality/cli.py",
+      "given": "The bundled rule and fixture files contain valid UTF-8 JSON objects.",
+      "when": "An operator invokes evaluate, validate and test-suite with those files.",
+      "then": "All commands return zero and evaluate writes the requested report.",
+      "paths": [
+        "plugins/detection-hunting/detection-quality-workbench/detectionquality/cli.py",
+        "plugins/detection-hunting/detection-quality-workbench/tests/test_workbench.py"
+      ],
+      "runner": "pytest",
+      "test": "plugins/detection-hunting/detection-quality-workbench/tests/test_workbench.py::test_cli_execution"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "plugins/detection-hunting/detection-quality-workbench/detectionquality/cli.py",
+      "given": "A local rule or fixture file contains malformed JSON, invalid UTF-8 or a non-object top-level value.",
+      "when": "An operator runs an applicable evaluate, validate or test-suite command, then restores the valid input and reruns it.",
+      "then": "The invalid run returns 2 with a file-type diagnostic and no path or traceback. The restored input succeeds and evaluate writes its JSON report.",
+      "paths": [
+        "plugins/detection-hunting/detection-quality-workbench/detectionquality/cli.py",
+        "plugins/detection-hunting/detection-quality-workbench/tests/test_workbench.py",
+        "plugins/detection-hunting/detection-quality-workbench/README.md"
+      ],
+      "runner": "pytest",
+      "test": "plugins/detection-hunting/detection-quality-workbench/tests/test_workbench.py::test_cli_rejects_malformed_input_and_recovers"
+    }
+  ],
+  "pending": [],
+  "delivery_pending": []
+}

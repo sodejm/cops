@@ -228,6 +228,65 @@ def test_cli_execution(rules_dir: Path, fixtures_dir: Path, tmp_path: Path):
     assert cli_main(["test-suite", "--rules-dir", str(rules_dir), "--fixtures-dir", str(fixtures_dir)]) == 0
 
 
+@pytest.mark.parametrize(
+    ("command", "artifact"),
+    [
+        ("evaluate", "Rule"),
+        ("evaluate", "Fixture"),
+        ("validate", "Rule"),
+        ("test-suite", "Rule"),
+        ("test-suite", "Fixture"),
+    ],
+)
+@pytest.mark.parametrize(
+    ("invalid_data", "diagnostic"),
+    [
+        (b"{", "contains invalid JSON at line 1, column 2."),
+        (b"\xff", "must be encoded as UTF-8."),
+        (b"null", "must contain a JSON object."),
+    ],
+    ids=["invalid-json", "invalid-utf8", "non-object"],
+)
+def test_cli_rejects_malformed_input_and_recovers(
+    command: str,
+    artifact: str,
+    invalid_data: bytes,
+    diagnostic: str,
+    rules_dir: Path,
+    fixtures_dir: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+):
+    name = "RULE-KQL-ENTRA-ANOMALOUS-SIGNIN.json"
+    rule = tmp_path / "rules" / name
+    fixtures = tmp_path / "fixtures" / name
+    rule.parent.mkdir()
+    fixtures.parent.mkdir()
+    rule.write_bytes((rules_dir / name).read_bytes())
+    fixtures.write_bytes((fixtures_dir / name).read_bytes())
+    report = tmp_path / "report.json"
+    if command == "evaluate":
+        args = [command, "--rule", str(rule), "--fixtures", str(fixtures), "--json", "--output", str(report)]
+    else:
+        args = [command, "--rules-dir", str(rule.parent)]
+        if command == "test-suite":
+            args.extend(["--fixtures-dir", str(fixtures.parent)])
+
+    invalid_file = rule if artifact == "Rule" else fixtures
+    original_data = invalid_file.read_bytes()
+    invalid_file.write_bytes(invalid_data)
+
+    assert cli_main(args) == 2
+    assert capsys.readouterr().err == f"detectionquality error: {artifact} file {diagnostic}\n"
+    assert not report.exists()
+
+    invalid_file.write_bytes(original_data)
+    assert cli_main(args) == 0
+    assert capsys.readouterr().err == ""
+    if command == "evaluate":
+        assert json.loads(report.read_text(encoding="utf-8"))["schema_version"] == "cops.detection-quality-report/v2"
+
+
 def test_cli_suite_requires_review_for_positive_case_with_missing_telemetry(kql_rule: Rule, tmp_path: Path):
     """An expected alert cannot be treated as a passing schema-drift boundary case."""
     rules_dir = tmp_path / "rules"
