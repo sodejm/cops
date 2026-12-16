@@ -134,12 +134,31 @@ socket.socket.connect_ex = _blocked
     completed = _run_playback(rules_dir, fixtures_dir, out_dir, env=env)
 
     assert completed.returncode == 0, completed.stderr
-    report = json.loads(
-        (out_dir / "rules" / "RULE-KQL-ENTRA-ANOMALOUS-SIGNIN" / "report.json").read_text(encoding="utf-8")
-    )
-    stale = next(case for case in report["case_results"] if case["case_id"] == "CASE-WINDOW-OUTSIDE")
-    assert stale["actual_match"] is False
-    assert stale["outcome_classification"] == "true_negative"
+    summary = json.loads((out_dir / "playback-summary.json").read_text(encoding="utf-8"))
+    expected_counts = {"sentinel_kql": (9, 11, 4, 5, 2), "splunk_spl": (6, 7, 3, 3, 1)}
+    assert {item["platform"] for item in summary["rules"]} == set(expected_counts)
+    for item in summary["rules"]:
+        metrics = item["metrics"]
+        assert (
+            metrics["evaluated_cases"],
+            metrics["total_cases"],
+            metrics["true_positives"],
+            metrics["true_negatives"],
+            metrics["schema_error_cases"],
+        ) == expected_counts[item["platform"]]
+        assert metrics["false_positives"] == metrics["false_negatives"] == 0
+        report = json.loads((out_dir / item["json_report"]).read_text(encoding="utf-8"))
+        cases = {case["case_id"]: case for case in report["case_results"]}
+        assert len(cases) == len(report["case_results"]) == metrics["total_cases"]
+        missing = {key for key, case in cases.items() if case["outcome_classification"] == "missing_field_error"}
+        if item["platform"] == "sentinel_kql":
+            assert missing == {"CASE-BND-MISSING-FIELD", "CASE-BND-NULL-IP"}
+            assert cases["CASE-WINDOW-LOWER-BOUND"]["actual_match"] is True
+            assert cases["CASE-DUPLICATE-EVENT"]["outcome_classification"] == "true_positive"
+            assert cases["CASE-WINDOW-OUTSIDE"]["actual_match"] is False
+            assert cases["CASE-WINDOW-OUTSIDE"]["outcome_classification"] == "true_negative"
+        else:
+            assert missing == {"CASE-SPL-BND-MISSING"}
 
 
 def test_playback_rejects_malformed_and_misbinding_supplied_artifacts(tmp_path: Path) -> None:
@@ -154,26 +173,36 @@ def test_playback_rejects_malformed_and_misbinding_supplied_artifacts(tmp_path: 
     assert passed.returncode == 0, passed.stderr
     assert (out_dir / "playback-summary.json").is_file()
 
-    target.write_text('{"fixture_suite_id":', encoding="utf-8")
-    malformed = _run_playback(rules_dir, fixtures_dir, out_dir)
+    def artifacts() -> dict[Path, bytes]:
+        return {path.relative_to(out_dir): path.read_bytes() for path in out_dir.rglob("*") if path.is_file()}
 
-    assert malformed.returncode == 2
-    assert f"Malformed JSON in fixture suite {target}" in malformed.stderr
-    assert "Traceback" not in malformed.stderr
-    assert not (out_dir / "playback-summary.json").exists()
+    expected = artifacts()
+    original = target.read_bytes()
+    duplicate = json.loads(original)
+    duplicate["cases"][1]["case_id"] = duplicate["cases"][0]["case_id"]
+    misbound = json.loads(original)
+    misbound["target_rule_id"] = "RULE-OTHER"
+    flipped = json.loads(original)
+    positive = next(case for case in flipped["cases"] if case["case_id"] == "CASE-POS-01")
+    assert positive["expected_match"] is True
+    positive["expected_match"] = False
 
-    for invalid in (b"[]", b"\xff"):
-        target.write_bytes(invalid)
+    for payload, diagnostic in (
+        (original.rstrip()[:-1], f"Malformed JSON in fixture suite {target}"),
+        (b"[]", "Fixture suite must be a JSON object"),
+        (b"\xff", "[ERROR]"),
+        (json.dumps(duplicate).encode(), "duplicate case IDs"),
+        (json.dumps(misbound).encode(), "Fixture suite targets 'RULE-OTHER'"),
+        (json.dumps(flipped).encode(), "unexpected fixture regression"),
+    ):
+        target.write_bytes(payload)
         rejected = _run_playback(rules_dir, fixtures_dir, out_dir)
-        assert rejected.returncode == 2
+        assert rejected.returncode == 2, rejected.stderr
+        assert diagnostic in rejected.stderr
         assert "Traceback" not in rejected.stderr
         assert not (out_dir / "playback-summary.json").exists()
 
-    shutil.copy2(PLUGIN_ROOT / "fixtures" / target.name, target)
-    payload = json.loads(target.read_text(encoding="utf-8"))
-    payload["target_rule_id"] = "RULE-OTHER"
-    target.write_text(json.dumps(payload), encoding="utf-8")
-    misbound = _run_playback(rules_dir, fixtures_dir, tmp_path / "misbound-output")
-
-    assert misbound.returncode == 2
-    assert "Fixture suite targets 'RULE-OTHER'" in misbound.stderr
+        target.write_bytes(original)
+        recovered = _run_playback(rules_dir, fixtures_dir, out_dir)
+        assert recovered.returncode == 0, recovered.stderr
+        assert artifacts() == expected

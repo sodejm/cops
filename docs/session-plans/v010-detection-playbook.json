@@ -1,0 +1,54 @@
+{
+  "stage": "implementation",
+  "request": "Make the Detection Quality offline verification guide reproducible with retained reports and recovery checks.",
+  "scope": "Checkout playbook and scoped playback tests for the bundled Sentinel and Splunk synthetic fixtures.",
+  "setup": "Use the repository Python environment and Bash from the checkout root. Copy the rule and fixture directories into a new private temporary directory.",
+  "constraints": "Use only local synthetic inputs. Do not modify bundled inputs, contact providers, deploy rules or change maturity.",
+  "steps": [
+    {
+      "action": "Document the private-copy playback, input hashes, expected counts, failure diagnostics and restoration. Assert the same outcomes in the local playback suite.",
+      "paths": [
+        "plugins/detection-hunting/detection-quality-workbench/docs/VERIFICATION.md",
+        "plugins/detection-hunting/detection-quality-workbench/tests/test_detection_quality_playback.py"
+      ],
+      "verify": {
+        "command": "python3 -m pytest -q plugins/detection-hunting/detection-quality-workbench/tests/test_detection_quality_playback.py",
+        "expected": "Both supplied suites reconcile with the expected counts. Each rejected input clears the old summary and restoration reproduces the original reports."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "python3 plugins/detection-hunting/detection-quality-workbench/scripts/run_demo.py --rules-dir RULES --fixtures-dir FIXTURES --out-dir REPORTS",
+      "given": "Private copies of both bundled rules and labeled suites with socket connections blocked.",
+      "when": "Run offline reference playback and inspect the summary and per-case outcomes.",
+      "then": "Sentinel evaluates 9/11 and Splunk evaluates 6/7 with zero mismatches. The three schema errors, time boundaries and duplicate event remain explicit.",
+      "paths": [
+        "plugins/detection-hunting/detection-quality-workbench/docs/VERIFICATION.md",
+        "plugins/detection-hunting/detection-quality-workbench/tests/test_detection_quality_playback.py"
+      ],
+      "runner": "pytest",
+      "test": "plugins/detection-hunting/detection-quality-workbench/tests/test_detection_quality_playback.py::test_supplied_local_artifacts_run_offline_and_reject_stale_telemetry"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "python3 plugins/detection-hunting/detection-quality-workbench/scripts/run_demo.py --rules-dir RULES --fixtures-dir FIXTURES --out-dir REPORTS",
+      "given": "An earlier successful run in the same output directory.",
+      "when": "Supply malformed data, duplicate case IDs, a misbound fixture or one flipped positive label. Restore the input after each rejection.",
+      "then": "Each rejection exits 2 with its diagnostic and no passing summary. Every restoration recreates byte-identical reports and summary.",
+      "paths": [
+        "plugins/detection-hunting/detection-quality-workbench/docs/VERIFICATION.md",
+        "plugins/detection-hunting/detection-quality-workbench/tests/test_detection_quality_playback.py"
+      ],
+      "runner": "pytest",
+      "test": "plugins/detection-hunting/detection-quality-workbench/tests/test_detection_quality_playback.py::test_playback_rejects_malformed_and_misbinding_supplied_artifacts"
+    }
+  ],
+  "baseline_evidence": "The previous verification guide omitted all three supplied-input and output flags, the retained summary path and the evaluated counts.",
+  "pending": [],
+  "delivery_pending": [
+    "Integrated revision checks remain with the lead.",
+    "Qualification still needs approved representative inputs with independent expectations, a fresh second-operator replay, advertised host exercises and independent review."
+  ]
+}
