@@ -5,8 +5,13 @@ two supplied records, a summary grouped by an administrative field or a
 decision about a missing or inconsistent entry. A report may also
 summarize ownership, approvals or coverage from the supplied paperwork.
 “Report” and “group” can directly request a review by field. The request
-must name the subject of the records being reviewed. Topic words in background
-material, filenames or a different task are insufficient.
+must name the subject of the records being reviewed. A source can come
+first, as in “From the attached API review notes, report the missing
+approvals.” An entry can also name the subject and its source, as in
+“Which network zones on the attached sheet have no reviewer?” Topic
+words in background material, filenames or a different task are
+insufficient. A question about whether records agree counts as a
+comparison. Merely listing two records to review does not.
 
 The supported subjects are Active Directory, API documentation,
 application patches, cloud policies, test logs, operating system baselines,
