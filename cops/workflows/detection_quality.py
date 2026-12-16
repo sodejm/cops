@@ -17,6 +17,8 @@ from cops.catalog import find_plugin, load_json
 from cops.evidence.canonical import digest
 from cops.routing.catalog import get_specialist
 from cops.routing.detection_quality import (
+    FIRST_STEP,
+    INTERPRETATION,
     QUESTION,
     SCOPE_OPTIONS,
     SKILL,
@@ -186,6 +188,7 @@ def run_review(package: Path, directory: Path | None, resume: bool, *, announce:
         if db.execute("SELECT binding FROM run").fetchall() != [(binding,)]:
             raise ValueError("Checkpoint belongs to a different pilot or input revision. Start a new review.")
         if announce:
+            print(f"{INTERPRETATION} {FIRST_STEP}", file=sys.stderr)
             print(f"Detection Quality run directory: {directory}", file=sys.stderr, flush=True)
         for stage in STAGES:
             report, receipt, disposition = stage_report(db, package, binding, stage)
@@ -212,11 +215,17 @@ def run_review(package: Path, directory: Path | None, resume: bool, *, announce:
 
 
 def render(result: dict) -> str:
+    """Render compact CLI guidance while keeping registry IDs in structured output."""
+    if result.get("options") and result["status"] == "clarification_required":
+        return (
+            f"{result['question']}\nRepeat the original request with "
+            f'--reply "{SCOPE_OPTIONS[0]}" or --reply "{SCOPE_OPTIONS[1]}".'
+        )
     if result["status"] != "verified":
         return result["message"]
     totals = result["totals"]
     lines = [
-        f"Verified offline fixture review | {SPECIALIST} / {WORKBENCH} / {SKILL}",
+        "Verified offline fixture review for Sentinel and Splunk",
         f"{totals['evaluated_cases']} of {totals['total_cases']} synthetic cases evaluated. "
         f"{totals['schema_error_cases']} schema errors, {totals['false_positives']} false positives, "
         f"{totals['false_negatives']} false negatives.",

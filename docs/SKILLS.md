@@ -103,7 +103,7 @@ change workflows or make model calls.
 - `local-repo-scanner`: runs the local product scanner using its canonical path.
 - `agentskills-frontmatter-enforcer`: checks skill authoring conventions.
 - `git-workflow-manager`: scopes Git transitions and preserves unrelated work.
-- `route-security-specialist`: dynamically selects and routes to the best specialist agent profile with Triad orchestration for critical tasks.
+- `route-security-specialist`: recommends a specialist profile and proposes a Triad review for critical tasks.
 - `engagement-findings-and-reporting`: assembles and reviews an offline, evidence-aware engagement assessment.
 
 The `milestone-delivery` baseline skill is available for explicitly authorized

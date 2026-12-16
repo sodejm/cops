@@ -63,7 +63,7 @@ and first step. When the operator chooses a listed specialist, pass the original
 request with `--select <specialist-id>` to use that registered profile directly.
 
 Each profile supplies a `one_line_purpose` of at most 12 words, one
-`clarifying_question`, three `you_provide` input tiers (advice, draft, execution)
+`clarifying_question`, three `you_provide` input tiers (discussion, analysis, execution)
 and a `first_step`. Use plain language and place registry identifiers in the
 profile’s structured fields. The execution tier describes inputs to an
 independently supported workflow. See the [retirement record](decisions/0002-lab-engine-retirement.md).
@@ -107,10 +107,8 @@ specialist's domain. An optional `triad_focus` in the profile registry can refin
 the primary role's focus for a specific workflow.
 
 The JSON includes the purpose, input tiers and first step for each proposed
-review role. The
-`interactive_authorization_required` field comes from the selected profile. A
-prompt appears only when you pass `--authorize` and that field is true. A routing
-authorization receipt covers routing. Active execution and worker dispatch are
+review role. The `interactive_authorization_required` field describes a profile
+requirement. Routing is advisory. Active execution and worker dispatch are
 retired. See the [retirement record](decisions/0002-lab-engine-retirement.md).
 
 ## Specialist charters

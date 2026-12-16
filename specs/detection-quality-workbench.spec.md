@@ -74,7 +74,9 @@ request such as “Check these detections” asks one question about using both
 bundled suites or the operator’s own rule data. A reply naming both packaged
 examples starts the same review when supplied alongside the original request.
 Single-platform, external-input, negated or compound replies leave the
-evaluators unstarted.
+evaluators unstarted. The compact CLI shows both `--reply` choices, announces
+the interpretation and first step before evaluation, and keeps the specialist,
+workbench and skill IDs in the optional JSON result.
 
 Each evaluated suite is accepted separately after its rule identity, labeled
 cases and report are verified. Resume uses the original registered selection

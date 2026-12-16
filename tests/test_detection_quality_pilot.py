@@ -106,6 +106,27 @@ class PilotTests(unittest.TestCase):
                 self.assertEqual(json.loads(result.stdout)["status"], "clarification_required")
                 self.assertFalse(dest.exists())
 
+    def test_compact_ask_guides_one_reply_and_explains_the_review(self):
+        """One clarification shows both reply options before any local work."""
+        with tempfile.TemporaryDirectory() as raw:
+            dest = Path(raw) / "run"
+            args = [sys.executable, "-m", "cops", "ask", "Check these detections", "--run-dir", str(dest)]
+            first = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, timeout=30)
+            self.assertEqual(first.returncode, 2)
+            self.assertFalse(dest.exists())
+            self.assertEqual(first.stdout.count("?"), 1)
+            for option in pilot.SCOPE_OPTIONS:
+                self.assertIn(f'--reply "{option}"', first.stdout)
+            done = subprocess.run(
+                [*args, "--reply", pilot.SCOPE_OPTIONS[0]], cwd=ROOT, capture_output=True, text=True, timeout=30
+            )
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertIn(pilot.INTERPRETATION, done.stderr)
+            self.assertIn(pilot.FIRST_STEP, done.stderr)
+            self.assertIn("15 of 18", done.stdout)
+            for identifier in pilot.SELECTION.values():
+                self.assertNotIn(identifier, done.stdout)
+
     def test_one_ask_reports_verified_gaps(self):
         with tempfile.TemporaryDirectory() as raw:
             dest = Path(raw) / "run"
@@ -136,6 +157,7 @@ class PilotTests(unittest.TestCase):
             dest, log = Path(raw) / "run", Path(raw) / "calls"
             crash = ask(ASK, "--run-dir", dest, instrument=(log, "interrupt"))
             self.assertEqual(crash.returncode, 75, crash.stderr)
+            self.assertIn(pilot.FIRST_STEP, crash.stderr)
             with closing(sqlite3.connect(dest / "checkpoint.sqlite3")) as db:
                 self.assertEqual(db.execute("SELECT stage FROM accepted").fetchall(), [(pilot.STAGES[0],)])
             self.assertEqual(log.read_text().splitlines(), list(pilot.STAGES[:1]))
