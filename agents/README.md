@@ -27,6 +27,9 @@ can still receive a recommendation when the user asks to delay recovery.
 Withdrawing an alert or incident report review pauses routing before the
 optional classifier runs. For example, “Review my sign-in alert. Do not
 review the policy document” keeps the alert choice in the clarification.
+“Skip my login alert, and can you check the incident timeline?” keeps
+only the incident review choice. A list such as “Skip my login alert and
+the incident timeline” withdraws both reviews.
 “Do not cancel the review” keeps the review active. After withdrawing
 one alert, ask explicitly to review another alert to restore that choice.
 Mentioning another alert alone leaves the review paused. COPS tracks

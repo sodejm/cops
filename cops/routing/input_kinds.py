@@ -106,17 +106,21 @@ def incident_pause(query: str) -> str | None:
     return None
 
 
+# Use the same request grammar for splitting clauses and reopening a review.
+# Otherwise "and can you check B?" can inherit a withdrawal aimed only at A.
+_REVIEW_REQUEST = (
+    r"(?:(?:please|could\s+you|can\s+you|would\s+you)\s+){0,2}"
+    r"(?:review|check|investigate|triage|analy[sz]e|assess|evaluate|look\s+at)\b"
+)
+_REVIEW_TASK = re.compile(r"^" + _REVIEW_REQUEST)
+
 # Keep lists of evidence together. Split coordinated requests only when
 # the next clause starts a task, so "do not review A or B" cancels both.
 _TASK_BOUNDARY = re.compile(
     r"[;.!?\n]+|\b(?:but|instead|however)\b"
-    r"|(?:,|\b(?:and|then)\b)\s*(?=(?:please\s+)?"
-    r"(?:do not|don['’]?t|cancel|withdraw|skip|stop|review|check|investigate|triage|look at|never mind)\b)",
+    r"|(?:,|\b(?:and|then)\b)\s*"
+    rf"(?={_REVIEW_REQUEST}|(?:please\s+)?(?:do not|don['’]?t|cancel|withdraw|skip|stop|never mind)\b)",
     re.IGNORECASE,
-)
-_REVIEW_TASK = re.compile(
-    r"^(?:(?:please|could you|can you|would you) ){0,2}"
-    r"(?:review|check|investigate|triage|analy[sz]e|assess|evaluate|look at)\b"
 )
 
 
