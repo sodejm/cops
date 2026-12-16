@@ -60,8 +60,11 @@ directly. The report summarizes gaps across the synthetic examples.
 python3 -m cops ask "Review both bundled Sentinel and Splunk fixtures"
 ```
 
-To review a sign-in from an already-redacted Entra export, supply the local file
-and a new output directory. The first response is an investigation brief with
+To review a sign-in, supply a local file in the
+[redacted Entra format](https://github.com/sodejm/cops/blob/main/plugins/detection-hunting/soc-investigation-workbench/README.md#immutable-offline-case-revisions)
+and a new output directory. See the
+[synthetic JSON example](https://github.com/sodejm/cops/blob/main/tests/fixtures/soc_case/redacted_entra_conflict.json)
+for the required fields. The first response is an investigation brief with
 evidence references, coverage gaps, and a next action.
 
 ```bash
@@ -71,6 +74,9 @@ cops ask "Was this sign-in unusual?" --entra-export ./redacted.json --output ./s
 The command saves a case revision, report, and lifecycle handoffs under
 `signin-review`. Add `--case-id` to supply an opaque alias or `--json` to receive
 the brief and artifact paths as JSON. The review uses only the supplied file.
+Use a trusted local parent directory. The command prepares all files privately
+before publishing them together. After a `case_output_failed` write error,
+check free space and permissions, then retry with the same unused path.
 
 For a packaged example with synthetic local evidence:
 

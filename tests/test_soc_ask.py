@@ -95,3 +95,64 @@ def test_ask_requires_a_new_output_directory(tmp_path, capsys):
     assert json.loads(capsys.readouterr().err) == {"error": "invalid_output_directory"}
     assert list(output.iterdir()) == [sentinel]
     assert sentinel.read_bytes() == b"existing"
+
+
+@pytest.mark.parametrize("failure", [1, 2, 3, 5, 9, 15])
+def test_interrupted_ask_allows_same_path_retry(tmp_path, capsys, monkeypatch, failure):
+    output = tmp_path / "review"
+    args = ["ask", QUESTION, "--entra-export", str(FIXTURE), "--output", str(output), "--json"]
+    fsync = os.fsync
+    calls = 0
+
+    def interrupt(fd):
+        nonlocal calls
+        calls += 1
+        if calls == failure:
+            raise OSError(28, "simulated full disk")
+        return fsync(fd)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "fsync", interrupt)
+        assert main(args) == 2
+    response = capsys.readouterr()
+    assert not response.out
+    assert json.loads(response.err) == {"error": "case_output_failed"}
+    assert not list(tmp_path.iterdir())
+
+    assert main(args) == 0
+    result = json.loads(capsys.readouterr().out)
+    paths = [result["case_path"], *result["report_export"]["paths"]]
+    assert len(result["handoffs"]) == 6
+    for handoff in result["handoffs"]:
+        paths.extend(handoff["paths"])
+    assert len(set(paths)) == 15
+    assert all(Path(path).is_relative_to(output) and Path(path).is_file() for path in paths)
+
+
+def test_ask_does_not_replace_a_concurrent_destination(tmp_path, capsys, monkeypatch):
+    output = tmp_path / "review"
+    args = ["ask", QUESTION, "--entra-export", str(FIXTURE), "--output", str(output)]
+    fsync = os.fsync
+
+    def concurrent_writer(fd):
+        output.mkdir(exist_ok=True)
+        return fsync(fd)
+
+    monkeypatch.setattr(os, "fsync", concurrent_writer)
+    assert main(args) == 2
+    assert json.loads(capsys.readouterr().err) == {"error": "invalid_output_directory"}
+    assert list(tmp_path.iterdir()) == [output]
+    assert not list(output.iterdir())
+
+
+def test_ask_cleans_reservation_after_failed_publish(tmp_path, capsys, monkeypatch):
+    output = tmp_path / "review"
+
+    def interrupt(source, target):
+        assert target == output
+        raise OSError("publish failed")
+
+    monkeypatch.setattr(Path, "rename", interrupt)
+    assert main(["ask", QUESTION, "--entra-export", str(FIXTURE), "--output", str(output)]) == 2
+    assert json.loads(capsys.readouterr().err) == {"error": "case_output_failed"}
+    assert not list(tmp_path.iterdir())

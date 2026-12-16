@@ -1,12 +1,15 @@
 """First-response adapter for the local SOC case-start operation."""
 
 import json
+import os
 import sys
 from argparse import Namespace
 from contextlib import suppress
 from functools import cache
 from importlib import import_module
 from importlib.util import module_from_spec, spec_from_file_location
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 from cops.catalog import ROOT
@@ -28,33 +31,67 @@ def _case_runner():
     return import_module(f"{name}.case_commands").run_case_command
 
 
-def command_ask_soc(args: Namespace) -> int:
-    """Save the ordinary case-start artifacts and display its default brief."""
-    output = args.output.absolute()
+def _read_export(path: Path):
+    """Keep input failures distinct from write failures without echoing evidence."""
     try:
-        output.mkdir(mode=0o700)
-    except OSError:
-        print('{"error":"invalid_output_directory"}', file=sys.stderr)
-        return 2
+        return read_json(path)
+    except OSError as error:
+        raise ValueError("Unreadable export") from error
 
+
+def _stage_case(args: Namespace, staging: Path, output: Path) -> dict:
+    """Build the whole revision privately and return only its final paths."""
     case_id = f"case-{uuid4().hex}" if args.case_id is None else args.case_id
     start_args = Namespace(
         command="case-start",
         question=args.query,
         entra_export=args.entra_export,
         case_id=case_id,
-        case_dir=output / "case",
-        out_dir=output / "reports",
-        handoff_dir=output / "handoffs",
+        case_dir=staging / "case",
+        out_dir=staging / "reports",
+        handoff_dir=staging / "handoffs",
         template=None,
     )
+    result = _case_runner()(start_args, _read_export)
+
+    def published(path: str) -> str:
+        return str(output / Path(path).relative_to(staging))
+
+    result["case_path"] = published(result["case_path"])
+    for receipt in [result["report_export"], *result["handoffs"]]:
+        receipt["paths"] = [published(path) for path in receipt["paths"]]
+    return result
+
+
+def command_ask_soc(args: Namespace) -> int:
+    """Publish the complete case-start directory before displaying the brief."""
+    output = args.output.absolute()
+    if output.exists(follow_symlinks=False) or not output.parent.is_dir():
+        print('{"error":"invalid_output_directory"}', file=sys.stderr)
+        return 2
+
     try:
-        result = _case_runner()(start_args, read_json)
-    except ImportError, ValueError, TypeError, KeyError, OSError, RecursionError, OverflowError:
-        # Case-start validates before saving. Remove only an empty directory
-        # created for this invocation, leaving any saved evidence intact.
-        with suppress(OSError):
-            output.rmdir()
+        with TemporaryDirectory(dir=output.parent, prefix=".cops-case-") as temporary:
+            staging = Path(temporary)
+            result = _stage_case(args, staging, output)
+            # Windows rename refuses any existing target. On POSIX, reserve an
+            # empty directory exclusively so a concurrent caller wins safely.
+            if os.name == "posix":
+                output.mkdir(mode=0o700)
+            try:
+                staging.rename(output)
+            except OSError:
+                if os.name == "posix":
+                    with suppress(OSError):
+                        output.rmdir()
+                raise
+    except FileExistsError:
+        print('{"error":"invalid_output_directory"}', file=sys.stderr)
+        return 2
+    except OSError:
+        print('{"error":"case_output_failed"}', file=sys.stderr)
+        return 2
+    except ImportError, ValueError, TypeError, KeyError, RecursionError, OverflowError:
         print('{"error":"invalid_local_evidence"}', file=sys.stderr)
         return 2
 
