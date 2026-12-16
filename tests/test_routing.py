@@ -131,13 +131,15 @@ def test_cli_routing_and_listing(capsys):
     ("domain", "evidence_context"),
     [
         ("offensive-security", "vulnerability evidence"),
+        ("defensive-operations", "defensive telemetry"),
         ("incident-forensics", "incident timelines"),
         ("identity-exposure", "identity entitlement exports"),
+        ("governance-operations", "policy, control, and evidence records"),
         ("logging", "supplied evidence"),
     ],
 )
 def test_triad_roles_are_offline_advisory_reviews(domain, evidence_context):
-    profile = replace(get_specialist("cops-pentest-specialist"), domain=domain)
+    profile = replace(get_specialist("cops-pentest-specialist"), domain=domain, triad_focus=None)
     plan = assemble_triad_plan(profile, "Review this saved evidence")
     assert evidence_context in plan.primary.review_focus
     assert "offline" in plan.primary.review_focus
@@ -155,6 +157,35 @@ def test_triad_roles_are_offline_advisory_reviews(domain, evidence_context):
         "cryptographic evidence audit stamp",
     ):
         assert retired_guidance not in rendered
+
+
+@pytest.mark.parametrize(
+    "profile_id",
+    [
+        "cops-pentest-specialist",
+        "cops-host-specialist",
+        "cops-redteam-operator",
+        "cops-incident-responder",
+        "cops-ad-specialist",
+        "cops-identity-specialist",
+    ],
+)
+def test_every_critical_profile_has_domain_specific_triad_focus(profile_id):
+    profile = get_specialist(profile_id)
+    plan = assemble_triad_plan(profile, "Review supplied evidence")
+    assert profile.triad_focus
+    assert plan.primary.review_focus == profile.triad_focus
+    assert len({member.specialist_id for member in (plan.primary, plan.skeptic, plan.auditor)}) == 3
+    assert len({member.review_focus for member in (plan.primary, plan.skeptic, plan.auditor)}) == 3
+    assert plan.skeptic.specialist_id == profile.triad_defaults["skeptic_profile_id"]
+    assert plan.auditor.specialist_id == profile.triad_defaults["auditor_profile_id"]
+
+
+def test_profile_triad_focus_overrides_the_domain_default():
+    profile = get_specialist("cops-api-security-specialist")
+    plan = assemble_triad_plan(profile, "Review supplied API evidence")
+    assert profile.triad_focus is not None
+    assert plan.primary.review_focus == profile.triad_focus
 
 
 def test_cli_critical_routing_exposes_advisory_boundary(capsys):

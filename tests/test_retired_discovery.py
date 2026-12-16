@@ -13,8 +13,7 @@ from cops.skill_install import SKILLS, install_skills
 
 ROOT = Path(__file__).resolve().parents[1]
 
-
-def test_specialists_offer_registered_offline_skills_only():
+def test_specialists_preserve_offline_permissions_and_native_skill_references():
     specialists = json.loads((ROOT / "agents/registry.json").read_text())["specialists"]
     skills = {spec.source_skill for spec in SKILLS}
     assert len(specialists) == 27
@@ -22,7 +21,6 @@ def test_specialists_offer_registered_offline_skills_only():
         assert specialist["interactive_authorization_required"] is False
         assert specialist["required_permissions"] == ["read_supplied_local_evidence"]
         assert set(specialist["skills"]) <= skills
-        assert specialist["tools"] == ["python3 -m cops run " + skill for skill in specialist["skills"]]
 
 
 def test_retained_native_payload_has_no_engine_package(tmp_path):

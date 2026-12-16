@@ -6,3 +6,7 @@ Feature: Clarify a security request using its evidence category
   Scenario: A declared input conflicts with a clear goal
     When I request a high-confidence Sentinel query review with a source diff as input
     Then the router asks which outcome to prioritize without selecting a specialist
+
+  Scenario: A critical specialist can propose independent offline review
+    When I select the incident response specialist without a routing receipt
+    Then the router proposes incident timeline, impact, and evidence review roles for the supplied records

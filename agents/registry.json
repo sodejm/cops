@@ -15,8 +15,8 @@
         "web-api-inventory-and-replay"
       ],
       "tools": [
-        "python3 -m cops run network-passive-discovery",
-        "python3 -m cops run web-api-inventory-and-replay"
+        "python3 -m cops discovery inspect",
+        "python3 -m cops web-api inventory"
       ],
       "contract_file": "agents/profiles/cops-pentest-specialist.agent.md",
       "triad_defaults": {
@@ -49,8 +49,11 @@
         "read_supplied_local_evidence"
       ],
       "example_prompts": [
-        "Review the supplied local evidence using network-passive-discovery and identify uncertainties and remediation options.",
-        "Review the supplied local evidence using web-api-inventory-and-replay and identify uncertainties and remediation options."
+        "Review the scope and exclusions in this completed assessment report.",
+        "Summarize defensive coverage gaps documented in these assessment records.",
+        "Analyze this supplied asset inventory and identify evidence gaps.",
+        "Check which reported findings have evidence in the completed assessment.",
+        "Prepare a remediation briefing from the approved assessment report."
       ],
       "capabilities": [
         "offline-evidence-review",
@@ -70,7 +73,8 @@
           "The local evidence path and permission to read it"
         ]
       },
-      "first_step": "Share a redacted test scope or findings summary or describe what is available."
+      "first_step": "Share a redacted test scope or findings summary or describe what is available.",
+      "triad_focus": "Review completed assessment findings against approved scope, supporting evidence, and defensive remediation records."
     },
     {
       "schema_version": "1.0",
@@ -86,8 +90,7 @@
         "host-windows-privilege-boundaries"
       ],
       "tools": [
-        "python3 -m cops run host-linux-privilege-boundaries",
-        "python3 -m cops run host-windows-privilege-boundaries"
+        "python3 -m cops report artifact forensic_evidence"
       ],
       "contract_file": "agents/profiles/cops-host-specialist.agent.md",
       "triad_defaults": {
@@ -120,8 +123,11 @@
         "read_supplied_local_evidence"
       ],
       "example_prompts": [
-        "Review the supplied local evidence using host-linux-privilege-boundaries and identify uncertainties and remediation options.",
-        "Review the supplied local evidence using host-windows-privilege-boundaries and identify uncertainties and remediation options."
+        "Compare these Linux file permissions with the approved baseline.",
+        "Draft a review of this exported Windows service configuration.",
+        "Analyze this supplied host inventory for missing patch evidence.",
+        "Verify the timestamps and origin of these host configuration records.",
+        "Summarize host hardening findings and gaps for the system owner."
       ],
       "capabilities": [
         "offline-evidence-review",
@@ -141,7 +147,8 @@
           "The local evidence path and permission to read it"
         ]
       },
-      "first_step": "Share a redacted host permission export or describe what is available."
+      "first_step": "Share a redacted host permission export or describe what is available.",
+      "triad_focus": "Review supplied host configuration and privilege-boundary records for hardening gaps and missing evidence."
     },
     {
       "schema_version": "1.0",
@@ -160,11 +167,7 @@
         "attack-path-report"
       ],
       "tools": [
-        "python3 -m cops run attack-path-map",
-        "python3 -m cops run attack-path-trace",
-        "python3 -m cops run attack-path-assess",
-        "python3 -m cops run attack-path-review",
-        "python3 -m cops run attack-path-report"
+        "python3 -m cops run detection-quality-review"
       ],
       "contract_file": "agents/profiles/cops-redteam-operator.agent.md",
       "triad_defaults": {
@@ -197,9 +200,11 @@
         "read_supplied_local_evidence"
       ],
       "example_prompts": [
-        "Review the supplied local evidence using attack-path-map and identify uncertainties and remediation options.",
-        "Review the supplied local evidence using attack-path-trace and identify uncertainties and remediation options.",
-        "Review the supplied local evidence using attack-path-assess and identify uncertainties and remediation options."
+        "Review the defensive objectives in this completed exercise report.",
+        "Draft a defensive coverage review from these exercise observations.",
+        "Compare recorded alerts with the supplied detection coverage matrix.",
+        "Check which detection claims have supporting logs.",
+        "Summarize visibility gaps for the detection engineering team."
       ],
       "capabilities": [
         "offline-evidence-review",
@@ -222,7 +227,8 @@
           "The local evidence path and permission to read it"
         ]
       },
-      "first_step": "Share a redacted exercise findings summary or describe what is available."
+      "first_step": "Share a redacted exercise findings summary or describe what is available.",
+      "triad_focus": "Review defensive detection coverage using completed exercise records and document visibility gaps."
     },
     {
       "schema_version": "1.0",
@@ -237,7 +243,7 @@
         "network-passive-discovery"
       ],
       "tools": [
-        "python3 -m cops run network-passive-discovery"
+        "python3 -m cops discovery inspect"
       ],
       "contract_file": "agents/profiles/cops-attack-surface-planner.agent.md",
       "symptom_triggers": [
@@ -266,7 +272,11 @@
         "read_supplied_local_evidence"
       ],
       "example_prompts": [
-        "Review the supplied local evidence using network-passive-discovery and identify uncertainties and remediation options."
+        "Review this supplied asset inventory for ownership gaps.",
+        "Draft a review of this passive discovery export.",
+        "Compare these two inventory snapshots for newly listed services.",
+        "Check whether this asset has an owner and a source record.",
+        "Summarize exposed services documented in this inventory for remediation."
       ],
       "capabilities": [
         "offline-evidence-review",
@@ -300,7 +310,7 @@
         "kubernetes-assessment-context"
       ],
       "tools": [
-        "python3 -m cops run kubernetes-assessment-context"
+        "python3 -m cops assess cloud_configuration"
       ],
       "contract_file": "agents/profiles/cops-kubernetes-specialist.agent.md",
       "symptom_triggers": [
@@ -329,7 +339,11 @@
         "read_supplied_local_evidence"
       ],
       "example_prompts": [
-        "Review the supplied local evidence using kubernetes-assessment-context and identify uncertainties and remediation options."
+        "Review these rendered Kubernetes manifests against the pod security baseline.",
+        "Draft a configuration review from this supplied Helm output.",
+        "Check where the supplied workloads request privileged settings.",
+        "Compare these manifest versions and list newly introduced configuration risks.",
+        "Summarize Kubernetes policy findings with the manifest paths."
       ],
       "capabilities": [
         "offline-evidence-review",
@@ -363,7 +377,7 @@
         "foundry-agent-review"
       ],
       "tools": [
-        "python3 -m cops run foundry-agent-review"
+        "python3 -m cops assess foundry_security"
       ],
       "contract_file": "agents/profiles/cops-ai-adversary-specialist.agent.md",
       "symptom_triggers": [
@@ -392,7 +406,11 @@
         "read_supplied_local_evidence"
       ],
       "example_prompts": [
-        "Review the supplied local evidence using foundry-agent-review and identify uncertainties and remediation options."
+        "Review this supplied Foundry policy export for unapproved tool grants.",
+        "Outline a defensive review of the recorded assistant approval decisions.",
+        "Compare these assistant tool manifests against the application policy.",
+        "Check whether these recorded responses satisfy the evidence-handling rules.",
+        "Summarize the missing controls in this documented assistant configuration."
       ],
       "capabilities": [
         "offline-evidence-review",
@@ -431,12 +449,7 @@
         "review-sentinel-hunt"
       ],
       "tools": [
-        "python3 -m cops run author-sentinel-kql",
-        "python3 -m cops run plan-sentinel-hunt",
-        "python3 -m cops run validate-sentinel-hunt",
-        "python3 -m cops run test-sentinel-hunt",
-        "python3 -m cops run adapt-sentinel-hunt",
-        "python3 -m cops run review-sentinel-hunt"
+        "plugins/detection-hunting/sentinel-hunt-workbench/scripts/huntwb.py"
       ],
       "contract_file": "agents/profiles/cops-sentinel-kql-engineer.agent.md",
       "symptom_triggers": [
@@ -467,9 +480,11 @@
         "read_supplied_local_evidence"
       ],
       "example_prompts": [
-        "Review the supplied local evidence using author-sentinel-kql and identify uncertainties and remediation options.",
-        "Review the supplied local evidence using plan-sentinel-hunt and identify uncertainties and remediation options.",
-        "Review the supplied local evidence using validate-sentinel-hunt and identify uncertainties and remediation options."
+        "Review this Sentinel KQL query for high ingestion cost.",
+        "Draft a local query review using this supplied schema.",
+        "Check field references in this KQL query against the recorded table schema.",
+        "Compare these query results with their fixture expectations.",
+        "Document the query assumptions and missing telemetry tables."
       ],
       "capabilities": [
         "offline-evidence-review",
@@ -510,9 +525,7 @@
         "test-sentinel-hunt"
       ],
       "tools": [
-        "python3 -m cops run plan-sentinel-hunt",
-        "python3 -m cops run review-sentinel-hunt",
-        "python3 -m cops run test-sentinel-hunt"
+        "plugins/detection-hunting/sentinel-hunt-workbench/scripts/huntwb.py"
       ],
       "contract_file": "agents/profiles/cops-threat-hunter.agent.md",
       "symptom_triggers": [
@@ -541,9 +554,11 @@
         "read_supplied_local_evidence"
       ],
       "example_prompts": [
-        "Review the supplied local evidence using plan-sentinel-hunt and identify uncertainties and remediation options.",
-        "Review the supplied local evidence using review-sentinel-hunt and identify uncertainties and remediation options.",
-        "Review the supplied local evidence using test-sentinel-hunt and identify uncertainties and remediation options."
+        "Review these supplied event records for evidence of the stated hunt hypothesis.",
+        "Draft an offline hunt evidence review from these exported records.",
+        "Compare candidate event correlations with the supplied time window.",
+        "Check whether the reported hunt finding is reproducible from this fixture.",
+        "Summarize telemetry gaps for the incident response team."
       ],
       "capabilities": [
         "offline-evidence-review",
@@ -580,8 +595,7 @@
         "soc-investigation-review"
       ],
       "tools": [
-        "python3 -m cops run soc-investigation-planning",
-        "python3 -m cops run soc-investigation-review"
+        "python3 -m cops demo soc-investigation-workbench"
       ],
       "contract_file": "agents/profiles/cops-soc-analyst.agent.md",
       "symptom_triggers": [
@@ -610,8 +624,11 @@
         "read_supplied_local_evidence"
       ],
       "example_prompts": [
-        "Review the supplied local evidence using soc-investigation-planning and identify uncertainties and remediation options.",
-        "Review the supplied local evidence using soc-investigation-review and identify uncertainties and remediation options."
+        "Triage this supplied sign-in alert and event export.",
+        "Draft a timeline using the provided event timestamps.",
+        "Compare the alert description with the linked event records.",
+        "Check where this investigation summary lacks corroboration.",
+        "Prepare a SOC handoff using the supplied case evidence."
       ],
       "capabilities": [
         "offline-evidence-review",
@@ -677,8 +694,11 @@
         "read_supplied_local_evidence"
       ],
       "example_prompts": [
-        "Review the supplied local evidence using detection-quality-review and identify uncertainties and remediation options.",
-        "Review the supplied local evidence using telemetry-proof-tracing and identify uncertainties and remediation options."
+        "Review this Sigma rule against its local fixtures.",
+        "Draft a detection review for these recorded alert outcomes.",
+        "Compare telemetry proof across the supplied detection rule versions.",
+        "Check which fixture events explain these false positives.",
+        "Summarize gaps in the detection coverage evidence."
       ],
       "capabilities": [
         "offline-evidence-review",
@@ -713,7 +733,8 @@
         "incident-response-sandbox"
       ],
       "tools": [
-        "python3 -m cops run incident-response-sandbox"
+        "python3 -m cops telemetry import-evtx",
+        "python3 -m cops report artifact forensic_evidence"
       ],
       "contract_file": "agents/profiles/cops-incident-responder.agent.md",
       "triad_defaults": {
@@ -746,7 +767,11 @@
         "read_supplied_local_evidence"
       ],
       "example_prompts": [
-        "Review the supplied local evidence using incident-response-sandbox and identify uncertainties and remediation options."
+        "Review this incident timeline and the supplied Sysmon export.",
+        "Draft containment recommendations for the incident owner to review.",
+        "Compare the stated affected assets with the supplied incident records.",
+        "Check the impact assessment against the recorded time window.",
+        "Prepare an incident handoff with evidence and uncertainty."
       ],
       "capabilities": [
         "offline-evidence-review",
@@ -765,7 +790,8 @@
           "The local evidence path and permission to read it"
         ]
       },
-      "first_step": "Share a redacted incident timeline or describe what is available."
+      "first_step": "Share a redacted incident timeline or describe what is available.",
+      "triad_focus": "Review the supplied incident timeline and affected-asset evidence, then draft containment recommendations for human review."
     },
     {
       "schema_version": "1.0",
@@ -780,7 +806,8 @@
         "telemetry-proof-tracing"
       ],
       "tools": [
-        "python3 -m cops run telemetry-proof-tracing"
+        "python3 -m cops assess forensic_evidence",
+        "python3 -m cops forensic import"
       ],
       "contract_file": "agents/profiles/cops-forensic-collector.agent.md",
       "symptom_triggers": [
@@ -809,7 +836,11 @@
         "read_supplied_local_evidence"
       ],
       "example_prompts": [
-        "Review the supplied local evidence using telemetry-proof-tracing and identify uncertainties and remediation options."
+        "Review the chain of custody for this forensic evidence envelope.",
+        "Draft an evidence collection checklist using the recorded case scope.",
+        "Verify the provided hash for this local read-only image.",
+        "Check the timestamps and provenance recorded for these case artifacts.",
+        "Summarize evidence integrity and gaps for the case owner."
       ],
       "capabilities": [
         "offline-evidence-review",
@@ -843,7 +874,7 @@
         "soc-investigation-review"
       ],
       "tools": [
-        "python3 -m cops run soc-investigation-review"
+        "python3 -m cops assess malware_static"
       ],
       "contract_file": "agents/profiles/cops-malware-analyst.agent.md",
       "symptom_triggers": [
@@ -872,7 +903,11 @@
         "read_supplied_local_evidence"
       ],
       "example_prompts": [
-        "Review the supplied local evidence using soc-investigation-review and identify uncertainties and remediation options."
+        "Analyze this suspicious PowerShell script using the offline malware_static assessment.",
+        "Discuss how to review this supplied script without executing it.",
+        "Draft an offline static-analysis plan for this artifact envelope.",
+        "Validate these candidate malware observations against the supplied bytes and provenance.",
+        "Prepare an evidence-bound static malware briefing with uncertainty and next steps."
       ],
       "capabilities": [
         "offline-evidence-review",
@@ -906,7 +941,7 @@
         "ad-inventory-and-paths"
       ],
       "tools": [
-        "python3 -m cops run ad-inventory-and-paths"
+        "python3 -m cops report artifact compliance_evidence"
       ],
       "contract_file": "agents/profiles/cops-ad-specialist.agent.md",
       "triad_defaults": {
@@ -939,7 +974,11 @@
         "read_supplied_local_evidence"
       ],
       "example_prompts": [
-        "Review the supplied local evidence using ad-inventory-and-paths and identify uncertainties and remediation options."
+        "Review this supplied Active Directory entitlement export for policy drift.",
+        "Draft a least-privilege review using these directory snapshots.",
+        "Compare the exported group memberships with the approved role matrix.",
+        "Check whether the directory records support the access-review findings.",
+        "Summarize excess group memberships with the affected control owners."
       ],
       "capabilities": [
         "offline-evidence-review",
@@ -958,7 +997,8 @@
           "The local evidence path and permission to read it"
         ]
       },
-      "first_step": "Share a redacted directory access export or describe what is available."
+      "first_step": "Share a redacted directory access export or describe what is available.",
+      "triad_focus": "Review supplied directory group and entitlement records against the stated least-privilege baseline."
     },
     {
       "schema_version": "1.0",
@@ -973,7 +1013,7 @@
         "entra-identity-analysis"
       ],
       "tools": [
-        "python3 -m cops run entra-identity-analysis"
+        "python3 -m cops demo entra-identity-workbench"
       ],
       "contract_file": "agents/profiles/cops-identity-specialist.agent.md",
       "triad_defaults": {
@@ -1006,7 +1046,11 @@
         "read_supplied_local_evidence"
       ],
       "example_prompts": [
-        "Review the supplied local evidence using entra-identity-analysis and identify uncertainties and remediation options."
+        "Review this supplied Entra role inventory for stale assignments.",
+        "Draft an access review from these supplied entitlement records.",
+        "Compare the supplied guest assignments with the access policy.",
+        "Check whether the recorded approval matches the assignment scope.",
+        "Summarize least-privilege gaps and missing identity evidence."
       ],
       "capabilities": [
         "offline-evidence-review",
@@ -1025,7 +1069,8 @@
           "The local evidence path and permission to read it"
         ]
       },
-      "first_step": "Share a redacted Entra export or describe what is available."
+      "first_step": "Share a redacted Entra export or describe what is available.",
+      "triad_focus": "Review supplied identity-role, access-policy, and assignment records for least-privilege gaps."
     },
     {
       "schema_version": "1.0",
@@ -1042,7 +1087,7 @@
       ],
       "tools": [
         "python3 -m cops run exposure-triage",
-        "python3 -m cops run cve-reachability"
+        "plugins/logging-telemetry/security-logging-advisor/skills/cve-reachability/scripts/reachability-report.py"
       ],
       "contract_file": "agents/profiles/cops-exposure-analyst.agent.md",
       "symptom_triggers": [
@@ -1071,8 +1116,11 @@
         "read_supplied_local_evidence"
       ],
       "example_prompts": [
-        "Review the supplied local evidence using exposure-triage and identify uncertainties and remediation options.",
-        "Review the supplied local evidence using cve-reachability and identify uncertainties and remediation options."
+        "Triage this supplied CVE and package inventory.",
+        "Draft a patch-priority review using the supplied asset criticality.",
+        "Compare the advisory versions with this local dependency report.",
+        "Check whether these records support the claimed dependency reachability.",
+        "Summarize patch priorities and gaps in the affected-asset inventory."
       ],
       "capabilities": [
         "offline-evidence-review",
@@ -1107,7 +1155,7 @@
         "patch-review"
       ],
       "tools": [
-        "python3 -m cops run patch-review"
+        "python3 -m cops assess application_security"
       ],
       "contract_file": "agents/profiles/cops-appsec-engineer.agent.md",
       "symptom_triggers": [
@@ -1136,7 +1184,11 @@
         "read_supplied_local_evidence"
       ],
       "example_prompts": [
-        "Review the supplied local evidence using patch-review and identify uncertainties and remediation options."
+        "Review this pull request diff for an authorization regression.",
+        "Draft a patch review from the supplied code and test output.",
+        "Compare the security requirement with the modified code path.",
+        "Check whether this test evidence supports the claimed fix.",
+        "Summarize supported source findings and follow-up verification."
       ],
       "capabilities": [
         "offline-evidence-review",
@@ -1170,7 +1222,7 @@
         "threat-intelligence-enrichment"
       ],
       "tools": [
-        "python3 -m cops run threat-intelligence-enrichment"
+        "python3 -m cops demo threat-intelligence-enrichment"
       ],
       "contract_file": "agents/profiles/cops-threat-intel-analyst.agent.md",
       "symptom_triggers": [
@@ -1199,7 +1251,11 @@
         "read_supplied_local_evidence"
       ],
       "example_prompts": [
-        "Review the supplied local evidence using threat-intelligence-enrichment and identify uncertainties and remediation options."
+        "Review these supplied advisories for overlap in reported activity.",
+        "Draft a source credibility review from the supplied publications.",
+        "Compare these recorded observations with the dated advisory.",
+        "Check whether the source material supports this attribution claim.",
+        "Summarize intelligence confidence and evidence gaps for the SOC."
       ],
       "capabilities": [
         "offline-evidence-review",
@@ -1262,7 +1318,11 @@
         "read_supplied_local_evidence"
       ],
       "example_prompts": [
-        "Review the supplied local evidence using detection-quality-review and identify uncertainties and remediation options."
+        "Review defensive objectives from this completed exercise.",
+        "Draft a retrospective using recorded alerts and exercise outcomes.",
+        "Compare documented training objectives with the supplied coverage results.",
+        "Check which defensive outcomes have corroborating evidence.",
+        "Summarize detection improvements for the exercise owners."
       ],
       "capabilities": [
         "offline-evidence-review",
@@ -1297,8 +1357,7 @@
         "logging-recommendations"
       ],
       "tools": [
-        "python3 -m cops run repository-context",
-        "python3 -m cops run logging-recommendations"
+        "plugins/logging-telemetry/security-logging-advisor/skills/repository-context/scripts/collect-repository-context.py"
       ],
       "contract_file": "agents/profiles/cops-logging-architect.agent.md",
       "symptom_triggers": [
@@ -1328,8 +1387,11 @@
         "read_supplied_local_evidence"
       ],
       "example_prompts": [
-        "Review the supplied local evidence using repository-context and identify uncertainties and remediation options.",
-        "Review the supplied local evidence using logging-recommendations and identify uncertainties and remediation options."
+        "Review this repository for documented logging controls.",
+        "Draft a logging coverage review from the supplied service inventory.",
+        "Compare the provided log schema with the incident evidence requirements.",
+        "Check which event fields are verified by these telemetry records.",
+        "Summarize missing telemetry and the teams responsible for it."
       ],
       "capabilities": [
         "offline-evidence-review",
@@ -1366,9 +1428,7 @@
         "telemetry-proof-tracing"
       ],
       "tools": [
-        "python3 -m cops run compliance-posture-workbench",
-        "python3 -m cops run logging-recommendations",
-        "python3 -m cops run telemetry-proof-tracing"
+        "python3 -m cops assess compliance_evidence"
       ],
       "contract_file": "agents/profiles/cops-compliance-auditor.agent.md",
       "symptom_triggers": [
@@ -1397,9 +1457,11 @@
         "read_supplied_local_evidence"
       ],
       "example_prompts": [
-        "Review the supplied local evidence using compliance-posture-workbench and identify uncertainties and remediation options.",
-        "Review the supplied local evidence using logging-recommendations and identify uncertainties and remediation options.",
-        "Review the supplied local evidence using telemetry-proof-tracing and identify uncertainties and remediation options."
+        "Review the evidence attached to this control assessment.",
+        "Draft a gap review from the supplied obligations and records.",
+        "Compare the stated control owner with the approval evidence.",
+        "Check which controls are supported by the recorded test period.",
+        "Summarize missing audit evidence and the responsible owners."
       ],
       "capabilities": [
         "offline-evidence-review",
@@ -1435,7 +1497,7 @@
         "cloud-posture-workbench"
       ],
       "tools": [
-        "python3 -m cops run cloud-posture-workbench"
+        "python3 -m cops assess cloud_configuration"
       ],
       "contract_file": "agents/profiles/cops-cloud-posture-specialist.agent.md",
       "symptom_triggers": [
@@ -1465,7 +1527,11 @@
         "read_supplied_local_evidence"
       ],
       "example_prompts": [
-        "Review the supplied local evidence using cloud-posture-workbench and identify uncertainties and remediation options."
+        "Review this supplied Terraform plan for public exposure and policy drift.",
+        "Draft an offline comparison of these rendered Kubernetes manifests against the named baseline.",
+        "Analyze this cloud configuration export for identity, network, and storage exposure.",
+        "Validate this posture finding against the supplied resource path and collection timestamp.",
+        "Prepare an evidence-bound cloud posture briefing that identifies uncollected services and accounts."
       ],
       "capabilities": [
         "offline-evidence-review",
@@ -1484,7 +1550,8 @@
           "The local evidence path and permission to read it"
         ]
       },
-      "first_step": "Share a redacted cloud configuration plan or describe what is available."
+      "first_step": "Share a redacted cloud configuration plan or describe what is available.",
+      "triad_focus": "Review supplied cloud posture exports for configuration exposure, missing context, and evidence-backed remediation priorities."
     },
     {
       "schema_version": "1.0",
@@ -1499,7 +1566,7 @@
         "supply-chain-cicd-workbench"
       ],
       "tools": [
-        "python3 -m cops run supply-chain-cicd-workbench"
+        "python3 -m cops assess supply_chain"
       ],
       "contract_file": "agents/profiles/cops-supply-chain-specialist.agent.md",
       "symptom_triggers": [
@@ -1530,7 +1597,11 @@
         "read_supplied_local_evidence"
       ],
       "example_prompts": [
-        "Review the supplied local evidence using supply-chain-cicd-workbench and identify uncertainties and remediation options."
+        "Review this supplied lockfile and SBOM for provenance and dependency-resolution risks.",
+        "Draft an offline review of these CI workflow permissions and build attestations.",
+        "Analyze these package sources and pins for registry-confusion or mutable-reference risk.",
+        "Validate this advisory match against the supplied resolved version and reachability evidence.",
+        "Prepare an evidence-bound supply-chain briefing that separates declared, built, and deployed components."
       ],
       "capabilities": [
         "offline-evidence-review",
@@ -1549,7 +1620,8 @@
           "The local evidence path and permission to read it"
         ]
       },
-      "first_step": "Share a redacted dependency manifest or build configuration or describe what is available."
+      "first_step": "Share a redacted dependency manifest or build configuration or describe what is available.",
+      "triad_focus": "Review supplied build, dependency, and CI/CD evidence for provenance gaps and evidence-backed supply-chain risk."
     },
     {
       "schema_version": "1.0",
@@ -1564,7 +1636,7 @@
         "secrets-remediation-workbench"
       ],
       "tools": [
-        "python3 -m cops run secrets-remediation-workbench"
+        "python3 -m cops assess credential_history"
       ],
       "contract_file": "agents/profiles/cops-secrets-remediation-specialist.agent.md",
       "symptom_triggers": [
@@ -1593,7 +1665,11 @@
         "read_supplied_local_evidence"
       ],
       "example_prompts": [
-        "Review the supplied local evidence using secrets-remediation-workbench and identify uncertainties and remediation options."
+        "Review this redacted secret-exposure report and identify affected consumers and history gaps.",
+        "Draft a rotation and revocation sequence without requesting or testing the secret value.",
+        "Analyze these repository scan findings for exposure scope and remediation dependencies.",
+        "Validate this remediation evidence without reproducing the credential or claiming it is inactive.",
+        "Prepare an evidence-bound secrets briefing with containment, rotation, rollback, and verification steps."
       ],
       "capabilities": [
         "offline-evidence-review",
@@ -1612,7 +1688,8 @@
           "The local evidence path and permission to read it"
         ]
       },
-      "first_step": "Share a redacted incident summary with credential values removed or describe what is available."
+      "first_step": "Share a redacted incident summary with credential values removed or describe what is available.",
+      "triad_focus": "Review supplied secret findings and history for exposure scope, rotation dependencies, and evidence-backed remediation sequencing."
     },
     {
       "schema_version": "1.0",
@@ -1627,7 +1704,7 @@
         "network-segmentation-workbench"
       ],
       "tools": [
-        "python3 -m cops run network-segmentation-workbench"
+        "python3 -m cops assess network_segmentation"
       ],
       "contract_file": "agents/profiles/cops-network-segmentation-specialist.agent.md",
       "symptom_triggers": [
@@ -1657,7 +1734,11 @@
         "read_supplied_local_evidence"
       ],
       "example_prompts": [
-        "Review the supplied local evidence using network-segmentation-workbench and identify uncertainties and remediation options."
+        "Review these supplied firewall rules and flow records for trust-boundary gaps.",
+        "Draft a zone-to-zone segmentation matrix from the supplied policy without scanning the network.",
+        "Analyze these Kubernetes NetworkPolicy manifests for unintended namespace reachability.",
+        "Validate this claimed network path against the supplied routes, rules, and observation window.",
+        "Prepare an evidence-bound segmentation briefing that separates permitted, observed, and unknown paths."
       ],
       "capabilities": [
         "offline-evidence-review",
@@ -1676,7 +1757,8 @@
           "The local evidence path and permission to read it"
         ]
       },
-      "first_step": "Share a redacted network policy export or describe what is available."
+      "first_step": "Share a redacted network policy export or describe what is available.",
+      "triad_focus": "Review supplied network policy and flow evidence for trust-boundary gaps and evidence-backed segmentation recommendations."
     },
     {
       "schema_version": "1.0",
@@ -1691,7 +1773,7 @@
         "tls-crypto-workbench"
       ],
       "tools": [
-        "python3 -m cops run tls-crypto-workbench"
+        "python3 -m cops assess transport_identity"
       ],
       "contract_file": "agents/profiles/cops-tls-crypto-specialist.agent.md",
       "symptom_triggers": [
@@ -1721,7 +1803,11 @@
         "read_supplied_local_evidence"
       ],
       "example_prompts": [
-        "Review the supplied local evidence using tls-crypto-workbench and identify uncertainties and remediation options."
+        "Review this supplied certificate chain and recorded TLS observation for downgrade risk.",
+        "Draft an offline cryptographic migration review without contacting the endpoint or requesting private keys.",
+        "Analyze this JWT and JWKS envelope for algorithm, key-use, and claim-validation risks.",
+        "Validate this certificate finding against the supplied chain, trust policy, and observation time.",
+        "Prepare an evidence-bound TLS and cryptography briefing that separates recorded behavior from current state."
       ],
       "capabilities": [
         "offline-evidence-review",
@@ -1740,7 +1826,8 @@
           "The local evidence path and permission to read it"
         ]
       },
-      "first_step": "Share a redacted certificate chain or TLS configuration or describe what is available."
+      "first_step": "Share a redacted certificate chain or TLS configuration or describe what is available.",
+      "triad_focus": "Review supplied TLS and cryptographic configuration evidence for compatibility, downgrade, and migration risks."
     },
     {
       "schema_version": "1.0",
@@ -1755,7 +1842,7 @@
         "web-api-inventory-and-replay"
       ],
       "tools": [
-        "python3 -m cops run web-api-inventory-and-replay"
+        "python3 -m cops web-api inventory"
       ],
       "contract_file": "agents/profiles/cops-api-security-specialist.agent.md",
       "symptom_triggers": [
@@ -1785,7 +1872,11 @@
         "read_supplied_local_evidence"
       ],
       "example_prompts": [
-        "Review the supplied local evidence using web-api-inventory-and-replay and identify uncertainties and remediation options."
+        "Review this supplied OpenAPI inventory for authorization and input-handling gaps.",
+        "Compare coverage in these recorded API request and response pairs with the access-control policy.",
+        "Analyze these recorded request and response pairs for evidence of object-level authorization failure.",
+        "Validate this claimed rate-limit gap against the supplied response metadata and fixture coverage.",
+        "Prepare an evidence-bound API security briefing that lists untested endpoints and roles."
       ],
       "capabilities": [
         "offline-evidence-review",
@@ -1804,7 +1895,8 @@
           "The local evidence path and permission to read it"
         ]
       },
-      "first_step": "Share a redacted API definition or sanitized trace or describe what is available."
+      "first_step": "Share a redacted API definition or sanitized trace or describe what is available.",
+      "triad_focus": "Review supplied API inventories and request evidence for authorization boundaries, input handling, and coverage gaps."
     }
   ]
 }

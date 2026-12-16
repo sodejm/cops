@@ -59,6 +59,7 @@ def load_specialists_registry(registry_path: Path | None = None) -> list[Special
                 # compatibility fallback when no symptom triggers are present.
                 intent_keywords=tuple(str(k).lower() for k in entry.get("intent_keywords", ())),
                 capabilities=tuple(str(c) for c in entry.get("capabilities", ())),
+                triad_focus=str(entry["triad_focus"]) if "triad_focus" in entry else None,
                 triad_defaults=dict(entry["triad_defaults"]) if "triad_defaults" in entry else None,
                 symptom_triggers=tuple(str(k).lower() for k in entry.get("symptom_triggers", ())),
                 artifact_triggers=tuple(str(k).lower() for k in entry.get("artifact_triggers", ())),

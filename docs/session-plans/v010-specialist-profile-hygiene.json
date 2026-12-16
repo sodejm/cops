@@ -1,0 +1,226 @@
+{
+  "stage": "implementation",
+  "request": "Make all 27 specialist profiles consistent, runnable, and explicit about drafting, execution, and domain-specific Triad review.",
+  "scope": "Normalize the 27 offline profile charters, declare runnable tools and matching examples, bind five local assessment commands, and propose independent domain-focused review for critical routes. Regenerate host adapters from canonical inputs and verify drift.",
+  "setup": "Run from the issue worktree with the pinned development dependencies installed. All acceptance commands use local repository data.",
+  "constraints": "Preserve stable IDs, routing triggers, authorization flags, triad reviewer IDs, plugin ownership, and fields changed by issues 336 and 337. Restrict reviews to local artifacts or named fixtures. Active execution and dispatch are retired.",
+  "threat_model_impact": "Advisory routing adds bounded review metadata. The change adds no trust boundary, credential path, or remote capability. Scope approval and evidence provenance remain separate from routing and handoff receipts.",
+  "steps": [
+    {
+      "action": "Normalize the 27 profile charters and keep each charter's tools and examples identical to the registry.",
+      "paths": [
+        "agents/profiles/cops-ad-specialist.agent.md",
+        "agents/profiles/cops-ai-adversary-specialist.agent.md",
+        "agents/profiles/cops-api-security-specialist.agent.md",
+        "agents/profiles/cops-appsec-engineer.agent.md",
+        "agents/profiles/cops-attack-surface-planner.agent.md",
+        "agents/profiles/cops-cloud-posture-specialist.agent.md",
+        "agents/profiles/cops-compliance-auditor.agent.md",
+        "agents/profiles/cops-detection-engineer.agent.md",
+        "agents/profiles/cops-exposure-analyst.agent.md",
+        "agents/profiles/cops-forensic-collector.agent.md",
+        "agents/profiles/cops-host-specialist.agent.md",
+        "agents/profiles/cops-identity-specialist.agent.md",
+        "agents/profiles/cops-incident-responder.agent.md",
+        "agents/profiles/cops-kubernetes-specialist.agent.md",
+        "agents/profiles/cops-logging-architect.agent.md",
+        "agents/profiles/cops-malware-analyst.agent.md",
+        "agents/profiles/cops-network-segmentation-specialist.agent.md",
+        "agents/profiles/cops-pentest-specialist.agent.md",
+        "agents/profiles/cops-purple-team-coordinator.agent.md",
+        "agents/profiles/cops-redteam-operator.agent.md",
+        "agents/profiles/cops-secrets-remediation-specialist.agent.md",
+        "agents/profiles/cops-sentinel-kql-engineer.agent.md",
+        "agents/profiles/cops-soc-analyst.agent.md",
+        "agents/profiles/cops-supply-chain-specialist.agent.md",
+        "agents/profiles/cops-threat-hunter.agent.md",
+        "agents/profiles/cops-threat-intel-analyst.agent.md",
+        "agents/profiles/cops-tls-crypto-specialist.agent.md",
+        "agents/registry.json",
+        "catalog/schemas/specialist-profile.schema.json",
+        "cops/routing/catalog.py",
+        "cops/routing/models.py",
+        "tests/test_retired_discovery.py",
+        "tests/test_specialist_profiles.py"
+      ],
+      "verify": {
+        "command": "python3 -m pytest -q tests/test_specialist_profiles.py",
+        "expected": "Every charter has the required sections, five matching examples, runnable local tools, fixed assessment bindings, strict critical-profile boundaries, and schema-valid Triad focus metadata."
+      }
+    },
+    {
+      "action": "Generate domain-specific Triad review focus and honor optional per-profile primary focus metadata.",
+      "paths": [
+        "cops/routing/triad.py",
+        "tests/test_routing.py",
+        "specs/routing-context-preview.md",
+        "specs/features/routing_clarification.feature",
+        "tests/step_defs/test_routing_clarification_steps.py",
+        "tests/test_routing_clarification.py"
+      ],
+      "verify": {
+        "command": "python3 -m pytest -q tests/test_routing.py tests/test_routing_expansion.py tests/test_routing_clarification.py tests/step_defs/test_routing_clarification_steps.py",
+        "expected": "Every critical profile uses a domain branch, expansion focus overrides the primary review, and unrelated domains retain the generic fallback."
+      }
+    },
+    {
+      "action": "Document the profile contract and regenerate host adapters from the canonical registry and charters.",
+      "paths": [
+        "agents/README.md",
+        "docs/specialist-agents.md",
+        "docs/SKILLS.md"
+      ],
+      "verify": {
+        "command": "python3 -m cops generate && python3 -m cops generate --check && make check-agent-adapters",
+        "expected": "Generated adapters match the canonical specialist contracts and the drift check exits successfully."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "specialist profile catalog",
+      "given": "A user selects any registered specialist and supplies local evidence for review.",
+      "when": "The catalog loads the profile charter, runnable tools, and example requests.",
+      "then": "The specialist exposes the standard drafting-first flow and exact registry examples without expanding execution authority.",
+      "paths": [
+        "agents/profiles/cops-ad-specialist.agent.md",
+        "agents/profiles/cops-ai-adversary-specialist.agent.md",
+        "agents/profiles/cops-api-security-specialist.agent.md",
+        "agents/profiles/cops-appsec-engineer.agent.md",
+        "agents/profiles/cops-attack-surface-planner.agent.md",
+        "agents/profiles/cops-cloud-posture-specialist.agent.md",
+        "agents/profiles/cops-compliance-auditor.agent.md",
+        "agents/profiles/cops-detection-engineer.agent.md",
+        "agents/profiles/cops-exposure-analyst.agent.md",
+        "agents/profiles/cops-forensic-collector.agent.md",
+        "agents/profiles/cops-host-specialist.agent.md",
+        "agents/profiles/cops-identity-specialist.agent.md",
+        "agents/profiles/cops-incident-responder.agent.md",
+        "agents/profiles/cops-kubernetes-specialist.agent.md",
+        "agents/profiles/cops-logging-architect.agent.md",
+        "agents/profiles/cops-malware-analyst.agent.md",
+        "agents/profiles/cops-network-segmentation-specialist.agent.md",
+        "agents/profiles/cops-pentest-specialist.agent.md",
+        "agents/profiles/cops-purple-team-coordinator.agent.md",
+        "agents/profiles/cops-redteam-operator.agent.md",
+        "agents/profiles/cops-secrets-remediation-specialist.agent.md",
+        "agents/profiles/cops-sentinel-kql-engineer.agent.md",
+        "agents/profiles/cops-soc-analyst.agent.md",
+        "agents/profiles/cops-supply-chain-specialist.agent.md",
+        "agents/profiles/cops-threat-hunter.agent.md",
+        "agents/profiles/cops-threat-intel-analyst.agent.md",
+        "agents/profiles/cops-tls-crypto-specialist.agent.md",
+        "agents/registry.json",
+        "tests/test_specialist_profiles.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_specialist_profiles.py::test_all_specialist_charters_follow_the_template_and_registry_examples"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "specialist profile schema",
+      "given": "The registry includes an optional domain-specific Triad focus.",
+      "when": "The catalog loads and serializes the profile metadata.",
+      "then": "The registry remains schema-valid and the optional field is available to routing without changing stable profile identity.",
+      "paths": [
+        "catalog/schemas/specialist-profile.schema.json",
+        "cops/routing/catalog.py",
+        "cops/routing/models.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_specialist_profiles.py::test_specialist_registry_schema"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "python3 -m cops assess malware_static",
+      "given": "A user has a suspicious local artifact and requests static analysis.",
+      "when": "The caller selects the specialist and inspects the local assessment command declared by the charter.",
+      "then": "The primary plugin is the SOC Investigation Workbench and the charter declares the local malware_static assessment; the other four named assessments stay mapped to their intended profiles.",
+      "paths": [
+        "agents/profiles/cops-ai-adversary-specialist.agent.md",
+        "agents/profiles/cops-appsec-engineer.agent.md",
+        "agents/profiles/cops-compliance-auditor.agent.md",
+        "agents/profiles/cops-forensic-collector.agent.md",
+        "agents/profiles/cops-malware-analyst.agent.md",
+        "agents/registry.json",
+        "tests/test_specialist_profiles.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_specialist_profiles.py::test_assessment_capabilities_are_bound_to_the_expected_specialists"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "specialist offline tool contract",
+      "given": "A specialist declares explicit offline CLI commands or repository-relative Python scripts.",
+      "when": "The caller inspects command help and the published offline skill and demo catalogs.",
+      "then": "Every command and script resolves to a supported local entry point.",
+      "paths": [
+        "agents/registry.json",
+        "tests/test_specialist_profiles.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_specialist_profiles.py::test_profile_tools_are_runnable_repository_entry_points"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "python3 -m cops generate --check",
+      "given": "The canonical registry retains the specialist IDs and descriptions used by the host adapters.",
+      "when": "The generated host projections are checked against the canonical source.",
+      "then": "Every projected specialist remains generated, hidden from direct invocation, and synchronized with the registry.",
+      "paths": [
+        "agents/registry.json"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_adapters.py::test_generates_one_named_entry_per_host_and_preserves_specialists"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops.routing.triad.assemble_triad_plan",
+      "given": "The caller directly selects a registered critical specialist.",
+      "when": "The router creates the review plan.",
+      "then": "The plan uses domain-specific review focus while the receipt remains insufficient for execution authorization.",
+      "paths": [
+        "cops/routing/triad.py",
+        "tests/test_routing.py",
+        "specs/routing-context-preview.md",
+        "specs/features/routing_clarification.feature",
+        "tests/step_defs/test_routing_clarification_steps.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_routing.py::test_every_critical_profile_has_domain_specific_triad_focus"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "python3 -m cops explain",
+      "given": "A caller requests review of a pull request diff without specifying an outcome.",
+      "when": "The router returns clarification options and evidence preparation guidance.",
+      "then": "Application security appears with its runnable offline assessment and local-evidence permission.",
+      "paths": [
+        "agents/registry.json",
+        "tests/test_routing_clarification.py",
+        "tests/step_defs/test_routing_clarification_steps.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_routing_clarification.py::test_cli_evidence_guidance"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "offline specialist registry",
+      "given": "Registered profiles expose native skills and local analysis permissions.",
+      "when": "The caller inspects these declarations after active execution retirement.",
+      "then": "The existing native skill references resolve and every profile requires only supplied local evidence.",
+      "paths": [
+        "agents/registry.json",
+        "tests/test_retired_discovery.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_retired_discovery.py::test_specialists_preserve_offline_permissions_and_native_skill_references"
+    }
+  ],
+  "pending": [],
+  "validation_evidence": [
+    "Baseline 8b5ac64e. The new charter structure, five assessment bindings, and six critical profile tests failed in a clean archive of the original tree. The original charter lacked the common headings, the malware binding pointed to an unavailable run skill, and the routing model had no triad_focus field.",
+    "Targeted pytest after implementation covers the 27 charter contracts, explicit CLI and script help, fixed assessment mappings, review roles, and routing clarification. The adapter generator and both drift checks report that the existing generated projections are current."
+  ]
+}
