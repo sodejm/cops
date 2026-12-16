@@ -64,25 +64,31 @@ The recognizer accepts the pilot name, both platform names in either order and r
 
 ## Local timing
 
-Seven samples per cell use the same two packaged suites and verify both receipts
-and all 18 case outcomes. Each cold sample starts a fresh local MCP process and
-includes initialization. Each warm sample uses an initialized process. First
-response means the scope question for the ambiguous request or the accepted
-interpretation for a clear request. The verified time includes the automatic
-continuation call. Times are median milliseconds on one macOS development host
-and exclude operator typing and hosted chat latency. Baseline revision
-`8b5ac64e` required a complete restatement after clarification. The updated flow
-accepts a short scope reply with the original request.
+Seven interleaved samples per cell use the same two packaged suites, verify all
+18 cases, and yield matching suite receipts across revisions. Both revisions
+use the same Python interpreter with bytecode reads and writes disabled. Each
+cold sample launches and initializes a fresh local MCP process. Warm samples
+reuse an initialized process. The first response accepts a clear request or
+asks for more information. The verified time includes the automatic continuation
+call. Times are median milliseconds on one macOS development host and exclude
+operator typing and hosted chat latency.
+
+The clear request is “Check whether our Sentinel and Splunk detections catch the
+bundled cases.” For “Check these detections,” baseline revision `8b5ac64e`
+required a complete restatement. The updated flow accepts the short scope reply
+alongside the original request.
 
 | Request and process | Baseline first response | Updated first response | Baseline verified | Updated verified | User turns |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Clear, cold | 210.10 | 165.70 | 340.47 | 294.51 | 1 → 1 |
-| Clear, warm | 3.95 | 4.62 | 118.24 | 120.84 | 1 → 1 |
-| Ambiguous, cold | 201.78 | 109.87 | 335.15 | 246.01 | 2 → 2 |
-| Ambiguous, warm | 0.09 | 0.09 | 118.54 | 119.80 | 2 → 2 |
+| Clear, cold | 402.36 | 399.74 | 573.59 | 569.51 | 1 → 1 |
+| Clear, warm | 4.82 | 4.97 | 122.98 | 123.62 | 1 → 1 |
+| Ambiguous, cold | 394.13 | 399.38 | 569.17 | 577.17 | 2 → 2 |
+| Ambiguous, warm | 0.10 | 0.12 | 126.20 | 127.67 | 2 → 2 |
 
-Warm verified times differed by roughly 1–3 ms. Cold process startup varied
-across samples. These measurements cover local tooling on synthetic fixtures.
+Warm verified times differed by less than 2 ms. A second comparison with 11
+samples per cell put the ambiguous cold median at 571.89 ms before the change
+and 574.29 ms after it, with overlapping sample ranges. These measurements cover
+local tooling on synthetic fixtures.
 
 ## Coordinator issue plan
 
