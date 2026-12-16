@@ -674,3 +674,34 @@ def test_missing_objective_needs_one_question(tmp_path, capsys, monkeypatch, que
         "Check whether the sign-ins look unusual. The scope is every record in the file.",
         written=True,
     )
+
+
+@pytest.mark.parametrize(
+    ("query", "topic"),
+    [
+        (
+            "Do these logins look suspicious? I was told to start at a marker, but the note doesn't say where it is.",
+            "event marker",
+        ),
+        (
+            "Can you make a determination from the sign-in list? I haven't told you what the determination needs to cover.",
+            "What should I check",
+        ),
+        (
+            "Do the sign-ins look suspicious? The team hasn't decided whether we include contractors.",
+            "exclude sign-ins for contractors",
+        ),
+        (
+            "Do these sign-ins look unusual? I don't know whether the service accounts belong in the review.",
+            "exclude sign-ins for service identities",
+        ),
+        (
+            "Check for suspicious logins. One person said to use the full file and another said to leave out accounts from one team.",
+            "exclude sign-ins for a particular group",
+        ),
+    ],
+)
+def test_clarification_addresses_the_unresolved_dimension(tmp_path, capsys, prevent_read, query, topic):
+    result = ask(tmp_path, capsys, query)
+    assert result["status"] == "clarification_required" and result["message"].count("?") == 1
+    assert topic in result["question"]

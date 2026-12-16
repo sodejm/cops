@@ -201,7 +201,8 @@ _EVIDENCE_FILE = (
     rf"redacted|entire|whole|full|complete|sign[ -]?in|log[ -]?in) ){{0,3}}(?:{_FILE}|report)"
 )
 _SOURCE_REFERENCE = re.compile(
-    rf"(?:^| )(?:in|from) (?:{_EVIDENCE_FILE}|(?:(?:the|these|my|our) )?(?:records|evidence|it))\b"
+    rf"(?:^| )(?:in|from) (?:{_EVIDENCE_FILE}|"
+    r"(?:(?:the|these|my|our) )?(?:records|evidence|it|(?:sign[ -]?in|log[ -]?in) (?:list|history)))\b"
 )
 # A leading description of the supplied history or its stated coverage
 # gives context. Do not discard trailing qualifications or later clauses.
@@ -453,12 +454,17 @@ _OUTCOME_SELECTION = re.compile(r"\b(?:which|what) (?:results?|outcomes?)\b")
 # restrict the review to that cohort. Look for the inclusion cue and its object.
 _INCLUSION_QUESTION = re.compile(
     r"\b(?:whether|if) (?:(?:to|(?:it|the (?:scope|review)) "
-    r"(?:should|would|is meant to)|it\x27s meant to|(?:i|we) should) include "
+    r"(?:should|would|is meant to)|it\x27s meant to|(?:i|we)(?: should)?) include "
     r"(?P<object>[^.!?;,]+)|(?:those|they|these) (?:are|should be) (?:part of|in scope|included)\b|"
-    r"(?:we are|we\x27re) counting (?:the )?(?P<outcome>[^.!?;,]+))"
+    r"(?:we are|we\x27re) counting (?:the )?(?P<outcome>[^.!?;,]+)|"
+    r"(?P<member>[^.!?;,]{1,40}) belong(?:s)? in (?:it|the review|the scope)\b)"
 )
 _REFERENTIAL_INCLUSION = re.compile(rf"(?:them|those|these)(?: {_RECORD})?")
 _INCLUSION_LIMIT = re.compile(r"\b(?:only|just|or)\b")
+_EXCLUDED_COHORT = re.compile(
+    r"\b(?:leave out|exclude|omit) (?:the )?(?:accounts?|users?) (?:from|on|in) (?:a|one|the) (?:team|group|cohort)\b"
+)
+_EVENT_MARKER = re.compile(r"\b(?:start(?:ing)? (?:at|from)|up to|stop(?:ping)? at) (?:a|the) (?:event )?marker\b")
 _ACCOUNT_SCOPE = re.compile(
     r"\b(?:which|one|specific|other|all|my|our|first|last|that) (?:\w+ )?accounts?\b|"
     r"\b(?:account was singled out|accounts in)\b"
@@ -577,6 +583,8 @@ def _time_detail(selection: str, unresolved: bool) -> str | None:
             return "sign-ins starting halfway through the export"
         article = "" if explicit[0].endswith("hours") else "the "
         return f"sign-ins during {article}{explicit[0]}"
+    if _EVENT_MARKER.search(selection):
+        return "sign-ins bounded by a specific event marker"
     if re.search(r"\bovernight\b", selection):
         return "sign-ins from the overnight period"
     if window := _TIME_WINDOW.search(selection):
@@ -633,10 +641,16 @@ def _scope_detail(query: str, *, allow_single: bool = False) -> _Scope | None:
         or _LIMITED_SCOPE.search(_ASSESSMENT_IF.sub("", conditions))
         or _UNCERTAIN_SCOPE.search(query)
         or _MISSING_SCOPE.search(query)
+        or _INCLUSION_QUESTION.search(query)
         or _SCOPE_INSTRUCTIONS.search(selection)
         or _CHOOSE_BETWEEN.search(selection)
     )
-    cohort = next((label for pattern, label in _SCOPE_TOPICS if re.search(pattern, selection)), None)
+    cohort = next(((pattern, label) for pattern, label in _SCOPE_TOPICS if re.search(pattern, selection)), None)
+    inclusion = _INCLUSION_QUESTION.search(query)
+    target = (inclusion["object"] or inclusion["outcome"] or inclusion["member"]) if inclusion else None
+    refers_to_cohort = bool(inclusion and (target is None or _REFERENTIAL_INCLUSION.fullmatch(target)))
+    if _EXCLUDED_COHORT.search(selection):
+        return _Scope("or exclude sign-ins for a particular group")
     topics = sorted(
         (match.start(), pattern, label) for pattern, label in _DIRECT_TOPICS if (match := re.search(pattern, selection))
     )
@@ -648,14 +662,11 @@ def _scope_detail(query: str, *, allow_single: bool = False) -> _Scope | None:
         return _Scope("only successful sign-ins or only failed sign-ins")
     if topics:
         _, pattern, label = topics[0]
-        if label == "remote sign-ins" and cohort and "remote" in cohort:
-            label = cohort
-        if inclusion := _INCLUSION_QUESTION.search(query):
-            target = inclusion["object"] or inclusion["outcome"]
-            refers_to_cohort = target is None or _REFERENTIAL_INCLUSION.fullmatch(target)
-            named_inclusion = target and re.search(pattern, target) and not _INCLUSION_LIMIT.search(target)
-            if named_inclusion or (refers_to_cohort and len(topics) == 1 and not cohort):
-                return _Scope(f"or exclude {label}")
+        if label == "remote sign-ins" and cohort and "remote" in cohort[1]:
+            label = cohort[1]
+        named_inclusion = target and re.search(pattern, target) and not _INCLUSION_LIMIT.search(target)
+        if named_inclusion or (refers_to_cohort and len(topics) == 1 and not cohort):
+            return _Scope(f"or exclude {label}")
         return _Scope(f"or only {label}")
     time = _time_detail(selection, unresolved)
     administrative = _ADMIN_SCOPE.search(selection)
@@ -673,7 +684,12 @@ def _scope_detail(query: str, *, allow_single: bool = False) -> _Scope | None:
         dimension = _TIME_SELECTION if not (cohort or record_selector) else None
         return _Scope(f"or only {time}", dimension)
     if unresolved:
-        return _Scope(f"or only {cohort or 'a specific sign-in or group of records'}")
+        if cohort:
+            pattern, label = cohort
+            if target and re.search(pattern, target) and not _INCLUSION_LIMIT.search(target):
+                return _Scope(f"or exclude {label}")
+            return _Scope(f"or only {label}")
+        return _Scope("or only a specific sign-in or group of records")
     # A timing restriction still matters when it contains a choice idiom.
     if _TIME_SCOPE.search(selection):
         return _Scope("or only a specific time range")
@@ -894,7 +910,7 @@ def request_signin_input(args: Namespace) -> int:
         question = "Which redacted local sign-in export and concern should I use for the review?"
     guidance = "Repeat the original request."
     detail = _interpret(args.query).scope or _interpret(args.reply or "").scope
-    confirm_scope = not clear and detail is not None
+    confirm_scope = not (clear or _UNSET_OBJECTIVE.search(_normalize(args.query))) and detail is not None
     if confirm_scope:
         question = f"Should I assess the entire export for unusual sign-ins, {detail.alternative}?"
         guidance += " For a narrower review, supply a file containing only the intended records."

@@ -82,6 +82,20 @@
       ]
     },
     {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "given": "An unresolved assessment objective, event marker or cohort inclusion.",
+      "when": "The user submits the request with an export.",
+      "then": "Ask the user to resolve the objective, marker or inclusion before opening the export.",
+      "runner": "pytest",
+      "test": "tests/test_soc_signin_questions.py::test_clarification_addresses_the_unresolved_dimension",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ]
+    },
+    {
       "kind": "success",
       "entrypoint": "cops ask",
       "given": "A scope clarification and a supplied file.",
