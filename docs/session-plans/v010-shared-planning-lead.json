@@ -1,0 +1,67 @@
+{
+  "stage": "implementation",
+  "request": "Show both registered reviewers when the published planning lead leaves the choice open. Refs #336.",
+  "scope": "Advisory route preview for offline Sentinel planning.",
+  "setup": "From the repository root, use Python 3.14 with the repository test dependencies installed.",
+  "constraints": "Use the profile registry for the change. Preserve routing thresholds, capabilities and permissions. Use synthetic requests for local preview only.",
+  "steps": [
+    {
+      "action": "Reproduce the missing Threat Hunter option from the published skill lead. Replace the broad Threat Hunter topic trigger with the bounded planning request already registered for the Sentinel KQL Engineer. Verify both choices and advise the reader what context to supply.",
+      "paths": [
+        "agents/registry.json",
+        "agents/README.md",
+        "specs/routing-context-preview.md",
+        "specs/features/routing_clarification.feature",
+        "tests/test_defensive_requests.py",
+        "tests/step_defs/test_routing_clarification_steps.py"
+      ],
+      "verify": {
+        "command": "python -m pytest -q tests/test_defensive_requests.py tests/step_defs/test_routing_clarification_steps.py && make check-docs",
+        "expected": "Both registered planning reviewers appear in the clarification. Nearby requests and documentation checks pass."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "cops route",
+      "given": "The published planning request with or without its final period. Before the registry change only the Sentinel KQL Engineer appeared.",
+      "when": "Ask for an advisory route preview.",
+      "then": "Clarify the desired outcome and available evidence, offer both reviewers, and leave the primary specialist and recommended skills empty.",
+      "runner": "pytest",
+      "test": "tests/test_defensive_requests.py::test_shared_planning_skill_lead_offers_both_reviewers",
+      "paths": ["agents/registry.json", "agents/README.md", "specs/routing-context-preview.md", "tests/test_defensive_requests.py"]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops route",
+      "given": "A request to help plan a threat hunt without a more specific goal.",
+      "when": "Preview a compatible reviewer.",
+      "then": "Show that either the Sentinel KQL Engineer or Threat Hunter can help with draft planning.",
+      "runner": "pytest",
+      "test": "tests/step_defs/test_routing_clarification_steps.py::test_an_offline_planning_request_fits_two_registered_reviewers",
+      "paths": ["agents/registry.json", "specs/features/routing_clarification.feature", "tests/step_defs/test_routing_clarification_steps.py"]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops route",
+      "given": "The planning request appears under an explicit refusal or as a translation quote.",
+      "when": "Ask for an advisory route preview.",
+      "then": "Leave the specialist, skill and reviewer choices empty.",
+      "runner": "pytest",
+      "test": "tests/test_defensive_requests.py::test_shared_planning_ignores_declined_and_quoted_requests",
+      "paths": ["agents/registry.json", "tests/test_defensive_requests.py"]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops route",
+      "given": "A request specifies query drafting or plan coverage review.",
+      "when": "Ask for an advisory route preview.",
+      "then": "Recommend the reviewer for that specific goal.",
+      "runner": "pytest",
+      "test": "tests/test_defensive_requests.py::test_specific_planning_task_still_names_its_reviewer",
+      "paths": ["agents/registry.json", "tests/test_defensive_requests.py"]
+    }
+  ],
+  "pending": []
+}

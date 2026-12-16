@@ -35,7 +35,10 @@ same request. At the normal confidence conversion `1 - exp(-score / 7)`,
 a score of about 7.35 reaches 0.65. A complete request adds eight points,
 or about 0.68 confidence on its own. Other evidence, exclusions and the
 lead requirement still apply. If two profiles own a workflow, verify
-that both appear in clarification when their scores tie.
+that both appear in clarification when their scores meet the minimum
+confidence and fall within the lead gap. The shared request “Help me
+plan a threat hunt” offers the Sentinel KQL Engineer and Threat Hunter
+as choices for offline planning.
 
 For seven offline profiles with a canonical `request: ` entry, a short
 English request can also earn those eight points by naming a topic and

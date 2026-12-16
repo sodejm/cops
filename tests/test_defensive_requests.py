@@ -478,10 +478,49 @@ def test_reason_omits_unrequested_follow_up() -> None:
     assert all("handoff" not in reason.lower() for reason in result.match_reasons)
 
 
-def test_sentinel_planning_question_does_not_assume_a_query() -> None:
-    """Ask for scope and evidence before assuming the user has a query."""
-    result = route_request("Help me plan a threat hunt.")
-    assert result.clarification
-    question = result.clarification["question"].lower()
-    assert "platform" in question and "evidence" in question
-    assert "query" not in question
+def test_shared_planning_skill_lead_offers_both_reviewers(capsys: pytest.CaptureFixture[str]) -> None:
+    """Offer both owners of the published planning request before selecting one."""
+    skill = "plan-sentinel-hunt"
+    path = Path(__file__).resolve().parents[1] / "plugins/detection-hunting/sentinel-hunt-workbench/skills" / skill
+    frontmatter = (path / "SKILL.md").read_text(encoding="utf-8").split("\n---\n", 1)[0]
+    line = next(line for line in frontmatter.splitlines() if line.startswith("description: "))
+    description = json.loads(line.removeprefix("description: "))
+    lead = re.match(r'^Use for requests such as "([^"]+)"', description)
+    assert lead
+    owners = {p.id: p.display_name for p in load_specialists_registry() if skill in p.skills}
+    assert owners.keys() == {"cops-sentinel-kql-engineer", "cops-threat-hunter"}
+
+    for question in (lead[1], lead[1].removesuffix(".")):
+        result = route_request(question)
+        assert result.status == "clarification_required" and result.primary_profile is None
+        assert result.clarification and not result.interactive_authorization_required
+        options = {option["specialist_id"] for option in result.clarification["options"]}
+        assert options == owners.keys(), question
+        follow_up = result.clarification["question"].lower()
+        assert "outcome" in follow_up and "evidence" in follow_up
+        assert "query" not in follow_up
+        assert result.recommended_skills == ()
+        render_decision(result)
+        rendered = capsys.readouterr().out
+        assert all(label in rendered for label in owners.values())
+
+
+@pytest.mark.parametrize("question", ["Do not plan a threat hunt.", 'Translate: "Help me plan a threat hunt."'])
+def test_shared_planning_ignores_declined_and_quoted_requests(question: str) -> None:
+    result = route_request(question)
+    assert result.status == "clarification_required" and result.primary_profile is None
+    assert result.clarification and result.clarification["options"] == []
+    assert result.recommended_skills == ()
+
+
+@pytest.mark.parametrize(
+    ("question", "owner"),
+    [
+        ("Write a Sentinel query from my hunt plan.", "cops-sentinel-kql-engineer"),
+        ("Check this existing hunt log coverage plan for missing source owners.", "cops-threat-hunter"),
+    ],
+)
+def test_specific_planning_task_still_names_its_reviewer(question: str, owner: str) -> None:
+    result = route_request(question)
+    assert result.status == "routed"
+    assert result.primary_profile and result.primary_profile.id == owner

@@ -43,6 +43,22 @@ def clarify_conflicting_input(decision):
     ]
 
 
+@when("I ask for help planning a threat hunt", target_fixture="decision")
+def shared_planning_request():
+    return route_request("Help me plan a threat hunt.")
+
+
+@then("the router asks about the outcome and evidence and offers both planning reviewers")
+def clarify_shared_planning(decision):
+    assert decision.status == "clarification_required"
+    assert decision.primary_profile is None
+    assert decision.clarification["question"] == "What outcome do you want, and what kind of evidence do you have?"
+    assert {option["specialist_id"] for option in decision.clarification["options"]} == {
+        "cops-sentinel-kql-engineer",
+        "cops-threat-hunter",
+    }
+
+
 @when("I select the incident response specialist without a routing receipt", target_fixture="decision")
 def select_incident_responder():
     return route_request("cops-incident-responder")

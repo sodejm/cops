@@ -577,7 +577,7 @@
       "contract_file": "agents/profiles/cops-threat-hunter.agent.md",
       "symptom_triggers": [
         "hypothesis-driven hunt",
-        "threat hunting",
+        "request: Plan a threat hunt.",
         "beaconing hunt",
         "persistence hunt",
         "living off the land",
