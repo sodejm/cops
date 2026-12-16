@@ -53,6 +53,14 @@ at most once per specialist. If multiple pairs match, ask which outcome
 to prioritize before consulting any optional classifier. Preserve an
 explicit specialist selection and any choices tied to declared evidence.
 
+For short questions with a broad outcome such as “What stands out?”,
+require a matching subject in that same sentence. “Which login records
+stand out?” asks for an assessment. Mentioning a login report in one
+sentence and asking about a font in the next leaves the specialist
+unassigned. Likewise, asking how many pages a logging schema has gives
+no reason to recommend its designer. These examples exercise the
+advisory preview only.
+
 Distinguish a single case from a measurement across cases. “Is this
 alert a false alarm?” asks SOC to judge one alert. “How often was the
 warning a false alarm in the labelled alerts?” asks Detection Quality

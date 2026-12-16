@@ -17,6 +17,7 @@
         "specs/routing-context-preview.md",
         "CHANGELOG.md",
         "cops/routing/_outcomes.py",
+        "tests/test_defensive_briefs.py",
         "tests/test_defensive_outcomes.py",
         "tests/test_defensive_priorities.py",
         "tests/test_defensive_decisions.py",
@@ -25,7 +26,7 @@
         "cops/routing/input_kinds.py"
       ],
       "verify": {
-        "command": "python -m pytest -q tests/test_defensive_requests.py tests/test_defensive_outcomes.py tests/test_routing_expansion.py tests/test_defensive_priorities.py tests/test_defensive_decisions.py tests/test_defensive_boundaries.py tests/test_defensive_routing.py && make check check-docs",
+        "command": "python -m pytest -q tests/test_defensive_requests.py tests/test_defensive_briefs.py tests/test_defensive_outcomes.py tests/test_routing_expansion.py tests/test_defensive_priorities.py tests/test_defensive_decisions.py tests/test_defensive_boundaries.py tests/test_defensive_routing.py && make check check-docs",
         "expected": "Routing tests and repository checks pass."
       }
     }
@@ -47,6 +48,19 @@
         "agents/README.md",
         "specs/routing-context-preview.md",
         "CHANGELOG.md"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops route",
+      "given": "A report is mentioned as background to a question about document formatting.",
+      "when": "Ask for a specialist.",
+      "then": "Keep the specialist unassigned when the user has requested no specialist decision.",
+      "runner": "pytest",
+      "test": "tests/test_defensive_briefs.py::test_context_cannot_supply_an_unasked_decision",
+      "paths": [
+        "cops/routing/_outcomes.py",
+        "tests/test_defensive_briefs.py"
       ]
     },
     {
