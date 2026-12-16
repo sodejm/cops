@@ -136,6 +136,37 @@ def _assert_diagnostic(cops: Path, cwd: Path) -> None:
         raise AcceptanceError("offline diagnostic did not report the bundled Sentinel package ready")
 
 
+def assert_checkout_command_diagnostics(cops: Path, cwd: Path) -> None:
+    package = "soc-investigation-workbench"
+    for args in (
+        ("list",),
+        ("info", package),
+        ("doctor",),
+        ("doctor", "--contributor"),
+        ("validate", package),
+        ("demo", package),
+        ("check", package),
+        ("generate", "--check"),
+    ):
+        command = args[0]
+        result = _run([str(cops), *args], cwd=cwd)
+        expected_status = 1 if command == "doctor" else 2
+        if (
+            result.returncode != expected_status
+            or f"'cops {command}' requires a COPS source checkout" not in result.stderr
+            or "'cops diagnostics'" not in result.stderr
+        ):
+            raise AcceptanceError(f"installed checkout command did not explain its requirements: {command}")
+
+    result = _require_success([str(cops), "list", "--skills", "--json"], cwd=cwd)
+    try:
+        inventory = json.loads(result.stdout)
+    except json.JSONDecodeError as error:
+        raise AcceptanceError("installed skill inventory did not return JSON") from error
+    if not isinstance(inventory, dict) or inventory.get("status") != "ready" or not inventory.get("skills"):
+        raise AcceptanceError("installed skill inventory did not report runnable skills")
+
+
 def assert_specialist_route(cops: Path, cwd: Path) -> None:
     result = _require_success(
         [str(cops), "route", "Analyze this suspicious PowerShell script", "--json"],
@@ -841,6 +872,7 @@ def check(wheel_directory: Path) -> dict[str, object]:
         if "install-skills" not in help_result.stdout:
             raise AcceptanceError("installed wheel console script lacks install-skills")
         _assert_diagnostic(cops, run_root)
+        assert_checkout_command_diagnostics(cops, run_root)
         assert_specialist_route(cops, run_root)
         _assert_retired_rejection(cops, run_root)
         _assert_detection_quality_review(cops, run_root, work / "state")
@@ -880,6 +912,7 @@ def check(wheel_directory: Path) -> dict[str, object]:
         "wheel": wheel.name,
         "installed_console_help": True,
         "offline_diagnostics": "sentinel-hunt-workbench ready",
+        "checkout_command_diagnostics": True,
         "specialist_routing": "installed CLI selected the bundled malware specialist outside the checkout",
         "detection_quality_review": "installed run and resume verified",
         "orchestration_run_store": run_store_result,
