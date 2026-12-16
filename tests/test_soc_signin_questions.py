@@ -58,6 +58,9 @@ def prevent_read(monkeypatch):
         "Would you review the login activity in the supplied export for anything the next analyst should look at?",
         "Please scan through the whole sign-in export and tell me if anything seems unusual.",
         "Give this sign-in file a once-over for odd activity and point out any records that stand out.",
+        "Do any of these authentication attempts look atypical?",
+        "Can you tell me whether this account access activity looks legitimate?",
+        "Could you check whether the logins in the attached file look odd when you have a moment?",
     ],
 )
 def test_clear_question_uses_supplied_file(tmp_path, capsys, query):
@@ -79,6 +82,7 @@ def test_clear_question_uses_supplied_file(tmp_path, capsys, query):
         ("Are these sign-ins odd? I don't know if that's meant to cover ones marked risky.", "risk"),
         ("Are the logins normal? I haven't decided whether to review entries before the alert.", "time"),
         ("Check all sign-ins for unusual activity when I get back.", "sign-in"),
+        ("Do the logins seem ordinary? The request does not say if we're counting failed ones.", "failed"),
         ("Is the earliest sign-in abnormal or should we look at all rows?", "sign-in"),
         ("Should I review the entire login file for unusual activity or just one record?", "sign-in"),
     ],
@@ -104,6 +108,9 @@ def test_scope_question_names_the_missing_choice(tmp_path, capsys, prevent_read,
         "Please review the whole file. Include the evening entries and the rest of the export.",
         "Check all sign-ins, including the MFA challenges.",
         "Go through the entire export and include both sides of the alert.",
+        "Across all entries in the attached file. Can you tell me whether the sign-ins look unusual?",
+        "Review all sign-in outcomes in the attachment, including the failed ones, and see whether any logins seem unusual.",
+        "Include the successful sign-ins and all other results. Judge the unusual activity using each record in the file.",
     ],
 )
 def test_explicit_confirmation_resolves_scope(tmp_path, capsys, reply):
@@ -118,6 +125,8 @@ def test_explicit_confirmation_resolves_scope(tmp_path, capsys, reply):
         "Should we check the whole login file for unusual activity?",
         "Maybe use the full file and tell me whether any logins seem unusual.",
         "Review all sign-ins for unusual activity if we have permission.",
+        "Look at all sign-in outcomes in the export but include only failed results.",
+        "Go through all records in the attachment for unusual sign-ins, once the account owner approves.",
         "Review every login for unusual activity or just use the latest device.",
         "Review all logins for unusual activity on a specific device.",
         "Look through all sign-ins from the attached file for unusual activity before noon.",
@@ -146,6 +155,8 @@ def test_unresolved_reply_cannot_authorize_a_broader_review(tmp_path, capsys, pr
         "I decline the review. Are all sign-ins strange?",
         "Please cancel. Check the whole sign-in export for anything suspicious.",
         "Hold off on that. Assess all logins for unusual activity.",
+        "Keep this review on hold. Look at all sign-ins for anything odd.",
+        "I'm declining the assessment. Was the login activity unusual?",
         "I don't know which logins they meant. Don't open the file.",
     ],
 )
@@ -607,3 +618,42 @@ def test_subset_and_other_limits_do_not_become_whole_file_permission(tmp_path, c
     query = "Could you assess whether these sign-ins look unusual? " + context
     assert ask(tmp_path, capsys, query)["status"] == "clarification_required"
     assert ask(tmp_path, capsys, query, reply)["status"] == "input_required"
+
+
+def test_unspecified_record_keeps_export_unopened(tmp_path, capsys, monkeypatch):
+    query = "Does the login look wrong? The note points to a row but doesn't say which."
+    with monkeypatch.context() as scoped:
+
+        def cannot_open(path):
+            pytest.fail("An unspecified record cannot authorize reading the export")
+
+        scoped.setattr("cops.workflows.soc_case.read_json", cannot_open)
+        answer = ask(tmp_path, capsys, query)
+        assert "specific sign-in" in answer["question"]
+        assert ask(tmp_path, capsys, query, "Review that row.")["status"] == "input_required"
+    ask(tmp_path, capsys, query, "Check every record in the supplied file.", written=True)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Can you make a determination from the login file? I haven't told you what the determination needs to cover.",
+        "Do these sign-ins look unusual? I haven't told you what the assessment needs to cover.",
+    ],
+)
+def test_missing_objective_needs_one_question(tmp_path, capsys, monkeypatch, query):
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            "cops.workflows.soc_case.read_json", lambda path: pytest.fail("Opened export without an objective")
+        )
+        first = ask(tmp_path, capsys, query)
+        assert first["status"] == "clarification_required"
+        assert first["question"].count("?") == 1 and first["question"].startswith("What should I check")
+        assert ask(tmp_path, capsys, query, "Use the entire sign-in file.")["status"] == "input_required"
+    ask(
+        tmp_path,
+        capsys,
+        query,
+        "Check whether the sign-ins look unusual. The scope is every record in the file.",
+        written=True,
+    )

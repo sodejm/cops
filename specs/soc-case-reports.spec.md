@@ -49,14 +49,17 @@ from the requested subset, such as an account group, device, time range or
 outcome. For an unresolved choice about whether to include a named group,
 offer the entire export or a review excluding that group. When choosing
 between successes and failures, offer the entire export and each named
-outcome separately. An unsettled scope blocks file access even if stated separately. A stated work
-shift or an unfilled shift selection requires a time-scope question.
+outcome separately. A request can describe unsettled scope separately from
+its assessment request. Ask about the relevant event, account population,
+shift, time boundary or outcome before starting the review. If the requested
+assessment is unclear, ask what to assess in the supplied sign-ins.
 Leave the export unopened and the output directory absent. Repeat the request
 and file options with `--reply` to explicitly choose a whole-file assessment.
 A mention of the complete file, conditional permission, a competing choice
 or a restricted reply cannot broaden the review. If the original question
 establishes the assessment, the reply can carry that assessment forward by
-explicitly choosing the complete supplied evidence. For an unresolved time
+explicitly choosing the complete supplied evidence. A reply to an objective
+question must establish the assessment. For an unresolved time
 or account choice, that can mean the full period or every account in that
 export, provided the choice resolves the remaining scope. A reply can
 explicitly include a named administrative or privileged account group and
