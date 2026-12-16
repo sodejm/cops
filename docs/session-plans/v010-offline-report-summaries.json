@@ -1,0 +1,66 @@
+{
+  "stage": "implementation",
+  "request": "Recommend five existing specialists for ordinary requests about supplied offline records in issue #336.",
+  "scope": "Advisory cops route recommendations for consent evidence in redacted assistant transcripts, completeness of an existing hunt log coverage plan, metadata in a completed static lab report, priority ordering of a supplied remediation backlog and attendance or coverage notes from an approved tabletop.",
+  "setup": "Use the repository Python 3.14 environment and local test dependencies. Run with a cached wheelhouse when offline.",
+  "constraints": "Use only supplied, synthetic or redacted records and established priorities. This work adds registry entries for complete requests and user examples. Use existing local evidence permissions and charters. Do not invoke skills, use live systems, inspect binaries or analyze vulnerabilities.",
+  "steps": [
+    {
+      "action": "Run owner, whole-request match, trigger inventory and clarification assertions against 8a7a172f before changing the registry.",
+      "paths": ["tests/test_offline_report_summaries.py"],
+      "verify": {
+        "command": "python -m pytest -o addopts='' -q tests/test_offline_report_summaries.py",
+        "expected": "Ten failures reproduce the missing recommendations and trigger counts. The four clarification cases pass."
+      }
+    },
+    {
+      "action": "Add ten complete paperwork requests for each intended specialist and document one example per specialist.",
+      "paths": [
+        "agents/registry.json",
+        "agents/README.md",
+        "tests/test_offline_report_summaries.py"
+      ],
+      "verify": {
+        "command": "python -m pytest -o addopts='' -q tests/test_offline_report_summaries.py",
+        "expected": "All 14 cases pass, including the registered examples, all 50 new requests and the four clarification cases."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "cops route --json",
+      "given": "One of the five documented requests for the review of a supplied offline record.",
+      "when": "The operator asks for the review with ordinary added courtesy and punctuation.",
+      "then": "The CLI recommends the registered specialist with a complete-request reason and local evidence permission.",
+      "runner": "pytest",
+      "test": "tests/test_offline_report_summaries.py::test_offline_record_request_recommends_registered_owner",
+      "paths": [
+        "agents/registry.json",
+        "agents/README.md",
+        "tests/test_offline_report_summaries.py"
+      ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops route",
+      "given": "The complete offline record requests for all five owners.",
+      "when": "The operator submits each complete request individually.",
+      "then": "Each request matches its intended owner. Each profile has more than 15 unique symptom trigger keys.",
+      "runner": "pytest",
+      "test": "tests/test_offline_report_summaries.py::test_offline_record_request_keys_are_distinct_and_routable",
+      "paths": ["agents/registry.json", "tests/test_offline_report_summaries.py"]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops route",
+      "given": "The operator quotes a review as text, names a document without a goal, withdraws a request or presents a choice between reviews.",
+      "when": "The operator asks for guidance.",
+      "then": "The router requests clarification without making a primary or complete-request match.",
+      "runner": "pytest",
+      "test": "tests/test_offline_report_summaries.py::test_offline_record_review_requires_one_requested_goal",
+      "paths": ["agents/registry.json", "tests/test_offline_report_summaries.py"]
+    }
+  ],
+  "pending": []
+}

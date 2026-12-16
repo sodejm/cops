@@ -121,6 +121,11 @@ the document and what you want checked.
 | AppSec | Check the supplied patch notes against the signed review checklist. |
 | Threat intelligence | Check the supplied threat summary to see whether the cited reports support the attribution. |
 | API security | Check the supplied API policy notes against the approved service rules. |
+| AI assessment | Summarize the consent decisions documented in this redacted assistant transcript. |
+| Threat hunting | Check this existing hunt log coverage plan for missing source owners. |
+| Static file analysis | Summarize the file metadata recorded in this completed static lab report. |
+| Exposure triage | Put the supplied remediation backlog in order using its recorded priorities and due dates. |
+| Purple team coordination | Summarize attendance and documented coverage from the approved tabletop notes. |
 
 Each match recommends a specialist for the requested document review.
 Read the specialist charter for evidence expectations before sharing records.
