@@ -54,6 +54,21 @@ the registered profile and preserves the original request without rescoring.
 The router treats evidence categories as descriptions and does not read any
 artifacts based on them.
 
+After explicit selection, check for a declined action, a quoted editing
+or translation task, or alternatives before assigning a specialist.
+Recognized phrases such as “Please do not review” pause inference.
+An instruction to omit names does not withdraw a review. A declared
+input can still supply choices. These checks use a limited set of
+verbs and sentence patterns and do not interpret arbitrary prose.
+
+For “review X or check Y”, ask which task to prioritize without calling
+the optional classifier. With no evidence guidance, score up to three
+explicit actions separately. Offer the distinct specialists in request
+order only if each action clears the usual confidence and lead thresholds
+and each task has a different owner. Label reasons by task.
+If the list exceeds three actions or the scores leave a task unclear,
+ask in words without favoring one option.
+
 An optional classifier receives only redacted feature names and counts plus the
 registered specialist identifiers. The caller must specify its model, deadline,
 and token budget. An unavailable classifier, invalid response, exceeded deadline,
