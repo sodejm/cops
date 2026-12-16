@@ -111,6 +111,28 @@ REPORT_DIR="$(mktemp -d "${TMPDIR:-/tmp}/cops-soc-reports.XXXXXX")"
   --out-dir "$REPORT_DIR"
 ```
 
+The first command already returns the default Markdown brief in `answer`.
+Show it directly, including the unresolved conflict and missing device coverage.
+It uses a fixed sign-in question and a digest of the original ask. Evidence is
+preclassified by the supplied export. The local review checks consistency only.
+The remaining commands illustrate optional operator-authored transfers and assessments.
+
+Add `--out-dir "$REPORT_DIR" --handoff-dir "$HANDOFF_DIR"` to `case-start` to
+save the automatic report and six stage records. Use the JSON paths from
+`report_export.paths[0]` and `handoffs[5].paths[0]` as REPORT and SHIFT below.
+Use separate export directories for different presentations of one revision.
+
+```bash
+"$PYTHON" "$PACKAGE/scripts/investigate.py" case-resume "$CASE_DIR/case-r0000.json" --handoff "$SHIFT" --previous-report "$REPORT"
+"$PYTHON" "$PACKAGE/scripts/investigate.py" case-followup "$CASE_DIR/case-r0000.json" --previous-report "$REPORT" --question "What was checked?" --template technical-assessment
+```
+
+Follow-up reopens the selected report, even when a later revision exists.
+Add `--entra-export <new.json> --out-dir "$REPORT_DIR" --template follow-up-retest`
+to compare a new same-scope export against the baseline. Use `--scope-changed`
+to pause for a confirmed scope and new supplied evidence. Add `--handoff-dir`
+with a private directory to record either follow-up route.
+
 Case revision, handoff, and report files are owner-only on POSIX. Exact retries return
 the existing version; different content cannot overwrite one. A changed scope
 must first create a linked interpretation revision with no collected evidence.

@@ -25,7 +25,7 @@ BRIEF_SCHEMA = "cops.soc-brief/v1"
 ALIAS = re.compile(r"[a-z][a-z0-9_-]{0,63}\Z")
 HASH = re.compile(r"[0-9a-f]{64}\Z")
 SOURCES = {"entra-signins", "entra-device"}
-COVERAGE = {"complete", "partial", "unavailable"}
+COVERAGE = {"complete", "partial", "unavailable", "stale", "error"}
 DISPOSITIONS = {"supports", "conflicts", "neutral"}
 
 
@@ -78,11 +78,14 @@ def _redacted_export(value: Mapping[str, object]) -> Document:
                 utc(item["start"]) < utc(item["end"]),
                 "Coverage window is outside the case scope.")
         covered_sources.add(item["source"])
-        coverage.append(deepcopy(item))
+        row = deepcopy(item)
+        if row["status"] == "complete" and (row["start"], row["end"]) != (scope["start"], scope["end"]):
+            row["status"] = "partial"
+        coverage.append(row)
     require("entra-signins" in covered_sources,
             "Sign-in coverage is required, including an explicit empty result.")
 
-    require(type(value["observations"]) is list and len(value["observations"]) <= 5000,
+    require(type(value["observations"]) is list and len(value["observations"]) <= 1000,
             "Observations must be a bounded list.")
     observations: list[Document] = []
     refs: set[str] = set()
@@ -94,6 +97,10 @@ def _redacted_export(value: Mapping[str, object]) -> Document:
         require(scope["start"] <= item["event_time"] < scope["end"],
                 "Observation is outside the case scope.")
         utc(item["event_time"])
+        window = next(row for row in coverage if row["source"] == item["source"])
+        require(window["status"] not in {"unavailable", "error"} and
+                window["start"] <= item["event_time"] < window["end"],
+                "Observation lacks usable coverage in its source window.")
         require(item["account_alias"] == scope["account_alias"],
                 "Observation account is outside the case scope.")
         _alias(item["account_alias"])
@@ -143,11 +150,11 @@ def _analysis(evidence: Document) -> tuple[list[Document], list[str]]:
     conflicts = [item["ref"] for item in observations if item["disposition"] == "conflicts"]
     incomplete = [item["source"] for item in evidence["source_coverage"]
                   if item["status"] != "complete"]
-    signins = next(item for item in evidence["source_coverage"]
-                   if item["source"] == "entra-signins")
+    if evidence["export_digest"] is None:
+        incomplete = ["entra-signins"]
     if supports and not conflicts and not incomplete:
         status, confidence = "supported", "moderate"
-    elif not observations and signins["status"] == "complete" and not incomplete:
+    elif not observations and not incomplete:
         status, confidence = "not_observed", "moderate"
     else:
         status, confidence = "unresolved", "insufficient"
@@ -155,9 +162,9 @@ def _analysis(evidence: Document) -> tuple[list[Document], list[str]]:
     if conflicts:
         limitations.append("Conflicting sign-in observations remain unresolved.")
     if incomplete:
-        limitations.append("Unavailable or partial source coverage limits the conclusion.")
-    if not observations:
-        limitations.append("The supplied sign-in source returned no matching observations.")
+        limitations.append("Unavailable, stale, partial or failed sources limit the conclusion.")
+    if status == "not_observed":
+        limitations.append("No matching observations in the supplied sign-in window.")
     claim = {
         "claim_id": "claim-unusual-signin",
         "summary": "Unusual sign-in activity occurred for the scoped account alias.",
@@ -166,6 +173,8 @@ def _analysis(evidence: Document) -> tuple[list[Document], list[str]]:
         "supporting_refs": supports,
         "conflicting_refs": conflicts,
     }
+    if evidence["export_digest"] is None:
+        limitations = ["No evidence has been supplied for the revised scope."]
     return [claim], limitations
 
 
@@ -178,7 +187,7 @@ def _seal(case: Document) -> Document:
 def create_case_revision(question: str, entra_export: Mapping[str, object], *,
                          case_id: str) -> Document:
     """Create revision zero from one ordinary question and a redacted export."""
-    require(type(question) is str and 0 < len(question) <= 2000,
+    require(type(question) is str and question.strip() and len(question) <= 2000,
             "Question must be bounded non-empty text.")
     _alias(case_id)
     export = _redacted_export(entra_export)
@@ -228,100 +237,26 @@ def validate_case_revision(value: Mapping[str, object]) -> Document:
     require(type(value["evidence"]["source_coverage"]) is list and
             type(value["evidence"]["observations"]) is list,
             "Case evidence lists are invalid.")
-    refs: set[str] = set()
-    for item in value["evidence"]["observations"]:
-        _fields(item, "ref event_time source account_alias device_alias location_alias result risk device_state disposition")
-        _hash(item["ref"])
-        require(item["ref"] not in refs, "Observation reference is duplicated.")
-        require(item["source"] in SOURCES, "Observation source is unsupported.")
-        require(value["scope"]["start"] <= item["event_time"] < value["scope"]["end"],
-                "Observation is outside the case scope.")
-        utc(item["event_time"])
-        require(item["account_alias"] == value["scope"]["account_alias"],
-                "Observation account is outside the case scope.")
-        _alias(item["account_alias"])
-        for name in ("device_alias", "location_alias"):
-            require(item[name] is None or
-                    (type(item[name]) is str and ALIAS.fullmatch(item[name]) is not None),
-                    "Observation identifiers must be opaque aliases.")
-        require(item["result"] in {"success", "failure"} and
-                item["risk"] in {"low", "medium", "high", "unknown"} and
-                item["device_state"] in
-                {"managed", "unmanaged", "unknown", "unavailable"} and
-                item["disposition"] in DISPOSITIONS,
-                "Observation classification is unsupported.")
-        refs.add(item["ref"])
-    coverage_sources: set[str] = set()
-    for item in value["evidence"]["source_coverage"]:
-        _fields(item, "source status start end match_count")
-        require(item["source"] in SOURCES and item["source"] not in coverage_sources,
-                "Coverage source is unsupported or duplicated.")
-        require(item["status"] in COVERAGE, "Coverage status is unsupported.")
-        require(value["scope"]["start"] <= item["start"] and
-                item["end"] <= value["scope"]["end"] and
-                utc(item["start"]) < utc(item["end"]),
-                "Coverage window is outside the case scope.")
-        require(type(item["match_count"]) is int and item["match_count"] >= 0,
-                "Coverage match count is invalid.")
-        require(item["match_count"] == sum(obs["source"] == item["source"]
-                                           for obs in value["evidence"]["observations"]),
-                "Coverage match count disagrees with observations.")
-        coverage_sources.add(item["source"])
-    require(all(item["source"] in coverage_sources
-                for item in value["evidence"]["observations"]),
-            "Observation source lacks coverage.")
-    require(type(value["claims"]) is list and len(value["claims"]) <= 32,
-            "Claims must be a bounded list.")
-    supporting_observations = {
-        item["ref"] for item in value["evidence"]["observations"]
-        if item["disposition"] == "supports"
-    }
-    conflicting_observations = {
-        item["ref"] for item in value["evidence"]["observations"]
-        if item["disposition"] == "conflicts"
-    }
-    all_sources_complete = bool(value["evidence"]["source_coverage"]) and all(
-        item["status"] == "complete" for item in value["evidence"]["source_coverage"]
-    )
-    complete_empty_signins = any(
-        item["source"] == "entra-signins" and item["status"] == "complete" and
-        item["match_count"] == 0
-        for item in value["evidence"]["source_coverage"]
-    )
-    claim_ids: set[str] = set()
-    for claim in value["claims"]:
-        _fields(claim, "claim_id summary status confidence supporting_refs conflicting_refs")
-        _alias(claim["claim_id"])
-        require(claim["claim_id"] not in claim_ids, "Claim ID is duplicated.")
-        claim_ids.add(claim["claim_id"])
-        require(claim["status"] in {"supported", "not_observed", "unresolved"},
-                "Claim status is unsupported.")
-        require(claim["confidence"] in {"moderate", "insufficient"},
-                "Claim confidence is unsupported.")
-        for name in ("supporting_refs", "conflicting_refs"):
-            require(type(claim[name]) is list and len(claim[name]) == len(set(claim[name])) and
-                    set(claim[name]) <= refs, "Claim references are invalid.")
-        require(not (set(claim["supporting_refs"]) & set(claim["conflicting_refs"])),
-                "Claim evidence cannot both support and conflict.")
-        require(set(claim["supporting_refs"]) <= supporting_observations and
-                set(claim["conflicting_refs"]) <= conflicting_observations,
-                "Claim references disagree with observation dispositions.")
-        if claim["status"] == "supported":
-            require(bool(claim["supporting_refs"]) and
-                    not claim["conflicting_refs"] and all_sources_complete and
-                    claim["confidence"] == "moderate",
-                    "Supported claim semantics are invalid.")
-        elif claim["status"] == "not_observed":
-            require(not claim["supporting_refs"] and not claim["conflicting_refs"] and
-                    not value["evidence"]["observations"] and all_sources_complete and
-                    complete_empty_signins and claim["confidence"] == "moderate",
-                    "Not-observed claim semantics are invalid.")
-        else:
-            require(claim["confidence"] == "insufficient",
-                    "Unresolved claim semantics are invalid.")
-    require(type(value["limitations"]) is list and
-            all(type(item) is str and 0 < len(item) <= 200 for item in value["limitations"]),
-            "Case limitations are invalid.")
+    # Repeat the original allowlist and derive every assessment. A caller
+    # recomputing the public digest must not be able to inject free-form text.
+    evidence = value["evidence"]
+    if value["stage"] == "interpretation":
+        require(evidence == {"export_digest": None, "source_coverage": [], "observations": []}
+                and value["revision"] > 0 and value["change"]["kind"] == "scope",
+                "Revised scope must await supplied evidence.")
+    else:
+        coverage = []
+        for row in evidence["source_coverage"]:
+            _fields(row, "source status start end match_count")
+            coverage.append({key: item for key, item in row.items() if key != "match_count"})
+        export = _redacted_export({
+            "schema_version": ENTRA_SCHEMA, "exported_at": value["recorded_at"],
+            "scope": value["scope"], "coverage": coverage, "observations": evidence["observations"],
+        })
+        require(digest(_evidence(export)) == digest(evidence), "Case evidence does not match its export.")
+    claims, limitations = _analysis(evidence)
+    require(claims == value["claims"], "Supported claim semantics or evidence references are invalid.")
+    require(limitations == value["limitations"], "Case limitations are invalid.")
     _fields(value["change"], "kind added_refs removed_refs")
     require(value["change"]["kind"] in {"created", "evidence", "scope"},
             "Case change kind is unsupported.")
@@ -339,12 +274,14 @@ def revise_case(previous: Mapping[str, object], question: str,
                 entra_export: Mapping[str, object]) -> Document:
     """Add supplied evidence, or return the exact revision for an identical retry."""
     prior = validate_case_revision(previous)
+    require(type(question) is str and question.strip() and len(question) <= 2000,
+            "Question must be bounded non-empty text.")
     export = _redacted_export(entra_export)
     require(export["scope"] == prior["scope"],
             "Scope changes must be recorded before collecting new evidence.")
     request_ref = digest({"question": question})
     export_digest = digest(export)
-    if request_ref == prior["request_ref"] and export_digest == prior["evidence"]["export_digest"]:
+    if export_digest == prior["evidence"]["export_digest"]:
         return prior
     evidence = _evidence(export)
     claims, limitations = _analysis(evidence)
@@ -372,7 +309,7 @@ def change_scope(previous: Mapping[str, object], question: str, scope: Mapping[s
                  recorded_at: str) -> Document:
     """Record a new boundary before any collection for that boundary."""
     prior = validate_case_revision(previous)
-    require(type(question) is str and 0 < len(question) <= 2000,
+    require(type(question) is str and question.strip() and len(question) <= 2000,
             "Question must be bounded non-empty text.")
     new_scope = _scope(scope)
     require(new_scope != prior["scope"], "New scope must differ from the prior scope.")
@@ -435,7 +372,8 @@ def build_report_snapshot(case_revision: Mapping[str, object]) -> Document:
             status, supporting, conflicting = "unknown", [], []
         return {
             "claim_id": claim["claim_id"],
-            "summary": claim["summary"],
+            "summary": (claim["summary"] if status != "unknown" else
+                        "Whether unusual sign-in activity occurred remains unconfirmed."),
             "status": status,
             "confidence": "unknown" if claim["confidence"] == "insufficient" else claim["confidence"],
             "supporting_refs": supporting,

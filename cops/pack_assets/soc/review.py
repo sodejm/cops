@@ -257,74 +257,13 @@ def demo_input(facet, assets):
 
 def _soc_case_main():
     """Run the bounded case and report slice shipped with the review facet."""
-    from investigationwb.casework import (build_report_snapshot, create_case_revision,
-                                          validate_case_revision, write_case_revision)
-    from investigationwb.report_files import write_report_version
-    from investigationwb.reports import build_report
-    from investigationwb.versioned_handoff import build_handoff, write_handoff_version
+    from investigationwb.case_commands import add_case_commands, run_case_command
 
-    parser = argparse.ArgumentParser(description="Create local SOC case and report files; no provider access.")
-    commands = parser.add_subparsers(dest="command", required=True)
-    start = commands.add_parser("case-start")
-    start.add_argument("--question", required=True)
-    start.add_argument("--entra-export", type=Path, required=True)
-    start.add_argument("--case-id", required=True)
-    start.add_argument("--case-dir", type=Path, required=True)
-    handoff = commands.add_parser("case-handoff")
-    handoff.add_argument("case", type=Path)
-    handoff.add_argument("--template", required=True)
-    handoff.add_argument("--producing-role", required=True)
-    handoff.add_argument("--receiving-role", required=True)
-    handoff.add_argument("--next-owner", required=True)
-    handoff.add_argument("--out-dir", type=Path, required=True)
-    report = commands.add_parser("case-report")
-    report.add_argument("case", type=Path)
-    report.add_argument("--question", required=True)
-    report.add_argument("--disposition", required=True)
-    report.add_argument("--confidence", choices=("low", "moderate", "high", "unknown"), required=True)
-    report.add_argument("--confidence-basis", required=True)
-    report.add_argument("--next-action", required=True)
-    report.add_argument("--next-owner")
-    report.add_argument("--open-question", action="append", default=[])
-    report.add_argument("--recommendation", action="append", default=[])
-    report.add_argument("--template", default="investigation-brief")
-    report.add_argument("--previous-report", type=Path)
-    report.add_argument("--out-dir", type=Path, required=True)
+    parser = argparse.ArgumentParser(description="Create local SOC case and report files without provider access.")
+    add_case_commands(parser.add_subparsers(dest="command", required=True))
     args = parser.parse_args()
     try:
-        if args.command == "case-start":
-            case = create_case_revision(args.question, read_json(args.entra_export), case_id=args.case_id)
-            receipt = write_case_revision(args.case_dir, case)
-            result = {"status": receipt["status"], "case_path": receipt["path"],
-                      "case_digest": receipt["case_digest"]}
-        elif args.command == "case-handoff":
-            case = validate_case_revision(read_json(args.case))
-            record = build_handoff(
-                case, template_id=args.template, producing_role=args.producing_role,
-                receiving_role=args.receiving_role, next_owner=args.next_owner,
-                expected_case_id=case["case_id"], expected_revision=case["revision"],
-            )
-            result = write_handoff_version(args.out_dir, record)
-        else:
-            case = validate_case_revision(read_json(args.case))
-            previous = None
-            if args.previous_report:
-                previous_export = read_json(args.previous_report)
-                if (not isinstance(previous_export, dict) or
-                        previous_export.get("schema_version") != "cops.soc-case-report-export/v1" or
-                        previous_export.get("format") != "json" or
-                        not isinstance(previous_export.get("report"), dict)):
-                    _reject()
-                previous = previous_export["report"]
-            record = build_report(
-                build_report_snapshot(case), question=args.question,
-                disposition=args.disposition, confidence=args.confidence,
-                confidence_basis=args.confidence_basis, next_action=args.next_action,
-                next_owner=args.next_owner, open_questions=args.open_question,
-                recommendations=args.recommendation, template_id=args.template,
-                previous_report=previous,
-            )
-            result = write_report_version(args.out_dir, record)
+        result = run_case_command(args, read_json)
         print(json.dumps(result, sort_keys=True, allow_nan=False))
         return 0
     except ValueError, TypeError, KeyError, OSError, RecursionError, OverflowError:
@@ -333,7 +272,7 @@ def _soc_case_main():
 
 
 def main(facet, assets):
-    if facet == "review" and len(sys.argv) > 1 and sys.argv[1] in {"case-start", "case-handoff", "case-report"}:
+    if facet == "review" and len(sys.argv) > 1 and sys.argv[1].startswith("case-"):
         return _soc_case_main()
     commands = {"planning": ("validate", "next"), "review": ("report",)}.get(facet, ("review",))
     parser = argparse.ArgumentParser(description="Offline saved-evidence review; use sanitized local JSON only.")
