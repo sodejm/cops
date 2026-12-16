@@ -13,6 +13,7 @@ from cops.skill_install import SKILLS, install_skills
 
 ROOT = Path(__file__).resolve().parents[1]
 
+
 def test_specialists_preserve_offline_permissions_and_native_skill_references():
     specialists = json.loads((ROOT / "agents/registry.json").read_text())["specialists"]
     skills = {spec.source_skill for spec in SKILLS}

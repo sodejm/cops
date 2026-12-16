@@ -143,7 +143,7 @@ def main():
         return 0
     except ContractError as exc:
         print(json.dumps({"status": "blocked", "message": str(exc), "release_ready": False}), file=sys.stderr)
-    except (OSError, ValueError, TypeError, KeyError, RecursionError):
+    except OSError, ValueError, TypeError, KeyError, RecursionError:
         print(
             json.dumps(
                 {

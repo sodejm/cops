@@ -36,7 +36,17 @@ def string_boolean(tmp_path):
 @when("I evaluate the bundle without remote access")
 def evaluate(case):
     case["result"] = subprocess.run(
-        [sys.executable, "-m", "exposuretriage.cli", "triage", "--input", str(case["source"]), "--json", "--output", str(case["output"])],
+        [
+            sys.executable,
+            "-m",
+            "exposuretriage.cli",
+            "triage",
+            "--input",
+            str(case["source"]),
+            "--json",
+            "--output",
+            str(case["output"]),
+        ],
         capture_output=True,
         text=True,
         timeout=10,
@@ -60,8 +70,7 @@ def unresolved(case):
     assert case["result"].returncode == 0, case["result"].stderr
     report = json.loads(case["output"].read_text(encoding="utf-8"))
     assert any(
-        item["version_match_status"] == "unknown_version"
-        and item["priority_tier"] == "UNKNOWN_INVESTIGATION_REQUIRED"
+        item["version_match_status"] == "unknown_version" and item["priority_tier"] == "UNKNOWN_INVESTIGATION_REQUIRED"
         for item in report["queue"]
     )
 

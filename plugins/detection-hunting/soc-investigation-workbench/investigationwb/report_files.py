@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Mapping
 
 from .reports import ReportError, render_json, render_markdown
 
@@ -29,12 +29,15 @@ def write_report_version(out_dir: Path, report: Mapping[str, object]) -> dict[st
     existing = [path.exists() or path.is_symlink() for path in files]
     if any(existing):
         if not all(existing) or not all(
-            path.is_file() and not path.is_symlink() and path.read_bytes() == content
-            for path, content in files.items()
+            path.is_file() and not path.is_symlink() and path.read_bytes() == content for path, content in files.items()
         ):
             raise ReportError("report path contains incomplete or different content")
-        return {"status": "unchanged", "report_id": report_id, "revision": revision,
-                "paths": [str(path) for path in files]}
+        return {
+            "status": "unchanged",
+            "report_id": report_id,
+            "revision": revision,
+            "paths": [str(path) for path in files],
+        }
     written: list[Path] = []
     try:
         for path, content in files.items():
@@ -49,5 +52,4 @@ def write_report_version(out_dir: Path, report: Mapping[str, object]) -> dict[st
         for path in written:
             path.unlink(missing_ok=True)
         raise
-    return {"status": "written", "report_id": report_id, "revision": revision,
-            "paths": [str(path) for path in files]}
+    return {"status": "written", "report_id": report_id, "revision": revision, "paths": [str(path) for path in files]}

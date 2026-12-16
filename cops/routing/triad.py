@@ -36,16 +36,12 @@ def assemble_triad_plan(
         default_primary_focus = (
             "Review supplied defensive telemetry, detection logic, and coverage evidence offline; record blind spots."
         )
-        skeptic_focus = (
-            "Challenge detection assumptions, false-positive explanations, and claimed telemetry coverage."
-        )
+        skeptic_focus = "Challenge detection assumptions, false-positive explanations, and claimed telemetry coverage."
         auditor_focus = (
             "Review supplied telemetry provenance, rule versions, test fixtures, and unresolved coverage gaps."
         )
     elif primary_profile.domain == "incident-forensics":
-        default_primary_focus = (
-            "Review supplied incident timelines and evidence offline; draft containment recommendations for human review."
-        )
+        default_primary_focus = "Review supplied incident timelines and evidence offline; draft containment recommendations for human review."
         skeptic_focus = (
             "Challenge inferred incident impact and document alternatives and uncertainty in supplied records."
         )
@@ -57,9 +53,7 @@ def assemble_triad_plan(
         skeptic_focus = "Compare claimed privilege relationships with constraints recorded in supplied exports; flag missing tenant context."
         auditor_focus = "Review supplied least-privilege evidence, available hashes, and stated policy requirements."
     elif primary_profile.domain == "governance-operations":
-        default_primary_focus = (
-            "Review supplied policy, control, and evidence records offline; distinguish observed gaps from certification claims."
-        )
+        default_primary_focus = "Review supplied policy, control, and evidence records offline; distinguish observed gaps from certification claims."
         skeptic_focus = (
             "Challenge control-effectiveness assumptions and identify alternative interpretations of supplied records."
         )

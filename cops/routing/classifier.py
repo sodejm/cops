@@ -206,7 +206,8 @@ def _clarification(
 ) -> RoutingDecision:
     shortlist = candidates[:3]
     eligible = [
-        candidate for candidate in shortlist
+        candidate
+        for candidate in shortlist
         if candidate.profile.id in guidance or candidate.confidence >= MIN_ROUTE_CONFIDENCE
     ]
     options = [
@@ -215,15 +216,9 @@ def _clarification(
             "display_name": candidate.profile.display_name,
             "label": candidate.profile.display_name,
             "one_line_purpose": candidate.profile.one_line_purpose,
-            "you_provide": {
-                tier: list(items) for tier, items in candidate.profile.you_provide.items()
-            },
+            "you_provide": {tier: list(items) for tier, items in candidate.profile.you_provide.items()},
             "approval_in_words": f"Use {candidate.profile.display_name}",
-            **(
-                {"suggested_input": guidance[candidate.profile.id]}
-                if candidate.profile.id in guidance
-                else {}
-            ),
+            **({"suggested_input": guidance[candidate.profile.id]} if candidate.profile.id in guidance else {}),
             "tools": list(candidate.profile.tools),
             "purpose": candidate.profile.purpose or candidate.profile.description,
             "required_permissions": list(candidate.profile.required_permissions),
@@ -261,7 +256,8 @@ def _clarification(
             "interpretation": "The request needs one material detail before a specialist can be selected.",
             "first_step": (
                 "Choose one offered option or answer in your own words."
-                if options else "Answer the question in your own words."
+                if options
+                else "Answer the question in your own words."
             ),
             "you_provide": {
                 "to_discuss": ["Your intended outcome and known constraints"],
@@ -384,9 +380,7 @@ def route_request(
         if input_kinds and not evidence_only and top is not None and top.confidence >= MIN_ROUTE_CONFIDENCE:
             if top.profile.id not in guidance:
                 matching.insert(0, top)
-        return _clarification(
-            clean_query, matching or candidates, deterministic_reason, guidance, question=question
-        )
+        return _clarification(clean_query, matching or candidates, deterministic_reason, guidance, question=question)
 
     if optional_classifier is None:
         return _clarification(clean_query, candidates, deterministic_reason, guidance)
@@ -411,7 +405,7 @@ def route_request(
     )
     try:
         response = _bounded_classification(optional_classifier, request)
-    except (TimeoutError, ValueError):
+    except TimeoutError, ValueError:
         return _clarification(clean_query, candidates, "Optional classifier was unavailable or timed out", guidance)
     selected = next((profile for profile in profiles if profile.id == response.specialist_id), None)
     if type(response.tokens_used) is not int or not 0 <= response.tokens_used <= classifier_token_budget:

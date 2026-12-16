@@ -163,9 +163,7 @@ class FixtureSuite:
                 duplicate_case_ids.add(case.case_id)
             seen_case_ids.add(case.case_id)
         if duplicate_case_ids:
-            raise QualityError(
-                f"Fixture suite contains duplicate case IDs: {sorted(duplicate_case_ids)}"
-            )
+            raise QualityError(f"Fixture suite contains duplicate case IDs: {sorted(duplicate_case_ids)}")
         return cls(
             fixture_suite_id=data["fixture_suite_id"],
             target_rule_id=data["target_rule_id"],

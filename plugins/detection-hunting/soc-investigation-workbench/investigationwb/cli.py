@@ -28,8 +28,11 @@ def _pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
 
 
 def read_json(path: Path) -> Any:
-    return json.loads(read_regular(path).decode("utf-8"), object_pairs_hook=_pairs,
-                      parse_constant=lambda _: (_ for _ in ()).throw(ContractError("Non-finite JSON number.")))
+    return json.loads(
+        read_regular(path).decode("utf-8"),
+        object_pairs_hook=_pairs,
+        parse_constant=lambda _: (_ for _ in ()).throw(ContractError("Non-finite JSON number.")),
+    )
 
 
 def write_snapshot(path: Path, case: dict[str, Any]) -> None:
@@ -123,9 +126,13 @@ def main(argv: list[str] | None = None) -> int:
     except (ContractError, ReportError) as exc:
         print(json.dumps({"error": "contract", "message": str(exc)}), file=sys.stderr)
         return 2
-    except (OSError, UnicodeError, ValueError, TypeError, KeyError, RecursionError):
-        print(json.dumps({"error": "input_or_io", "message": "Input is malformed, unavailable, or output already exists."}),
-              file=sys.stderr)
+    except OSError, UnicodeError, ValueError, TypeError, KeyError, RecursionError:
+        print(
+            json.dumps(
+                {"error": "input_or_io", "message": "Input is malformed, unavailable, or output already exists."}
+            ),
+            file=sys.stderr,
+        )
         return 2
 
 

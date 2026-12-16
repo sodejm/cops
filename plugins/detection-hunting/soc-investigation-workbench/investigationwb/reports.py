@@ -403,9 +403,11 @@ def build_report(
         if previous.get("schema_version") != REPORT_SCHEMA or previous.get("report_id") != report_id:
             _fail("previous_report", "must be an earlier revision of the same report")
         previous_revision = _integer(previous.get("revision"), "previous_report.revision", minimum=1)
-        if (previous["case"]["revision"] > normalized["revision"] or
-                previous["case"]["revision"] == normalized["revision"] and
-                any(previous[key] != record[key] for key in ("case", "scope", "evidence_snapshot"))):
+        if (
+            previous["case"]["revision"] > normalized["revision"]
+            or previous["case"]["revision"] == normalized["revision"]
+            and any(previous[key] != record[key] for key in ("case", "scope", "evidence_snapshot"))
+        ):
             _fail("previous_report", "case revision or evidence snapshot does not match")
         changes = _changes(previous, record)
         if not changes:
@@ -426,26 +428,49 @@ def validate_report(report: Mapping[str, object]) -> dict[str, Any]:
         case = value["case"]
         evidence = value["evidence_snapshot"]
         snapshot = {
-            "schema_version": INPUT_SCHEMA, "case_id": case["id"], "revision": case["revision"],
-            "case_digest": case["digest"], "scope": value["scope"],
+            "schema_version": INPUT_SCHEMA,
+            "case_id": case["id"],
+            "revision": case["revision"],
+            "case_digest": case["digest"],
+            "scope": value["scope"],
             "evidence": {key: evidence[key] for key in ("source_counts", "source_coverage", "observation_refs")},
-            "claims": value["claims"], "limitations": value["limitations"],
+            "claims": value["claims"],
+            "limitations": value["limitations"],
         }
         expected = build_report(
-            snapshot, question=value["question"], disposition=value["disposition"],
-            confidence=value["confidence"]["level"], confidence_basis=value["confidence"]["basis"],
-            next_action=value["next"]["action"], next_owner=value["next"]["owner"],
-            template_id=value["template"]["id"], open_questions=value["open_questions"],
+            snapshot,
+            question=value["question"],
+            disposition=value["disposition"],
+            confidence=value["confidence"]["level"],
+            confidence_basis=value["confidence"]["basis"],
+            next_action=value["next"]["action"],
+            next_owner=value["next"]["owner"],
+            template_id=value["template"]["id"],
+            open_questions=value["open_questions"],
             recommendations=value["recommendations"],
         )
         revision = _integer(value["revision"], "revision", minimum=1)
         if revision > 1:
             changes = value["changes"]
             _keys(changes, "changes", {"baseline_revision", "summary"})
-            allowed = {"case revision", "case digest", "evidence snapshot", "scope", "disposition",
-                       "confidence", "claims", "limitations", "open questions", "recommendations", "next action"}
-            if (_integer(changes["baseline_revision"], "baseline_revision", minimum=1) != revision - 1 or
-                    not _list(changes["summary"], "changes.summary") or not set(changes["summary"]) <= allowed):
+            allowed = {
+                "case revision",
+                "case digest",
+                "evidence snapshot",
+                "scope",
+                "disposition",
+                "confidence",
+                "claims",
+                "limitations",
+                "open questions",
+                "recommendations",
+                "next action",
+            }
+            if (
+                _integer(changes["baseline_revision"], "baseline_revision", minimum=1) != revision - 1
+                or not _list(changes["summary"], "changes.summary")
+                or not set(changes["summary"]) <= allowed
+            ):
                 _fail("changes", "invalid baseline or summary")
             expected.update(revision=revision, changes=changes)
             # Earlier v1 records carry only the baseline and change summary.
@@ -454,16 +479,22 @@ def validate_report(report: Mapping[str, object]) -> dict[str, Any]:
                 _keys(usage, "evidence_usage", {"added", "reused"})
                 added = _list(usage["added"], "evidence_usage.added")
                 reused = _list(usage["reused"], "evidence_usage.reused")
-                if (sorted(added + reused) != expected["evidence_snapshot"]["observation_refs"]
-                        or added != sorted(added) or reused != sorted(reused)):
+                if (
+                    sorted(added + reused) != expected["evidence_snapshot"]["observation_refs"]
+                    or added != sorted(added)
+                    or reused != sorted(reused)
+                ):
                     _fail("evidence_usage", "must partition this snapshot's observation references")
                 expected["evidence_usage"] = usage
         redaction = value["redaction"]
         paths = _list(redaction["paths"], "redaction.paths")
         if not all(re.fullmatch(r"[a-zA-Z_][a-zA-Z0-9_.\[\]-]{0,255}", path) for path in paths):
             _fail("redaction", "invalid field path")
-        expected["redaction"] = {"policy": "cops-soc-report-redaction/v1",
-                                 "state": "applied" if paths else "verified", "paths": sorted(set(paths))}
+        expected["redaction"] = {
+            "policy": "cops-soc-report-redaction/v1",
+            "state": "applied" if paths else "verified",
+            "paths": sorted(set(paths)),
+        }
         if _canonical_bytes(expected) != _canonical_bytes(value):
             _fail("report", "record is incomplete, inconsistent or unredacted")
         return value
@@ -600,12 +631,16 @@ def _technical(report: Mapping[str, Any]) -> list[str]:
 def _follow_up(report: Mapping[str, Any]) -> list[str]:
     baseline = report["changes"]["baseline_revision"]
     usage = report.get("evidence_usage")
-    references = [] if usage is None else [
-        f"Added: {', '.join(usage['added']) or 'none'}",
-        "",
-        f"Reused: {', '.join(usage['reused']) or 'none'}",
-        "",
-    ]
+    references = (
+        []
+        if usage is None
+        else [
+            f"Added: {', '.join(usage['added']) or 'none'}",
+            "",
+            f"Reused: {', '.join(usage['reused']) or 'none'}",
+            "",
+        ]
+    )
     return [
         "## Retest question",
         "",

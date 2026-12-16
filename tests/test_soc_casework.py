@@ -67,13 +67,20 @@ class SOCCaseRevisionTests(unittest.TestCase):
 
     def test_normal_cli_entry_point_returns_brief_and_local_export(self) -> None:
         output = StringIO()
-        with redirect_stdout(output), patch.object(
-            socket, "socket", side_effect=AssertionError("network attempted")
-        ):
-            code = cli_main([
-                "case-start", "--question", QUESTION, "--entra-export", str(FIXTURE),
-                "--case-id", "case-cli", "--case-dir", str(self.out),
-            ])
+        with redirect_stdout(output), patch.object(socket, "socket", side_effect=AssertionError("network attempted")):
+            code = cli_main(
+                [
+                    "case-start",
+                    "--question",
+                    QUESTION,
+                    "--entra-export",
+                    str(FIXTURE),
+                    "--case-id",
+                    "case-cli",
+                    "--case-dir",
+                    str(self.out),
+                ]
+            )
         result = json.loads(output.getvalue())
         self.assertEqual(code, 0)
         self.assertEqual(result["brief"]["case_id"], "case-cli")
@@ -81,9 +88,7 @@ class SOCCaseRevisionTests(unittest.TestCase):
         self.assertNotIn(QUESTION, output.getvalue())
 
     def test_conflict_and_unavailable_device_observations_remain_unresolved(self) -> None:
-        brief = build_investigation_brief(
-            create_case_revision(QUESTION, fixture(), case_id="case-a")
-        )
+        brief = build_investigation_brief(create_case_revision(QUESTION, fixture(), case_id="case-a"))
         claim = brief["claims"][0]
         self.assertEqual(claim["status"], "unresolved")
         self.assertEqual(claim["confidence"], "insufficient")
@@ -101,13 +106,18 @@ class SOCCaseRevisionTests(unittest.TestCase):
         self.assertEqual(report["claims"][0]["status"], "unknown")
         self.assertEqual(report["claims"][0]["supporting_refs"], [])
         self.assertEqual(report["claims"][0]["conflicting_refs"], [])
-        self.assertEqual(report["evidence"]["source_coverage"], [{
-            "source_id": "entra-signins",
-            "status": "complete",
-            "start": "2026-12-14T00:00:00Z",
-            "end": "2026-12-14T12:00:00Z",
-            "result_count": 0,
-        }])
+        self.assertEqual(
+            report["evidence"]["source_coverage"],
+            [
+                {
+                    "source_id": "entra-signins",
+                    "status": "complete",
+                    "start": "2026-12-14T00:00:00Z",
+                    "end": "2026-12-14T12:00:00Z",
+                    "result_count": 0,
+                }
+            ],
+        )
 
     def test_retry_is_idempotent_and_new_evidence_creates_linked_revision(self) -> None:
         original = create_case_revision(QUESTION, fixture(), case_id="case-a")
@@ -118,13 +128,20 @@ class SOCCaseRevisionTests(unittest.TestCase):
 
         incoming = fixture()
         incoming["exported_at"] = "2026-12-14T12:05:00Z"
-        incoming["observations"].append({
-            "ref": "3333333333333333333333333333333333333333333333333333333333333333",
-            "event_time": "2026-12-14T05:00:00Z", "source": "entra-signins",
-            "account_alias": "account-a", "device_alias": "device-b",
-            "location_alias": "region-b", "result": "failure", "risk": "medium",
-            "device_state": "unknown", "disposition": "neutral",
-        })
+        incoming["observations"].append(
+            {
+                "ref": "3333333333333333333333333333333333333333333333333333333333333333",
+                "event_time": "2026-12-14T05:00:00Z",
+                "source": "entra-signins",
+                "account_alias": "account-a",
+                "device_alias": "device-b",
+                "location_alias": "region-b",
+                "result": "failure",
+                "risk": "medium",
+                "device_state": "unknown",
+                "disposition": "neutral",
+            }
+        )
         revised = revise_case(original, QUESTION, incoming)
         self.assertEqual(revised["revision"], 1)
         self.assertEqual(revised["previous_digest"], original["case_digest"])
@@ -134,10 +151,17 @@ class SOCCaseRevisionTests(unittest.TestCase):
     def test_scope_change_returns_to_interpretation_and_preserves_prior(self) -> None:
         original = create_case_revision(QUESTION, fixture(), case_id="case-a")
         original_bytes = json.dumps(original, sort_keys=True)
-        scoped = change_scope(original, "Check the prior day instead", {
-            "tenant_alias": "tenant-a", "account_alias": "account-a",
-            "start": "2026-12-13T00:00:00Z", "end": "2026-12-14T00:00:00Z",
-        }, recorded_at="2026-12-14T12:10:00Z")
+        scoped = change_scope(
+            original,
+            "Check the prior day instead",
+            {
+                "tenant_alias": "tenant-a",
+                "account_alias": "account-a",
+                "start": "2026-12-13T00:00:00Z",
+                "end": "2026-12-14T00:00:00Z",
+            },
+            recorded_at="2026-12-14T12:10:00Z",
+        )
 
         self.assertEqual(scoped["stage"], "interpretation")
         self.assertEqual(scoped["evidence"]["observations"], [])
@@ -153,9 +177,7 @@ class SOCCaseRevisionTests(unittest.TestCase):
             revise_case(original, QUESTION, changed_export)
 
     def test_report_snapshot_uses_stable_redacted_mapping_contract(self) -> None:
-        snapshot = build_report_snapshot(
-            create_case_revision(QUESTION, fixture(), case_id="case-a")
-        )
+        snapshot = build_report_snapshot(create_case_revision(QUESTION, fixture(), case_id="case-a"))
         self.assertEqual(snapshot["schema_version"], "cops.soc-report-input/v1")
         self.assertEqual(snapshot["claims"][0]["status"], "contested")
         self.assertEqual(len(snapshot["claims"][0]["conflicting_refs"]), 1)
@@ -211,9 +233,13 @@ class VersionedHandoffTests(unittest.TestCase):
 
     def build(self) -> dict[str, object]:
         return build_handoff(
-            self.case, template_id="analysis-review/v1", producing_role="soc-analyst",
-            receiving_role="incident-reviewer", next_owner="review-queue",
-            expected_case_id="case-a", expected_revision=0,
+            self.case,
+            template_id="analysis-review/v1",
+            producing_role="soc-analyst",
+            receiving_role="incident-reviewer",
+            next_owner="review-queue",
+            expected_case_id="case-a",
+            expected_revision=0,
         )
 
     def test_versioned_handoff_structured_and_human_views_agree(self) -> None:
@@ -247,21 +273,39 @@ class VersionedHandoffTests(unittest.TestCase):
 
     def test_mismatched_case_revision_transition_and_template_fail_closed(self) -> None:
         with self.assertRaisesRegex(ContractError, "expected case"):
-            build_handoff(self.case, template_id="analysis-review/v1",
-                          producing_role="soc-analyst", receiving_role="reviewer",
-                          next_owner="review-queue", expected_case_id="case-b")
+            build_handoff(
+                self.case,
+                template_id="analysis-review/v1",
+                producing_role="soc-analyst",
+                receiving_role="reviewer",
+                next_owner="review-queue",
+                expected_case_id="case-b",
+            )
         with self.assertRaisesRegex(ContractError, "expected revision"):
-            build_handoff(self.case, template_id="analysis-review/v1",
-                          producing_role="soc-analyst", receiving_role="reviewer",
-                          next_owner="review-queue", expected_revision=4)
+            build_handoff(
+                self.case,
+                template_id="analysis-review/v1",
+                producing_role="soc-analyst",
+                receiving_role="reviewer",
+                next_owner="review-queue",
+                expected_revision=4,
+            )
         with self.assertRaisesRegex(ContractError, "case stage"):
-            build_handoff(self.case, template_id="review-report/v1",
-                          producing_role="soc-analyst", receiving_role="reviewer",
-                          next_owner="review-queue")
+            build_handoff(
+                self.case,
+                template_id="review-report/v1",
+                producing_role="soc-analyst",
+                receiving_role="reviewer",
+                next_owner="review-queue",
+            )
         with self.assertRaisesRegex(ContractError, "version"):
-            build_handoff(self.case, template_id="analysis-review/v2",
-                          producing_role="soc-analyst", receiving_role="reviewer",
-                          next_owner="review-queue")
+            build_handoff(
+                self.case,
+                template_id="analysis-review/v2",
+                producing_role="soc-analyst",
+                receiving_role="reviewer",
+                next_owner="review-queue",
+            )
 
     def test_cross_case_reference_is_rejected_even_with_resealed_handoff(self) -> None:
         handoff = self.build()
@@ -292,8 +336,11 @@ class VersionedHandoffTests(unittest.TestCase):
         with patch.object(socket, "socket", side_effect=AssertionError("network attempted")):
             case = create_case_revision(QUESTION, fixture(), case_id="case-a")
             handoff = build_handoff(
-                case, template_id="analysis-review/v1", producing_role="soc-analyst",
-                receiving_role="incident-reviewer", next_owner="review-queue",
+                case,
+                template_id="analysis-review/v1",
+                producing_role="soc-analyst",
+                receiving_role="incident-reviewer",
+                next_owner="review-queue",
             )
             write_case_revision(self.out / "case", case)
             write_handoff_version(self.out / "handoff", handoff)
