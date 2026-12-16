@@ -206,3 +206,39 @@ def test_withdrawal_bypasses_optional_classifier(question: str) -> None:
     assert decision.status == "clarification_required"
     assert decision.primary_profile is None and decision.triad_plan is None
     assert decision.clarification and not decision.clarification["options"]
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        ("Review my sign-in alert; do not review the policy document.", "cops-soc-analyst"),
+        ("Don't check the control matrix. Please check my login alert.", "cops-soc-analyst"),
+        ("Review my sign-in logs but do not review the incident timeline.", "cops-soc-analyst"),
+        ("Review the policy document and do not review the sign-in alert.", "cops-compliance-auditor"),
+        ("Do not review my login alert, but review the incident timeline.", "cops-incident-responder"),
+        ("Review this security incident report. Skip the policy document.", "cops-incident-responder"),
+        ("Do not review the policy document or my sign-in logs.", None),
+        ("Review the policy document and the sign-in alert. Never mind.", None),
+    ],
+)
+def test_targeted_withdrawal(question: str, expected: str | None) -> None:
+    """Pause inference and retain only evidence choices belonging to active reviews."""
+    decision = route_request(question)
+    assert decision.status == "clarification_required"
+    assert decision.primary_profile is None and decision.triad_plan is None
+    assert decision.clarification
+    options = [item["specialist_id"] for item in decision.clarification["options"]]
+    assert options == ([expected] if expected else [])
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "I have the incident recovery document. Do you need any context? Please review the recovery steps.",
+        "Here is our incident recovery plan. Which section is useful? Could you check the recovery plan?",
+    ],
+)
+def test_review_after_context_question(question: str) -> None:
+    """An affirmative review clause after a context question supplies the missing objective."""
+    decision = route_request(question)
+    assert decision.primary_profile and decision.primary_profile.id == "cops-incident-responder"

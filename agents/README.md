@@ -25,8 +25,12 @@ An explicit “Do not coordinate incident recovery” suppresses the inferred
 response recommendation. A separate request to review a recovery plan
 can still receive a recommendation when the user asks to delay recovery.
 Withdrawing an alert or incident report review pauses routing before the
-optional classifier runs. Explicitly declared evidence can still guide the
-clarification. Manual specialist selection remains available.
+optional classifier runs. For example, “Review my sign-in alert. Do not
+review the policy document” keeps the alert choice in the clarification.
+A bare “Never mind” pauses the whole request. These rules recognize
+common phrases and clause boundaries. State one task per request if
+the scope is unclear. Explicit evidence choices and manual specialist
+selection remain available.
 
 The registry is `agents/registry.json`; the matching Markdown contracts are under `agents/profiles/`. Fixture success and synthetic evidence do not establish production coverage or live validation.
 
