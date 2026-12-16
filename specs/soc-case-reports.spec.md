@@ -84,7 +84,11 @@ the one-record check. The command does no filtering.
 For a narrower review, supply a file limited to the intended records.
 A withdrawal or pause on either turn stops the review. An unresolved reply
 returns guidance on choosing the whole export or supplying a file containing
-only the intended records. It leaves the export unopened and creates no case.
+only the intended records. If the reply points to unavailable notes, an
+unknown cutoff or a delivery deadline, the command repeats the original
+scope question. A note reporting a cutoff calls for a time choice. A direct
+instruction to stop still ends the review. In all unresolved cases, the
+export stays closed and the command creates no case.
 
 ## Report record
 

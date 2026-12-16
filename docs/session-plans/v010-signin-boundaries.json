@@ -74,6 +74,20 @@
         "tests/test_soc_signin_questions.py",
         "specs/soc-case-reports.spec.md"
       ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "given": "A redacted local sign-in file, a clear assessment goal and an unresolved choice of rows.",
+      "when": "The reply refers to an unavailable list, a note or a deadline.",
+      "then": "Ask again about the same scope without opening the file or publishing a case.",
+      "runner": "pytest",
+      "test": "tests/test_soc_signin_questions.py::test_restate_undecided_scope",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ]
     }
   ],
   "pending": []
