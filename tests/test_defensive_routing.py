@@ -85,6 +85,11 @@ def test_generic_file_never_suggests_an_investigation(question: str) -> None:
         "Write an incident report after a slippery-floor accident in the school cafeteria.",
         "I no longer want help triaging the sign-in alert. No action, please.",
         "Do not review my login export.",
+        "Can you check these sign-in records? Never mind.",
+        "Check these sign-in records. No action, please.",
+        "Skip the sign-in alert.",
+        "Review this sign-in alert. Cancel.",
+        "Please cancel the review of this security incident report.",
     ],
 )
 def test_no_inferred_choice_without_a_review_goal(question: str) -> None:
@@ -124,3 +129,33 @@ def test_explicit_recovery_request_still_routes(question: str) -> None:
     """An incidental negative or an attached document can accompany a real request."""
     decision = route_request(question)
     assert decision.primary_profile and decision.primary_profile.id == "cops-incident-responder"
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Can you look at this sign-in alert? Do not include personal data.",
+        "Can you look at this sign-in alert for an employee who no longer works here?",
+        "Please check this sign-in alert. Skip personal details.",
+        "Do not include identifiers when reviewing this sign-in alert.",
+        "Review the sign-in alert from the cancelled meeting.",
+    ],
+)
+def test_context_does_not_withdraw_evidence(question: str) -> None:
+    """A privacy constraint or account detail leaves the review goal intact."""
+    decision = route_request(question)
+    assert decision.status == "clarification_required"
+    assert decision.clarification
+    assert [item["specialist_id"] for item in decision.clarification["options"]] == ["cops-soc-analyst"]
+
+
+@pytest.mark.parametrize("question", ["Here is our incident recovery plan.", "Please cancel incident recovery."])
+def test_paused_inference_retains_declared_evidence(question: str) -> None:
+    """An explicit document category can guide a question without authorizing an assignment."""
+    decision = route_request(question, input_kinds=("policy-document",))
+    assert decision.status == "clarification_required"
+    assert decision.primary_profile is None and decision.triad_plan is None
+    assert decision.clarification
+    (option,) = decision.clarification["options"]
+    assert option["specialist_id"] == "cops-compliance-auditor"
+    assert "policy excerpt" in option["suggested_input"]

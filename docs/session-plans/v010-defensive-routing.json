@@ -55,6 +55,18 @@
         "command": "python -m pytest -q tests/test_defensive_routing.py tests/test_routing*.py tests/test_specialist_profiles.py",
         "expected": "All 135 tests pass."
       }
+    },
+    {
+      "action": "Preserve guidance for privacy constraints and explicit evidence during an inference pause. Retain short cancellations.",
+      "paths": [
+        "cops/routing/input_kinds.py",
+        "cops/routing/classifier.py",
+        "tests/test_defensive_routing.py"
+      ],
+      "verify": {
+        "command": "python -m pytest -q tests/test_defensive_routing.py tests/test_routing*.py tests/test_specialist_profiles.py",
+        "expected": "All 147 tests pass."
+      }
     }
   ],
   "acceptance": [
@@ -160,6 +172,34 @@
         "cops/routing/classifier.py",
         "tests/test_defensive_routing.py",
         "agents/README.md"
+      ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops route",
+      "given": "A sign-in review with privacy constraints or account details.",
+      "when": "The user requests an advisory route.",
+      "then": "Offer the SOC analyst.",
+      "runner": "pytest",
+      "test": "tests/test_defensive_routing.py::test_context_does_not_withdraw_evidence",
+      "paths": [
+        "cops/routing/input_kinds.py",
+        "cops/routing/classifier.py",
+        "tests/test_defensive_routing.py"
+      ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops route",
+      "given": "An incident recovery mention with a declared policy document.",
+      "when": "The user requests an advisory route.",
+      "then": "Ask about the policy without assigning incident response.",
+      "runner": "pytest",
+      "test": "tests/test_defensive_routing.py::test_paused_inference_retains_declared_evidence",
+      "paths": [
+        "cops/routing/input_kinds.py",
+        "cops/routing/classifier.py",
+        "tests/test_defensive_routing.py"
       ]
     }
   ],

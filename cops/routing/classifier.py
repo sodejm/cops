@@ -357,13 +357,18 @@ def route_request(
     top = candidates[0] if candidates else None
     # Topic keywords alone can exceed the score threshold even after cancellation.
     # Do not offer an inferred specialist or send such text to an optional classifier.
-    if top and top.profile.id == "cops-incident-responder":
-        pause = incident_pause(clean_query)
-        if pause:
-            return _clarification(clean_query, [], pause, {}, question="Is there another outcome you want help with?")
+    pause = incident_pause(clean_query) if top and top.profile.id == "cops-incident-responder" else None
     runner = candidates[1] if len(candidates) > 1 else None
     question = None
-    if evidence_only and guidance:
+    if pause:
+        if not input_kinds:
+            return _clarification(clean_query, [], pause, {}, question="Is there another outcome you want help with?")
+        # Keep declared evidence options below, without reintroducing a high-scoring
+        # inferred assignment or passing the paused request to a classifier.
+        candidates = []
+        top = None
+        deterministic_reason = pause
+    elif evidence_only and guidance:
         deterministic_reason = "The request describes evidence but leaves the desired outcome open."
     elif top is None or top.confidence < MIN_ROUTE_CONFIDENCE:
         deterministic_reason = "No specialist reached the minimum routing confidence of 0.65"
