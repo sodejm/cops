@@ -1,0 +1,61 @@
+{
+  "stage": "implementation",
+  "request": "Give readers working sidebar links and verify navigation in the rendered documentation for #427.",
+  "scope": "Local validation of the prepared Pages tree, contributor instructions and links to renamed or numbered headings.",
+  "setup": "Use Python 3.14 and pytest. Run the local check on a Jekyll build of docs processed with prepare_pages.py at the same revision.",
+  "constraints": "Preserve the deployment workflow. Check links within the Pages project without fetching external URLs or opening link-supplied paths.",
+  "steps": [
+    {
+      "action": "Match links to Jekyll heading IDs. Check local pages, directory aliases, assets and fragments against the generated site.",
+      "paths": [
+        "scripts/agent/validate_pages.py",
+        "tests/test_validate_pages.py",
+        "docs/_includes/sidebar.html",
+        "docs/EXPANSION_ACCEPTANCE.md",
+        "docs/SECURITY_MODEL.md",
+        "docs/contributing.md"
+      ],
+      "verify": {
+        "command": "python -m pytest -q tests/test_validate_pages.py",
+        "expected": "At c327df73 the rendered site has 2,041 link errors and all three initial command tests fail because the validator is missing. After the alias and navigation fixes, the local Pages check reports no errors and all four command tests pass."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "python scripts/agent/validate_pages.py --site SITE",
+      "given": "A prepared site with an alias, encoded identifiers, an asset and an external link.",
+      "when": "The contributor validates the prepared output from outside the repository.",
+      "then": "All in-site links resolve, query strings do not change local paths and no external request is made.",
+      "runner": "pytest",
+      "test": "tests/test_validate_pages.py::test_published_links_resolve_from_each_document",
+      "paths": [
+        "scripts/agent/validate_pages.py",
+        "tests/test_validate_pages.py",
+        "docs/_includes/sidebar.html",
+        "docs/EXPANSION_ACCEPTANCE.md",
+        "docs/SECURITY_MODEL.md",
+        "docs/contributing.md"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "python scripts/agent/validate_pages.py --site SITE",
+      "given": "A stale heading link and directory copy with a missing file, an absent image and a link outside the project.",
+      "when": "The contributor validates the prepared output from outside the repository.",
+      "then": "The command exits nonzero and reports each source file, destination and reason.",
+      "runner": "pytest",
+      "test": "tests/test_validate_pages.py::test_report_missing_heading_and_misplaced_copy",
+      "paths": [
+        "scripts/agent/validate_pages.py",
+        "tests/test_validate_pages.py",
+        "docs/_includes/sidebar.html",
+        "docs/EXPANSION_ACCEPTANCE.md",
+        "docs/SECURITY_MODEL.md",
+        "docs/contributing.md"
+      ]
+    }
+  ],
+  "pending": []
+}

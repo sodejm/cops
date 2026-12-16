@@ -564,8 +564,8 @@ On 2026-10-25, the source increment based on
 unchanged. Offline construction excludes external scope, credentials and egress;
 the worker rejects profile removal before approval consumption. Both modes
 retain durable cleanup recovery before receiver creation and fail startup on
-recovery errors. See [the configuration and restart
-procedure](WORKER_SUPERVISOR.md#select-an-offline-only-supervisor).
+recovery errors. This interface has since been retired. See the
+[worker supervisor retirement notice](WORKER_SUPERVISOR.md).
 
 The restricted disposable Linux worker passed 74 focused tests with zero skips:
 
