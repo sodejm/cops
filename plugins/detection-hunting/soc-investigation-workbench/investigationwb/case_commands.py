@@ -62,9 +62,13 @@ def add_case_commands(commands):
     follow.add_argument("--entra-export", type=Path)
     follow.add_argument("--case-dir", type=Path)
     follow.add_argument("--scope-changed", action="store_true")
+    start.add_argument("--template", help="Optional presentation. The default is an investigation brief.")
+    follow.add_argument(
+        "--template",
+        help="Reuse the saved view for unchanged evidence. New evidence defaults to an investigation brief.",
+    )
     for command in (start, follow):
         command.add_argument("--out-dir", type=Path, help="Export this report locally as Markdown and JSON.")
-        command.add_argument("--template", help="Optional presentation. The default is an investigation brief.")
         command.add_argument("--handoff-dir", type=Path, help="Save lifecycle handoffs locally.")
     resume = commands.add_parser("case-resume", help="Open a shift handoff against its exact case revision.")
     resume.add_argument("case", type=Path)
