@@ -86,13 +86,12 @@ retired keys continue to return `idempotency_expired`, and automatic eviction or
 key reuse is forbidden. Capacity exhaustion requires a separately designed and
 reviewed safe-compaction follow-up. Retention PR #402 merged at
 `4436224985df349e83f5e6a4e43f8f15988b7725` from reviewed head
-`16ce1f89805596fa8c14bfe79f1f0cb794e9003e`; issue #399 must record the documentation merge and final closure evidence.
-This documentation distinguishes merged source from live-deployment
-qualification. Independent human threat-model validation does not block an
-already authorized implementation merge, but it is a hard issue #399 closure
-gate: the issue must remain open until the user records the independent
-reviewer, date, accepted final integrated revision, and disposition of every
-finding. Interim retention review head
+`16ce1f89805596fa8c14bfe79f1f0cb794e9003e`.
+[#399](https://github.com/sodejm/cops/issues/399) records the documentation merge
+and Justin Soderberg’s 2026-12-15 review of the local stdio residuals at
+`0e96f3047806b83dcf3841499537f8bab8e44684`. The owner approved closure.
+Subsequent changes, code review, deployment approval and v0.1.0 release
+review remain separate. Interim retention review head
 `e1b0afcc1fee7efd6ee240e59167143d9e96c08b`, saved-runtime-binding fix
 `72b7fb05da407b5ff4b70188f247dd7ba9a31dd4` (delivery cherry-pick
 `930b086`), and hot-run-journal fix
@@ -126,11 +125,8 @@ validate; current-head CodeQL/security and Snyk checks also passed. All 11 revie
 threads were resolved before merge, with no current-head Codex review response.
 Post-merge main workflows also passed at `4436224`: repository checks
 `49396709302`, security/quality `49396709335`, CodeQL `49396709349`, and docs
-site `49396709425`. These results establish merged source, merged-main CI, and exact-head package/bundle evidence. Documentation merge evidence is tracked in #399; live-deployment
-qualification for any future provider or bridge requires a separate review before
-that deployment and does not block the local source, stdio, and package assessment
-or issue #399 closure. The
-classifier treats verified Detection Quality `completed`/`cancelled` and Triad
+site `49396709425`. These results establish merged source, merged-main CI, and exact-head package/bundle evidence. Any future provider or bridge requires a separate review before deployment.
+The classifier treats verified Detection Quality `completed`/`cancelled` and Triad
 `complete`/`escalated`
 records as terminal, while guarding Detection Quality `ready`/`evaluating` and
 Triad `waiting` as nonterminal. It permits explicit abandonment only for the

@@ -70,12 +70,11 @@ No official crosswalk was found, so this appendix does not equate the namespaces
 Every technique row maps to one anchored disposition below. These are COPS
 boundaries, not SAF-MCP tactics. The disposition link in each row is the row's
 explicit inherited mapping for status, concrete evidence, risk owner, residual,
-and closure gate. Open repository work is owned by the repository owner / COPS
-Squad lead named by [issue #399](https://github.com/sodejm/cops/issues/399); the
-issue currently records no individual assignee. Deployment and bridge residuals
-remain with the operator that enables those boundaries.
+and closure gate. The repository owner reviewed the local stdio residuals on
+2026-12-15 at `0e96f3047806b83dcf3841499537f8bab8e44684`. Operators own
+deployment and bridge residuals for the boundaries they enable.
 
-The final reviewer must evaluate each technique with its linked boundary and
+Reassess each technique with its linked boundary and
 the [B1-B9 disposition worksheet](../THREAT_MODEL.md#b1-b9-disposition-worksheet-for-all-76-pinned-techniques).
 The [issue record](https://github.com/sodejm/cops/issues/399) carries the
 documentation merge, exact combined-main SHA, and human dispositions.
@@ -95,7 +94,7 @@ documentation merge, exact combined-main SHA, and human dispositions.
 | Runtime recovery and preview | [Public continuation regressions](../../tests/test_orchestration_public_capacity_preflight.py) cover recovery of the existing local reservation index and the canonical Triad shared pool while retirement preview preserves recovery state. [Retirement regressions](../../tests/test_orchestration_retention.py) cover the same read-only behavior during delegation classification. |
 | Saved inventory semantic validation | [Crash recovery regressions](../../tests/test_orchestration_capacity_crash_recovery.py) verify malformed saved bindings, mismatched v4 pool or scope identities, and ambiguous identifiers fail closed in preview and apply before local upgrades. The alias fixtures assert byte preservation with an absent pool and with a persisted migration manifest. |
 | Standard Codex Security scan | Complete, zero reportable findings in the four reviewed surfaces. Scan 6f85163a-0612-4728-9290-7135badab902 ran on a local-directory snapshot of functional source fb33ac8b86e7299fff6f1352483513cceb000d83 using extension 0.1.34 on 2026-12-15. The four surfaces were stdio framing and dispatch, supplied inputs and evidence output, capacity migration and crash retry, and retention preflight. Snapshot sha256:0a129a2fe9ef282ede64b3caf4495da84b228227d89e1d10f70d4d068d05b247. Manifest seal sha256:e6e638f627dea6d6d5b0d7ed157fc069f06fb9ec1fe7d1fb954c7fdef80a17ed. The native patch scan could not resolve the final worktree HEAD. The Standard result applies to the sealed predecessor. The reviewed source diff and exact local and hosted checks cover the final correction. |
-| Documentation and human disposition | [#403](https://github.com/sodejm/cops/pull/403) integrates the worksheet and operator guidance. [#399](https://github.com/sodejm/cops/issues/399) records the exact documentation and containing-main revisions. The user's independent residual review is required for issue closure. |
+| Documentation and human disposition | [#403](https://github.com/sodejm/cops/pull/403) integrates the worksheet and operator guidance. [#399](https://github.com/sodejm/cops/issues/399) records the exact documentation and containing-main revisions. The owner approved closure for the local stdio scope on 2026-12-15. |
 
 **Correction source and regression selectors**
 
@@ -134,14 +133,14 @@ documentation merge, exact combined-main SHA, and human dispositions.
 - **Status.** Partial. Local package, bundle, and declared runtime-input consistency are qualified.
 - **Evidence.** The delivery ledger records exact-head package and bundle evidence. Review the [run-store trust contract](../../specs/orchestration-run-store.spec.md) and [inventory tests](../../tests/test_headless_inventory.py).
 - **Owner and residual.** The package and deployment owner owns delivery provenance, binary identity, and same-user trust.
-- **Closure gate.** Record the independent disposition in [#399](https://github.com/sodejm/cops/issues/399) and reassess when the boundary changes.
+- **Closure gate.** See the disposition in [#399](https://github.com/sodejm/cops/issues/399). Reassess when the boundary changes.
 
 ### B2: Discovery metadata and content
 
 - **Status:** Partial for COPS; host/model instruction handling is outside the local server boundary.
 - **Evidence:** [`cops/headless_inventory.py`](../../cops/headless_inventory.py), [`cops/mcp_validation.py`](../../cops/mcp_validation.py), and [`tests/test_headless_inventory.py`](../../tests/test_headless_inventory.py) cover the fixed inert registry and closed local metadata.
 - **Owner and residual:** The repository owner owns catalog integrity; the host operator owns prompt/data separation and treatment of descriptions and results as untrusted content.
-- **Closure gate:** #399 requires exact-revision qualification and the user's personal review of the final integrated residual threat model. A deployment-specific human review is separate and is required only before a host promotes metadata to instructions.
+- **Closure gate:** #399 records exact-revision qualification and the owner’s residual review. A deployment-specific human review is separate and is required only before a host promotes metadata to instructions.
 
 ### B3: Network, browser, OAuth, and transport identity
 
@@ -155,21 +154,21 @@ documentation merge, exact combined-main SHA, and human dispositions.
 - **Status.** Partial. Local schemas and dispatch bind requests. Checkout-scoped admission and replay are qualified.
 - **Evidence.** [Public preflight regressions](../../tests/test_orchestration_public_capacity_preflight.py), [migration and reconciliation](../../tests/test_orchestration_capacity_migration.py), and the [delivery ledger](#correction-delivery-evidence-ledger).
 - **Owner and residual.** The repository owner owns local request binding and admission. The host owner owns stdio peer authority and bridge authorization.
-- **Closure gate.** Record the independent disposition in [#399](https://github.com/sodejm/cops/issues/399) and reassess when the boundary changes.
+- **Closure gate.** See the disposition in [#399](https://github.com/sodejm/cops/issues/399). Reassess when the boundary changes.
 
 ### B5: Process, file, and secret input
 
 - **Status.** Partial. Reviewed local request schemas and dispatch bound file and process input.
 - **Evidence.** [Transport regressions](../../tests/test_mcp_transport.py), [run-store contract](../../specs/orchestration-run-store.spec.md), and [protected inventory preflight](../../tests/test_orchestration_capacity_crash_recovery.py).
 - **Owner and residual.** The host owner owns installed-code integrity, secret and process isolation, and hostile same-user access.
-- **Closure gate.** Record the independent disposition in [#399](https://github.com/sodejm/cops/issues/399) and reassess when the boundary changes.
+- **Closure gate.** See the disposition in [#399](https://github.com/sodejm/cops/issues/399). Reassess when the boundary changes.
 
 ### B6: Responses, peer content, and consumer context
 
 - **Status.** Partial. Bounded response envelopes and sanitized protocol errors are qualified locally.
 - **Evidence.** [Headless response regressions](../../tests/test_headless_tools_mcp.py), [transport regressions](../../tests/test_mcp_transport.py), and the [distribution ledger](#correction-delivery-evidence-ledger).
 - **Owner and residual.** The consumer and host owner owns content trust, prompt injection, log handling, and downstream use.
-- **Closure gate.** Record the independent disposition in [#399](https://github.com/sodejm/cops/issues/399) and reassess when the boundary changes.
+- **Closure gate.** See the disposition in [#399](https://github.com/sodejm/cops/issues/399). Reassess when the boundary changes.
 
 ### B7: Enumeration and collection
 
@@ -183,14 +182,14 @@ documentation merge, exact combined-main SHA, and human dispositions.
 - **Status.** Partial. Direct operations use supplied data with declared no-execution and no-outbound behavior.
 - **Evidence.** [Headless operation tests](../../tests/test_headless_tools.py) and the [headless interface contract](../../specs/headless-interface.spec.md).
 - **Owner and residual.** The deployment owner owns network isolation, stdout and logging exposure, and any provider or bridge.
-- **Closure gate.** Record the independent disposition in [#399](https://github.com/sodejm/cops/issues/399) and reassess when the boundary changes.
+- **Closure gate.** See the disposition in [#399](https://github.com/sodejm/cops/issues/399). Reassess when the boundary changes.
 
 ### B9: Persistent metadata, memory, and model corpus
 
 - **Status.** Partial. Checkout-wide capacity, authenticated v5 migration and retry, reconciliation, and crash-safe retirement are qualified in local and hosted fixture tests.
 - **Evidence.** See the [delivery ledger](#correction-delivery-evidence-ledger), [run-store contract](../../specs/orchestration-run-store.spec.md) and [operator procedures](../MCP.md#shared-lifecycle-capacity).
 - **Owner and residual.** The repository owner owns state and replay integrity. Operators own scope, inventory custody and completeness, quiescence, backups, and the 1,024-tombstone availability limit.
-- **Closure gate.** Record the independent disposition in [#399](https://github.com/sodejm/cops/issues/399) and reassess when the boundary changes.
+- **Closure gate.** See the disposition in [#399](https://github.com/sodejm/cops/issues/399). Reassess when the boundary changes.
 
 ## Individual technique crosswalk
 
@@ -300,6 +299,6 @@ The crosswalk supports the local stdio, source, and installed distribution
 assessment. Deployment-specific risks require their own human review. Issue
 [#399](https://github.com/sodejm/cops/issues/399) records the exact source,
 documentation, and combined-main revisions, qualification, and residual
-dispositions. The user must record the reviewer, date, accepted full revision,
-and the disposition of every finding before #399 closes. Issue #334 keeps its
+dispositions. The owner raised no blocking finding and approved closure.
+Independent code and release reviews remain separate. Issue #334 keeps its
 own acceptance, scenario, distribution, and review gates.

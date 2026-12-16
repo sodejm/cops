@@ -1,0 +1,98 @@
+{
+  "stage": "implementation",
+  "request": "Bring v0.1.0 review status up to date with the closed local stdio assessment in #399.",
+  "scope": "Document the owner decision, scope and reopening conditions. Verify the documented retention and shared capacity behavior again on the candidate.",
+  "constraints": "Preserve the 76 pinned entries and nine boundaries. The assessment excludes later changes, platform enablement, code review and release approval. Do not use live data.",
+  "setup": "Use the project Python environment in a clean checkout. Read the owner review in https://github.com/sodejm/cops/issues/399 and check its revision against the candidate history.",
+  "steps": [
+    {
+      "action": "Reconcile the project context, operating guide, threat model, crosswalk and review inventory against the issue. Check the documented local lifecycle on disposable synthetic stores.",
+      "paths": [
+        ".specify/project-context.md",
+        "docs/MCP.md",
+        "docs/THREAT_MODEL.md",
+        "docs/security/REVIEW_COVERAGE.md",
+        "docs/security/SAF_MCP_TRACEABILITY.md",
+        "docs/session-plans/v010-stdio-review.json"
+      ],
+      "verify": {
+        "command": "make check-docs && python3 tools/push_gate/session_delivery.py plan docs/session-plans/v010-stdio-review.json && python3 -m pytest -q tests/test_orchestration_retention.py::test_dry_run_then_exact_apply_releases_reservation_and_expires_key tests/test_orchestration_retention.py::test_exact_tombstone_limit_rejects_before_mutation_and_preserves_expired_keys tests/test_orchestration_public_capacity_preflight.py::test_unmocked_public_surfaces_share_checkout_capacity tests/test_orchestration_retention_capacity.py::test_public_retention_releases_one_full_shared_capacity_slot",
+        "expected": "Documentation and the plan validate. Preview, apply, capacity boundaries and expiry match the documented behavior. The review covers the local interface on 0e96f3047806b83dcf3841499537f8bab8e44684 only."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "Documented operator retention preview and apply",
+      "given": "An eligible completed run has a durable request key.",
+      "when": "The operator previews and applies retirement, then retries that key.",
+      "then": "The behavior documented for the merged implementation is exercised: dry-run and digest-bound apply, followed by idempotency_expired without replay.",
+      "paths": [
+        ".specify/project-context.md",
+        "docs/MCP.md",
+        "docs/THREAT_MODEL.md",
+        "docs/security/REVIEW_COVERAGE.md",
+        "docs/security/SAF_MCP_TRACEABILITY.md",
+        "docs/session-plans/v010-stdio-review.json"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_retention.py::test_dry_run_then_exact_apply_releases_reservation_and_expires_key"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "Documented fail-closed tombstone limit",
+      "given": "The 1,024 durable tombstone slots are occupied.",
+      "when": "An additional eligible reservation is offered for retirement.",
+      "then": "Retirement refuses before mutation, preserving durable expired-key history as documented in the threat model.",
+      "paths": [
+        ".specify/project-context.md",
+        "docs/MCP.md",
+        "docs/THREAT_MODEL.md",
+        "docs/security/REVIEW_COVERAGE.md",
+        "docs/security/SAF_MCP_TRACEABILITY.md",
+        "docs/session-plans/v010-stdio-review.json"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_retention.py::test_exact_tombstone_limit_rejects_before_mutation_and_preserves_expired_keys"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "Public orchestration entry points with the production checkout capacity store",
+      "given": "Offline, delegation, Detection Quality, and Triad serve the same authenticated physical Git checkout.",
+      "when": "The public entry points fill the shared pool, then exercise overflow, supported replay, and an independent checkout.",
+      "then": "The 64-slot bound applies across all four entry points, a supported replay consumes no additional reservation, and the independent checkout has its own capacity.",
+      "paths": [
+        ".specify/project-context.md",
+        "docs/MCP.md",
+        "docs/THREAT_MODEL.md",
+        "docs/security/REVIEW_COVERAGE.md",
+        "docs/security/SAF_MCP_TRACEABILITY.md",
+        "docs/session-plans/v010-stdio-review.json"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_public_capacity_preflight.py::test_unmocked_public_surfaces_share_checkout_capacity"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "Public operator retention preview and apply for a full checkout pool",
+      "given": "A checkout has filled its shared capacity and has one eligible completed run.",
+      "when": "The operator previews and applies that retirement and submits another public run.",
+      "then": "Retirement releases one shared reservation and the next run is admitted.",
+      "paths": [
+        ".specify/project-context.md",
+        "docs/MCP.md",
+        "docs/THREAT_MODEL.md",
+        "docs/security/REVIEW_COVERAGE.md",
+        "docs/security/SAF_MCP_TRACEABILITY.md",
+        "docs/session-plans/v010-stdio-review.json"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_orchestration_retention_capacity.py::test_public_retention_releases_one_full_shared_capacity_slot"
+    }
+  ],
+  "pending": [],
+  "delivery_pending": [
+    "Obtain hosted checks and protected integration for the release follow-up. Review changed behavior and record the separate human release decision on the final revision."
+  ]
+}

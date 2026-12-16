@@ -163,7 +163,10 @@ threads were resolved before PR #402 merged at
 `4436224985df349e83f5e6a4e43f8f15988b7725`, with no current-head Codex review
 response. Post-merge main workflows also passed at `4436224`: repository checks
 `49396709302`, security/quality `49396709335`, CodeQL `49396709349`, and docs
-site `49396709425`. This establishes merged source, merged-main CI, and exact-head package/bundle evidence. Documentation merge evidence is tracked in #399. Qualification of a future live provider or bridge deployment is separate scope and does not block this local source/stdio/package assessment.
+site `49396709425`. This establishes merged source, merged-main CI, and exact-head package/bundle evidence.
+The [owner’s residual review](THREAT_MODEL.md#user-review-and-disposition-record)
+covers local stdio at the revision recorded in #399. A future live provider or
+bridge requires separate qualification before deployment.
 The shared pool authenticates a ready inventory before public lifecycle
 mutation or retirement apply opens omitted legacy state. Retirement reserves
 the batch's tombstone headroom before deletion, records durable retiring

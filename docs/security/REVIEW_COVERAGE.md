@@ -7,7 +7,8 @@ each scope to an exact file list for the revision under review.
 
 Justin Soderberg, the sole maintainer, identified himself as the human reviewer
 for v0.1.0. The owner column records that assignment for affected release paths.
-As of 2026-12-16, this inventory has no completed human review on record.
+As of 2026-12-16, [#399](https://github.com/sodejm/cops/issues/399) records a completed
+residual review for local stdio. Review of the v0.1.0 candidate remains open.
 Authorization to merge a PR does not approve a release or accept a residual risk.
 
 The [review policy](../ENGINEERING_REVIEW.md#retroactive-review-of-existing-code)
@@ -42,7 +43,7 @@ the target date is later.
 | R-EXPANSION | Routing features/classifier and context/preview, workflow contracts/runtime and purple-team rules, artifact assessors, raw forensic import/shared descriptor file boundaries, and API replay, report exporters, service laboratories, playbook generation and portable runtime vendoring, with associated schemas, catalog, fixtures and tests | Pending independent human security review of the exact integrated revision | Justin Soderberg | Before affected release; triage within 30 days, first pass within 90 days |
 | R-WEBSOCKET | `cops/web_api/websocket.py`, shared pinned TCP/TLS/deadline and approval integration in `replay.py`, budget/metrics models, vendored equivalents, offline/acceptance gate separation and WebSocket fixtures/regressions | Pending independent human security review of the exact integrated revision | Justin Soderberg | Before affected release; triage within 30 days, first pass within 90 days |
 | R-SAFE-MCP | Local COPS stdio transport, shared lifecycle capacity and retirement, and the pinned 76-technique assessment. [Delivery evidence](SAF_MCP_TRACEABILITY.md#correction-delivery-evidence-ledger) | Independent human code review remains pending wherever an owner-authorized merge has no recorded human review. Automated evidence is recorded by exact revision. | Justin Soderberg | Record findings and disposition by reviewed SHA. |
-| R-SAFE-MCP-RESIDUAL | Final integrated SAFE/SAF-MCP residual threat model in `docs/THREAT_MODEL.md` and the 76-item worksheet in `docs/security/SAF_MCP_TRACEABILITY.md`, pinned to the combined implementation-and-documentation revision after both deliveries merge | **Pending** independent human validation. Automated security review, CodeQL, scanners, tests and hosted checks are supporting evidence but do not satisfy this review. This pending validation does not block the already authorized implementation or documentation merges; it is the remaining issue #399 closure gate. | Justin Soderberg | After implementation and documentation merge, and before issue #399 closure. Record reviewer, date, exact combined-main revision, residual dispositions and any blocking findings. |
+| R-SAFE-MCP-RESIDUAL | Local stdio residual model in `docs/THREAT_MODEL.md` and all 76 techniques in `docs/security/SAF_MCP_TRACEABILITY.md` | Reviewed 2026-12-15 at `0e96f3047806b83dcf3841499537f8bab8e44684`. The owner recorded the B1–B9 dispositions and raised no blocking finding in [#399](https://github.com/sodejm/cops/issues/399). | Justin Soderberg | Reassess on each boundary or evidence change and at release. Preserve the individual review triggers in the [worksheet](../THREAT_MODEL.md#final-399-human-review-packet). |
 
 PRs [#400](https://github.com/sodejm/cops/pull/400),
 [#401](https://github.com/sodejm/cops/pull/401), and
@@ -52,11 +53,11 @@ correction](https://github.com/sodejm/cops/pull/417) resolves the production
 topology finding. See its exact revision, selectors, distribution gates, and
 Codex Security scan record in the [delivery
 ledger](SAF_MCP_TRACEABILITY.md#correction-delivery-evidence-ledger).
-Justin Soderberg will independently review the integrated residual model for
-[#399](https://github.com/sodejm/cops/issues/399). The [review
-worksheet](../THREAT_MODEL.md#final-399-human-review-packet) gives the boundaries,
-residuals, and dispositions to record. Any outstanding independent human code
-review for owner-authorized delivery remains a separate review item.
+The owner accepted the residuals for the offline, host-launched interface only.
+Native Windows shared capacity remains disabled pending platform review.
+The owner must reassess changed surfaces, including subsequent admission changes
+in [#421](https://github.com/sodejm/cops/pull/421). Code review, deployment
+approval and the release decision each need their own evidence.
 
 For each reviewed row, record exact paths, reviewed SHA, reviewer identity and
 date, checks and evidence, findings, disposition, residual acceptance and expiry,
