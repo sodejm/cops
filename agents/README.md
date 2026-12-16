@@ -36,7 +36,9 @@ give a direct instruction such as “Stop the investigation.” After withdrawin
 one alert, ask explicitly to review another alert to restore that choice.
 Mentioning another alert alone leaves the review paused. COPS tracks
 evidence categories here and cannot identify individual documents.
-A bare “Never mind” pauses the whole request. These rules recognize
+A bare “Never mind” pauses all reviews. In “Cancel the review. Please
+check the incident timeline.” only the incident choice returns. You
+still need to confirm the evidence before continuing. These rules recognize
 common phrases and clause boundaries. State one task per request if
 the scope is unclear. Explicit evidence choices and manual specialist
 selection remain available.

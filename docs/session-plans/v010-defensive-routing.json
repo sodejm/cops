@@ -319,6 +319,21 @@
         "tests/test_defensive_routing.py",
         "agents/README.md"
       ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops route",
+      "given": "An unqualified cancellation followed by a separate request to check the incident timeline.",
+      "when": "The user requests an advisory route.",
+      "then": "Restore only the explicitly requested evidence choice. A mention leaves all reviews paused. Never call the optional classifier.",
+      "runner": "pytest",
+      "test": "tests/test_defensive_routing.py::test_targeted_withdrawal",
+      "paths": [
+        "cops/routing/input_kinds.py",
+        "cops/routing/classifier.py",
+        "tests/test_defensive_routing.py",
+        "agents/README.md"
+      ]
     }
   ],
   "pending": []
