@@ -28,9 +28,21 @@ def test_specialist_registry_schema():
     assert "specialists" in registry
     assert len(registry["specialists"]) == 27
 
-    # Validate each entry against the schema
+    internal_ids = {
+        value
+        for specialist in registry["specialists"]
+        for value in (specialist["id"], specialist["primary_plugin"], *specialist.get("required_permissions", []))
+    }
     for specialist in registry["specialists"]:
         jsonschema.validate(instance=specialist, schema=schema)
+        assert len(specialist["one_line_purpose"].split()) <= 12
+        assert specialist["clarifying_question"].count("?") == 1
+        guidance = (
+            specialist["one_line_purpose"], specialist["clarifying_question"], specialist["first_step"],
+            *(item for items in specialist["you_provide"].values() for item in items),
+        )
+        for text in guidance:
+            assert not any(internal_id in text for internal_id in internal_ids), text
 
 
 def test_specialist_profiles_files_exist_and_match_frontmatter():
@@ -81,4 +93,13 @@ def test_specialist_journey_schema_rejects_missing_tier():
     profile = json.loads((ROOT / "agents/registry.json").read_text())["specialists"][0]
     del profile["you_provide"]["to_execute"]
     with pytest.raises(jsonschema.ValidationError, match="to_execute"):
+        jsonschema.validate(profile, schema)
+
+
+@pytest.mark.parametrize("purpose", ["Review " + "evidence " * 11 + "offline", "Review cops-appsec-engineer findings"])
+def test_specialist_journey_schema_rejects_unusable_purpose(purpose):
+    schema = json.loads((ROOT / "catalog/schemas/specialist-profile.schema.json").read_text())
+    profile = json.loads((ROOT / "agents/registry.json").read_text())["specialists"][0]
+    profile["one_line_purpose"] = purpose
+    with pytest.raises(jsonschema.ValidationError):
         jsonschema.validate(profile, schema)
