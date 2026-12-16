@@ -100,9 +100,33 @@ def incident_pause(query: str) -> str | None:
     words = " ".join(re.findall(r"[a-z0-9]+", query.lower()))
     if _WITHDRAW_RESPONSE.search(words) and not _REVIEW_CLAUSE.search(query):
         return "The incident response request was withdrawn."
-    if _DOCUMENT_INTRO.fullmatch(words):
+    if _DOCUMENT_INTRO.fullmatch(words) and not _REVIEW_CLAUSE.search(query):
         return "The document was introduced without a review objective."
     return None
+
+
+# Keep lists of evidence together. Split coordinated requests only when
+# the next clause starts a task, so "do not review A or B" cancels both.
+_TASK_BOUNDARY = re.compile(
+    r"[;.!?\n]+|\b(?:but|instead|however)\b"
+    r"|(?:,|\b(?:and|then)\b)\s*(?=(?:please\s+)?"
+    r"(?:do not|don['’]?t|cancel|withdraw|skip|stop|review|check|investigate|triage|look at|never mind)\b)",
+    re.IGNORECASE,
+)
+
+
+def _withdrawn_kinds(query: str, kinds: tuple[str, ...]) -> set[str]:
+    """Scope a withdrawal to the named evidence, or pause everything for a bare cancellation."""
+    withdrawn: set[str] = set()
+    for clause in _TASK_BOUNDARY.split(query):
+        words = " ".join(re.findall(r"[a-z0-9]+", clause.lower()))
+        if not _WITHDRAWN.search(words):
+            continue
+        targets = {_KIND_BY_PHRASE[phrase] for phrase in _EVIDENCE_PHRASE.findall(words)}
+        if not targets:
+            return set(kinds)
+        withdrawn.update(targets)
+    return withdrawn
 
 
 def describe_evidence(query: str) -> tuple[tuple[str, ...], bool, bool]:
@@ -110,13 +134,14 @@ def describe_evidence(query: str) -> tuple[tuple[str, ...], bool, bool]:
     normalized = " ".join(re.findall(r"[a-z0-9]+", query.lower()))
     phrases = _EVIDENCE_PHRASE.findall(normalized)
     kinds = tuple(dict.fromkeys(_KIND_BY_PHRASE[phrase] for phrase in phrases))
-    # Clearing suggestions alone could send a cancellation to a fallback
-    # classifier. Keep the pause independent of the remaining evidence kinds.
-    withdrawn = bool({"alert", "incident-timeline"}.intersection(kinds) and _WITHDRAWN.search(normalized))
-    if withdrawn:
-        kinds = tuple(kind for kind in kinds if kind not in {"alert", "incident-timeline"})
+    # Pause inference even when another review survives. Its evidence can
+    # guide clarification without sending canceled text to a classifier.
+    withdrawn = set()
+    if {"alert", "incident-timeline"}.intersection(kinds):
+        withdrawn = _withdrawn_kinds(query, kinds)
+        kinds = tuple(kind for kind in kinds if kind not in withdrawn)
     remaining = set(_EVIDENCE_PHRASE.sub(" ", normalized).split())
-    return kinds, bool(kinds) and remaining <= _GENERIC_REQUEST_WORDS, withdrawn
+    return kinds, bool(kinds) and remaining <= _GENERIC_REQUEST_WORDS, bool(withdrawn)
 
 
 def input_guidance(kinds: tuple[str, ...]) -> dict[str, str]:
