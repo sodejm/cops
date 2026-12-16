@@ -45,7 +45,8 @@
         "docs/detection-quality-pilot.md",
         "docs/getting-started.md",
         "specs/detection-quality-workbench.spec.md",
-        "tests/test_copilot_entry.py"
+        "tests/test_copilot_entry.py",
+        "tests/test_detection_quality_pilot.py"
       ],
       "verify": {
         "command": "python -m pytest -q tests/test_copilot_entry.py::CopilotTests",
@@ -153,7 +154,8 @@
         "docs/detection-quality-pilot.md",
         "docs/getting-started.md",
         "specs/detection-quality-workbench.spec.md",
-        "tests/test_copilot_entry.py"
+        "tests/test_copilot_entry.py",
+        "tests/test_detection_quality_pilot.py"
       ],
       "runner": "pytest",
       "test": "tests/test_copilot_entry.py::CopilotTests::test_clarification_binds_synthetic_review"
@@ -172,7 +174,8 @@
         "docs/detection-quality-pilot.md",
         "docs/getting-started.md",
         "specs/detection-quality-workbench.spec.md",
-        "tests/test_copilot_entry.py"
+        "tests/test_copilot_entry.py",
+        "tests/test_detection_quality_pilot.py"
       ],
       "runner": "pytest",
       "test": "tests/test_copilot_entry.py::CopilotTests::test_other_replies_leave_suites_unstarted"
@@ -191,7 +194,8 @@
         "docs/detection-quality-pilot.md",
         "docs/getting-started.md",
         "specs/detection-quality-workbench.spec.md",
-        "tests/test_copilot_entry.py"
+        "tests/test_copilot_entry.py",
+        "tests/test_detection_quality_pilot.py"
       ],
       "runner": "pytest",
       "test": "tests/test_copilot_entry.py::test_cli_ask_keeps_original_query_on_reply"
@@ -226,6 +230,26 @@
       ],
       "runner": "pytest",
       "test": "tests/test_routing_clarification.py::test_routing_skill_uses_shared_journey_fields"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops/request",
+      "given": "An ambiguous two-suite request.",
+      "when": "The user follows one of two displayed CLI reply options.",
+      "then": "Show the next step before evaluation and omit registry IDs from the compact result.",
+      "paths": [
+        "cops/copilot.py",
+        "cops/routing/detection_quality.py",
+        "cops/workflows/detection_quality.py",
+        "docs/THREAT_MODEL.md",
+        "docs/detection-quality-pilot.md",
+        "docs/getting-started.md",
+        "specs/detection-quality-workbench.spec.md",
+        "tests/test_copilot_entry.py",
+        "tests/test_detection_quality_pilot.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_detection_quality_pilot.py::PilotTests::test_compact_ask_guides_one_reply_and_explains_the_review"
     }
   ],
   "pending": []
