@@ -1,5 +1,8 @@
 """Executable acceptance scenarios for versioned SOC case reports."""
 
+import json
+import re
+import subprocess
 import sys
 from copy import deepcopy
 from pathlib import Path
@@ -113,3 +116,59 @@ def no_secrets(state):
 @then("the report records which input paths were redacted")
 def redaction_paths(state):
     assert state["report"]["redaction"]["paths"]
+
+
+@given("the redacted Entra fixture with conflicting sign-in observations", target_fixture="state")
+def entra_fixture(tmp_path):
+    return {
+        "fixture": ROOT / "tests/fixtures/soc_case/redacted_entra_conflict.json",
+        "output": tmp_path / "case-review",
+    }
+
+
+@when("I ask about the sign-in with the export and a new output directory")
+def ask_about_sign_in(state):
+    guard = """
+import sys
+def deny_external_activity(event, args):
+    if event.startswith(("socket.", "subprocess.", "urllib.", "http.client.")) or event in {"os.system", "os.posix_spawn"}:
+        raise RuntimeError("offline boundary violated")
+sys.addaudithook(deny_external_activity)
+from cops.cli import main
+raise SystemExit(main())
+"""
+    response = subprocess.run(
+        [
+            sys.executable, "-B", "-c", guard, "ask", "Was this sign-in unusual?",
+            "--entra-export", str(state["fixture"]), "--output", str(state["output"]), "--json",
+        ],
+        cwd=ROOT, capture_output=True, text=True, timeout=10,
+    )
+    assert response.returncode == 0, response.stderr
+    state["response"] = json.loads(response.stdout)
+
+
+@then("the first response includes the unresolved investigation brief")
+def ask_returns_brief(state):
+    result = state["response"]
+    assert result["status"] == "written"
+    assert re.fullmatch(r"case-[0-9a-f]{32}", result["brief"]["case_id"])
+    assert "Unresolved." in result["answer"]
+    assert "investigation-brief" in result["answer"]
+    assert "entra-device`: unavailable" in result["answer"]
+
+
+@then("the case revision, report, and lifecycle handoffs are saved locally")
+def ask_saves_artifacts(state):
+    result = state["response"]
+    case = Path(result["case_path"])
+    assert case.parent == state["output"] / "case"
+    assert json.loads(case.read_text())["case_digest"] == result["case_digest"]
+    report_paths = [Path(path) for path in result["report_export"]["paths"]]
+    assert all(path.is_file() and path.parent == state["output"] / "reports" for path in report_paths)
+    markdown = next(path for path in report_paths if path.suffix == ".md")
+    assert markdown.read_text() == result["answer"]
+    assert len(result["handoffs"]) == 6
+    for handoff in result["handoffs"]:
+        for artifact in map(Path, handoff["paths"]):
+            assert artifact.is_file() and artifact.parent == state["output"] / "handoffs"

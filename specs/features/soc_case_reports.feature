@@ -24,3 +24,9 @@ Feature: Versioned SOC case reports
     When I build deterministic Markdown and JSON exports
     Then neither export contains the sensitive values
     And the report records which input paths were redacted
+
+  Scenario: Ask returns the first SOC brief from a supplied export
+    Given the redacted Entra fixture with conflicting sign-in observations
+    When I ask about the sign-in with the export and a new output directory
+    Then the first response includes the unresolved investigation brief
+    And the case revision, report, and lifecycle handoffs are saved locally

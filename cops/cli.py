@@ -599,12 +599,15 @@ def build_parser() -> argparse.ArgumentParser:
     cov_parser.add_argument("--output-flow", type=Path, help="write Attack Flow bundle to file")
     cov_parser.add_argument("--json", action="store_true", help="output structured JSON")
 
-    ask = subparsers.add_parser("ask", help="complete a bundled Detection Quality fixture review")
+    ask = subparsers.add_parser("ask", help="start a local SOC case or a bundled Detection Quality review")
     selection = ask.add_mutually_exclusive_group(required=True)
-    selection.add_argument("query", nargs="?", help="plain-language request for the bundled fixture review")
+    selection.add_argument("query", nargs="?", help="plain-language sign-in question or fixture review request")
     selection.add_argument("--resume", type=Path, metavar="RUN_DIR", help="continue from a saved review")
     ask.add_argument("--reply", help="your answer to the clarification, with the original query")
     ask.add_argument("--run-dir", type=Path, help="create the review in this new directory")
+    ask.add_argument("--entra-export", type=Path, help="review a supplied redacted local Entra sign-in export")
+    ask.add_argument("--output", type=Path, help="save the SOC case, report, and handoffs in this new directory")
+    ask.add_argument("--case-id", help="optional opaque alias for the SOC case")
     ask.add_argument("--json", action="store_true", help="emit the verified result as JSON")
 
     route_p = subparsers.add_parser("route", help="route a security task to the optimal specialist profile")
@@ -993,6 +996,14 @@ def main(argv: list[str] | None = None, *, root: Path = ROOT) -> int:
                 root=root,
             )
         if args.command == "ask":
+            if any(value is not None for value in (args.entra_export, args.output, args.case_id)):
+                if any(value is not None for value in (args.resume, args.reply, args.run_dir)):
+                    parser.error("SOC case options cannot be combined with --resume, --reply, or --run-dir")
+                if args.entra_export is None or args.output is None:
+                    parser.error("a SOC case requires both --entra-export and --output")
+                from .workflows.soc_case import command_ask_soc
+
+                return command_ask_soc(args)
             from .workflows.detection_quality import command_ask
 
             return command_ask(args, root)
