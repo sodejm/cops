@@ -56,7 +56,21 @@
         "offline-evidence-review",
         "network-passive-discovery",
         "web-api-inventory-and-replay"
-      ]
+      ],
+      "one_line_purpose": "Assess penetration-test scope, evidence, and defensive findings.",
+      "clarifying_question": "Do you want to discuss the goal, analyze supplied evidence, or prepare an offline review?",
+      "you_provide": {
+        "to_discuss": [
+          "Your goal and any known constraints"
+        ],
+        "to_analyze": [
+          "A redacted local rules of engagement artifact"
+        ],
+        "to_execute": [
+          "The local rules of engagement path and permission to read it"
+        ]
+      },
+      "first_step": "Share a redacted local rules of engagement artifact or describe what is available."
     },
     {
       "schema_version": "1.0",
@@ -113,7 +127,21 @@
         "offline-evidence-review",
         "host-linux-privilege-boundaries",
         "host-windows-privilege-boundaries"
-      ]
+      ],
+      "one_line_purpose": "Assess Linux and Windows host privilege boundaries.",
+      "clarifying_question": "Do you want to discuss the goal, analyze supplied evidence, or prepare an offline review?",
+      "you_provide": {
+        "to_discuss": [
+          "Your goal and any known constraints"
+        ],
+        "to_analyze": [
+          "A redacted local sudoers file artifact"
+        ],
+        "to_execute": [
+          "The local sudoers file path and permission to read it"
+        ]
+      },
+      "first_step": "Share a redacted local sudoers file artifact or describe what is available."
     },
     {
       "schema_version": "1.0",
@@ -180,7 +208,21 @@
         "attack-path-assess",
         "attack-path-review",
         "attack-path-report"
-      ]
+      ],
+      "one_line_purpose": "Map multi-stage adversary paths and defensive coverage.",
+      "clarifying_question": "Do you want to discuss the goal, analyze supplied evidence, or prepare an offline review?",
+      "you_provide": {
+        "to_discuss": [
+          "Your goal and any known constraints"
+        ],
+        "to_analyze": [
+          "A redacted local emulation plan artifact"
+        ],
+        "to_execute": [
+          "The local emulation plan path and permission to read it"
+        ]
+      },
+      "first_step": "Share a redacted local emulation plan artifact or describe what is available."
     },
     {
       "schema_version": "1.0",
@@ -229,7 +271,21 @@
       "capabilities": [
         "offline-evidence-review",
         "network-passive-discovery"
-      ]
+      ],
+      "one_line_purpose": "Map exposed assets and prioritize attack-surface review.",
+      "clarifying_question": "Do you want to discuss the goal, analyze supplied evidence, or prepare an offline review?",
+      "you_provide": {
+        "to_discuss": [
+          "Your goal and any known constraints"
+        ],
+        "to_analyze": [
+          "A redacted local dns export artifact"
+        ],
+        "to_execute": [
+          "The local dns export path and permission to read it"
+        ]
+      },
+      "first_step": "Share a redacted local dns export artifact or describe what is available."
     },
     {
       "schema_version": "1.0",
@@ -278,7 +334,21 @@
       "capabilities": [
         "offline-evidence-review",
         "kubernetes-assessment-context"
-      ]
+      ],
+      "one_line_purpose": "Assess Kubernetes context, scope, and security evidence.",
+      "clarifying_question": "Do you want to discuss the goal, analyze supplied evidence, or prepare an offline review?",
+      "you_provide": {
+        "to_discuss": [
+          "Your goal and any known constraints"
+        ],
+        "to_analyze": [
+          "A redacted local kubeconfig metadata artifact"
+        ],
+        "to_execute": [
+          "The local kubeconfig metadata path and permission to read it"
+        ]
+      },
+      "first_step": "Share a redacted local kubeconfig metadata artifact or describe what is available."
     },
     {
       "schema_version": "1.0",
@@ -327,7 +397,21 @@
       "capabilities": [
         "offline-evidence-review",
         "foundry-agent-review"
-      ]
+      ],
+      "one_line_purpose": "Assess AI-agent transcripts for adversarial behavior and unsafe tooling.",
+      "clarifying_question": "Do you want to discuss the goal, analyze supplied evidence, or prepare an offline review?",
+      "you_provide": {
+        "to_discuss": [
+          "Your goal and any known constraints"
+        ],
+        "to_analyze": [
+          "A redacted local conversation transcript artifact"
+        ],
+        "to_execute": [
+          "The local conversation transcript path and permission to read it"
+        ]
+      },
+      "first_step": "Share a redacted local conversation transcript artifact or describe what is available."
     },
     {
       "schema_version": "1.0",
@@ -395,7 +479,21 @@
         "test-sentinel-hunt",
         "adapt-sentinel-hunt",
         "review-sentinel-hunt"
-      ]
+      ],
+      "one_line_purpose": "Build and review Sentinel KQL hunts from local evidence.",
+      "clarifying_question": "Do you want to discuss the goal, analyze supplied evidence, or prepare an offline review?",
+      "you_provide": {
+        "to_discuss": [
+          "Your goal and any known constraints"
+        ],
+        "to_analyze": [
+          "A redacted local kql file artifact"
+        ],
+        "to_execute": [
+          "The local kql file path and permission to read it"
+        ]
+      },
+      "first_step": "Share a redacted local kql file artifact or describe what is available."
     },
     {
       "schema_version": "1.0",
@@ -452,7 +550,21 @@
         "plan-sentinel-hunt",
         "review-sentinel-hunt",
         "test-sentinel-hunt"
-      ]
+      ],
+      "one_line_purpose": "Plan evidence-driven threat hunts and identify coverage gaps.",
+      "clarifying_question": "Do you want to discuss the goal, analyze supplied evidence, or prepare an offline review?",
+      "you_provide": {
+        "to_discuss": [
+          "Your goal and any known constraints"
+        ],
+        "to_analyze": [
+          "A redacted local hunt plan artifact"
+        ],
+        "to_execute": [
+          "The local hunt plan path and permission to read it"
+        ]
+      },
+      "first_step": "Share a redacted local hunt plan artifact or describe what is available."
     },
     {
       "schema_version": "1.0",
@@ -505,7 +617,21 @@
         "offline-evidence-review",
         "soc-investigation-planning",
         "soc-investigation-review"
-      ]
+      ],
+      "one_line_purpose": "Investigate alerts, timelines, and case evidence offline.",
+      "clarifying_question": "Do you want to discuss the goal, analyze supplied evidence, or prepare an offline review?",
+      "you_provide": {
+        "to_discuss": [
+          "Your goal and any known constraints"
+        ],
+        "to_analyze": [
+          "A redacted local case.json artifact"
+        ],
+        "to_execute": [
+          "The local case.json path and permission to read it"
+        ]
+      },
+      "first_step": "Share a redacted local case.json artifact or describe what is available."
     },
     {
       "schema_version": "1.0",
@@ -558,7 +684,21 @@
         "offline-evidence-review",
         "detection-quality-review",
         "telemetry-proof-tracing"
-      ]
+      ],
+      "one_line_purpose": "Design detections and validate rules against supplied evidence.",
+      "clarifying_question": "Do you want to discuss the goal, analyze supplied evidence, or prepare an offline review?",
+      "you_provide": {
+        "to_discuss": [
+          "Your goal and any known constraints"
+        ],
+        "to_analyze": [
+          "A redacted local sigma rule artifact"
+        ],
+        "to_execute": [
+          "The local sigma rule path and permission to read it"
+        ]
+      },
+      "first_step": "Share a redacted local sigma rule artifact or describe what is available."
     },
     {
       "schema_version": "1.0",
@@ -611,7 +751,21 @@
       "capabilities": [
         "offline-evidence-review",
         "incident-response-sandbox"
-      ]
+      ],
+      "one_line_purpose": "Investigate incident evidence and plan bounded response actions.",
+      "clarifying_question": "Do you want to discuss the goal, analyze supplied evidence, or prepare an offline review?",
+      "you_provide": {
+        "to_discuss": [
+          "Your goal and any known constraints"
+        ],
+        "to_analyze": [
+          "A redacted local incident timeline artifact"
+        ],
+        "to_execute": [
+          "The local incident timeline path and permission to read it"
+        ]
+      },
+      "first_step": "Share a redacted local incident timeline artifact or describe what is available."
     },
     {
       "schema_version": "1.0",
@@ -660,7 +814,21 @@
       "capabilities": [
         "offline-evidence-review",
         "telemetry-proof-tracing"
-      ]
+      ],
+      "one_line_purpose": "Preserve evidence provenance and plan defensible collection.",
+      "clarifying_question": "Do you want to discuss the goal, analyze supplied evidence, or prepare an offline review?",
+      "you_provide": {
+        "to_discuss": [
+          "Your goal and any known constraints"
+        ],
+        "to_analyze": [
+          "A redacted local evidence manifest artifact"
+        ],
+        "to_execute": [
+          "The local evidence manifest path and permission to read it"
+        ]
+      },
+      "first_step": "Share a redacted local evidence manifest artifact or describe what is available."
     },
     {
       "schema_version": "1.0",
@@ -709,7 +877,21 @@
       "capabilities": [
         "offline-evidence-review",
         "soc-investigation-review"
-      ]
+      ],
+      "one_line_purpose": "Analyze suspicious binaries and scripts without execution.",
+      "clarifying_question": "Do you want to discuss the goal, analyze supplied evidence, or prepare an offline review?",
+      "you_provide": {
+        "to_discuss": [
+          "Your goal and any known constraints"
+        ],
+        "to_analyze": [
+          "A redacted local binary file artifact"
+        ],
+        "to_execute": [
+          "The local binary file path and permission to read it"
+        ]
+      },
+      "first_step": "Share a redacted local binary file artifact or describe what is available."
     },
     {
       "schema_version": "1.0",
@@ -762,7 +944,21 @@
       "capabilities": [
         "offline-evidence-review",
         "ad-inventory-and-paths"
-      ]
+      ],
+      "one_line_purpose": "Assess Active Directory paths, trusts, and privilege evidence.",
+      "clarifying_question": "Do you want to discuss the goal, analyze supplied evidence, or prepare an offline review?",
+      "you_provide": {
+        "to_discuss": [
+          "Your goal and any known constraints"
+        ],
+        "to_analyze": [
+          "A redacted local bloodhound export artifact"
+        ],
+        "to_execute": [
+          "The local bloodhound export path and permission to read it"
+        ]
+      },
+      "first_step": "Share a redacted local bloodhound export artifact or describe what is available."
     },
     {
       "schema_version": "1.0",
@@ -815,7 +1011,21 @@
       "capabilities": [
         "offline-evidence-review",
         "entra-identity-analysis"
-      ]
+      ],
+      "one_line_purpose": "Review identity entitlements, access decisions, and governance evidence.",
+      "clarifying_question": "Do you want to discuss the goal, analyze supplied evidence, or prepare an offline review?",
+      "you_provide": {
+        "to_discuss": [
+          "Your goal and any known constraints"
+        ],
+        "to_analyze": [
+          "A redacted local entra export artifact"
+        ],
+        "to_execute": [
+          "The local entra export path and permission to read it"
+        ]
+      },
+      "first_step": "Share a redacted local entra export artifact or describe what is available."
     },
     {
       "schema_version": "1.0",
@@ -868,7 +1078,21 @@
         "offline-evidence-review",
         "exposure-triage",
         "cve-reachability"
-      ]
+      ],
+      "one_line_purpose": "Prioritize vulnerabilities using exposure and asset evidence.",
+      "clarifying_question": "Do you want to discuss the goal, analyze supplied evidence, or prepare an offline review?",
+      "you_provide": {
+        "to_discuss": [
+          "Your goal and any known constraints"
+        ],
+        "to_analyze": [
+          "A redacted local sbom file artifact"
+        ],
+        "to_execute": [
+          "The local sbom file path and permission to read it"
+        ]
+      },
+      "first_step": "Share a redacted local sbom file artifact or describe what is available."
     },
     {
       "schema_version": "1.0",
@@ -917,7 +1141,21 @@
       "capabilities": [
         "offline-evidence-review",
         "patch-review"
-      ]
+      ],
+      "one_line_purpose": "Review source changes for exploitable security weaknesses.",
+      "clarifying_question": "Do you want to discuss the goal, analyze supplied evidence, or prepare an offline review?",
+      "you_provide": {
+        "to_discuss": [
+          "Your goal and any known constraints"
+        ],
+        "to_analyze": [
+          "A redacted local source diff artifact"
+        ],
+        "to_execute": [
+          "The local source diff path and permission to read it"
+        ]
+      },
+      "first_step": "Share a redacted local source diff artifact or describe what is available."
     },
     {
       "schema_version": "1.0",
@@ -966,7 +1204,21 @@
       "capabilities": [
         "offline-evidence-review",
         "threat-intelligence-enrichment"
-      ]
+      ],
+      "one_line_purpose": "Analyze threat intelligence and map it to local risk.",
+      "clarifying_question": "Do you want to discuss the goal, analyze supplied evidence, or prepare an offline review?",
+      "you_provide": {
+        "to_discuss": [
+          "Your goal and any known constraints"
+        ],
+        "to_analyze": [
+          "A redacted local stix bundle artifact"
+        ],
+        "to_execute": [
+          "The local stix bundle path and permission to read it"
+        ]
+      },
+      "first_step": "Share a redacted local stix bundle artifact or describe what is available."
     },
     {
       "schema_version": "1.0",
@@ -1015,7 +1267,21 @@
       "capabilities": [
         "offline-evidence-review",
         "detection-quality-review"
-      ]
+      ],
+      "one_line_purpose": "Coordinate purple-team evidence, controls, and coverage gaps.",
+      "clarifying_question": "Do you want to discuss the goal, analyze supplied evidence, or prepare an offline review?",
+      "you_provide": {
+        "to_discuss": [
+          "Your goal and any known constraints"
+        ],
+        "to_analyze": [
+          "A redacted local attack coverage matrix artifact"
+        ],
+        "to_execute": [
+          "The local attack coverage matrix path and permission to read it"
+        ]
+      },
+      "first_step": "Share a redacted local attack coverage matrix artifact or describe what is available."
     },
     {
       "schema_version": "1.0",
@@ -1069,7 +1335,21 @@
         "offline-evidence-review",
         "repository-context",
         "logging-recommendations"
-      ]
+      ],
+      "one_line_purpose": "Design security logging coverage from supplied configurations.",
+      "clarifying_question": "Do you want to discuss the goal, analyze supplied evidence, or prepare an offline review?",
+      "you_provide": {
+        "to_discuss": [
+          "Your goal and any known constraints"
+        ],
+        "to_analyze": [
+          "A redacted local logging config artifact"
+        ],
+        "to_execute": [
+          "The local logging config path and permission to read it"
+        ]
+      },
+      "first_step": "Share a redacted local logging config artifact or describe what is available."
     },
     {
       "schema_version": "1.0",
@@ -1126,7 +1406,21 @@
         "compliance-posture-workbench",
         "logging-recommendations",
         "telemetry-proof-tracing"
-      ]
+      ],
+      "one_line_purpose": "Map control evidence and document compliance gaps.",
+      "clarifying_question": "Do you want to discuss the goal, analyze supplied evidence, or prepare an offline review?",
+      "you_provide": {
+        "to_discuss": [
+          "Your goal and any known constraints"
+        ],
+        "to_analyze": [
+          "A redacted local control evidence artifact"
+        ],
+        "to_execute": [
+          "The local control evidence path and permission to read it"
+        ]
+      },
+      "first_step": "Share a redacted local control evidence artifact or describe what is available."
     },
     {
       "schema_version": "1.0",
@@ -1176,7 +1470,21 @@
       "capabilities": [
         "offline-evidence-review",
         "cloud-posture-workbench"
-      ]
+      ],
+      "one_line_purpose": "Assess cloud configuration evidence for posture risks.",
+      "clarifying_question": "Do you want to discuss the goal, analyze supplied evidence, or prepare an offline review?",
+      "you_provide": {
+        "to_discuss": [
+          "Your goal and any known constraints"
+        ],
+        "to_analyze": [
+          "A redacted local terraform plan artifact"
+        ],
+        "to_execute": [
+          "The local terraform plan path and permission to read it"
+        ]
+      },
+      "first_step": "Share a redacted local terraform plan artifact or describe what is available."
     },
     {
       "schema_version": "1.0",
@@ -1227,7 +1535,21 @@
       "capabilities": [
         "offline-evidence-review",
         "supply-chain-cicd-workbench"
-      ]
+      ],
+      "one_line_purpose": "Review dependencies and CI/CD evidence for supply-chain risk.",
+      "clarifying_question": "Do you want to discuss the goal, analyze supplied evidence, or prepare an offline review?",
+      "you_provide": {
+        "to_discuss": [
+          "Your goal and any known constraints"
+        ],
+        "to_analyze": [
+          "A redacted local package-lock.json artifact"
+        ],
+        "to_execute": [
+          "The local package-lock.json path and permission to read it"
+        ]
+      },
+      "first_step": "Share a redacted local package-lock.json artifact or describe what is available."
     },
     {
       "schema_version": "1.0",
@@ -1276,7 +1598,21 @@
       "capabilities": [
         "offline-evidence-review",
         "secrets-remediation-workbench"
-      ]
+      ],
+      "one_line_purpose": "Plan safe secrets remediation from redacted evidence.",
+      "clarifying_question": "Do you want to discuss the goal, analyze supplied evidence, or prepare an offline review?",
+      "you_provide": {
+        "to_discuss": [
+          "Your goal and any known constraints"
+        ],
+        "to_analyze": [
+          "A redacted local git history artifact"
+        ],
+        "to_execute": [
+          "The local git history path and permission to read it"
+        ]
+      },
+      "first_step": "Share a redacted local git history artifact or describe what is available."
     },
     {
       "schema_version": "1.0",
@@ -1326,7 +1662,21 @@
       "capabilities": [
         "offline-evidence-review",
         "network-segmentation-workbench"
-      ]
+      ],
+      "one_line_purpose": "Review segmentation policies and network reachability evidence.",
+      "clarifying_question": "Do you want to discuss the goal, analyze supplied evidence, or prepare an offline review?",
+      "you_provide": {
+        "to_discuss": [
+          "Your goal and any known constraints"
+        ],
+        "to_analyze": [
+          "A redacted local network policy artifact"
+        ],
+        "to_execute": [
+          "The local network policy path and permission to read it"
+        ]
+      },
+      "first_step": "Share a redacted local network policy artifact or describe what is available."
     },
     {
       "schema_version": "1.0",
@@ -1376,7 +1726,21 @@
       "capabilities": [
         "offline-evidence-review",
         "tls-crypto-workbench"
-      ]
+      ],
+      "one_line_purpose": "Assess certificates, TLS settings, and cryptographic evidence.",
+      "clarifying_question": "Do you want to discuss the goal, analyze supplied evidence, or prepare an offline review?",
+      "you_provide": {
+        "to_discuss": [
+          "Your goal and any known constraints"
+        ],
+        "to_analyze": [
+          "A redacted local certificate chain artifact"
+        ],
+        "to_execute": [
+          "The local certificate chain path and permission to read it"
+        ]
+      },
+      "first_step": "Share a redacted local certificate chain artifact or describe what is available."
     },
     {
       "schema_version": "1.0",
@@ -1426,7 +1790,21 @@
       "capabilities": [
         "offline-evidence-review",
         "web-api-inventory-and-replay"
-      ]
+      ],
+      "one_line_purpose": "Review API definitions and traffic evidence for weaknesses.",
+      "clarifying_question": "Do you want to discuss the goal, analyze supplied evidence, or prepare an offline review?",
+      "you_provide": {
+        "to_discuss": [
+          "Your goal and any known constraints"
+        ],
+        "to_analyze": [
+          "A redacted local har file artifact"
+        ],
+        "to_execute": [
+          "The local har file path and permission to read it"
+        ]
+      },
+      "first_step": "Share a redacted local har file artifact or describe what is available."
     }
   ]
 }
