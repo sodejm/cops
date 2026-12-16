@@ -42,6 +42,18 @@
         "command": "python -m pytest -q tests/test_soc_ask.py",
         "expected": "All 26 exposed cases pass. A vague reply cannot authorize whole-file review of a requested subset."
       }
+    },
+    {
+      "action": "Distinguish a leading handoff context from a request to perform a handoff. One reply in eight new journeys failed before the fix.",
+      "paths": [
+        "tests/fixtures/soc_case/signin_requests.json",
+        "tests/test_soc_ask.py",
+        "cops/workflows/signin_intake.py"
+      ],
+      "verify": {
+        "command": "python -m pytest -q tests/test_soc_ask.py",
+        "expected": "All 34 exposed journeys pass. Transfer and partial-review requests still pause."
+      }
     }
   ],
   "acceptance": [
@@ -112,6 +124,19 @@
       "test": "tests/test_soc_ask.py::test_partial_review_needs_explicit_scope",
       "paths": [
         "cops/cli.py",
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_ask.py"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "given": "A request to transfer a case or review a handoff.",
+      "when": "The request also mentions unusual sign-ins.",
+      "then": "The command asks for clarification without opening records.",
+      "runner": "pytest",
+      "test": "tests/test_soc_ask.py::test_handoff_requests_cannot_start_an_assessment",
+      "paths": [
         "cops/workflows/signin_intake.py",
         "tests/test_soc_ask.py"
       ]

@@ -35,6 +35,9 @@ _WHOLE_SCOPE = re.compile(
     r"\b(?:(?:whole|entire) (?:file|export|dataset)|all (?:the |these )?"
     r"(?:sign[ -]?ins|log[ -]?ins|records|rows))\b"
 )
+# A leading purpose clause can identify the audience for an assessment.
+# Keep all later mentions of a handoff subject to the alternate-goal check.
+_HANDOFF_CONTEXT = re.compile(r"^for (?:a|the|my|our) (?:shift )?handoff, *")
 _OTHER_GOAL = re.compile(
     r"\b(?:instead|without|except|rather than|how (?:do|can|should|to)|"
     r"what (?:is|does|are|should|do)|explain|define|handoff|"
@@ -62,7 +65,7 @@ def asks_for_assessment(text: str) -> bool:
         and _SIGNIN.search(query)
         and _ASSESS.search(query)
         and not _LIMITED_SCOPE.search(query)
-        and not _OTHER_GOAL.search(query)
+        and not _OTHER_GOAL.search(_HANDOFF_CONTEXT.sub("", query))
     )
 
 

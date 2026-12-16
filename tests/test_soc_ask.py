@@ -360,3 +360,23 @@ def test_no_assessment_reply_for_live_action(tmp_path, capsys, query):
         assert "--reply" not in response["message"]
         assert "live" in response["message"]
     assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Please prepare a handoff. Are these sign-ins unusual?",
+        "Review my handoff for unusual sign-ins.",
+        "For a handoff, review only the first two logins for unusual activity.",
+        "For our handoff, assess unusual sign-ins and hand it over.",
+        "For my handoff, are these logins unusual? Write a handoff.",
+    ],
+)
+def test_handoff_requests_cannot_start_an_assessment(tmp_path, capsys, query):
+    """The reason for asking may be a handoff, but the CLI cannot perform the transfer."""
+    args = ["ask", query, "--json", "--entra-export", "absent", "--output", str(tmp_path / "unused")]
+    assert main(args) == 2
+    response = capsys.readouterr()
+    assert not response.err
+    assert json.loads(response.out)["status"] == "clarification_required"
+    assert not list(tmp_path.iterdir())
