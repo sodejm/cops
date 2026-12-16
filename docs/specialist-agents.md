@@ -23,6 +23,21 @@ than 0.15 confidence between its leading candidates, asks for clarification. The
 clarification asks one question and shows up to three option labels with
 plain-language purposes. Structured output retains permissions and tool names.
 
+### How to check a recommendation
+
+The [#336](https://github.com/sodejm/cops/issues/336) target is at least 15
+distinct symptom triggers per profile, including everyday descriptions of
+the problem. Record misleading phrases as exclusions. Check each bundled
+skill's opening goal against its registered owner. Have another evaluator
+prepare paraphrases independently and include questions where choosing a
+specialist would require guessing. Report both accuracy and clarification
+rates. Repeating the published examples measures regression coverage only.
+
+The [release evidence](verification/v0.1.0.md) records two failed trials.
+A successful local `cops ask` workflow does not establish that `cops route`
+will choose the intended profile. Neither command grants permission for
+live operations.
+
 These local rules use standard Python **without consuming LLM tokens** or calling
 external APIs:
 

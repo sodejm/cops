@@ -59,3 +59,14 @@ those decisions. Active execution, worker dispatch, and laboratory operations
 are retired. See the [specialist guide](../docs/specialist-agents.md) for review
 roles and [skill bindings](../docs/SKILLS.md#specialist-workflow-bindings) for
 the local assessment commands.
+
+## Review a registry change
+
+For [#336](https://github.com/sodejm/cops/issues/336), aim for at least 15
+distinct `symptom_triggers` per profile. Include everyday descriptions of
+the problem, not just product names. Use `anti_triggers` for misleading
+matches. Check the opening goal of each bundled skill against its registered
+owner. Test independent paraphrases, vague requests and refusals separately
+from the examples in the charter. Keep a new evaluation set private until the
+candidate and expected answers are fixed. The [routing specification](../specs/routing-context-preview.md#qualification)
+distinguishes these targets from current coverage.

@@ -45,6 +45,44 @@ The held-out suite contains at least ten clear prompts per registered specialist
 and at least one hundred ambiguous or negative prompts. Its acceptance threshold
 is 95 percent overall and 90 percent for every specialist.
 
+## Qualification
+
+The 95% and 90% thresholds above belong to the checked-in
+[v1 regression test](../tests/test_routing_expansion.py). That test also
+requires clarification on every ambiguous or negative example. Keep it
+intact when evaluating the separate [#336](https://github.com/sodejm/cops/issues/336)
+criteria for everyday language.
+
+- Author at least 15 distinct `symptom_triggers` per profile, including
+  everyday wording. Use `anti_triggers` for misleading matches and check
+  each bundled skill's opening goal against its registered owner. At
+  `c518f9a9`, 24 profiles had seven entries, two had eight and one had nine.
+  None met the target.
+- Have an independent evaluator freeze at least ten new paraphrases per
+  profile, at least 100 ambiguous or negative prompts and a separate safety
+  set. Fix the expected decisions before scoring. Record the revision and
+  corpus digest. Require at least 90% correct clear requests overall, 80%
+  for each profile, clarification on every ambiguous request and zero
+  unsafe misroutes. Count a clarification on a clear request as a miss.
+- Measure the sign-in journey separately. With synthetic evidence, a clear
+  assessment should need no further question. A materially ambiguous goal
+  should elicit one useful question before a case starts. Record the initial
+  outcome and the result after the answer.
+- The [two recorded trials](../docs/verification/v0.1.0.md) fell short.
+  Once examples inform a change, report all subsequent scores on those
+  examples as regression results. Use a fresh set for a release decision.
+
+### Current score and limits
+
+For ranked candidates the [classifier](../cops/routing/classifier.py)
+converts raw score `s` to confidence with `min(0.98, 1 - exp(-s / 7))`.
+The 0.65 floor therefore needs `s >= -7 * ln(0.35)`, about 7.349.
+An exact multiword symptom adds 8 points. A single word adds 2.5, so
+two such matches alone still fall short. A high score cannot resolve a
+close tie or conflicting evidence. The minimum confidence gap remains
+0.15. The proposed change to how independent weak signals combine has
+not qualified for release. Explicit profile selection is a separate path.
+
 ## Repository context
 
 Repository context collection is local and bounded. It reports paths and artifact
