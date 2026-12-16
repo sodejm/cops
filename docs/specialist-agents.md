@@ -88,7 +88,31 @@ When the selected profile is marked critical, or you pass `--critical`, the rout
 python3 -m cops route "cops-pentest-specialist" --json
 ```
 
-The command returns routing data; it does not launch agents or execute the task. The `interactive_authorization_required` field comes from the selected profile. A prompt appears only when you pass `--authorize` and that field is true. A routing authorization receipt approves routing only. This release has no execution dispatcher; see the [retirement record](decisions/0002-lab-engine-retirement.md).
+The Primary Specialist drafts a review of supplied local evidence. The Domain
+Skeptic independently checks assumptions, benign alternatives, and missing
+context. The Evidence Auditor independently checks provenance, available hashes,
+coverage limits, and evidence cited in the draft. Role focus follows the primary
+specialist's domain. An optional `triad_focus` in the profile registry can refine
+the primary role's focus for a specific workflow.
+
+The route proposes these roles and handoffs. The
+`interactive_authorization_required` field comes from the selected profile. A
+prompt appears only when you pass `--authorize` and that field is true. A routing
+authorization receipt covers routing. Active execution and worker dispatch are
+retired. See the [retirement record](decisions/0002-lab-engine-retirement.md).
+
+## Specialist charters
+
+Each [charter](../agents/profiles/) describes when the profile fits, the inputs
+needed to discuss or analyze the request, the offline tools it can use, and the
+evidence and handoffs expected at each step. Discussion, clarification, and
+drafting can begin with a stated goal and incomplete evidence. The charter
+asks for provenance and known coverage before validating findings. Unverified
+claims remain candidate findings with stated gaps.
+
+Use the listed command's `--help` to check local inputs. Listed `cops run` and
+`cops demo` commands run bundled fixtures. The [skill bindings](SKILLS.md#specialist-workflow-bindings)
+include offline assessment commands for supplied artifact envelopes.
 
 ## Model and effort suggestions
 
@@ -113,13 +137,13 @@ replace execution authorization.
 
 | Agent Profile ID | Role | Key Capabilities |
 | :--- | :--- | :--- |
-| `cops-pentest-specialist` | Penetration Testing Specialist | Scoping validation, non-destructive methodology planning, vulnerability assessment. |
+| `cops-pentest-specialist` | Penetration Testing Specialist | Defensive review of supplied assessment scope, findings, and remediation evidence. |
 | `cops-host-specialist` | Host Assessment Specialist | Offline Linux and Windows privilege-boundary export review with prerequisite and canary-report limits. |
 | `cops-kubernetes-specialist` | Kubernetes Assessment Specialist | Offline approved-context, namespace, and surface comparison with live-evidence limits. |
-| `cops-redteam-operator` | Red Team Operations Specialist | Threat actor emulation planning, ATT&CK TTP mapping, defensive evasion analysis. |
-| `cops-attack-surface-planner` | Attack Surface Planner | Passive reconnaissance planning, domain mapping, in-scope vs. out-of-scope enforcement. |
+| `cops-redteam-operator` | Red Team Operations Specialist | Offline review of completed exercise records, detection coverage, and evidence gaps. |
+| `cops-attack-surface-planner` | Attack Surface Planner | Review of supplied passive inventory with asset ownership and scope checks. |
 | `cops-ai-adversary-specialist` | AI Adversary & Red Teamer | Bounded direct and indirect injection cases and recorded tool-boundary assessment; provider resistance requires separate live evidence. |
-| `cops-api-security-specialist` | API Security Specialist | REST and GraphQL inventory, isolated role/object authorization playback, and bounded rate-limit cases. |
+| `cops-api-security-specialist` | API Security Specialist | Offline REST and GraphQL inventory and review of supplied authorization and rate-limit observations. |
 
 ---
 
@@ -162,7 +186,7 @@ replace execution authorization.
 
 | Agent Profile ID | Role | Key Capabilities |
 | :--- | :--- | :--- |
-| `cops-purple-team-coordinator` | Purple Team Coordinator | Joint offensive-defensive exercise design, detection gap analysis, remediation tracking. |
+| `cops-purple-team-coordinator` | Purple Team Coordinator | Review of completed exercise objectives, detection gaps, and remediation evidence. |
 | `cops-logging-architect` | Enterprise Logging Architect | Telemetry pipeline design (Cribl Stream, Splunk, Sentinel), ingestion volume management. |
 | `cops-compliance-auditor` | Security & Compliance Auditor | Versioned SOC 2, CIS, and NIST evidence mappings with supported, unsupported, and unknown outcomes. |
 | `cops-cloud-posture-specialist` | Cloud Posture Specialist | Bounded Terraform plan, rendered Kubernetes, and cloud configuration export review with explicit coverage limits. |

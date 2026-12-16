@@ -27,27 +27,51 @@ def assemble_triad_plan(
 
     # Domain labels identify advisory profiles, not available execution engines.
     if primary_profile.domain == "offensive-security":
-        primary_focus = (
+        default_primary_focus = (
             "Review supplied vulnerability evidence and defensive detection coverage offline; record missing context."
         )
         skeptic_focus = "Challenge vulnerability assumptions and compare benign explanations against supplied evidence."
         auditor_focus = "Review supplied evidence provenance, scope descriptions, and unresolved coverage gaps."
+    elif primary_profile.domain == "defensive-operations":
+        default_primary_focus = (
+            "Review supplied defensive telemetry, detection logic, and coverage evidence offline; record blind spots."
+        )
+        skeptic_focus = (
+            "Challenge detection assumptions, false-positive explanations, and claimed telemetry coverage."
+        )
+        auditor_focus = (
+            "Review supplied telemetry provenance, rule versions, test fixtures, and unresolved coverage gaps."
+        )
     elif primary_profile.domain == "incident-forensics":
-        primary_focus = "Review supplied incident timelines and evidence offline; draft containment recommendations for human review."
+        default_primary_focus = (
+            "Review supplied incident timelines and evidence offline; draft containment recommendations for human review."
+        )
         skeptic_focus = (
             "Challenge inferred incident impact and document alternatives and uncertainty in supplied records."
         )
         auditor_focus = "Review recorded chain of custody and identify missing evidence or provenance."
     elif primary_profile.domain == "identity-exposure":
-        primary_focus = (
+        default_primary_focus = (
             "Analyze supplied identity entitlement exports offline and document candidate privilege relationships."
         )
         skeptic_focus = "Compare claimed privilege relationships with constraints recorded in supplied exports; flag missing tenant context."
         auditor_focus = "Review supplied least-privilege evidence, available hashes, and stated policy requirements."
+    elif primary_profile.domain == "governance-operations":
+        default_primary_focus = (
+            "Review supplied policy, control, and evidence records offline; distinguish observed gaps from certification claims."
+        )
+        skeptic_focus = (
+            "Challenge control-effectiveness assumptions and identify alternative interpretations of supplied records."
+        )
+        auditor_focus = (
+            "Review supplied control evidence provenance, traceability, and unresolved reproducibility limits."
+        )
     else:
-        primary_focus = "Review supplied evidence offline and formulate findings with explicit limitations."
+        default_primary_focus = "Review supplied evidence offline and formulate findings with explicit limitations."
         skeptic_focus = "Challenge assumptions, evaluate benign alternatives, and check for confirmation bias."
         auditor_focus = "Review supplied provenance, available evidence hashes, and reproducibility limits."
+
+    primary_focus = primary_profile.triad_focus or default_primary_focus
 
     primary_member = TriadMember(
         role="primary",

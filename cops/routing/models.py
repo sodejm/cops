@@ -29,6 +29,7 @@ class SpecialistProfile:
     purpose: str | None = None
     required_permissions: tuple[str, ...] = ()
     capabilities: tuple[str, ...] = ()
+    triad_focus: str | None = None
 
     @property
     def is_critical(self) -> bool:
@@ -58,6 +59,8 @@ class SpecialistProfile:
             data["intent_keywords"] = list(self.intent_keywords)
         if self.triad_defaults is not None:
             data["triad_defaults"] = dict(self.triad_defaults)
+        if self.triad_focus is not None:
+            data["triad_focus"] = self.triad_focus
         return data
 
 

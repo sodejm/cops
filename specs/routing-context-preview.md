@@ -77,3 +77,10 @@ terms. Regression coverage must include paraphrased requests and retain ambiguou
 requests as clarification cases. Routing and draft planning require no execution
 receipt; neither authorizes execution. Profile authorization flags, routing
 thresholds, exact-plan checks, and worker/scope gates remain unchanged.
+
+Critical profiles and requests marked critical receive a proposed Triad review.
+The primary drafts an offline evidence review. Independent skeptic and auditor
+roles review assumptions and evidence provenance using the primary profile's
+domain. Optional profile metadata can refine the primary role's focus.
+Unverified claims stay unresolved. Routing and handoff receipts record decisions
+within their own scope. Active execution and worker dispatch are retired.

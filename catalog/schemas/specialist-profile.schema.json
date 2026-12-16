@@ -105,6 +105,10 @@
         }
       }
     },
+    "triad_focus": {
+      "type": "string",
+      "minLength": 1
+    },
     "symptom_triggers": {
       "type": "array",
       "items": {

@@ -19,7 +19,7 @@ def clarify_source_diff(decision):
     assert "What outcome" in decision.clarification["question"]
     (option,) = decision.clarification["options"]
     assert option["specialist_id"] == "cops-appsec-engineer"
-    assert option["tools"] == ["python3 -m cops run patch-review"]
+    assert option["tools"] == ["python3 -m cops assess application_security"]
     assert option["required_permissions"] == ["read_supplied_local_evidence"]
     assert option["interactive_authorization_required"] is False
 
@@ -41,3 +41,20 @@ def clarify_conflicting_input(decision):
         "cops-sentinel-kql-engineer",
         "cops-appsec-engineer",
     ]
+
+
+@when("I select the incident response specialist without a routing receipt", target_fixture="decision")
+def select_incident_responder():
+    return route_request("cops-incident-responder")
+
+
+@then("the router proposes incident timeline, impact, and evidence review roles for the supplied records")
+def propose_incident_review(decision):
+    assert decision.status == "routed"
+    plan = decision.triad_plan
+    assert plan is not None
+    assert "incident" in plan.primary.review_focus
+    assert "impact" in plan.skeptic.review_focus
+    assert "chain of custody" in plan.auditor.review_focus
+    assert len({member.specialist_id for member in (plan.primary, plan.skeptic, plan.auditor)}) == 3
+    assert "no execution access" in plan.handoff_steps[-1]

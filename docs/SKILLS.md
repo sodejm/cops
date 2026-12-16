@@ -109,6 +109,31 @@ change workflows or make model calls.
 The `milestone-delivery` baseline skill is available for explicitly authorized
 milestone work. PARK's template-project-creator skill is not part of COPS.
 
+## Specialist workflow bindings
+
+Specialist profiles declare runnable offline entry points as `python3 -m cops`
+commands or repository-relative Python scripts. Use `--help` from the repository
+root to review accepted arguments. The `cops run` and `cops demo` commands listed
+by profiles use bundled fixtures. Review supplied artifacts using an assessment
+command, a declared offline script, or the charter's evidence review process.
+
+These assessment workflows have fixed profile bindings:
+
+| Assessment | Specialist profile |
+| --- | --- |
+| `python3 -m cops assess malware_static` | `cops-malware-analyst` |
+| `python3 -m cops assess forensic_evidence` | `cops-forensic-collector` |
+| `python3 -m cops assess compliance_evidence` | `cops-compliance-auditor` |
+| `python3 -m cops assess application_security` | `cops-appsec-engineer` |
+| `python3 -m cops assess foundry_security` | `cops-ai-adversary-specialist` |
+
+Profile examples live in both the registry and the matching charter and must stay
+identical. Discussion and drafting can start with incomplete inputs. Critical
+workflows propose a domain-focused Triad review of the draft and its evidence.
+Routing and specialist receipts record handoffs. Active execution is retired and
+its authorization boundary requires exact-plan approval, a ready authorized
+worker, and runtime scope enforcement.
+
 ## Global-skill selection rationale
 
 COPS carries reusable ideas from a broader personal skill set but intentionally
