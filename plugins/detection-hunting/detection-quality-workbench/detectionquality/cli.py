@@ -44,6 +44,18 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _read_json(path: Path, *, artifact: str) -> dict:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except UnicodeDecodeError:
+        raise QualityError(f"{artifact} must be encoded as UTF-8.") from None
+    except json.JSONDecodeError as exc:
+        raise QualityError(f"{artifact} contains invalid JSON at line {exc.lineno}, column {exc.colno}.") from None
+    if not isinstance(data, dict):
+        raise QualityError(f"{artifact} must contain a JSON object.")
+    return data
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -55,11 +67,8 @@ def main(argv: list[str] | None = None) -> int:
             if not args.fixtures.is_file():
                 raise QualityError(f"Fixture file not found: {args.fixtures}")
 
-            rule_data = json.loads(args.rule.read_text(encoding="utf-8"))
-            rule = Rule.from_dict(rule_data)
-
-            fixture_data = json.loads(args.fixtures.read_text(encoding="utf-8"))
-            suite = FixtureSuite.from_dict(fixture_data)
+            rule = Rule.from_dict(_read_json(args.rule, artifact="Rule file"))
+            suite = FixtureSuite.from_dict(_read_json(args.fixtures, artifact="Fixture file"))
 
             report_data = evaluate_rule_suite(rule, suite)
 
@@ -82,8 +91,7 @@ def main(argv: list[str] | None = None) -> int:
 
             count = 0
             for p in sorted(args.rules_dir.glob("*.json")):
-                data = json.loads(p.read_text(encoding="utf-8"))
-                rule = Rule.from_dict(data)
+                rule = Rule.from_dict(_read_json(p, artifact="Rule file"))
                 print(f"Validated rule: {rule.rule_id} ({rule.platform}) - {rule.name}")
                 count += 1
             if count == 0:
@@ -118,8 +126,8 @@ def main(argv: list[str] | None = None) -> int:
             for name, r_path in sorted(rule_files.items()):
                 f_path = fixture_files[name]
 
-                rule = Rule.from_dict(json.loads(r_path.read_text(encoding="utf-8")))
-                suite = FixtureSuite.from_dict(json.loads(f_path.read_text(encoding="utf-8")))
+                rule = Rule.from_dict(_read_json(r_path, artifact="Rule file"))
+                suite = FixtureSuite.from_dict(_read_json(f_path, artifact="Fixture file"))
                 rep = evaluate_rule_suite(rule, suite)
 
                 metrics = rep["metrics"]

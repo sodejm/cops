@@ -200,6 +200,8 @@ python3 plugins/detection-hunting/detection-quality-workbench/detectionquality/c
 
 The bundled suites include deliberate missing-field cases. `test-suite` displays their count and returns success when they are expected negative outcomes and no false positive or false negative occurs. A missing required field in an expected positive case requires review. Precision and recall remain `N/A` until the schema-error cases are resolved or evaluated in a separate complete-telemetry suite.
 
+`evaluate`, `validate`, and `test-suite` require local rule and fixture files to contain UTF-8 JSON objects. Invalid input exits with status `2` and a diagnostic that identifies the type of file. For JSON syntax errors, the diagnostic also gives the line and column. Correct the input and rerun the command.
+
 ## Boundaries & Operational Integrity
 
 - **Offline Analysis**: The workbench operates completely offline with standard-library Python. It requires no live cloud credentials or search cluster connections.
