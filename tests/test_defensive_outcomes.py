@@ -361,3 +361,85 @@ def test_action_scope_and_subject_are_all_required(question: str) -> None:
     """A technical topic alone, a missing target or conflicting tasks should wait."""
     decision = route_request(question)
     assert decision.status == "clarification_required" and decision.primary_profile is None
+
+
+@pytest.mark.parametrize(
+    ("query", "owner"),
+    [
+        ("Look through these sign-in records and flag the ones that need attention.", "soc-analyst"),
+        ("Can you give me a case summary for this alert, with the evidence?", "soc-analyst"),
+        ("For the tabletop, map who makes each decision during the first shift.", "incident-responder"),
+        ("Make an incident drill agenda with a backup for each decision owner.", "incident-responder"),
+        ("How do I total monthly purchases by product in Kusto?", "sentinel-kql-engineer"),
+        ("Give me a Sentinel query showing the maximum attendance in each room.", "sentinel-kql-engineer"),
+        ("Which group memberships conflict with the employee's job duties?", "identity-specialist"),
+        ("Check these role assignments for a missing business justification.", "identity-specialist"),
+        ("Propose event names and required fields to track each status transition.", "logging-architect"),
+        ("Design an event record for changes to the application preferences.", "logging-architect"),
+        ("Calculate precision and recall from this labeled sample of alerts.", "detection-engineer"),
+        ("Compare the two checks on labeled cases for false alarms.", "detection-engineer"),
+        ("Do the attached records demonstrate that the quarterly review took place?", "compliance-auditor"),
+        ("Match these exhibits to the obligations and identify gaps.", "compliance-auditor"),
+    ],
+)
+def test_requested_deliverable_and_domain(query: str, owner: str) -> None:
+    """A specific deliverable can name the task even without a technical job title."""
+    candidate = route_request(query).primary_profile
+    assert candidate and candidate.id == f"cops-{owner}"
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Draft a Kusto query for the class dashboard. It should show some numbers.",
+        "Can you give me a KQL query? We have two possible metrics and no decision.",
+        "Which roles are excessive? I forgot which access sheet to review.",
+        "Please hold the review of permissions until we choose the workforce.",
+        "Compare these alert quality metrics. I don't know which dataset to use.",
+        "The labels on the folder say precision and recall. Can you move it?",
+        "Show the agenda for the exercise class at the gym.",
+        "Can you calculate the totals for an unrelated party? Kusto is the name of our dog.",
+        "Write the invitation for the conference event. Include the time fields.",
+        "Both teams claim the deadline is wrong. Which schedule should I use?",
+        "Review the permissions on this poster for spelling.",
+        "The alert came in today. Give me a summary of last year's holiday schedule.",
+    ],
+)
+def test_tentative_or_unrelated_deliverables(query: str) -> None:
+    """Do not infer a technical decision or supply an unspecified metric."""
+    assert route_request(query).primary_profile is None
+
+
+@pytest.mark.parametrize(
+    ("text", "owner"),
+    [
+        ("Translate the attached daily grouping into a Kusto query.", "sentinel-kql-engineer"),
+        ("Write a Sentinel query to count logins from this event schema.", "sentinel-kql-engineer"),
+        ("Design event fields for tracking the order state.", "logging-architect"),
+        ("Does our evidence packet have gaps in the review period?", "compliance-auditor"),
+        ("Which group memberships are hard to justify for their duties?", "identity-specialist"),
+        ("For the incident exercise, draft an agenda for the first hour.", "incident-responder"),
+        ("Use this detector to say which test cases we should cover.", "detection-engineer"),
+    ],
+)
+def test_artifact_can_be_an_input_to_another_task(text: str, owner: str) -> None:
+    """The requested output determines who to recommend."""
+    profile = route_request(text).primary_profile
+    assert profile and profile.id == f"cops-{owner}"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Translate this Kusto query into Spanish.",
+        "Translate this description of converting a table into a Kusto query into Italian.",
+        "What events should I log in the summer race entry form?",
+        "Should I send the agenda or an attendance list for our tabletop?",
+        "Can you review the permissions or just check the event names? We have to choose one.",
+        "Review these permissions.csv",
+        "Can you design event fields? Both requirements are mandatory but the two conflict.",
+    ],
+)
+def test_output_requires_a_single_decided_task(text: str) -> None:
+    """Ambiguous inputs, inconsistent scope and prose edits remain unassigned."""
+    assert route_request(text).primary_profile is None

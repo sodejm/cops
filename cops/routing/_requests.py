@@ -35,7 +35,7 @@ _MISSING_TARGET = re.compile(
     r"(?:can't|cannot|can not|don't|do not) (?:remember|recall)|"
     r"(?:don't|do not) know(?= (?:which|what) (?:version|export|file|draft|revision|one|input)\b)|"
     r"(?:can't|cannot|can not) tell(?= which (?:version|export|file|draft|revision|row|one|input)\b)|"
-    r"left out|"
+    r"left out|forgot|(?:haven't|have not) heard|"
     r"(?:haven't|have not|hadn't|had not) (?:yet )?(?:chosen|picked|decided|settled on|selected)|"
     r"(?:notes?|ticket|request|instructions?|brief|they) (?:don't|do not|doesn't|does not|didn't|did not) "
     r"(?:say|specify|mention|identify)"
@@ -45,9 +45,34 @@ _MISSING_TARGET = re.compile(
 )
 
 
+# A dashboard or workbook is a destination, not an aggregation. Retain
+# edit requests for an existing query and requests naming an actual metric.
+_UNSET_SCOPE = re.compile(
+    r"\b(?:(?:do not|don't) know which (?:data ?set|unit|source|metric|account|report|period)|"
+    r"(?:both|two) (?:possible |different )?(?:metrics|periods|versions|breakdowns) .{0,50}no decision|"
+    r"(?:still |have to |need to )choose (?:one|between)|"
+    r"(?:we|i) (?:still )?(?:need|have) to (?:choose|pick|decide)|"
+    r"(?:requirements|instructions|versions|reviewers) .{0,90}(?:conflict|contradict|disagree)|"
+    r"(?:one|a) reviewer says .{0,130}(?:another|the other) says|"
+    r"(?:instructions|versions|options) (?:are )?(?:both )?marked current|"
+    r"(?:which|what) (?:one|period|version) should (?:we|i) (?:choose|use))\b"
+)
+_VAGUE_RESULT = re.compile(r"\b(?:show|report|display|pull) (?:me )?(?:some |the |our )?(?:numbers|figures|stats)\b")
+_AGGREGATION = re.compile(
+    r"\b(?:counts?|totals?|group(?:ed)?|sum|averages?|mean|median|max(?:imum)?|min(?:imum)?|per|by)\b"
+)
+
+
 def missing_target(text: str) -> bool:
     """Detect an explicit unresolved choice before offering a specialist."""
-    return bool(_MISSING_TARGET.search(" ".join(text.lower().replace("’", "'").split())))
+    normalized = " ".join(text.lower().replace("’", "'").split())
+    if _MISSING_TARGET.search(normalized) or _UNSET_SCOPE.search(normalized):
+        return True
+    return bool(
+        re.search(r"\b(?:kusto|kql|sentinel)\b", normalized)
+        and _VAGUE_RESULT.search(normalized)
+        and not _AGGREGATION.search(normalized)
+    )
 
 
 def withheld_task(text: str) -> str | None:
@@ -55,6 +80,10 @@ def withheld_task(text: str) -> str | None:
     action = _LEAD_IN.sub("", " ".join(text.lower().split()))
     if _NEGATIVE_TASK.match(action):
         return "The requested action was declined."
+    # Translating an aggregation *into* query syntax is authorship. Preserve
+    # the usual pause for editing, quotations, or a different target language.
+    if re.fullmatch(r"translate (?:[\w-]+ ){1,14}into (?:a |an )?(?:kql|kusto|sentinel) query[?.!]?", action):
+        return None
     if re.match(r"^(?:translate|rephrase|proofread) (?:this|the|these|my|our)\b", action):
         return "The request concerns only the wording of supplied text."
     if _QUOTED_TASK.match(action):
