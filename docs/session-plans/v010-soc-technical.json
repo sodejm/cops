@@ -14,10 +14,11 @@
         "plugins/detection-hunting/soc-investigation-workbench/investigationwb/versioned_handoff.py",
         "tests/test_pack_soc.py",
         "tests/test_soc_case_reports.py",
-        "tests/step_defs/test_soc_case_reports_steps.py"
+        "tests/step_defs/test_soc_case_reports_steps.py",
+        "tests/test_soc_casework.py"
       ],
       "verify": {
-        "command": "python -m pytest -q tests/test_pack_soc.py tests/test_soc_case_reports.py tests/step_defs/test_soc_case_reports_steps.py",
+        "command": "python -m pytest -q tests/test_pack_soc.py tests/test_soc_case_reports.py tests/step_defs/test_soc_case_reports_steps.py tests/test_soc_casework.py",
         "expected": "Installed views agree with the handoff and an unrelated case keeps its own questions without sign-in hypotheses."
       }
     },
@@ -127,6 +128,20 @@
       "paths": [
         "catalog/features.json",
         "plugins/detection-hunting/soc-investigation-workbench/org.cops/operations.json"
+      ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "case-start",
+      "given": "An unresolved sign-in with incomplete coverage and no conflicting observation.",
+      "when": "The operator opens a new brief or reopens an archived report.",
+      "then": "Only real conflicts prompt conflict review in new briefs. Saved recommendations remain unchanged.",
+      "runner": "pytest",
+      "test": "tests/test_soc_casework.py::SOCCaseRevisionTests::test_unresolved_next_action_tracks_actual_conflicts",
+      "paths": [
+        "plugins/detection-hunting/soc-investigation-workbench/investigationwb/case_commands.py",
+        "tests/test_soc_casework.py",
+        "plugins/detection-hunting/soc-investigation-workbench/README.md"
       ]
     }
   ],

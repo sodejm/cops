@@ -150,6 +150,12 @@ source is explicit. Partial or unavailable coverage and conflicting evidence
 remain visible and cannot substantiate a negative finding. Report code must not
 import the case engine's private storage details.
 
+An unresolved sign-in can reflect a gap in coverage even when no observations
+conflict. The automatic brief recommends reviewing conflicts only when the
+case records conflicting evidence. Otherwise it asks the analyst to confirm
+coverage for the account and time window. Reopening a saved report preserves
+its original recommendation.
+
 `case-report` writes matching JSON and Markdown from one validated case revision.
 New technical assessments use `technical-assessment` version 2. The
 `investigation-brief`, `follow-up-retest` and `shift-case-update` templates
