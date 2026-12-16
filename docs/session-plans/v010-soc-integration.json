@@ -29,13 +29,13 @@
     {
       "action": "Specify the versioned input, record, revision, redaction, and template contracts before implementation.",
       "verify": {
-        "command": "python3 tools/push_gate/session_delivery.py plan docs/session-plans/issue-365-soc-case-reports.json",
+        "command": "python3 tools/push_gate/session_delivery.py plan docs/session-plans/v010-soc-integration.json",
         "expected": "The delivery plan and exact acceptance selectors validate."
       },
       "paths": [
         "specs/soc-case-reports.spec.md",
         "specs/features/soc_case_reports.feature",
-        "docs/session-plans/issue-365-soc-case-reports.json"
+        "docs/session-plans/v010-soc-integration.json"
       ]
     },
     {
@@ -47,7 +47,6 @@
       "paths": [
         "plugins/detection-hunting/soc-investigation-workbench/investigationwb/reports.py",
         "plugins/detection-hunting/soc-investigation-workbench/docs/workflow.md",
-        "docs/THREAT_MODEL.md",
         "tests/test_soc_case_reports.py",
         "tests/step_defs/test_soc_case_reports_steps.py"
       ]
@@ -119,6 +118,21 @@
       "verify": {
         "command": "python3.14 -m pytest tests/test_pack_soc.py::test_installed_soc_default_lifecycle_and_older_followup",
         "expected": "A redacted offline case returns the default answer, preserves earlier revisions and can resume from a shift."
+      }
+    },
+    {
+      "action": "Distinguish reused evidence from added evidence and constrain transfer resumption to the matching case and report revisions.",
+      "paths": [
+        "plugins/detection-hunting/soc-investigation-workbench/investigationwb/case_commands.py",
+        "plugins/detection-hunting/soc-investigation-workbench/investigationwb/versioned_handoff.py",
+        "plugins/detection-hunting/soc-investigation-workbench/investigationwb/reports.py",
+        "cops/pack_assets/soc/review.py",
+        "tests/test_pack_soc.py",
+        "tests/test_soc_case_reports.py"
+      ],
+      "verify": {
+        "command": "python3.14 -m pytest tests/test_soc_case_reports.py tests/test_pack_soc.py::test_installed_soc_default_lifecycle_and_older_followup",
+        "expected": "Retests partition current evidence, legacy revisions render and mismatched transfers stop safely."
       }
     }
   ],
@@ -263,6 +277,20 @@
         "plugins/detection-hunting/soc-investigation-workbench/investigationwb/cli.py",
         "plugins/detection-hunting/soc-investigation-workbench/investigationwb/reports.py",
         "plugins/detection-hunting/soc-investigation-workbench/investigationwb/versioned_handoff.py"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "The report renderer reads a retest record.",
+      "given": "A previous report and a revised snapshot containing one new reference.",
+      "when": "Render the retest and then supply a reference outside the current snapshot.",
+      "then": "The retest names the reused and added evidence and rejects the unrelated reference.",
+      "runner": "pytest",
+      "test": "tests/test_soc_case_reports.py::test_identical_follow_up_reuses_record_and_new_evidence_revises_it",
+      "paths": [
+        "plugins/detection-hunting/soc-investigation-workbench/investigationwb/reports.py",
+        "tests/test_soc_case_reports.py",
+        "specs/soc-case-reports.spec.md"
       ]
     }
   ],

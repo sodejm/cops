@@ -127,7 +127,10 @@ Use separate export directories for different presentations of one revision.
 "$PYTHON" "$PACKAGE/scripts/investigate.py" case-followup "$CASE_DIR/case-r0000.json" --previous-report "$REPORT" --question "What was checked?" --template technical-assessment
 ```
 
-Follow-up reopens the selected report, even when a later revision exists.
+A transfer from the initial automatic brief can also resume from the case
+alone with its shift handoff. Later report revisions require the matching
+JSON export. Follow-up reopens the selected report, even when a later revision
+exists. The retest view distinguishes added and reused observation references.
 Add `--entra-export <new.json> --out-dir "$REPORT_DIR" --template follow-up-retest`
 to compare a new same-scope export against the baseline. Use `--scope-changed`
 to pause for a confirmed scope and new supplied evidence. Add `--handoff-dir`

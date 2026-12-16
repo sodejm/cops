@@ -42,7 +42,10 @@ The report ID is derived from the case alias and normalized question. Rebuilding
 with identical semantic input returns the previous record unchanged. New case
 evidence or a revised conclusion creates the next report revision and a stable,
 sorted change summary. The previous record remains readable. A follow-up/retest
-template exposes the baseline revision and changes.
+template exposes the baseline revision and changes. Revised records partition
+the current snapshot's references into `evidence_usage.added` and
+`evidence_usage.reused` relative to that baseline. Earlier v1 reports without
+this partition remain readable and show the original claim references.
 
 Sensitive mapping fields are removed and credential-like values in permitted
 text are replaced before validation. Unknown non-sensitive fields, raw evidence,

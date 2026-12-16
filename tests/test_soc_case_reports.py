@@ -144,6 +144,14 @@ def test_identical_follow_up_reuses_record_and_new_evidence_revises_it():
     follow_up = render_markdown(second, template_id="follow-up-retest")
     assert "Baseline revision: 1" in follow_up
     assert "- evidence snapshot" in follow_up
+    assert "Added: " + "e" * 64 in follow_up
+    assert f"Reused: {REF_A}, {REF_B}" in follow_up
+    older = deepcopy(second)
+    del older["evidence_usage"]
+    assert "Baseline revision: 1" in render_markdown(older, template_id="follow-up-retest")
+    second["evidence_usage"]["added"] = ["f" * 64]
+    with pytest.raises(ReportError, match="evidence_usage"):
+        render_json(second)
 
 
 def test_sensitive_fields_and_credential_values_are_redacted():

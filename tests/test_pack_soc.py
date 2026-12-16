@@ -170,6 +170,10 @@ def test_installed_soc_case_to_versioned_report_offline(installed):
     assert successful(run(installed, skill, *handoff_args))["status"] == "unchanged"
     handoff_json = next(Path(path) for path in handoff["paths"] if path.endswith(".json"))
     assert json.loads(handoff_json.read_text())["case_digest"] == started["case_digest"]
+    bad_template = run(installed, skill, *handoff_args[:3], "shift-resume/v2", *handoff_args[4:])
+    assert bad_template.returncode == 2 and not bad_template.stdout
+    assert "version" in json.loads(bad_template.stderr)["message"]
+    assert len(list(handoff_dir.iterdir())) == 2
     report_args = ("case-report", str(case_path), "--question", "Was this sign-in unusual?",
                    "--disposition", "Unresolved pending device evidence",
                    "--confidence", "unknown", "--confidence-basis", "Device coverage is unavailable",
@@ -458,6 +462,7 @@ def test_installed_soc_default_lifecycle_and_older_followup(installed):
     case = result["case_path"]
     resume = ("--handoff", result["handoffs"][-1]["paths"][0], "--previous-report", baseline)
     assert successful(run(installed, skill, "case-resume", case, *resume))["answer"] == result["answer"]
+    assert successful(run(installed, skill, "case-resume", case, *resume[:2]))["answer"] == result["answer"]
     follow = ("case-followup", case, "--question", "What changed?", "--previous-report", baseline,
               "--handoff-dir", transfers)
     changed = json.loads(fixture.read_text())
@@ -469,12 +474,20 @@ def test_installed_soc_default_lifecycle_and_older_followup(installed):
                             "--out-dir", reports, "--template", "follow-up-retest"))
     assert update["report_revision"] == 2 and update["brief"]["revision"] == 1
     assert update["report_id"] == result["report_id"]
+    assert "Reused: " + changed["observations"][0]["ref"] in update["answer"]
+    assert "Added: none" in update["answer"]
+    missing = run(installed, skill, "case-resume", update["case_path"],
+                  "--handoff", update["handoffs"][-1]["paths"][0])
+    assert missing.returncode == 2 and not missing.stdout
+    assert "exact report" in json.loads(missing.stderr)["message"]
     assert "Baseline revision: 1" in update["answer"] and "evidence snapshot" in update["answer"]
     transfer = json.loads(Path(update["handoffs"][0]["paths"][0]).read_text())
     assert transfer["template_id"] == "followup-analysis/v1" and transfer["case_revision"] == 0
     assert transfer["details"]["report"]["revision"] == 1
     assert update["handoffs"][1]["status"] == "written"
-    rejected(run(installed, skill, "case-resume", update["case_path"], *resume))
+    wrong = run(installed, skill, "case-resume", update["case_path"], *resume)
+    assert wrong.returncode == 2 and not wrong.stdout
+    assert "supplied case" in json.loads(wrong.stderr)["message"]
     older = successful(run(installed, skill, *follow, "--template", "technical-assessment"))
     assert older["report_revision"] == 1 and older["case_digest"] == result["case_digest"]
     assert report["evidence_snapshot"]["digest"] in older["answer"] and "technical-assessment" in older["answer"]
