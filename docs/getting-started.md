@@ -96,6 +96,13 @@ supplied the file and output options, repeat them. A vague reply returns
 a case. For a clear question missing its file, add both options without
 `--reply`. Use a fresh output directory for each new case.
 
+The assessment uses the entire export. The command cannot select rows
+from a prior conversation or filter a file for you. If it asks about scope,
+prepare a redacted export containing only the records you want assessed.
+Repeat the original request with both file options and
+`--reply "Review all sign-ins for unusual activity."` A vague answer leaves
+the file unopened. The command cannot access live services or change accounts.
+
 If you decline the assessment or request a different output such as a count
 or a draft note, the command can return `input_required` without asking for
 a reply. It leaves the records unopened. If your goal changes, start a new

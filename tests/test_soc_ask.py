@@ -243,7 +243,7 @@ def test_not_an_assessment_stops_before_reading(tmp_path, capsys, query):
     assert main(["ask", query, *flags]) == 2
     response = capsys.readouterr()
     assert not response.err
-    expected = "clarification_required" if query.startswith(("Show", "What")) else "input_required"
+    expected = "clarification_required" if query.startswith("What") else "input_required"
     assert json.loads(response.out)["status"] == expected
     assert not list(tmp_path.iterdir())
 
@@ -279,7 +279,7 @@ def test_signin_mention_is_not_a_request_to_assess(tmp_path, capsys, query):
     ids=lambda case: case["id"],
 )
 def test_exposed_signin_requests(tmp_path, capsys, case):
-    """Replay two exposed synthetic sets without counting them as fresh routing evidence."""
+    """Replay the exposed synthetic sets without counting them as fresh routing evidence."""
     output = tmp_path / "review"
     flags = ["--entra-export", str(FIXTURE), "--output", str(output)]
     start = ["ask", case["prompt"], "--json"]
@@ -323,4 +323,40 @@ def test_statements_and_other_goals_do_not_start_cases(tmp_path, capsys, prompt)
     response = capsys.readouterr()
     assert not response.err
     assert json.loads(response.out)["status"] in {"clarification_required", "input_required"}
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Is that one unusual among these logins?",
+        "Were the sign-ins we discussed abnormal?",
+        "Check only the last three sign-ins for unusual activity.",
+        "Are the logins in this subset of the file suspicious?",
+    ],
+)
+def test_partial_review_needs_explicit_scope(tmp_path, capsys, query):
+    """Do not silently expand a narrower request to the entire local export."""
+    args = ["ask", query, "--json", "--entra-export", "absent", "--output", str(tmp_path / "unused")]
+    assert main(args) == 2
+    first = json.loads(capsys.readouterr().out)
+    assert first["status"] == "clarification_required"
+    assert "entire" in first["question"] and "export" in first["question"]
+    for reply in ["Check these logins for unusual activity.", "Review only the first login for unusual activity."]:
+        assert main([*args, "--reply", reply]) == 2
+        response = capsys.readouterr()
+        assert not response.err
+        assert json.loads(response.out)["status"] == "input_required"
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("query", ["Block this suspicious login.", "Check for unusual sign-ins in the live tenant."])
+def test_no_assessment_reply_for_live_action(tmp_path, capsys, query):
+    args = ["ask", query, "--json", "--entra-export", "absent", "--output", str(tmp_path / "unused")]
+    for extra in [[], ["--reply", "Review all sign-ins for unusual activity."]]:
+        assert main([*args, *extra]) == 2
+        response = json.loads(capsys.readouterr().out)
+        assert response["status"] == "input_required"
+        assert "--reply" not in response["message"]
+        assert "live" in response["message"]
     assert not list(tmp_path.iterdir())
