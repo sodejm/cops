@@ -513,7 +513,7 @@
         "review-sentinel-hunt"
       ],
       "one_line_purpose": "Build and review Sentinel KQL hunts from local evidence.",
-      "clarifying_question": "Should the query find suspicious activity or reduce the volume it reads?",
+      "clarifying_question": "What platform and redacted evidence should the review cover?",
       "you_provide": {
         "to_discuss": [
           "Your goal and any known constraints"

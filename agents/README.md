@@ -19,6 +19,11 @@ leaves the subject open. The router can also recognize bounded variations
 of questions about incident response, Entra access, Sentinel rules, logging,
 detection and audit evidence.
 
+“Please, check our Sentinel rule for syntax errors!” works with or
+without the comma and exclamation point. A complete request match names
+the specialist. When planning a hunt, the first question asks about the
+platform and evidence, so you can start without a query.
+
 To add a whole request, put `request: ` followed by an ordinary sentence
 in `symptom_triggers`. Include a subject and a goal. Check the
 [matching rules](../specs/routing-context-preview.md#routing) and test a

@@ -434,3 +434,54 @@ def test_three_independent_owners_fit_the_shortlist() -> None:
         "cops-identity-specialist",
         "cops-soc-analyst",
     ]
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Check our Sentinel rule for syntax errors!",
+        "Please, check our Sentinel rule for syntax errors.",
+        "Could you please, check our Sentinel rule for syntax errors?",
+    ],
+)
+def test_courtesy_punctuation_preserves_complete_requests(question: str) -> None:
+    """A courtesy comma and final exclamation mark keep the same affirmative intent."""
+    result = route_request(question)
+    assert result.primary_profile and result.primary_profile.id == "cops-sentinel-kql-engineer"
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Please, do not review our Microsoft Sentinel rule.",
+        "Please, do not check our Sentinel rule for syntax errors!",
+        'Kindly, translate: "Review the Microsoft Sentinel rule!"',
+        "Please, check our Entra permissions or review our Microsoft Sentinel rule.",
+    ],
+)
+def test_courtesy_punctuation_preserves_boundaries(question: str) -> None:
+    """The same punctuation cannot override a refusal, editing task or choice."""
+    result = route_request(question)
+    assert result.clarification and result.primary_profile is None
+    assert result.match_reasons[0] in {
+        "The requested action was declined.",
+        "The quoted text is being edited or translated.",
+        "The request offers a choice between tasks.",
+    }
+
+
+def test_reason_omits_unrequested_follow_up() -> None:
+    """A matched registry example may contain work the user never asked to do."""
+    result = route_request("Review the alert evidence.")
+    assert result.primary_profile and result.primary_profile.id == "cops-soc-analyst"
+    assert any("complete request" in reason for reason in result.match_reasons)
+    assert all("handoff" not in reason.lower() for reason in result.match_reasons)
+
+
+def test_sentinel_planning_question_does_not_assume_a_query() -> None:
+    """Ask for scope and evidence before assuming the user has a query."""
+    result = route_request("Help me plan a threat hunt.")
+    assert result.clarification
+    question = result.clarification["question"].lower()
+    assert "platform" in question and "evidence" in question
+    assert "query" not in question

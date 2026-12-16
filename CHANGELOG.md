@@ -9,8 +9,8 @@
   Sentinel rules, Entra access, logging, detection and audit evidence.
   Ask which review to prioritize when a request offers alternatives.
   Pause on common declined tasks and editing requests with quoted text.
-  Qualification across the full registry
-  remains open in [#336](https://github.com/sodejm/cops/issues/336).
+  Explain complete matches without suggesting unrelated follow-up tasks.
+  Qualification across the full registry remains open in [#336](https://github.com/sodejm/cops/issues/336).
 
 - Add plain-language clarification choices and next steps to specialist
   routing. Resolve the specialist registry in installed wheels and explain
