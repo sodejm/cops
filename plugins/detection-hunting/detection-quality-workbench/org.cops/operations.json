@@ -21,7 +21,7 @@
       "plugin_id": "detection-quality-workbench",
       "reason": "No reviewed structured binding exists for this public CLI entrypoint.",
       "source": "plugins/detection-hunting/detection-quality-workbench/detectionquality/cli.py",
-      "source_digest": "88aac739b7326fa2a16c02afe03c9016f5642acb7ad402f0cb8f6d0edbf0ed69"
+      "source_digest": "e2f8dbce29b3b0e3c9af06272184a8d02913981ca8f7fc3cbe694ce4f39408f5"
     },
     {
       "command": "validate",
@@ -33,7 +33,7 @@
       "plugin_id": "detection-quality-workbench",
       "reason": "No reviewed structured binding exists for this public CLI entrypoint.",
       "source": "plugins/detection-hunting/detection-quality-workbench/detectionquality/cli.py",
-      "source_digest": "88aac739b7326fa2a16c02afe03c9016f5642acb7ad402f0cb8f6d0edbf0ed69"
+      "source_digest": "e2f8dbce29b3b0e3c9af06272184a8d02913981ca8f7fc3cbe694ce4f39408f5"
     },
     {
       "command": "test-suite",
@@ -45,7 +45,7 @@
       "plugin_id": "detection-quality-workbench",
       "reason": "No reviewed structured binding exists for this public CLI entrypoint.",
       "source": "plugins/detection-hunting/detection-quality-workbench/detectionquality/cli.py",
-      "source_digest": "88aac739b7326fa2a16c02afe03c9016f5642acb7ad402f0cb8f6d0edbf0ed69"
+      "source_digest": "e2f8dbce29b3b0e3c9af06272184a8d02913981ca8f7fc3cbe694ce4f39408f5"
     },
     {
       "command": "entrypoint",

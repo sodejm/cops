@@ -967,7 +967,9 @@ reports for this run. Individual files can outlive a failed replay.
 
 For local rule and fixture files, `evaluate`, `validate` and `test-suite` report
 invalid UTF-8, malformed JSON, parser limits and non-object inputs without
-printing the input, file path or traceback in the parse diagnostic. Other
+printing the input, file path or traceback in the parse diagnostic. After
+decoding, the commands reject more than 128 nested objects and arrays, counting
+the root. This check does not bound memory use during decoding. Other
 messages, including missing-file errors, can identify paths. Treat console
 logs as private and check the exit status before using an existing report.
 

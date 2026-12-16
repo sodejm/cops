@@ -15,6 +15,9 @@ if str(PLUGIN_ROOT) not in sys.path:
     sys.path.insert(0, str(PLUGIN_ROOT))
 
 from detectionquality.cli import (
+    _read_json,
+)
+from detectionquality.cli import (
     main as cli_main,
 )
 from detectionquality.evaluator import (
@@ -210,6 +213,19 @@ def test_markdown_and_json_reports(kql_rule: Rule, kql_fixtures: FixtureSuite):
     parsed = json.loads(js)
     assert parsed["schema_version"] == "cops.detection-quality-report/v2"
     assert parsed["rule"]["rule_id"] == "RULE-KQL-ENTRA-ANOMALOUS-SIGNIN"
+
+
+@pytest.mark.parametrize(("opening", "closing"), [("[", "]"), ('{"item":', "}")])
+def test_json_depth_counts_root_and_nested_containers(tmp_path: Path, opening: str, closing: str) -> None:
+    """Accept 128 containers and reject 129 even on a permissive JSON decoder."""
+    path = tmp_path / "input.json"
+    for count in (127, 128):
+        path.write_text('{"value":' + opening * count + '"[{}]"' + closing * count + "}", encoding="utf-8")
+        if count == 127:
+            assert "value" in _read_json(path, artifact="Rule file")
+        else:
+            with pytest.raises(QualityError, match="Rule file contains JSON nested beyond parser limits"):
+                _read_json(path, artifact="Rule file")
 
 
 def test_cli_execution(rules_dir: Path, fixtures_dir: Path, tmp_path: Path):
