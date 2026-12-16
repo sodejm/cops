@@ -30,6 +30,22 @@ or about 0.68 confidence on its own. Other evidence, exclusions and the
 lead requirement still apply. If two profiles own a workflow, verify
 that both appear in clarification when their scores tie.
 
+For seven offline profiles with a canonical `request: ` entry, a short
+English request can also earn those eight points by naming a topic and
+asking for a specific outcome. For example, in “We changed the role
+assignments. Which permissions are excessive?”, the first sentence gives
+context and the question asks for an access decision. An earlier sentence
+alone cannot supply the requested decision.
+
+The pairs in `cops/routing/_outcomes.py` cover sign-in triage, incident
+response, Sentinel queries, permissions, logging design, detection quality
+and audit evidence. This rule skips quoted text, common requests to defer
+work and text over 512 characters. Other scoring rules still apply.
+A whole request and a topic with an outcome earn the same eight points
+at most once per specialist. If multiple pairs match, ask which outcome
+to prioritize before consulting any optional classifier. Preserve an
+explicit specialist selection and any choices tied to declared evidence.
+
 Every result uses schema version `cops.routing-decision/v2`, has either `routed` or
 `clarification_required` status, and includes ranked candidates with reasons,
 normalized confidence, purpose, permissions, and required authorization. A result

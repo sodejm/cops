@@ -10,6 +10,8 @@
   Ask which review to prioritize when a request offers alternatives.
   Pause on common declined tasks and editing requests with quoted text.
   Explain complete matches without suggesting unrelated follow-up tasks.
+  Use the subject of an earlier sentence to interpret a specific question.
+  Ask for a priority when the request names competing outcomes.
   Qualification across the full registry remains open in [#336](https://github.com/sodejm/cops/issues/336).
 
 - Add plain-language clarification choices and next steps to specialist

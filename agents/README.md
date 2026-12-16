@@ -24,6 +24,13 @@ without the comma and exclamation point. A complete request match names
 the specialist. When planning a hunt, the first question asks about the
 platform and evidence, so you can start without a query.
 
+For requests that span sentences, test the subject and the decision
+separately. “We changed the group memberships” supplies context. “Which
+permissions are excessive?” asks for a decision. If you extend the pairs
+in `cops/routing/_outcomes.py`, test both together and include an unrelated
+follow-up, a deferred request and a second competing decision. Count
+new, independently withheld questions separately from these examples.
+
 To add a whole request, put `request: ` followed by an ordinary sentence
 in `symptom_triggers`. Include a subject and a goal. Check the
 [matching rules](../specs/routing-context-preview.md#routing) and test a

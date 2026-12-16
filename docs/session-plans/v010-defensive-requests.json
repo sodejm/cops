@@ -15,10 +15,12 @@
         "tests/test_routing_expansion.py",
         "agents/README.md",
         "specs/routing-context-preview.md",
-        "CHANGELOG.md"
+        "CHANGELOG.md",
+        "cops/routing/_outcomes.py",
+        "tests/test_defensive_outcomes.py"
       ],
       "verify": {
-        "command": "python -m pytest -q tests/test_defensive_requests.py tests/test_routing_expansion.py && make check check-docs",
+        "command": "python -m pytest -q tests/test_defensive_requests.py tests/test_defensive_outcomes.py tests/test_routing_expansion.py && make check check-docs",
         "expected": "Routing tests and repository checks pass."
       }
     }
@@ -253,6 +255,106 @@
         "agents/README.md",
         "specs/routing-context-preview.md",
         "CHANGELOG.md"
+      ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops route",
+      "given": "A question requesting a specific decision about an offline review topic.",
+      "when": "Ask for an advisory recommendation.",
+      "then": "Recommend the registered specialist for that decision.",
+      "runner": "pytest",
+      "test": "tests/test_defensive_outcomes.py::test_topic_and_requested_outcome_agree",
+      "paths": [
+        "agents/registry.json",
+        "cops/routing/_requests.py",
+        "cops/routing/classifier.py",
+        "tests/test_defensive_requests.py",
+        "agents/README.md",
+        "specs/routing-context-preview.md",
+        "CHANGELOG.md",
+        "cops/routing/_outcomes.py",
+        "tests/test_defensive_outcomes.py"
+      ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops route",
+      "given": "A description of review evidence followed by an unrelated question.",
+      "when": "Ask for an advisory recommendation.",
+      "then": "Do not award a complete request score for background information alone.",
+      "runner": "pytest",
+      "test": "tests/test_defensive_outcomes.py::test_an_unrelated_question_cannot_activate_the_background",
+      "paths": [
+        "agents/registry.json",
+        "cops/routing/_requests.py",
+        "cops/routing/classifier.py",
+        "tests/test_defensive_requests.py",
+        "agents/README.md",
+        "specs/routing-context-preview.md",
+        "CHANGELOG.md",
+        "cops/routing/_outcomes.py",
+        "tests/test_defensive_outcomes.py"
+      ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops route",
+      "given": "Two explicit review decisions in the same request.",
+      "when": "Ask for an advisory recommendation.",
+      "then": "Ask which decision to prioritize without calling a classifier.",
+      "runner": "pytest",
+      "test": "tests/test_defensive_outcomes.py::test_competing_outcomes_never_consult_a_classifier",
+      "paths": [
+        "agents/registry.json",
+        "cops/routing/_requests.py",
+        "cops/routing/classifier.py",
+        "tests/test_defensive_requests.py",
+        "agents/README.md",
+        "specs/routing-context-preview.md",
+        "CHANGELOG.md",
+        "cops/routing/_outcomes.py",
+        "tests/test_defensive_outcomes.py"
+      ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops route",
+      "given": "A named specialist or a request matching two rules for one owner.",
+      "when": "Ask for an advisory recommendation.",
+      "then": "Respect the explicit selection and count the request once per specialist.",
+      "runner": "pytest",
+      "test": "tests/test_defensive_outcomes.py::test_selected_owner_and_request_bonus_precedence",
+      "paths": [
+        "agents/registry.json",
+        "cops/routing/_requests.py",
+        "cops/routing/classifier.py",
+        "tests/test_defensive_requests.py",
+        "agents/README.md",
+        "specs/routing-context-preview.md",
+        "CHANGELOG.md",
+        "cops/routing/_outcomes.py",
+        "tests/test_defensive_outcomes.py"
+      ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops route",
+      "given": "Quoted text or a request to defer the review.",
+      "when": "Ask for an advisory recommendation.",
+      "then": "Award no topic and outcome score for a deferred or quoted task.",
+      "runner": "pytest",
+      "test": "tests/test_defensive_outcomes.py::test_referenced_or_postponed_goals_get_no_outcome_bonus",
+      "paths": [
+        "agents/registry.json",
+        "cops/routing/_requests.py",
+        "cops/routing/classifier.py",
+        "tests/test_defensive_requests.py",
+        "agents/README.md",
+        "specs/routing-context-preview.md",
+        "CHANGELOG.md",
+        "cops/routing/_outcomes.py",
+        "tests/test_defensive_outcomes.py"
       ]
     }
   ],
