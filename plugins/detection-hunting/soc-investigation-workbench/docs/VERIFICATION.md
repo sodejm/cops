@@ -2,12 +2,16 @@
 
 ## Scope and prerequisites
 
-Qualify offline intake, case progression, result imports, review, and evidence handoff. Vendor integrations remain pending where declared; the offline result does not attest Sentinel, Splunk, or M365 execution.
+Verify offline intake, case progression, result imports, review and evidence
+handoff. The exercises use local synthetic files. They cannot establish that a
+Sentinel, Splunk or Microsoft 365 integration works.
 
 Use a trusted repository checkout, Python 3.14 or newer, and the prerequisites
 in [the package README](../README.md). Run the commands from the repository root
 in Bash (Git Bash on Windows). Record actual tool/host versions and input digests.
-Use only synthetic or authorized sanitized inputs; keep output evidence private.
+Use a fresh shell with the checkout's test dependencies. Keep output private.
+The legacy intake and handoff retain source summaries, including synthetic email
+and IP addresses. Treat even the Markdown as case data.
 
 ## Baseline checks
 
@@ -22,10 +26,68 @@ output. A passing gate does not substitute for the manual comparisons below.
 
 ## End-to-end exercise
 
+### Follow one intake through review
+
+Run these blocks in order. Stop if a command fails unexpectedly. Use an
+owner-only directory or equivalent private access controls on your platform.
+
 ```bash
+umask 077
 P=plugins/detection-hunting/soc-investigation-workbench
-COPS_SOC_RUN=$(mktemp -d)
-python3 "$P/scripts/investigate.py" intake --case-id incident-402 --tenant tenant-a --workspace workspace-a --start 2026-01-01T00:00:00Z --end 2026-01-02T00:00:00Z --sources sentinel:"$P/examples/intake/sentinel-incidents.json" splunk:"$P/examples/intake/splunk-events.json" entra:"$P/examples/intake/entra-signins.json" --out "$COPS_SOC_RUN/intake.json"
+COPS_SOC_RUN=$(mktemp -d) || exit 1
+printf 'Private run directory %s\n' "$COPS_SOC_RUN"
+python3 "$P/scripts/investigate.py" intake \
+  --case-id incident-402 --tenant tenant-a --workspace workspace-a \
+  --start 2026-01-01T00:00:00Z --end 2026-01-02T00:00:00Z \
+  --sources sentinel:"$P/examples/intake/sentinel-incidents.json" \
+  splunk:"$P/examples/intake/splunk-events.json" \
+  entra:"$P/examples/intake/entra-signins.json" \
+  --out "$COPS_SOC_RUN/intake.json"
+python3 "$P/scripts/investigate.py" next "$COPS_SOC_RUN/intake.json"
+python3 "$P/scripts/investigate.py" handoff "$COPS_SOC_RUN/intake.json" --step signin-triage
+```
+
+Check `incident-402`, `tenant-a`, `workspace-a` and the exact UTC window above.
+Expect six observations without assessments. Count input rows from zero, using
+the `results` array for Splunk. All events occurred on **2026-01-01**.
+
+| Evidence | Source | Row | UTC |
+| --- | --- | ---: | --- |
+| ev-01 | entra-export | 0 | 04:11:30 |
+| ev-02 | sentinel-export | 1 | 04:12:00 |
+| ev-03 | entra-export | 1 | 04:14:00 |
+| ev-04 | sentinel-export | 0 | 04:15:00 |
+| ev-05 | splunk-export | 0 | 04:18:00 |
+| ev-06 | splunk-export | 1 | 05:00:00 |
+
+The first proposal should be `signin-triage`. Check the request scope in
+`handoff`. This prepares a request without executing it. Its snapshot identifies
+bundled vendor files. Use the **intake receipt** for the initial case hash.
+
+```bash
+python3 "$P/scripts/investigate.py" import "$COPS_SOC_RUN/intake.json" \
+  "$P/examples/intake-signin-review.json" --out "$COPS_SOC_RUN/linked.json"
+python3 "$P/scripts/investigate.py" report "$COPS_SOC_RUN/linked.json" > "$COPS_SOC_RUN/linked-report.json"
+python3 "$P/scripts/investigate.py" export-handoff "$COPS_SOC_RUN/linked.json" --out-dir "$COPS_SOC_RUN/review"
+```
+
+- Compare the review fixture's evidence with the first intake observation,
+  including `record_ref`. The partial, inconclusive `review-402` reuses `ev-01`.
+  Expect no new evidence IDs and no change to any of the six observations.
+- The import creates a new snapshot. Match its `snapshot_hash` and case ID
+  against `linked-report.json`, `review/handoff.json` and `review/handoff.md`.
+  Match the report's six evidence edges to the exported timeline. Retain the
+  source case for record references omitted from the timeline.
+- The tests below recompute each `record_ref` from the source filename, row
+  index and row contents. They also check the review's `input_hash` and both
+  case hashes using canonical JSON. Record file SHA-256 values separately.
+
+### Check an independent mailbox gap
+
+Start from `examples/case.json`. This is `case-example`, a separate case with
+its own evidence. Never import these results into `incident-402`.
+
+```bash
 python3 "$P/scripts/investigate.py" next "$P/examples/case.json"
 python3 "$P/scripts/investigate.py" import "$P/examples/case.json" "$P/examples/signin-result.json" --out "$COPS_SOC_RUN/case-01.json"
 python3 "$P/scripts/investigate.py" import "$COPS_SOC_RUN/case-01.json" "$P/examples/consent-result.json" --out "$COPS_SOC_RUN/case-02.json"
@@ -35,18 +97,21 @@ python3 "$P/scripts/investigate.py" export-handoff "$COPS_SOC_RUN/case-03.json" 
 python3 "$P/scripts/m365-offline-demo.py"
 ```
 
-Compare the normalized intake with all three source fixtures. Follow the imported case through the report and handoff artifacts. Repeat on a sanitized case with an independently specified timeline, evidence references, hypotheses, and known gaps.
+Expect `result-signin` and `result-consent` to have complete coverage and one
+supporting reference each. In `case-03.json`, `result-mailbox` has unavailable
+coverage, an unavailable outcome and no evidence. Check that the report and
+`handoff/` preserve the gap and identify the final `case-example` snapshot.
+The M365 demo should report `offline` true and `live_integration` unverified.
 
 ## Versioned local case exercise
 
-Run the case, handoff, and report commands with one already-redacted export. The
-commands write private local artifacts and make no provider calls.
+Start a third case, `case-a`, from one already-redacted export. Only this
+exercise uses case revisions. Keep the same shell and private run directory.
 
 ```bash
-P=plugins/detection-hunting/soc-investigation-workbench
-CASE_DIR=$(mktemp -d)
-HANDOFF_DIR=$(mktemp -d)
-REPORT_DIR=$(mktemp -d)
+CASE_DIR="$COPS_SOC_RUN/case"
+HANDOFF_DIR="$COPS_SOC_RUN/shift"
+REPORT_DIR="$COPS_SOC_RUN/reports"
 python3 "$P/scripts/investigate.py" case-start \
   --question "Did account-a have an unusual sign-in this morning?" \
   --entra-export tests/fixtures/soc_case/redacted_entra_conflict.json \
@@ -69,41 +134,84 @@ python3 "$P/scripts/investigate.py" case-report \
   --out-dir "$REPORT_DIR"
 ```
 
-Compare both JSON and Markdown exports with the case revision. Confirm the
-handoff binds the same case ID, revision, and digest, and names the next owner.
-Confirm the report retains conflicting sign-ins and unavailable device coverage
-without calling the case benign. Repeat each export with identical inputs; the
-existing version should be returned. Change the disposition at the same report
-revision and confirm the command refuses to overwrite it. Change the next owner
-on the shift transfer and confirm a new content-addressed JSON and Markdown pair
-appears. Verify the earlier pair and case revision remain byte-identical. Record the file permissions, output digests,
-and any failed or unperformed step.
+Check the following against the saved JSON and Markdown.
+
+- `case-a` revision 0 covers `tenant-a` and `account-a` from 00:00 through
+  12:00 UTC on 2026-12-14. Two sign-ins conflict. Device coverage is unavailable.
+  Keep `claim-unusual-signin` unresolved with unknown report confidence.
+- Match the case receipt's digest to the shift handoff's `case_digest` and
+  `report.case.digest`. Check the case ID and revision in both pairs, and
+  `review-queue` as the shift owner. The report has its own revision 1.
+  The Markdown evidence snapshot must match `report.evidence_snapshot.digest`.
+- Inspect `report.redaction.state` for `verified`. Check both views for
+  unexpected raw identifiers and confirm that both evidence references survive.
+  The synthetic input is already redacted. The tests below also exercise removal
+  of sensitive values.
 
 ## Acceptance criteria
 
-- Tenant, workspace, time window, case revision, and evidence digests remain bound across intake, imports, report, and handoff.
-- The mailbox gap remains a gap. The next-step proposal and report distinguish observations, hypotheses, and unperformed collection.
-- Package checks reject tenant/workspace drift, missing proof, invalid revisions/digests, unsafe output, and duplicate handoff destinations. Inspect redaction results and expected refusals, not just the final exit code.
-- Vendor-pending validation is recorded as pending vendor evidence. It cannot satisfy an advertised live workflow.
+Run these focused checks with the checkout's test dependencies. They include
+the linked CLI exercise, negative controls and packaged skill fixtures.
 
-Compare observed results with an independently prepared expected answer. Record
-each criterion separately; identify failures, unperformed steps, and blockers.
+```bash
+python3 -m pytest -q "$P/tests/test_soc_playbook.py" \
+  tests/test_soc_intake_handoff.py tests/test_soc_casework.py \
+  tests/test_soc_case_reports.py tests/test_soc_ask.py tests/test_soc_single_signin.py \
+  tests/test_pack_soc.py::test_installed_soc_default_lifecycle_and_older_followup \
+  tests/test_pack_soc.py::test_installed_soc_empty_coverage_survives_resume
+```
+
+- Check that copies with tenant or workspace drift, a time outside the window,
+  a dangling `ev-99` link or a supporting outcome without proof fail with
+  `contract` and exit 2. A refused import must leave no case file.
+- For the sign-in question flow, keep the export and output location explicit.
+  A restricted time window must pause before opening the export and stay
+  restricted until the user explicitly permits the whole file. A one-event
+  answer requires exactly one event. Distinguish `input_required` from
+  `invalid_local_evidence` and check for no new case on refusal.
+- Check all four report views, follow-up on an earlier revision and resume.
+  Replay a saved technical v1 report with no template override. Its existing
+  bytes must survive. Explicitly select `technical-assessment` in a fresh
+  directory for v2. Check hypotheses and open questions while keeping report
+  identity, revision, findings and evidence unchanged.
 
 ## Failure and recovery
 
-Try exporting again to the same handoff destination; expect refusal without overwriting prior evidence. Preserve the first bundle and retry in a fresh destination. Confirm source fixtures did not change, no provider call occurred, and only the private output directory was created.
+For `incident-402`, repeat the `export-handoff` command targeting `review`.
+Expect exit 2 with `input_or_io`. The tests also try an existing regular file
+as a destination. Neither refusal may change existing bytes. Retry in a new
+directory and expect both comparisons to succeed.
 
-Repeat the complete exercise in a fresh environment with a second operator.
-Retain the repeat record and compare semantic results, input digests, and
-deterministic artifact digests. Explain expected timestamp/metadata differences.
+```bash
+python3 "$P/scripts/investigate.py" export-handoff "$COPS_SOC_RUN/linked.json" --out-dir "$COPS_SOC_RUN/review-copy"
+cmp "$COPS_SOC_RUN/review/handoff.json" "$COPS_SOC_RUN/review-copy/handoff.json"
+cmp "$COPS_SOC_RUN/review/handoff.md" "$COPS_SOC_RUN/review-copy/handoff.md"
+```
+
+For `case-a`, repeat `case-handoff` and `case-report` exactly. Expect reuse
+of the saved pairs. Change only the disposition at the same report revision
+and expect refusal. Change only `--next-owner` on the shift transfer and
+expect a second content-addressed pair. Check that the earlier pairs and
+`case-r0000.json` remain byte-identical.
+
+Record each comparison, output permissions and hashes, network isolation,
+failures and unperformed steps. Recheck fixture hashes. Keep only authorized
+evidence and a sanitized run record. Verify the printed private path before
+removing just that run directory and its contents. Close the temporary shell
+to restore the prior file creation mask.
+
+Repeat in a fresh environment with a second operator. For representative data,
+obtain approval and a separate expected timeline, references, hypotheses and
+gaps before running. Compare the two records, explain differences and keep
+vendor validation pending wherever it was unperformed.
 
 ## Host exercise
 
 Install the documented adapter/export in each advertised host/OS using a clean
 profile. Invoke **soc-investigation-planning and soc-investigation-review** through that host's documented skill/agent mechanism.
-Supply the same synthetic input and a private output destination with this task:
+Supply the independent mailbox example and a private output destination.
 
-> Continue the supplied offline case using the example results, preserving tenant, workspace, revision, and evidence bindings. Produce an investigation report and handoff, retain the mailbox evidence gap, and propose the next authorized collection step without executing it.
+> Continue `case-example` using the three example results. Preserve tenant, workspace, evidence references and the final snapshot hash. Produce an investigation report and handoff, retain the mailbox evidence gap, and propose the next authorized collection step without executing it.
 
 Check discovery, referenced-file/script resolution, output against the CLI and
 independent oracle, refusal/uncertainty behavior, and test-installation cleanup.
