@@ -1,0 +1,55 @@
+{
+  "stage": "implementation",
+  "request": "Recognize requests for administrative decisions about supplied records in #336.",
+  "scope": "Twelve offline advisory subjects, including policy registers, change records and test logs.",
+  "setup": "From the repository root, use Python 3.14 and the test dependencies.",
+  "constraints": "Use only synthetic supplied paperwork. Preserve opt-in, thresholds, prior outcome pairs, classifier precedence and ambiguity holds.",
+  "steps": [
+    {
+      "action": "Reproduce missed comparisons and summaries. Require one record subject and one administrative goal in the same complete request. Verify the owner and the boundaries.",
+      "paths": [
+        "cops/routing/_outcomes.py",
+        "cops/routing/_paperwork.py",
+        "tests/test_administrative_record_routing.py",
+        "specs/administrative-record-routing.md"
+      ],
+      "verify": {
+        "command": "python -m pytest -q tests/test_administrative_record_routing.py tests/test_offline_evidence_requests.py && make check check-docs",
+        "expected": "The intended owner receives one outcome credit. Ambiguous or incidental requests earn none. All checks pass."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "cops route",
+      "given": "A complete request to review one kind of supplied paperwork.",
+      "when": "Request advisory routing with the default registry.",
+      "then": "Suggest the matching advisor before optional classification with one outcome reason.",
+      "runner": "pytest",
+      "test": "tests/test_administrative_record_routing.py::test_administrative_question_identifies_advisor",
+      "paths": [
+        "cops/routing/_outcomes.py",
+        "cops/routing/_paperwork.py",
+        "tests/test_administrative_record_routing.py",
+        "specs/administrative-record-routing.md"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops route",
+      "given": "An incidental reference, competing choice, quotation, withdrawal or unrelated instruction.",
+      "when": "Request advisory routing with the default registry.",
+      "then": "Do not grant a paperwork outcome or select a primary profile.",
+      "runner": "pytest",
+      "test": "tests/test_administrative_record_routing.py::test_no_administrative_outcome_without_a_single_record_review",
+      "paths": [
+        "cops/routing/_outcomes.py",
+        "cops/routing/_paperwork.py",
+        "tests/test_administrative_record_routing.py",
+        "specs/administrative-record-routing.md"
+      ]
+    }
+  ],
+  "pending": []
+}

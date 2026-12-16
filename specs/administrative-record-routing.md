@@ -1,0 +1,26 @@
+# Advisory routing for supplied records
+
+A short request can identify an advisor by asking for a comparison of
+two supplied records, a summary grouped by an administrative field or a
+decision about a missing or inconsistent entry. A report may also
+summarize ownership, approvals or coverage from the supplied paperwork.
+“Report” and “group” can directly request a review by field. The request
+must name the subject of the records being reviewed. Topic words in background
+material, filenames or a different task are insufficient.
+
+The supported subjects are Active Directory, API documentation,
+application patches, cloud policies, test logs, operating system baselines,
+Kubernetes, network policies, redacted remediation records, artifact
+provenance, threat briefings and certificate schedules. See the
+[advisory routing contract](routing-context-preview.md) for scoring.
+
+For example, “Which dates are missing from our API register?” identifies
+an administrative question. “Should I install a new file for this API?”
+and “Check the grammar of our API register” leave this recommendation
+unassigned. Quoted, withdrawn and competing requests get no extra score
+from this rule. Unrecognized wording falls back to ordinary routing.
+
+The existing registry opt-in, single credit per owner, confidence and
+lead requirements, clarification and optional classifier rules still
+apply. A recommendation only identifies an advisor. It grants no access,
+opens no records and authorizes no further action.
