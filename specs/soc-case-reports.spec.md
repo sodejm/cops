@@ -41,14 +41,19 @@ The Entra export and new output directory are required together. Detection
 Quality's `--resume` and `--run-dir` options are incompatible with this mode.
 A clear request to assess whether the supplied sign-ins look ordinary or
 unusual starts the local review directly. An observation alone is insufficient.
+Background about the source, handoff audience or an unusual event can
+accompany an explicit request without narrowing it.
 
 If the scope is unclear, ask one question that distinguishes the entire export
-from the requested subset, such as a location, device, time range or outcome.
+from the requested subset, such as an account group, device, time range or
+outcome. An unsettled scope blocks file access even if stated separately.
 Leave the export unopened and the output directory absent. Repeat the request
 and file options with `--reply` to explicitly choose a whole-file assessment.
 A mention of the complete file, conditional permission, a competing choice
-or a restricted reply cannot broaden the review. A reply that inherits the
-sign-in subject must explicitly ask for an activity assessment.
+or a restricted reply cannot broaden the review. If the original question
+establishes the assessment, an explicit review directive naming the whole
+export can carry that assessment forward. A different task or a bare
+inclusion choice does not authorize a review.
 A one-event reply must name a single sign-in in the supplied file and pass
 the one-record check. The command does no filtering.
 For a narrower review, supply a file limited to the intended records.

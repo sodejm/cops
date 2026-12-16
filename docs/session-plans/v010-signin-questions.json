@@ -6,7 +6,7 @@
   "constraints": "Use synthetic redacted records. No live access or additional dependencies.",
   "steps": [
     {
-      "action": "Distinguish assessment language from scope constraints and offer one contextual clarification. Reproduce 37 failing checks before changing the intake.",
+      "action": "Distinguish assessment language from scope constraints, including scope uncertainty stated separately from a clear assessment. Reproduce premature export access before changing the intake.",
       "paths": [
         "cops/workflows/signin_intake.py",
         "tests/test_soc_signin_questions.py",
@@ -16,7 +16,7 @@
       ],
       "verify": {
         "command": "python -m pytest -q tests/test_soc_signin_questions.py tests/test_soc_ask.py tests/test_soc_single_signin.py tests/step_defs/test_soc_case_reports_steps.py",
-        "expected": "Clear requests produce a case and report. Scope choices pause before reading. A whole-file assessment needs an affirmative request."
+        "expected": "Clear requests produce a case and report. Scope choices pause before reading. A whole-file assessment needs an affirmative request. A review directive can inherit a clearly established activity assessment."
       }
     }
   ],
@@ -40,7 +40,7 @@
     {
       "kind": "boundary",
       "entrypoint": "cops ask",
-      "given": "A request about one device, location, time or outcome.",
+      "given": "A request about one device, location, time or outcome, or an undecided cohort stated separately from the assessment.",
       "when": "The user submits the request with an export.",
       "then": "Ask one relevant question and leave the file and destination alone.",
       "runner": "pytest",
@@ -72,7 +72,7 @@
     {
       "kind": "boundary",
       "entrypoint": "cops ask",
-      "given": "A scope question followed by a conditional reply or a mere mention of the whole export.",
+      "given": "A scope question followed by a conditional reply, a mention of the whole export or an inclusion choice without a review directive.",
       "when": "The user retries with the same file and output options.",
       "then": "Do not open the export or create a case.",
       "runner": "pytest",

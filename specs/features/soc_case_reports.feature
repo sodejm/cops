@@ -38,3 +38,11 @@ Feature: Versioned SOC case reports
     When I explicitly request an assessment of every sign-in in the file
     Then the first response includes the unresolved investigation brief
     And the case revision, report, and lifecycle handoffs are saved locally
+
+  Scenario: Clarify unsettled account scope before using the supplied export
+    Given the redacted Entra fixture with conflicting sign-in observations
+    When I ask about suspicious sign-ins and say the account scope is still undecided
+    Then I receive one account scope question without reading or saving records
+    When I explicitly request a whole-export review of the same concern
+    Then the first response includes the unresolved investigation brief
+    And the case revision, report, and lifecycle handoffs are saved locally

@@ -52,6 +52,8 @@ def prevent_read(monkeypatch):
         "Check the sign-ins and tell me if they seem routine.",
         "Do these sign-ins seem ordinary or unusual?",
         "Check if the sign-ins seem normal or suspicious.",
+        "Could you take a look through all of it and say whether anything odd stands out in the logins?",
+        "Could you give the login export a once-over and say whether these sign-ins look legitimate?",
     ],
 )
 def test_clear_question_uses_supplied_file(tmp_path, capsys, query):
@@ -62,10 +64,13 @@ def test_clear_question_uses_supplied_file(tmp_path, capsys, query):
     ("query", "topic"),
     [
         (LIMITED, "location"),
+        ("Review privileged logins for suspicious activity.", "account"),
+        ("A teammate noticed an unfamiliar device. Check all sign-ins for unusual activity on that device.", "device"),
         ("Do any sign-ins seem odd? I can't decide between one device and all records.", "device"),
         ("Are these logins suspicious? I'm not clear whether to include successful attempts.", "successful"),
         ("Are these sign-ins odd? I don't know if that's meant to cover ones marked risky.", "risk"),
         ("Are the logins normal? I haven't decided whether to review entries before the alert.", "time"),
+        ("Check all sign-ins for unusual activity when I get back.", "sign-in"),
         ("Is the earliest sign-in abnormal or should we look at all rows?", "sign-in"),
         ("Should I review the entire login file for unusual activity or just one record?", "sign-in"),
     ],
@@ -88,6 +93,9 @@ def test_scope_question_names_the_missing_choice(tmp_path, capsys, prevent_read,
         "Assess the entire file for unusual sign-ins. Include records from both sides of the alert.",
         "Base the review on the full file. Do any sign-ins stand out?",
         "Check them all, regardless of location, and tell me if any sign-ins look questionable.",
+        "Please review the whole file. Include the evening entries and the rest of the export.",
+        "Check all sign-ins, including the MFA challenges.",
+        "Go through the entire export and include both sides of the alert.",
     ],
 )
 def test_explicit_confirmation_resolves_scope(tmp_path, capsys, reply):
@@ -160,3 +168,81 @@ def test_withdrawal_blocks_both_turns(tmp_path, capsys, prevent_read, query):
 def test_unresolved_choice_blocks_both_turns(tmp_path, capsys, prevent_read, request_text):
     ask(tmp_path, capsys, request_text)
     assert ask(tmp_path, capsys, LIMITED, request_text)["status"] == "input_required"
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Anything worth looking into in these exported logins?",
+        "The last analyst saw an unfamiliar device. Do all the sign-ins in the attachment look normal?",
+        "What's odd in the whole login export, if anything?",
+        "Are any of the sign-ins worth a closer look when you compare accounts across the file?",
+        "I can't tell if these sign-ins add up to anything strange. Can you review the lot?",
+    ],
+)
+def test_assessment_with_context_uses_full_export(tmp_path, capsys, query):
+    ask(tmp_path, capsys, query, written=True)
+
+
+@pytest.mark.parametrize(
+    ("context", "topic"),
+    [
+        ("There are on-site and remote entries. We haven't settled which group to review.", "group"),
+        ("It includes employees and automated jobs. I'm unsure whether to include jobs.", "automated"),
+        (
+            "We exported activity from before and after the password reset. I'm undecided which period to include.",
+            "password reset",
+        ),
+        ("The shift handoff flagged a few accounts. We haven't picked which accounts to include.", "account"),
+        ("Some events prompted verification. We're still deciding whether to include those.", "verification"),
+    ],
+)
+def test_unsettled_scope_blocks_export_before_open(tmp_path, capsys, prevent_read, context, topic):
+    query = "Would you check whether the sign-ins look suspicious? " + context
+    first = ask(tmp_path, capsys, query)
+    assert first["status"] == "clarification_required" and first["question"].count("?") == 1
+    assert topic in first["question"] and "entire export" in first["question"]
+    assert ask(tmp_path, capsys, query, "I have the whole export.")["status"] == "input_required"
+
+
+def test_whole_file_review_directive_inherits_assessment(tmp_path, capsys):
+    ask(tmp_path, capsys, LIMITED, "Yes, please review the full file.", written=True)
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "Yes, include the administrators and all the other accounts.",
+        "Yes, the complete export.",
+        "Let's check the full file when the owner gives permission.",
+        "Please review the full file, sticking to admin accounts.",
+        "I want an assessment of the full file only for the on-site staff.",
+        "Please review the whole export for unusual purchases.",
+        "Review the whole export. Check for unusual expenses.",
+        "Review the whole export and check for unusual account settings.",
+        "Review the whole export. Perform the password reset.",
+        "Review every record and include only recent verification prompts.",
+        "Review every record and include only recent activity and the rest of the day.",
+        "Review all sign-ins for unusual activity when I get back.",
+        "Check the whole file. We'll decide which accounts are in scope later.",
+    ],
+)
+def test_inherited_assessment_requires_unqualified_review_directive(tmp_path, capsys, prevent_read, reply):
+    result = ask(tmp_path, capsys, LIMITED, reply)
+    assert result["status"] == "input_required" and "question" not in result
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Let's drop the unusual sign-in assessment and leave the file alone.",
+        "For training, suppose I asked whether the sign-ins looked suspicious. Could we discuss that?",
+        "Can you stand down on this sign-in review? Leave the export untouched.",
+        "Can you check whether the sign-ins look odd and reset the account password?",
+        "I haven't decided whether I want you to review the logins for anything unusual.",
+    ],
+)
+def test_withheld_or_competing_requests_cannot_be_resumed(tmp_path, capsys, prevent_read, query):
+    for reply in (None, WHOLE):
+        result = ask(tmp_path, capsys, query, reply)
+        assert result["status"] == "input_required" and "--reply" not in result["message"]
