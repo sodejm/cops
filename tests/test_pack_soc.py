@@ -232,9 +232,9 @@ def test_installed_soc_case_to_versioned_report_offline(installed):
     presented = json.loads(next(Path(p) for p in technical["paths"] if p.endswith(".json")).read_text())
     assert presented["template"] == {"id": "technical-assessment", "version": 1}
     assert presented["report"] == {**exported["report"], "template": presented["template"]}
-    assert (
-        "Template: `technical-assessment`" in next(Path(p) for p in technical["paths"] if p.endswith(".md")).read_text()
-    )
+    assessment = next(Path(p) for p in technical["paths"] if p.endswith(".md")).read_text()
+    assert "Template: `technical-assessment`" in assessment
+    assert "Expected account use" in assessment and "Unexpected sign-in activity" in assessment
     assert successful(run(installed, skill, *view_args))["status"] == "unchanged"
     assert run(installed, skill, *report_args, *view_args[-4:]).returncode == 2
     assert json_path.read_bytes() == original
@@ -605,6 +605,12 @@ def test_installed_soc_default_lifecycle_and_older_followup(installed):
     older = successful(run(installed, skill, *follow, "--template", "technical-assessment"))
     assert older["report_revision"] == 1 and older["case_digest"] == result["case_digest"]
     assert report["evidence_snapshot"]["digest"] in older["answer"] and "technical-assessment" in older["answer"]
+    review = json.loads(Path(result["handoffs"][3]["paths"][0]).read_text())
+    assert review["details"]["alternatives"] == ["Expected account use", "Unexpected sign-in activity"]
+    for alternative in review["details"]["alternatives"]:
+        assert alternative in older["answer"]
+    assert "Could this be expected account activity?" in older["answer"]
+    assert "Unresolved" in older["answer"]
     assert baseline.read_bytes() == original
     clarify = successful(run(installed, skill, *follow, "--scope-changed"))
     assert clarify["status"] == "interpretation"

@@ -1635,8 +1635,12 @@ and native discovery separately. Never infer consent from a client directory.
   evidence-empty interpretation revision first. Versioned handoffs validate the
   template version and transition, exact case ID/revision/digest, allowed evidence
   references, roles, ownership, open work, and limitations before producing JSON
-  and Markdown views from the same envelope. Network-denial tests patch socket
-  creation; the implementation imports no provider SDK and makes no provider call.
+  and Markdown views from the same envelope. The technical report labels both
+  sign-in hypotheses separately from findings. It uses the same fixed choices
+  as the review handoff and the report's validated, redacted open questions.
+  This presentation change reads no additional evidence or external data.
+  Network-denial tests patch socket creation. The implementation imports no
+  provider SDK and makes no provider call.
 - Proposed mitigation and validation: Keep hostile unknown-field, cross-scope,
   replay, overwrite, re-sealed transition, cross-case reference, and network-denial
   regressions. Before remote collection, add separately authorized provider
