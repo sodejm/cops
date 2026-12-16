@@ -160,7 +160,9 @@ Reuse the question from the earlier JSON report (`report.question`).
 To change just the presentation, keep the assessment inputs unchanged and
 pass `--template technical-assessment` with a new `--out-dir`. Both formats
 keep the same report ID and revision. A different view cannot overwrite the
-original files.
+original files. For the unusual sign-in claim, the technical view lists
+expected account use and unexpected sign-in activity as hypotheses. Read the
+disposition and open questions to see what the evidence actually establishes.
 For new evidence use `case-followup` with the original case and report as above. These files record an
 analyst's assessment of supplied local evidence; they do not verify an account
 or make a remote query.

@@ -10,6 +10,8 @@ from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import Any
 
+from .casework import SIGNIN_ALTERNATIVES, SIGNIN_CLAIM_ID
+
 INPUT_SCHEMA = "cops.soc-report-input/v1"
 REPORT_SCHEMA = "cops.soc-case-report/v1"
 EXPORT_SCHEMA = "cops.soc-case-report-export/v1"
@@ -600,6 +602,10 @@ def _brief(report: Mapping[str, Any]) -> list[str]:
 
 
 def _technical(report: Mapping[str, Any]) -> list[str]:
+    """Keep hypotheses distinct from findings, including on older report revisions."""
+    hypotheses = []
+    if any(claim["claim_id"] == SIGNIN_CLAIM_ID for claim in report["claims"]):
+        hypotheses = ["### Hypotheses considered", "", *_bullet(SIGNIN_ALTERNATIVES), ""]
     return [
         "## Assessment question",
         "",
@@ -618,6 +624,11 @@ def _technical(report: Mapping[str, Any]) -> list[str]:
         *_claim_lines(report),
         "",
         f"Disposition: {report['disposition']}",
+        "",
+        *hypotheses,
+        "## Open questions",
+        "",
+        *_bullet(report["open_questions"]),
         "",
         "## Limitations",
         "",

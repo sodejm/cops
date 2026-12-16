@@ -10,7 +10,7 @@ from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
-from .casework import Document, validate_case_revision
+from .casework import SIGNIN_ALTERNATIVES, Document, validate_case_revision
 from .engine import digest, require
 from .reports import validate_report
 
@@ -120,7 +120,7 @@ def _details(case, template, report_ref, followup_ref):
             "conflicts": claim["conflicting_refs"],
             "confidence": claim["confidence"],
             "basis": case["limitations"] or ["Supporting indicators with complete supplied coverage."],
-            "alternatives": ["Expected account use", "Unexpected sign-in activity"],
+            "alternatives": list(SIGNIN_ALTERNATIVES),
         }
     if template == "review-report":
         return {

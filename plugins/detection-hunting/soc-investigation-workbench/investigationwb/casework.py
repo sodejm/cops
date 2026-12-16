@@ -27,6 +27,9 @@ HASH = re.compile(r"[0-9a-f]{64}\Z")
 SOURCES = {"entra-signins", "entra-device"}
 COVERAGE = {"complete", "partial", "unavailable", "stale", "error"}
 DISPOSITIONS = {"supports", "conflicts", "neutral"}
+# These are the two hypotheses under review, independent of the case outcome.
+SIGNIN_CLAIM_ID = "claim-unusual-signin"
+SIGNIN_ALTERNATIVES = ("Expected account use", "Unexpected sign-in activity")
 
 
 def _fields(value: Any, names: str) -> None:
@@ -165,7 +168,7 @@ def _analysis(evidence: Document) -> tuple[list[Document], list[str]]:
     if status == "not_observed":
         limitations.append("No matching observations in the supplied sign-in window.")
     claim = {
-        "claim_id": "claim-unusual-signin",
+        "claim_id": SIGNIN_CLAIM_ID,
         "summary": "Unusual sign-in activity occurred for the scoped account alias.",
         "status": status,
         "confidence": confidence,
@@ -350,7 +353,7 @@ def change_scope(
             "evidence": {"export_digest": None, "source_coverage": [], "observations": []},
             "claims": [
                 {
-                    "claim_id": "claim-unusual-signin",
+                    "claim_id": SIGNIN_CLAIM_ID,
                     "summary": "Unusual sign-in activity occurred for the scoped account alias.",
                     "status": "unresolved",
                     "confidence": "insufficient",

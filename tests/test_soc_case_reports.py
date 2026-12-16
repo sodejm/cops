@@ -136,6 +136,13 @@ def test_all_templates_preserve_findings_and_identify_version():
         assert report["template"]["id"] == "investigation-brief"
 
 
+def test_technical_view_preserves_open_questions_without_inventing_signin_hypotheses():
+    report = build_report(snapshot(), **report_input())
+    markdown = render_markdown(report, template_id="technical-assessment")
+    assert "Did related resource access occur?" in markdown
+    assert "Expected account use" not in markdown and "Unexpected sign-in activity" not in markdown
+
+
 def test_identical_follow_up_reuses_record_and_new_evidence_revises_it():
     first = build_report(snapshot(), **report_input())
     same = build_report(snapshot(), previous_report=first, **report_input(template_id="technical-assessment"))
