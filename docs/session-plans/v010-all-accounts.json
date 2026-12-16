@@ -16,6 +16,18 @@
         "command": "python -m pytest -q tests/test_soc_signin_questions.py tests/test_soc_ask.py tests/test_soc_single_signin.py tests/step_defs/test_soc_case_reports_steps.py",
         "expected": "Clear requests produce a case and report. Scope and objective choices pause before reading. A whole-file assessment needs an affirmative request. A review directive can inherit a clearly established activity assessment. File context never supplies scope or purpose by itself."
       }
+    },
+    {
+      "action": "Exercise direct requests about supplied sign-ins, distinguish reading through a file from a time limit and check the entire dialogue for withdrawals.",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ],
+      "verify": {
+        "command": "python -m pytest -q tests/test_soc_signin_questions.py tests/test_soc_ask.py tests/test_soc_single_signin.py tests/step_defs/test_soc_case_reports_steps.py",
+        "expected": "Clear requests produce a case and report. Scope and objective choices pause before reading. A whole-file assessment needs an affirmative request. A review directive can inherit a clearly established activity assessment. File context never supplies scope or purpose by itself."
+      }
     }
   ],
   "acceptance": [
@@ -41,6 +53,48 @@
       "then": "Keep the file closed and write nothing.",
       "runner": "pytest",
       "test": "tests/test_soc_signin_questions.py::test_account_dialogue_keeps_unresolved_scope_closed",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops ask",
+      "given": "A local export of fictional sign-ins.",
+      "when": "The operator requests a review and asks which events look unusual.",
+      "then": "Assess all supplied events.",
+      "runner": "pytest",
+      "test": "tests/test_soc_signin_questions.py::test_whole_export_assessment_and_reporting",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "given": "A local export of fictional sign-ins.",
+      "when": "Either turn explicitly withdraws the assessment.",
+      "then": "Do not read the file, write a report or invite a reply.",
+      "runner": "pytest",
+      "test": "tests/test_soc_signin_questions.py::test_withdrawn_assessment_is_terminal",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "given": "A local export of fictional sign-ins.",
+      "when": "The request also limits the review or asks for a different outcome.",
+      "then": "Keep the file closed and write nothing.",
+      "runner": "pytest",
+      "test": "tests/test_soc_signin_questions.py::test_whole_export_language_never_overrides_other_limits",
       "paths": [
         "cops/workflows/signin_intake.py",
         "tests/test_soc_signin_questions.py",

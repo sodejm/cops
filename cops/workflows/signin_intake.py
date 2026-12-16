@@ -44,9 +44,10 @@ _OPERATOR_INTENT = (
     r"(?:'m| am|'re| are) (?:trying|looking))"
 )
 _VOICE = r"(?:(?:can|could|would|will) you |we should |let's |go ahead and )"
+_CONCERN = r"(?:unusual|suspicious|abnormal|odd|strange|unexpected|concerning|questionable|risky)"
 _REQUEST = re.compile(
     rf"^(?:please |first )?(?:{_VOICE}?{_REVIEW_VERB}|take a look|give|"
-    rf"{_OPERATOR_INTENT} (?:you to|to|an? {_REVIEW_NOUN}|for)|"
+    rf"{_OPERATOR_INTENT} (?:you to|to|an? (?:{_CONCERN} (?:sign[ -]?in|log[ -]?in) )?{_REVIEW_NOUN}|for)|"
     r"(?:can|could) (?:i|we) get (?:a|an|your) (?:read|assessment) on (?:if|whether)|"
     r"(?:can|could|would|will) you|what(?:'s| is) (?=(?:odd|worth|out of|unusual)\b)|"
     r"what (?=(?:in |would you call out|jumps? out|stands? out|sticks? out|looks?))|"
@@ -71,7 +72,7 @@ _OTHER_VERDICT = re.compile(
     rf"\b{_NON_ACTIVITY} (?:looks?|seems?|is|are|was|were) {_ASSESS.pattern}"
 )
 _ASSESSMENT_TARGET = re.compile(
-    r"\bfor (?:unusual|suspicious|abnormal|odd|strange|unexpected|concerning|questionable|risky)"
+    rf"\bfor {_CONCERN}"
     r" (?P<target>account access|[\w-]+)"
 )
 _ACTIVITY_TERMS = re.compile(
@@ -84,8 +85,9 @@ _ACTIVITY_TERMS = re.compile(
 _ANSWER_SUFFIX = re.compile(r"\s+(?:or not|and summarize (?:the |your )?findings)[.?!]?$")
 # A request to cite the findings does not select the input records.
 _FINDINGS_SUFFIX = re.compile(
-    rf"\b(?:point me to|point out|highlight|call out) any {_RECORD} that "
-    r"(?:catch your eye|stands? out|looks? (?:odd|unusual|suspicious))[.?!]?$"
+    rf"\b(?:point me to|point out|highlight|call out|flag) any (?:{_RECORD} )?that "
+    r"(?:catch your eye|stands? out|looks? (?:odd|unusual|suspicious)|"
+    r"(?:don't|do not) (?:look|seem) (?:normal|ordinary|routine))[.?!]?$"
 )
 # First-person uncertainty about a record is different from a refusal to
 # review it. Exempt only the specific context, then check the rest for a veto.
@@ -119,12 +121,12 @@ _VERDICT_UNCERTAINTY = re.compile(r"\b(?:i|we) can'?t tell (?:whether|if) (?=[^.
 # negative in the same request intact, including a final "actually, no".
 _NO_FILTER = re.compile(r"\bno (?:(?:time|event|record) (?:or (?:time|event|record) )?)?filters?\b")
 _DECLINED = re.compile(
-    r"\b(?:not|don'?t|never|ignore|avoid|leave .{0,40}unassessed|pause|stop|cancel|decline|hold off|"
+    r"\b(?:not|don'?t|won'?t|wouldn'?t|never|ignore|avoid|leave .{0,40}unassessed|pause|stop|cancel|decline|hold off|"
     r"(?:haven'?t|have not) (?:told|asked|authorized) you to|"
     r"hold (?:the |this |our )?(?:sign[ -]?in |log[ -]?in )?(?:review|check|assessment)|"
     r"wait|disregard|abort|withdraw|never mind|scratch that|changed (?:my|our) mind|no|nope|"
     r"stand down|declin(?:ed|ing)(?! (?:entries|records|rows|sign[ -]?ins|logins|attempts)\b)|skip (?:the|this|that) (?:check|review|assessment)|drop (?:the|this|that) (?:request|review|assessment)|"
-    r"(?:leav(?:e|ing)|keep) [^.!?;]{0,60}\b(?:alone|untouched|unopened|on hold)|"
+    r"(?:leav(?:e|ing)|keep) [^.!?;]{0,60}\b(?:alone|untouched|unopened|closed|on hold)|"
     r"set(?:ting)? (?:this|that|the) [^.!?;]{0,30}\baside|nothing to (?:do|review) here|hypothetic(?:al|ally))\b"
 )
 _HYPOTHETICAL = re.compile(
@@ -132,7 +134,7 @@ _HYPOTHETICAL = re.compile(
 )
 _LIST_NOUN = re.compile(r"\b(?:the|this|that) (?:(?:full|complete|sign[ -]?in|login) )?list\b")
 _DIFFERENT_TASK = re.compile(
-    r"\b(?:how many|count(?:ing)?|draft|summarize|(?<!sign-in )(?<!sign in )(?<!login )(?<!log-in )list|which hours|what time|"
+    r"\b(?:how many|count(?:ing)?|draft|edit|rewrite|translate|summarize|(?<!sign-in )(?<!sign in )(?<!login )(?<!log-in )list|which hours|what time|"
     r"follow up with|contact|notify|send|e-?mail(?! (?:app|application)\b))\b"
 )
 _LIVE_ACTION = re.compile(
@@ -233,6 +235,7 @@ _COVERAGE_CONTEXT = re.compile(
 _INCLUSIVE = re.compile(
     r"\b(?:from start to finish|from (?:both sides|either side) of the (?:alert|event|reset)|"
     r"(?:go|look|walk|read|scan) through (?=(?:all )?(?:the |this |my |every )?(?:full |whole |entire |complete )?"
+    r"(?:supplied |attached |recorded |provided )?"
     rf"(?:(?:sign[ -]?in |log[ -]?in )?(?:{_FILE}|history|records?)|{_RECORD}|it|the lot|all of (?:it|them))\b)|"
     rf"regardless of (?:location|device)|including every (?:location|device)|"
     rf"covering every account and (?:day|date) in {_EVIDENCE_FILE})\b"
@@ -841,7 +844,7 @@ def _scope_detail(query: str, *, allow_single: bool = False) -> _Scope | None:
 
 def _blocked(query: str, assessment: bool) -> bool:
     """A refusal, hypothetical or competing directive prevents this workflow."""
-    decision = _ANSWER_SUFFIX.sub("", query) if assessment else query
+    decision = _FINDINGS_SUFFIX.sub("", _ANSWER_SUFFIX.sub("", query)) if assessment else query
     decision = _NO_FILTER.sub("", _UNFAMILIAR_SIGNIN.sub("", decision))
     decision = re.sub(r"\bgive (?:us|me|you) pause\b", "", decision)
     for match in _DEFERRED_PERMISSION.finditer(decision):
