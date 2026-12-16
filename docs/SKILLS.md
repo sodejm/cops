@@ -52,12 +52,18 @@ A helpful clarification is preferable to an incorrect confident route. Never
 lower routing thresholds or remove execution gates just to make an example pass.
 
 For [#336](https://github.com/sodejm/cops/issues/336), start each bundled
-product description with `Use for requests to <plain goal>`. Check that the
-goal alone selects a registered owner. Write at least 15 distinct symptom
-triggers per profile, including everyday phrases. Keep examples that should
-pause for clarification. Ask a separate evaluator to write unseen
-paraphrases before sharing the examples or the results. These are acceptance
-targets. The [qualification record](https://github.com/sodejm/cops/blob/main/specs/routing-context-preview.md#qualification)
+product description with `Use for requests to <plain goal>` or
+`Use for requests such as "<example request>"`. Test the goal or quoted
+request on its own, with and without terminal punctuation. For a single
+owner, check that the preview recommends the registered profile. When a
+shared request leaves the choice open, check that the preview asks about
+the intended outcome, lists all eligible owners and selects no primary.
+A recommendation never authorizes execution.
+
+Write at least 15 distinct symptom triggers per profile, including
+everyday phrases. Keep examples that should pause for clarification.
+Ask a separate evaluator to write unseen paraphrases before sharing the
+examples or the results. These are acceptance targets. The [qualification record](https://github.com/sodejm/cops/blob/main/specs/routing-context-preview.md#qualification)
 explains why a passing replay leaves the blind evaluation open.
 
 ## Included baseline
