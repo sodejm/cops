@@ -21,8 +21,9 @@ detection and audit evidence.
 
 “Please, check our Sentinel rule for syntax errors!” works with or
 without the comma and exclamation point. A complete request match names
-the specialist. When planning a hunt, the first question asks about the
-platform and evidence, so you can start without a query.
+the specialist. “Help me plan a threat hunt” offers the Sentinel KQL
+Engineer and Threat Hunter and asks about the outcome and available
+evidence. You can start without a query.
 
 For requests that span sentences, test the subject and the decision
 separately. “We changed the group memberships” supplies context. “Which
