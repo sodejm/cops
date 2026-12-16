@@ -195,6 +195,21 @@ directory with `actions/upload-pages-artifact@v5`, and deploys that artifact.
 Pushes to `main` that change `docs/` or the workflow trigger publication; the
 workflow can also be started manually.
 
+To check navigation locally, build `docs/` with Jekyll into a fresh `_site/`
+directory. From the same revision at the repository root, run these commands
+before sharing the preview.
+
+```sh
+python scripts/agent/prepare_pages.py --site _site
+python scripts/agent/validate_pages.py --site _site
+```
+
+The second command is an additional local check. It follows local links from
+each rendered page and its directory alias, checks assets and heading IDs,
+and reports missing targets with the referring filename. It uses the
+`/cops/` base path and makes no network requests. Check external destinations
+separately.
+
 ### Issue Documentation & Test Coverage Requirements
 Every branch addressing an issue or feature must include:
 1. **Documentation**: Updated or newly created markdown files in `docs/`, `specs/`, or root guides.

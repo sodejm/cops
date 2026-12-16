@@ -366,7 +366,7 @@ path, command, destination, credential or execution authorization. State and
 receipts are checked on replay, but the local user and code remain trusted: a
 same-user adversary is not isolated by these integrity checks. Completion does
 not validate a live SIEM or authorize deployment. The detailed
-[threat model](THREAT_MODEL.md#local-headless-detection-quality-operations-boundary)
+[threat model](THREAT_MODEL.md#local-headless-workbench-operations-boundary)
 records recovery, cancellation and pending review boundaries.
 
 ## Detailed model and review obligations
