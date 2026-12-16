@@ -275,6 +275,35 @@ def test_withdrawal_bypasses_optional_classifier(question: str) -> None:
         ("Check the login alert. If it is routine, stop the review. Never mind.", None),
         ("Check the login alert. If it is routine, stop the review. Stop the investigation.", None),
         ("Cancel the review. If authorized, check the timeline. Check my login alert.", "cops-soc-analyst"),
+        (
+            "Cancel the review. Please check the incident timeline to determine if containment worked.",
+            "cops-incident-responder",
+        ),
+        (
+            "Cancel the review. Please check the incident timeline to determine whether containment worked.",
+            "cops-incident-responder",
+        ),
+        ("Cancel the review. Check my login alert to find out when the session ended.", "cops-soc-analyst"),
+        ("Cancel the review. Can you check if the login alert is a duplicate?", "cops-soc-analyst"),
+        ("Cancel the review. Review my login alert and tell me if it is a duplicate.", "cops-soc-analyst"),
+        ("Cancel the review. Assess when containment began using the incident timeline.", "cops-incident-responder"),
+        ("Cancel the review. If the owner agrees, check if the login alert is a duplicate.", None),
+        ("Cancel the review. Check if the login alert is a duplicate only if authorized.", None),
+        ("Cancel the review. Review my login alert to see if it is routine when the owner agrees.", None),
+        ("Cancel the review. Review the incident timeline only when authorized.", None),
+        (
+            "Cancel the review. Check the incident timeline to decide if we should stop the review.",
+            "cops-incident-responder",
+        ),
+        (
+            "Cancel the review. Please check the incident timeline to determine if containment worked. Stop the review.",
+            None,
+        ),
+        ("Cancel the review. Check the incident timeline if authorized and tell me if containment worked.", None),
+        (
+            "Cancel the review. Check the incident timeline to see if containment worked, then check my login alert. Skip the login alert.",
+            "cops-incident-responder",
+        ),
         ("Cancel the review. Do not review the incident timeline.", None),
         (
             "Never mind. Review my login alert. Stop the investigation. Check my incident timeline.",
