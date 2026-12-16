@@ -74,3 +74,11 @@ def test_get_specialist_lookup():
 
     with pytest.raises(ValueError, match="unknown specialist profile id"):
         get_specialist("cops-non-existent-profile")
+
+
+def test_specialist_journey_schema_rejects_missing_tier():
+    schema = json.loads((ROOT / "catalog/schemas/specialist-profile.schema.json").read_text())
+    profile = json.loads((ROOT / "agents/registry.json").read_text())["specialists"][0]
+    del profile["you_provide"]["to_execute"]
+    with pytest.raises(jsonschema.ValidationError, match="to_execute"):
+        jsonschema.validate(profile, schema)

@@ -1,0 +1,48 @@
+{
+  "stage": "implementation",
+  "request": "Give every specialist a concise purpose, one material clarification, tiered input guidance and an offline first step.",
+  "scope": "Add plain-language fields to the 27 registered specialist profiles and their schema.",
+  "setup": "Run from the COPS repository root with Python 3.14 and contributor test dependencies installed.",
+  "constraints": "Keep routing triggers and authorization unchanged. The registry fields are advisory.",
+  "steps": [
+    {
+      "action": "Add and validate the four guidance fields.",
+      "paths": [
+        "agents/registry.json",
+        "catalog/schemas/specialist-profile.schema.json"
+      ],
+      "verify": {
+        "command": "python -m pytest -q tests/test_specialist_profiles.py::test_specialist_registry_schema",
+        "expected": "All 27 profiles validate against the schema."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "agents/registry.json",
+      "given": "The 27 installed specialist definitions.",
+      "when": "The profile schema validates each definition.",
+      "then": "Every definition supplies one concise purpose, one question, three input tiers and one first step.",
+      "paths": [
+        "agents/registry.json",
+        "catalog/schemas/specialist-profile.schema.json"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_specialist_profiles.py::test_specialist_registry_schema"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "catalog/schemas/specialist-profile.schema.json",
+      "given": "A registered definition with its execution input tier removed.",
+      "when": "The profile schema validates the edited definition.",
+      "then": "Validation rejects the missing input tier.",
+      "paths": [
+        "tests/test_specialist_profiles.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_specialist_profiles.py::test_specialist_journey_schema_rejects_missing_tier"
+    }
+  ],
+  "pending": []
+}
