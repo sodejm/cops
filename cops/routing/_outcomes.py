@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import re
 
+from ._paperwork import paperwork_outcomes
+
 _MAX_TEXT = 512
 
 
@@ -382,4 +384,10 @@ def requested_outcomes(text: str) -> frozenset[str]:
     }
     for request in requests:
         owners.update(owner for owner, topic, goal in _BRIEFS if topic.search(request) and goal.search(request))
+    # Paperwork has a separate single-sentence grammar. Never borrow an
+    # outcome from another clause or override an existing review request.
+    if not owners:
+        parts = [clause.strip() for clause in clauses if clause.strip()]
+        if len(parts) == 1:
+            return paperwork_outcomes(parts[0])
     return frozenset(f"cops-{owner}" for owner in owners)
