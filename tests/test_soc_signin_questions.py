@@ -54,6 +54,10 @@ def prevent_read(monkeypatch):
         "Check if the sign-ins seem normal or suspicious.",
         "Could you take a look through all of it and say whether anything odd stands out in the logins?",
         "Could you give the login export a once-over and say whether these sign-ins look legitimate?",
+        "Can you flag anything that seems out of place in the whole sign-in log?",
+        "Would you review the login activity in the supplied export for anything the next analyst should look at?",
+        "Please scan through the whole sign-in export and tell me if anything seems unusual.",
+        "Give this sign-in file a once-over for odd activity and point out any records that stand out.",
     ],
 )
 def test_clear_question_uses_supplied_file(tmp_path, capsys, query):
@@ -64,6 +68,10 @@ def test_clear_question_uses_supplied_file(tmp_path, capsys, query):
     ("query", "topic"),
     [
         (LIMITED, "location"),
+        ("Please review the browser sign-ins for unusual activity.", "browser sign-ins"),
+        ("Do the remote logins look suspicious?", "remote sign-ins"),
+        ("Check the events marked for follow-up for strange sign-ins.", "marked for follow-up"),
+        ("Can you assess the sign-ins while the window is open between 11 and 12 for anything odd?", "time"),
         ("Review privileged logins for suspicious activity.", "account"),
         ("A teammate noticed an unfamiliar device. Check all sign-ins for unusual activity on that device.", "device"),
         ("Do any sign-ins seem odd? I can't decide between one device and all records.", "device"),
@@ -230,6 +238,117 @@ def test_whole_file_review_directive_inherits_assessment(tmp_path, capsys):
 def test_inherited_assessment_requires_unqualified_review_directive(tmp_path, capsys, prevent_read, reply):
     result = ask(tmp_path, capsys, LIMITED, reply)
     assert result["status"] == "input_required" and "question" not in result
+
+
+@pytest.mark.parametrize(
+    ("prompt", "topic", "reply"),
+    [
+        (
+            "Should we focus on the overnight period or use the full export?",
+            "overnight",
+            "Let's use the full export, including the daytime sign-ins.",
+        ),
+        (
+            "I haven't picked between the past two hours and the full span in the file.",
+            "past two hours",
+            "Go with the complete period in the file I provided.",
+        ),
+        (
+            "We could focus on the day of the incident or use the full export.",
+            "day of the incident",
+            "Let's cover all dates in the file I sent.",
+        ),
+        (
+            "I'm still deciding between the hours around the alert and all the records.",
+            "around the alert",
+            "Cover the entire time range in the supplied export.",
+        ),
+        (
+            "The scope is open between one account and everybody in the supplied file.",
+            "account",
+            "Everyone in the supplied file is in scope.",
+        ),
+        (
+            "I haven't picked between privileged accounts and the whole export.",
+            "administrative",
+            "Include every account from the supplied export.",
+        ),
+        (
+            "The choice is remote sign-ins or the whole export.",
+            "remote sign-ins",
+            "Every sign-in in the file I provided, regardless of location.",
+        ),
+        (
+            "I don't know if we should use browser sign-ins or every kind of sign-in.",
+            "browser sign-ins",
+            "All sign-in kinds are in scope. Use the entire export.",
+        ),
+        (
+            "I'm not sure whether to check only the events flagged for follow-up.",
+            "marked for follow-up",
+            "Assess the entire export, including records that weren't flagged.",
+        ),
+        (
+            "I haven't decided if that means only failed logins or successful ones too.",
+            "failed sign-ins",
+            "Use the supplied export in full. Include successes and failures.",
+        ),
+    ],
+)
+def test_scope_selection_carries_forward_assessment(tmp_path, capsys, monkeypatch, prompt, topic, reply):
+    query = "Could you assess whether the sign-ins look unusual? " + prompt
+
+    def unexpected_read(path):
+        pytest.fail("Unresolved intake opened the local sign-in file")
+
+    with monkeypatch.context() as guards:
+        guards.setattr("cops.workflows.soc_case.read_json", unexpected_read)
+        first = ask(tmp_path, capsys, query)
+    assert first["status"] == "clarification_required"
+    assert first["message"].count("?") == 1 and "entire export" in first["question"] and topic in first["question"]
+    if topic == "failed sign-ins":
+        assert "successful" not in first["question"]
+    ask(tmp_path, capsys, query, reply, written=True)
+
+
+@pytest.mark.parametrize(
+    ("query", "reply"),
+    [
+        (LIMITED, "Yes, all of it."),
+        (LIMITED, "Go with the full period in the file I sent."),
+        (LIMITED, "Include every account in the supplied export."),
+        (LIMITED, "Every login in the export I shared when we have approval."),
+        (LIMITED, "Everybody in the original export is in scope. Draft a note."),
+        (LIMITED, "The entire export is available for review."),
+        (LIMITED, "Use the original file in full, apart from the failed sign-ins."),
+        (LIMITED, "Review the full export, including entries that weren't flagged. Wait."),
+        (LIMITED, "Review the whole sign-in export, including only entries that weren't flagged."),
+        (LIMITED, "All kinds are in scope. Use the whole file as background."),
+        (LIMITED, "Use the whole file if the export is approved."),
+        (
+            "Can you check these sign-ins for unusual activity around the alert, subject to approval?",
+            "Cover all dates in the supplied export.",
+        ),
+        ("Review the sign-ins for unusual activity when we can use the records.", "Use the full export."),
+        ("Are admin sign-ins before noon unusual?", "Include every account in the supplied export."),
+        (
+            "I haven't decided whether the login file should include a specific time range.",
+            "Use the full period in the file I sent.",
+        ),
+        ("Is the login file schema unusual? Check only the latest entry.", "Go with the entire export."),
+        (
+            "Can you scan through yesterday's sign-ins to see anything suspicious?",
+            "Every sign-in from the file I sent after the alert.",
+        ),
+        (
+            "Review every login for anything odd and point me to entries that failed yesterday.",
+            "Every login in the export I shared, only before the alert.",
+        ),
+    ],
+)
+def test_scope_selection_does_not_resolve_a_remaining_limit(tmp_path, capsys, prevent_read, query, reply):
+    ask(tmp_path, capsys, query)
+    assert ask(tmp_path, capsys, query, reply)["status"] == "input_required"
 
 
 @pytest.mark.parametrize(

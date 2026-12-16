@@ -8,14 +8,18 @@ from dataclasses import dataclass
 from cops.routing.detection_quality import matches_bundled_review, needs_suite_choice
 
 _SIGNIN = re.compile(r"\b(?:sign(?:ed|ing)?[ -]?ins?|log(?:ged|ging)?[ -]?ins?)\b")
+_RECORD = r"(?:sign[ -]?ins?|log[ -]?ins?|records?|rows?|events?|attempts?|entries|entry)"
+_FILE = r"(?:file|export|dataset|attachment|log)"
 _ACCOUNT = re.compile(r"\b(?:accounts?|user activity)\b")
 _ASSESS = re.compile(
     r"\b(?:unusual(?:ly)?|suspicious(?:ly)?|unexpected(?:ly)?|abnormal|anomal(?:y|ies|ous)|odd|risky?|"
     r"concerning|concerned|worried|legitimate|normal|ordinary|routine|strange|questionable|business as usual|"
-    r"stands? out|weird|consistent|out[ -]of[ -]pattern|rais(?:e|es|ed) (?:any )?eyebrows|out[ -]of[ -](?:the[ -]ordinary|character)|"
+    r"stands? out|weird|consistent|out[ -]of[ -]pattern|rais(?:e|es|ed) (?:any )?eyebrows|"
+    r"out[ -]of[ -](?:the[ -]ordinary|character|place)|"
     r"(?:looks?|seems?|anything|something) off|"
     r"doesn'?t look right|(?:needs?|warrants?|merits?) (?:a )?follow[ -]?up|"
     r"worth following up|should (?:we |i )?follow up on|"
+    r"(?:anything|something) (?:the (?:next )?(?:shift|analyst|team)|we|i) should look at|"
     r"(?:worth|deserves?|merits?|warrants?) (?:a )?(?:closer|second) look|"
     r"(?:worth (?:looking|checking) into|(?:ought|need|should|merits?) to look into))\b"
 )
@@ -25,7 +29,9 @@ _REQUEST = re.compile(
     r"(?:^|[.,?!:]\s*)(?:(?:please|first)\s+)?"
     r"(?:check|review|assess|flag|(?:(?:take|have) a )?look at|use (?:the )?(?:whole|entire) (?:file|export)|"
     r"compare|investigate|tell me|let me know|say (?:whether|if)|give me (?:a |your )?(?:view|assessment|read)|determine|verify|"
-    r"i(?:'d like| would like| want| need) (?:to know|an? (?:read|check|unusual[ -]activity check))|"
+    r"i(?:'d like| would like| want| need) (?:to (?:know|check|review|assess)|"
+    r"an? (?:read|review|assessment|check|unusual[ -]activity check))|"
+    rf"give (?:the |this )?(?:(?:whole|entire|full) )?(?:sign[ -]?in|log[ -]?in) {_FILE} a once-over|"
     r"we should (?:look at|review|check)|what(?:'s| is) (?=(?:odd|worth|out of|unusual)\b)|"
     r"what (?=(?:in |would you call out))|"
     r"(?:can|could|would|will) you|is|are|was|were|did|does|do|should)\b"
@@ -34,6 +40,11 @@ _REQUEST = re.compile(
 # Remove it only when checking for refusals and competing goals. An earlier
 # "not" or "summarize" still blocks both the initial request and a retry.
 _ANSWER_SUFFIX = re.compile(r"\s+(?:or not|and summarize (?:the |your )?findings)[.?!]?$")
+# A request to cite the findings does not select the input records.
+_FINDINGS_SUFFIX = re.compile(
+    rf"\b(?:point me to|point out|highlight|call out) any {_RECORD} that "
+    r"(?:catch your eye|stands? out|looks? (?:odd|unusual|suspicious))[.?!]?$"
+)
 # First-person uncertainty about a record is different from a refusal to
 # review it. Exempt only the specific context, then check the rest for a veto.
 _UNFAMILIAR_SIGNIN = re.compile(
@@ -121,7 +132,6 @@ _TIME_SCOPE = re.compile(
     r"(?:mon|tues|wednes|thurs|fri|satur|sun)day|\d{1,2} ?[ap]m)\b|"
     r"\d{1,2}:\d{2}|\d{4}[-/]\d{1,2}[-/]\d{1,2}"
 )
-_RECORD = r"(?:sign[ -]?ins?|log[ -]?ins?|records?|rows?|events?|attempts?|entries|entry)"
 _RECORD_SCOPE = re.compile(
     r"\b(?:exclude|excluding|omit|skip|except|other than|apart from|(?:restrict|limit)(?:ed)? to|"
     r"leave out|leaving out|matching|where|whose|failed|successful|latest|earliest|newest|oldest|from|"
@@ -147,16 +157,16 @@ _COVERAGE_CONTEXT = re.compile(
 # of a boundary. Strip only the idiom, preserving any actual selector.
 _INCLUSIVE = re.compile(
     r"\b(?:from start to finish|from (?:both sides|either side) of the (?:alert|event|reset)|"
-    r"(?:go|look|walk|read) through (?=(?:all )?(?:the |this |my |every )?(?:full |whole |entire )?"
-    r"(?:file|records|export|logins?|sign[ -]?ins?|rows?|the lot|all of (?:it|them)))|"
+    r"(?:go|look|walk|read|scan) through (?=(?:all )?(?:the |this |my |every )?(?:full |whole |entire )?"
+    rf"(?:(?:sign[ -]?in |log[ -]?in )?{_FILE}|{_RECORD}|the lot|all of (?:it|them))\b)|"
     r"regardless of (?:location|device)|including every (?:location|device))\b"
 )
-_FILE = r"(?:file|export|dataset|attachment|log)"
-_WHOLE = (
+_WHOLE_INPUT = (
     rf"(?:(?:the |this )?(?:whole|entire|full|complete) (?:(?:sign[ -]?in|log[ -]?in) )?{_FILE}|"
     r"all (?:the |these )?(?:sign[ -]?ins|log[ -]?ins|records|rows|(?:sign[ -]?in|log[ -]?in) records)|"
-    rf"every (?:sign[ -]?in|log[ -]?in|record|row)|them all|all of it|everything in (?:the |this )?{_FILE})"
+    r"every (?:sign[ -]?in|log[ -]?in|record|row))"
 )
+_WHOLE = rf"(?:{_WHOLE_INPUT}|them all|all of it|everything in (?:the |this )?{_FILE})"
 _WHOLE_SCOPE = re.compile(rf"\b{_WHOLE}\b")
 # Mentioning the whole file in the background is not permission to broaden
 # the review. Require a directive whose object is the complete input.
@@ -195,6 +205,39 @@ _REPLY_GOAL = re.compile(
     rf"(?:(?:look|seem|are) )?{_ASSESS.pattern})"
 )
 _REPLY_DETAIL = re.compile(r"[,.!?;]+| (?=and includ(?:e|ing)\b)|(?<!\band) (?=includ(?:e|ing)\b)")
+# Scope answers can omit the goal if the first question already establishes
+# it. These forms choose the supplied evidence and consume the entire reply.
+# Dimensional choices are valid only when that dimension was the open issue.
+_REPLY_FILE = (
+    rf"(?:the |this )?(?:(?:original|supplied|attached|provided|sign[ -]?in|log[ -]?in) )?{_FILE}"
+    r"(?: i (?:already |just )?(?:sent|shared|supplied|provided|attached|gave you))?"
+)
+_SCOPE_ANSWER = r"(?:yes[, ]+)?(?:please )?"
+_SCOPE_ACTION = r"(?:let's |go ahead and )?(?:go with|use|do|cover|include|review|assess|check|look at) "
+_SCOPE_UNCERTAINTY = re.compile(rf"{_UNCERTAIN_SCOPE.pattern}(?: (?:whether|if))?\b")
+_CONDITIONAL_REVIEW = re.compile(
+    r"\b(?:if|unless|provided that|subject to|pending|once(?!-over)|when|whenever|after (?:i|we|you))\b"
+)
+_ALL_KINDS = r"all (?:(?:sign[ -]?in|log[ -]?in) )?(?:kinds|types) are in scope"
+_WHOLE_SELECTION = re.compile(
+    rf"{_SCOPE_ANSWER}(?:{_ALL_KINDS}[.;] )?"
+    rf"(?:{_SCOPE_ACTION}(?:{_WHOLE_INPUT}(?: (?:in|from) {_REPLY_FILE})?|{_REPLY_FILE} in full)|"
+    rf"(?:all (?:the |these )?{_RECORD}|every {_RECORD}) (?:in|from) {_REPLY_FILE})"
+)
+_TIME_SELECTION = re.compile(
+    rf"{_SCOPE_ANSWER}{_SCOPE_ACTION}(?:all (?:the )?dates|"
+    rf"(?:the )?(?:full|whole|entire|complete) (?:period|time range|(?:time )?span)) (?:in|from) {_REPLY_FILE}"
+)
+_ACCOUNT_SELECTION = re.compile(
+    rf"{_SCOPE_ANSWER}(?:{_SCOPE_ACTION}(?:all (?:the )?accounts|every account) (?:in|from) {_REPLY_FILE}|"
+    rf"(?:everyone|everybody) in {_REPLY_FILE} is in scope)"
+)
+_SCOPE_INCLUSION = re.compile(
+    rf"(?:[,.] | and | )(?:(?:includ(?:e|ing) )?(?:successes and failures|failures and successes)|"
+    rf"includ(?:e|ing) (?:the )?(?:(?:daytime|nighttime|overnight) {_RECORD}|"
+    rf"{_RECORD} that (?:weren't|were not) (?:marked|flagged))|"
+    r"regardless of (?:location|device|where (?:it|they) came from))$"
+)
 _TWO_SOURCES = re.compile(r"\b(?:both|two) (?:systems|sources)\b")
 _SINGLE_SCOPE = re.compile(
     r"\b(?:one of|(?:one|single) (?:\w+ )?(?:sign[ -]?in|log[ -]?in|record|row|event|attempt))\b"
@@ -242,13 +285,15 @@ _DIRECT_TOPICS = (
     (r"\blocations?\b", "records for a specific location"),
     (r"\b(?:kiosks?|shared workstations?)\b", "sign-ins from shared devices such as kiosks"),
     (r"\bdevices?\b", "sign-ins from particular devices"),
-    (r"\b(?:successful|(?:failed|failure) (?:attempts?|sign-ins))\b", "successful sign-ins or failures"),
+    (rf"\b(?:failed|failure) {_RECORD}\b", "failed sign-ins"),
+    (r"\bsuccessful\b", "successful sign-ins"),
+    (rf"\b{_RECORD} (?:already )?(?:marked|flagged) for follow[ -]?up\b", "sign-ins marked for follow-up"),
+    (r"\bbrowser (?:logins|sign[ -]?ins)\b", "browser sign-ins"),
+    (r"\bremote (?:logins|sign[ -]?ins)\b", "remote sign-ins"),
     (r"\b(?:marked|flagged|rated) (?:as )?(?:high[ -]risk|risky)\b", "records marked as risky"),
-    (
-        r"\b(?:admin|privileged) (?:logins|sign[ -]?ins)\b|\b(?:for|by) (?:the )?(?:admin|privileged) accounts\b",
-        "sign-ins for particular accounts",
-    ),
 )
+_ADMIN_SCOPE = re.compile(rf"\b(?:admin(?:istrative)?|privileged) (?:accounts|{_RECORD})\b")
+_ACCOUNT_SCOPE = re.compile(r"\b(?:which|one|specific|other|all) accounts?\b|\baccount was singled out\b")
 _SCOPE_TOPICS = (
     (r"\b(?:scheduled|automated) jobs?\b", "human or automated sign-ins"),
     (
@@ -256,14 +301,27 @@ _SCOPE_TOPICS = (
         "sign-ins involving verification prompts",
     ),
     (r"\b(?:both|specific|each|two|which) systems\b", "sign-ins from a specific system"),
-    (r"\b(?:admin|privileged) accounts\b", "sign-ins for administrative accounts"),
-    (r"\b(?:which|specific|other|all) accounts\b|\baccount was singled out\b", "sign-ins for particular accounts"),
     (
         r"\b(?:branch(?: office)?|on[ -]site)[^.!?;]{0,55}\bremote\b",
         "on-site or remote sign-ins for a particular group",
     ),
     (r"\b(?:which|specific) (?:group|cohort)s?\b", "sign-ins for a particular group"),
 )
+_TIME_WINDOW = re.compile(
+    r"\b(?:last|past|previous) (?:(?:one|two|three|four|five|six|seven|eight|nine|ten|\d{1,2}) )?"
+    r"(?:minutes?|hours?|days?|weeks?|months?)\b"
+)
+_TIME_RELATIVE = re.compile(r"\b(?P<boundary>day of|around) the (?P<event>alert|incident|event)\b")
+_CHOOSE_BETWEEN = re.compile(
+    r"\b(?:choos(?:e|ing)|pick(?:ed|ing)?|torn|undecided|decid(?:e|ing)|settled|"
+    r"scope is (?:still )?open) between\b"
+)
+
+
+@dataclass(frozen=True)
+class _Scope:
+    label: str
+    dimension_answer: re.Pattern[str] | None = None
 
 
 def _normalize(text: str) -> str:
@@ -291,37 +349,71 @@ def _requests_assessment(query: str, request: re.Pattern[str] = _REQUEST) -> boo
     return False
 
 
-def _scope_detail(query: str, *, allow_single: bool = False) -> str | None:
-    """Describe an unresolved boundary with fixed labels, without echoing the query."""
+def _time_detail(selection: str, unresolved: bool) -> str | None:
+    """Describe known windows using only bounded vocabulary from the question."""
+    if unresolved and re.search(r"\bbefore and after (?:a|the) (?:password )?reset\b", selection):
+        return "sign-ins from one side of the password reset"
+    if re.search(r"\bovernight\b", selection):
+        return "sign-ins from the overnight period"
+    if window := _TIME_WINDOW.search(selection):
+        return f"sign-ins in the {window[0]}"
+    if relative := _TIME_RELATIVE.search(selection):
+        preposition = "on the " if relative["boundary"] == "day of" else ""
+        return f"sign-ins {preposition}{relative['boundary']} the {relative['event']}"
+    if _TIME_SCOPE.search(_CHOOSE_BETWEEN.sub("", selection)) or (
+        unresolved and re.search(r"\b(?:period|stretch|cutoff|time range)\b", selection)
+    ):
+        return "a specific time range"
+    return None
+
+
+def _scope_detail(query: str, *, allow_single: bool = False) -> _Scope | None:
+    """Describe an unresolved boundary and identify unambiguous scope answers."""
     conditions = _REVIEW_CONTEXT.sub("", _NO_FILTER.sub("", _ANSWER_SUFFIX.sub("", query)))
     conditions = _ANSWER_CHOICES.sub("", _VERDICT_UNCERTAINTY.sub("", conditions))
     conditions = _OBSERVED_EVENT.sub(r"\1", conditions)
-    selection = _INCLUSIVE.sub("", _COVERAGE_CONTEXT.sub("", _REVIEW_CONTEXT.sub("", query)))
+    selection = _REVIEW_CONTEXT.sub("", _FINDINGS_SUFFIX.sub("", query))
+    selection = _INCLUSIVE.sub("", _COVERAGE_CONTEXT.sub("", selection))
     selection = _SOURCE_REFERENCE.sub("", selection)
     if _WHOLE_SCOPE.search(query):
         selection = " ".join(part for part in _SENTENCE.split(selection) if not _NOUN_CONTEXT.fullmatch(part))
     # Category words give specificity to a question when scope is uncertain.
-    # Existing direct device, location and result selectors need no cue.
+    # Direct device, location and result selectors need no uncertainty cue.
+    record_selector = bool(_RECORD_SCOPE.search(selection) or (not allow_single and _SINGLE_SCOPE.search(query)))
     unresolved = bool(
-        _LIMITED_SCOPE.search(_ASSESSMENT_IF.sub("", conditions))
-        or _RECORD_SCOPE.search(selection)
-        or (not allow_single and _SINGLE_SCOPE.search(query))
+        record_selector
+        or _LIMITED_SCOPE.search(_ASSESSMENT_IF.sub("", conditions))
         or _UNCERTAIN_SCOPE.search(query)
+        or _CHOOSE_BETWEEN.search(selection)
     )
-    for pattern, label in _DIRECT_TOPICS:
-        if re.search(pattern, selection):
-            return label
-    if _TIME_SCOPE.search(selection) or (
-        unresolved and re.search(r"\b(?:period|stretch|cutoff|time range)\b", selection)
+    cohort = next((label for pattern, label in _SCOPE_TOPICS if re.search(pattern, selection)), None)
+    # Render the earliest explicit subset. For a paired cohort, retain both
+    # sides from the question instead of displaying just the latter one.
+    if direct := min(
+        ((match.start(), label) for pattern, label in _DIRECT_TOPICS if (match := re.search(pattern, selection))),
+        default=None,
     ):
-        if unresolved and re.search(r"\bbefore and after (?:a|the) (?:password )?reset\b", selection):
-            return "sign-ins from one side of the password reset"
-        return "a specific time range"
+        label = direct[1]
+        if label == "remote sign-ins" and cohort and "remote" in cohort:
+            label = cohort
+        return _Scope(label)
+    time = _time_detail(selection, unresolved)
+    if _ADMIN_SCOPE.search(selection) or (unresolved and _ACCOUNT_SCOPE.search(selection)):
+        label = (
+            "sign-ins for administrative accounts"
+            if _ADMIN_SCOPE.search(selection)
+            else "sign-ins for a particular account"
+        )
+        dimension = _ACCOUNT_SELECTION if not (time or cohort or record_selector) else None
+        return _Scope(label, dimension)
+    if time:
+        dimension = _TIME_SELECTION if not (cohort or record_selector) else None
+        return _Scope(time, dimension)
     if unresolved:
-        for pattern, label in _SCOPE_TOPICS:
-            if re.search(pattern, selection):
-                return label
-        return "a specific sign-in or group of records"
+        return _Scope(cohort or "a specific sign-in or group of records")
+    # A timing restriction still matters when it contains a choice idiom.
+    if _TIME_SCOPE.search(selection):
+        return _Scope("a specific time range")
     return None
 
 
@@ -350,7 +442,7 @@ class _Request:
     assessment: bool
     signin: bool
     blocked: bool
-    scope: str | None
+    scope: _Scope | None
     other_goal: bool
 
 
@@ -413,6 +505,22 @@ def _reply_goal(original: _Request, answer: _Request, directive: re.Match[str]) 
     return assesses or bool(directive["review"] and original.assessment and original.signin)
 
 
+def _chooses_scope(original: _Request, reply: str) -> bool:
+    """Carry the original assessment forward after an explicit scope choice."""
+    if original.scope is None or not original.assessment or not original.signin or original.other_goal:
+        return False
+    # Strip just the allowed inclusion clause, never conditions or other tasks.
+    # A question mark would turn the choice back into a question.
+    choice = _SCOPE_INCLUSION.sub("", reply.removesuffix(".").removesuffix("!"))
+    conditions = _SCOPE_UNCERTAINTY.sub("", _ASSESSMENT_IF.sub("", original.query))
+    if _blocked(choice, assessment=True) or _CONDITIONAL_REVIEW.search(conditions):
+        return False
+    if _WHOLE_SELECTION.fullmatch(choice):
+        return True
+    dimension = original.scope.dimension_answer
+    return bool(dimension and dimension.fullmatch(choice))
+
+
 def accepts_reply(question: str, reply: str | None) -> bool:
     """A reply may clarify intent, but only explicit scope can broaden a review."""
     original = _interpret(question)
@@ -421,6 +529,8 @@ def accepts_reply(question: str, reply: str | None) -> bool:
     if not original.scope:
         return asks_for_assessment(reply)
     answer = _interpret(reply)
+    if _chooses_scope(original, answer.query):
+        return True
     directive = _WHOLE_REQUEST.search(answer.query)
     if directive is None or answer.blocked:
         return False
@@ -459,7 +569,7 @@ def request_signin_input(args: Namespace) -> int:
     detail = _interpret(args.query).scope or _interpret(args.reply or "").scope
     confirm_scope = not clear and detail is not None
     if confirm_scope:
-        question = f"Should I assess the entire export for unusual sign-ins, or only {detail}?"
+        question = f"Should I assess the entire export for unusual sign-ins, or only {detail.label}?"
         guidance += " For a narrower review, supply a file containing only the intended records."
         guidance += ' For one record, add --reply "Check whether the single sign-in in the supplied file was unusual."'
         guidance += ' Add --reply "Review all sign-ins for unusual activity." to assess the entire supplied file.'
