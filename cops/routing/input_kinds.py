@@ -147,7 +147,7 @@ _TASK_BOUNDARY = re.compile(
 )
 
 
-def _immediate_clauses(query: str) -> Iterator[str]:
+def immediate_clauses(query: str) -> Iterator[str]:
     """Keep current instructions separate from conditional stops and restarts."""
     for sentence in _TASK_SENTENCE.split(query):
         for clause in _TASK_BOUNDARY.split(sentence):
@@ -162,7 +162,7 @@ def _withdrawn_kinds(query: str, kinds: tuple[str, ...]) -> tuple[set[str], bool
     """Track the latest explicit task per kind and whether any task was withdrawn."""
     withdrawn: set[str] = set()
     saw_withdrawal = False
-    for clause in _immediate_clauses(query):
+    for clause in immediate_clauses(query):
         words = " ".join(re.findall(r"[a-z0-9]+", clause.lower()))
         targets = {_KIND_BY_PHRASE[phrase] for phrase in _EVIDENCE_PHRASE.findall(words)}
         # "Don't cancel" preserves the task. A separate refusal still applies.
