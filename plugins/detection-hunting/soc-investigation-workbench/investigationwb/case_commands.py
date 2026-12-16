@@ -15,7 +15,7 @@ from .casework import (
 )
 from .engine import require
 from .report_files import write_report_version
-from .reports import build_report, render_json, render_markdown, validate_report
+from .reports import build_report, present_report, render_json, render_markdown, validate_report
 from .versioned_handoff import (
     build_handoff,
     build_lifecycle,
@@ -116,8 +116,7 @@ def _read_report(envelope, case):
 
 
 def _present(args, case, report, stages):
-    view = args.template or report["template"]["id"]
-    presentation = json.loads(render_json(report, template_id=view))["report"]
+    presentation = present_report(report, args.template)
     result = {
         "brief": build_investigation_brief(case),
         "case_digest": case["case_digest"],
@@ -205,4 +204,5 @@ def run_case_command(args, read_json):
         template_id=args.template,
         previous_report=previous,
     )
-    return write_report_version(args.out_dir, report)
+    # An unchanged assessment reuses the previous record, including its original template.
+    return write_report_version(args.out_dir, present_report(report, args.template))

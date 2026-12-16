@@ -157,6 +157,10 @@ supplies a disposition, confidence and basis, and next action; the export
 preserves coverage gaps and unresolved claims. Pass the prior JSON export with
 `--previous-report` to revise the assessment of that same case revision.
 Reuse the question from the earlier JSON report (`report.question`).
+To change just the presentation, keep the assessment inputs unchanged and
+pass `--template technical-assessment` with a new `--out-dir`. Both formats
+keep the same report ID and revision. A different view cannot overwrite the
+original files.
 For new evidence use `case-followup` with the original case and report as above. These files record an
 analyst's assessment of supplied local evidence; they do not verify an account
 or make a remote query.

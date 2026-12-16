@@ -502,7 +502,8 @@ def validate_report(report: Mapping[str, object]) -> dict[str, Any]:
         raise ReportError("report: invalid or missing fields") from exc
 
 
-def _presentation(report: Mapping[str, object], template_id: str | None) -> dict[str, Any]:
+def present_report(report: Mapping[str, object], template_id: str | None) -> dict[str, Any]:
+    """Select a template on a validated copy without revising the underlying assessment."""
     copy_report = validate_report(report)
     if copy_report.get("schema_version") != REPORT_SCHEMA:
         _fail("report.schema_version", f"must be {REPORT_SCHEMA}")
@@ -517,7 +518,7 @@ def _presentation(report: Mapping[str, object], template_id: str | None) -> dict
 def render_json(report: Mapping[str, object], *, template_id: str | None = None) -> str:
     """Render a canonical JSON presentation with one trailing newline."""
 
-    presented = _presentation(report, template_id)
+    presented = present_report(report, template_id)
     envelope = {
         "schema_version": EXPORT_SCHEMA,
         "format": "json",
@@ -708,7 +709,7 @@ _MARKDOWN = {
 def render_markdown(report: Mapping[str, object], *, template_id: str | None = None) -> str:
     """Render deterministic Markdown using a versioned presentation template."""
 
-    presented = _presentation(report, template_id)
+    presented = present_report(report, template_id)
     lines = _header(presented) + _MARKDOWN[presented["template"]["id"]](presented)
     return "\n".join(lines).rstrip() + "\n"
 
