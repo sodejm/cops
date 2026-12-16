@@ -7,7 +7,9 @@
 
 - Recognize complete questions about sign-in alerts, incident response,
   Sentinel rules, Entra access, logging, detection and audit evidence.
-  Shared goals can prompt a choice. Qualification across the full registry
+  Ask which review to prioritize when a request offers alternatives.
+  Pause on common declined tasks and editing requests with quoted text.
+  Qualification across the full registry
   remains open in [#336](https://github.com/sodejm/cops/issues/336).
 
 - Add plain-language clarification choices and next steps to specialist

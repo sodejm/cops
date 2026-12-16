@@ -5,14 +5,14 @@ from __future__ import annotations
 import math
 import re
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from difflib import SequenceMatcher
 from pathlib import Path
 from queue import Empty, Queue
 from threading import Thread
 from typing import Protocol
 
-from ._requests import REQUEST_PREFIX, registered_key, request_key
+from ._requests import REQUEST_PREFIX, alternative_tasks, registered_key, request_key, withheld_task
 from .catalog import get_specialist, load_specialists_registry
 from .features import RoutingFeatures, extract_routing_features
 from .input_kinds import INPUT_KINDS, describe_evidence, incident_pause, input_guidance
@@ -215,6 +215,24 @@ def _candidate_scores(
     return candidates
 
 
+def _alternative_choices(tasks: list[str], profiles: list[SpecialistProfile]) -> list[RoutingCandidate]:
+    """Offer all distinct, decisive owners in request order or ask an open question."""
+    if len(tasks) > 3:
+        return []
+    choices: dict[str, RoutingCandidate] = {}
+    for position, task in enumerate(tasks, start=1):
+        ranked = _candidate_scores(task, profiles, extract_routing_features(task))
+        if not ranked or ranked[0].confidence < MIN_ROUTE_CONFIDENCE:
+            return []
+        if len(ranked) > 1 and ranked[0].confidence - ranked[1].confidence < MIN_LEAD_GAP:
+            return []
+        # A score describes this option only. A reason for the full request
+        # would incorrectly promise a match to every alternative.
+        owner = replace(ranked[0], reasons=(f"Matched task {position} of {len(tasks)} possible tasks.",))
+        choices.setdefault(owner.profile.id, owner)
+    return list(choices.values()) if len(choices) == len(tasks) else []
+
+
 def _clarification(
     query: str,
     candidates: list[RoutingCandidate],
@@ -379,6 +397,7 @@ def route_request(
     pause = "The evidence review was withdrawn." if withdrawn else None
     if not pause and top and top.profile.id == "cops-incident-responder":
         pause = incident_pause(clean_query)
+    pause = pause or withheld_task(clean_query)
     runner = candidates[1] if len(candidates) > 1 else None
     question = None
     if pause:
@@ -393,6 +412,15 @@ def route_request(
             if withdrawn and guidance
             else pause
         )
+    elif tasks := alternative_tasks(clean_query):
+        # A high topic score cannot choose between two explicit actions. Preserve
+        # evidence-based options below, without asking a provider to decide.
+        deterministic_reason = "The request offers a choice between tasks."
+        question = "Which task should the review prioritize?"
+        if not guidance and not input_kinds:
+            choices = _alternative_choices(tasks, profiles)
+            return _clarification(clean_query, choices, deterministic_reason, {}, question=question)
+        top = None
     elif evidence_only and guidance:
         deterministic_reason = "The request describes evidence but leaves the desired outcome open."
     elif top is None or top.confidence < MIN_ROUTE_CONFIDENCE:

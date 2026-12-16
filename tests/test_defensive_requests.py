@@ -301,3 +301,136 @@ def test_a_generic_or_mismatched_subject_does_not_supply_a_goal(question: str) -
     decision = route_request(question)
     assert not decision.primary_profile
     assert not any("Matched complete request" in reason for c in decision.ranked_candidates for reason in c.reasons)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Please do not review our Microsoft Sentinel rule.",
+        "Do not review our Entra permissions.",
+        "Could you please not review our Entra permissions?",
+        "Please don't draft a security logging design.",
+        "Don’t prepare evidence for a compliance audit.",
+        "Do not prepare evidence for a compliance audit.",
+        "Do not draft a security logging design.",
+        "Do not review the detection rule for telemetry coverage.",
+        "Do not plan incident recovery.",
+        "Do not perform alert triage.",
+        "Do not review the unusual login.",
+        "Do not review the unusual login using the attached CSV.",
+        "Do not review our Microsoft Sentinel rule. Review my Entra permissions.",
+        'Translate "Review our Microsoft Sentinel rule" into French.',
+        'Please translate "Review our Sentinel rule" into French.',
+        "Can you translate ‘Review our Microsoft Sentinel rule’ into German?",
+        'Rewrite "Review our Entra permissions" for a new reader.',
+        "Review the Microsoft Sentinel rule or review Entra role assignments.",
+        "Review this Sentinel rule or review Entra role assignments.",
+        "Compare detection rules or plan the incident response.",
+    ],
+)
+def test_withheld_or_competing_goals_pause_inference(question: str) -> None:
+    """A high-scoring phrase must not override the actual goal or reach a provider."""
+    from cops.routing.classifier import ClassifierRequest, ClassifierResponse
+
+    calls = []
+
+    def classify(request: ClassifierRequest) -> ClassifierResponse:
+        calls.append(request)
+        return ClassifierResponse("cops-soc-analyst", 0.99)
+
+    decision = route_request(
+        question,
+        optional_classifier=classify,
+        classifier_model="test-model",
+        classifier_deadline_ms=500,
+        classifier_token_budget=20,
+    )
+    assert not calls
+    assert decision.status == "clarification_required"
+    assert decision.primary_profile is None
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Do not skip the review of our Microsoft Sentinel rule.",
+        "Do not include names when you review the Microsoft Sentinel rule.",
+        "Review our Microsoft Sentinel rule. Do not include names.",
+        "Please check our Sentinel rule for syntax errors.",
+        "Review our Microsoft Sentinel rule for syntax or formatting.",
+    ],
+)
+def test_constraints_preserve_an_affirmative_goal(question: str) -> None:
+    """A privacy instruction or an alternative noun is not a competing review."""
+    result = route_request(question)
+    assert result.primary_profile and result.primary_profile.id == "cops-sentinel-kql-engineer"
+
+
+@pytest.mark.parametrize(
+    "prefix", ["Translate:", "Translate this:", "Rewrite this sentence:", "Please paraphrase the text:"]
+)
+def test_quoted_task_does_not_supply_choices(prefix: str) -> None:
+    """The text under discussion supplies neither a task nor a specialist."""
+    result = route_request(f'{prefix} "Review our Microsoft Sentinel rule."')
+    assert result.clarification
+    assert result.clarification["question"] == "Is there another outcome you want help with?"
+    assert not result.clarification["options"]
+    assert not result.ranked_candidates
+
+
+def test_choices_reflect_both_goals_or_neither() -> None:
+    """Never steer the user to one alternative through a merged topic score."""
+    result = route_request("Review the Microsoft Sentinel rule or review Entra role assignments.")
+    assert result.clarification
+    assert result.clarification["question"] == "Which task should the review prioritize?"
+    assert [item["specialist_id"] for item in result.clarification["options"]] == [
+        "cops-sentinel-kql-engineer",
+        "cops-identity-specialist",
+    ]
+    assert [c.reasons for c in result.ranked_candidates] == [
+        ("Matched task 1 of 2 possible tasks.",),
+        ("Matched task 2 of 2 possible tasks.",),
+    ]
+    ambiguous = route_request("Review the Microsoft Sentinel rule or draft a document.")
+    assert ambiguous.clarification and not ambiguous.clarification["options"]
+
+
+def test_declined_task_preserves_only_declared_evidence_and_explicit_selection() -> None:
+    """A declared input can still be reviewed without assuming the declined goal."""
+    query = "Do not review our Microsoft Sentinel rule."
+    paused = route_request(query, input_kinds=("policy-document",))
+    assert paused.clarification and paused.primary_profile is None
+    options = paused.clarification["options"]
+    assert options and all("suggested_input" in item for item in options)
+    assert all(item["specialist_id"] != "cops-sentinel-kql-engineer" for item in options)
+    explicit = route_request(f"{query} Use @identity-specialist.")
+    assert explicit.primary_profile and explicit.primary_profile.id == "cops-identity-specialist"
+
+
+@pytest.mark.parametrize(
+    "suffix",
+    [
+        "or review our Sentinel rule.",
+        "or review Entra role assignments or review our Microsoft Sentinel rule.",
+        "or review Entra role assignments or check my unusual sign-in or prepare audit evidence.",
+    ],
+)
+def test_options_do_not_conflate_tasks_or_hide_overflow(suffix: str) -> None:
+    """When specialist choices cannot capture the alternatives, ask in words."""
+    result = route_request(f"Review the Microsoft Sentinel rule {suffix}")
+    assert result.clarification and not result.clarification["options"]
+    assert result.clarification["question"] == "Which task should the review prioritize?"
+    assert not result.ranked_candidates
+
+
+def test_three_independent_owners_fit_the_shortlist() -> None:
+    """Offer all three tasks at the limit in the user's order."""
+    result = route_request(
+        "Review the Microsoft Sentinel rule or review Entra role assignments or check my unusual sign-in."
+    )
+    assert result.clarification
+    assert [option["specialist_id"] for option in result.clarification["options"]] == [
+        "cops-sentinel-kql-engineer",
+        "cops-identity-specialist",
+        "cops-soc-analyst",
+    ]

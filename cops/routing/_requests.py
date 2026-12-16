@@ -1,6 +1,6 @@
-"""Normalize opt-in, whole-request triggers for offline specialist recommendations.
+"""Recognize task intent and normalize opt-in, whole-request triggers.
 
-These rules apply only to complete phrases. Qualifiers must agree with the
+Request keys compare complete phrases. Qualifiers must agree with the
 subject. Keep unknown text, negation, quotes and additional goals in the key so
 a sentence containing a familiar task does not inherit its score.
 """
@@ -15,6 +15,40 @@ _LEAD_IN = re.compile(
     r"^(?:(?:please|kindly|(?:can|could|would|will) you|help(?: me| us)?|"
     r"(?:i|we) (?:need|want)(?: you)? to|(?:i|we) would like to) ){1,3}"
 )
+_TASK_VERB = (
+    r"(?:review|check|investigate|triage|analy[sz]e|assess|evaluate|examine|look (?:at|into)|"
+    r"compare|prepare|draft|write|make|build|create|design|plan|perform|coordinate)"
+)
+_NEGATIVE_TASK = re.compile(rf"^(?:do not|don['’]?t|not|never) {_TASK_VERB}\b")
+_QUOTED_TASK = re.compile(
+    r"^(?:translate|rewrite|rephrase|paraphrase)\b"
+    r"(?: (?:this(?: (?:text|sentence))?|the (?:text|sentence)))?"
+    r""" *:? *["'“‘\x60]"""
+)
+_ALTERNATIVE_TASK = re.compile(rf"\bor (?:please )?(?={_TASK_VERB} \w)")
+
+
+def withheld_task(text: str) -> str | None:
+    """Stop legacy topic matches from assigning a declined or quoted task."""
+    action = _LEAD_IN.sub("", " ".join(text.lower().split()))
+    if _NEGATIVE_TASK.match(action):
+        return "The requested action was declined."
+    if _QUOTED_TASK.match(action):
+        return "The quoted text is being edited or translated."
+    return None
+
+
+def alternative_tasks(text: str) -> list[str]:
+    """Separate up to three explicit tasks, retaining an overflow marker."""
+    action = _LEAD_IN.sub("", " ".join(text.lower().split()))
+    if not re.match(rf"^{_TASK_VERB}\b", action):
+        return []
+    # The clarification UI has three slots. Never score an unbounded list of
+    # alternatives or silently hide the last one.
+    parts = _ALTERNATIVE_TASK.split(action, maxsplit=3)
+    return [part.strip(" ,.") for part in parts] if len(parts) > 1 else []
+
+
 _DETERMINERS = frozenset("a an the my our this these".split())
 _SPELLINGS = {
     "application": "app",

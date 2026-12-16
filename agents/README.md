@@ -59,6 +59,14 @@ common phrases and clause boundaries. State one task per request if
 the scope is unclear. Explicit evidence choices and manual specialist
 selection remain available.
 
+For example, “Do not review our Entra permissions” declines that task.
+“Translate this sentence: 'Review our Entra permissions'” asks about
+wording. Neither request should select a specialist by topic. When a
+user asks for one of two reviews, such as “Review our Microsoft Sentinel
+rule or review Entra role assignments,” ask which task to prioritize.
+Try a positive request with a constraint as well. “Review our Microsoft
+Sentinel rule. Do not include names” still asks for a review.
+
 The registry is `agents/registry.json`; the matching Markdown contracts are under `agents/profiles/`. Fixture success and synthetic evidence do not establish production coverage or live validation.
 
 Scoping, clarification, and drafting can start before the user supplies evidence

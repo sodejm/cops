@@ -149,6 +149,57 @@
         "specs/routing-context-preview.md",
         "CHANGELOG.md"
       ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops route",
+      "given": "A declined, quoted or competing action.",
+      "when": "Ask for an advisory recommendation.",
+      "then": "Ask for clarification without sending the request to a classifier.",
+      "runner": "pytest",
+      "test": "tests/test_defensive_requests.py::test_withheld_or_competing_goals_pause_inference",
+      "paths": [
+        "cops/routing/_requests.py",
+        "cops/routing/classifier.py",
+        "tests/test_defensive_requests.py",
+        "agents/README.md",
+        "specs/routing-context-preview.md",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops route",
+      "given": "Two alternative reviews.",
+      "when": "Ask for an advisory recommendation.",
+      "then": "Show both decisive owners in request order or ask an open question.",
+      "runner": "pytest",
+      "test": "tests/test_defensive_requests.py::test_choices_reflect_both_goals_or_neither",
+      "paths": [
+        "cops/routing/_requests.py",
+        "cops/routing/classifier.py",
+        "tests/test_defensive_requests.py",
+        "agents/README.md",
+        "specs/routing-context-preview.md",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops route",
+      "given": "A privacy limit or alternative nouns within a clear review.",
+      "when": "Ask for an advisory recommendation.",
+      "then": "Preserve the requested review.",
+      "runner": "pytest",
+      "test": "tests/test_defensive_requests.py::test_constraints_preserve_an_affirmative_goal",
+      "paths": [
+        "cops/routing/_requests.py",
+        "cops/routing/classifier.py",
+        "tests/test_defensive_requests.py",
+        "agents/README.md",
+        "specs/routing-context-preview.md",
+        "CHANGELOG.md"
+      ]
     }
   ],
   "pending": []
