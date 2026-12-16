@@ -6,7 +6,10 @@ description: "A comprehensive guide to selecting, evaluating, and running each o
 
 # When to Use Each COPS Plugin
 
-COPS packages **23 specialized cybersecurity plugins** across seven core disciplines. Each plugin is self-contained under `plugins/<category>/<plugin-id>/` and includes deterministic Python tools, reusable AI skills, and a practitioner playbook.
+The catalog groups **23 plugins** into seven categories. Each plugin has a
+directory under `plugins/<category>/<plugin-id>/`. Some workflows also use
+the shared COPS runtime. Check the prerequisites in the plugin’s playbook
+before running a command.
 
 Use the [runnable workflow index](plugin-playbacks.md) for checked examples and
 the [malicious-access walkthrough](investigate-malicious-access.md) for a complete
@@ -15,6 +18,8 @@ investigation from intake to disposition.
 Use this guide to determine which plugin best matches your operational requirements.
 Follow [plugin verification and maturity](plugin-verification.md) to run a complete
 qualification workflow and record evidence before proposing a status change.
+Links to GitHub show the main branch. To verify a candidate, use the
+corresponding file under `plugins/` in the checkout you are testing.
 
 ---
 
@@ -117,9 +122,8 @@ for the stage-by-stage requirements and a local example.
 
 #### Threat Intelligence Enrichment
 - **Maturity**: <span class="badge badge-experimental">Experimental</span> | **Operational Mode**: `import`
-- **When to use**: When enriching indicators of compromise (IPs, hashes, domains) with threat intelligence metadata while preserving provenance and avoiding external data leaks.
-- **Key Capabilities**: Offline feed correlation (MISP/TAXII cached formats), confidence weighting, tamper-evident provenance stamps.
-- **Boundaries**: Operates against cached local feeds; external API lookups require explicit operator opt-in.
+- Use the offline playback to compare imported observations and see how fresh, cached and stale records affect a report.
+- Inspect the source, evaluation time and evidence limits for each observation. The playback uses an injected mock transport and reports `live_integrations_validated` as `false`. It cannot establish that an external provider or account is available.
 - **Playbook**: `plugins/detection-hunting/threat-intelligence-enrichment/skills/threat-intelligence-enrichment/SKILL.md`
 - **Verification**: [End-to-end playbook](https://github.com/sodejm/cops/blob/main/plugins/detection-hunting/threat-intelligence-enrichment/docs/VERIFICATION.md)
 
@@ -145,9 +149,8 @@ for the stage-by-stage requirements and a local example.
 
 #### Secrets Remediation Workbench
 - **Maturity**: <span class="badge badge-experimental">Experimental</span> | **Operational Mode**: `import`
-- **When to use**: When imported evidence indicates a credential exposure and an analyst needs a redacted incident record plus an ordered revocation, rotation, and validation plan.
-- **Key Capabilities**: Evidence redaction, secret-type classification, dependency-aware remediation sequencing, and fixture-based recovery checks.
-- **Boundaries**: Never prints credential values. Imported records and local fixtures do not prove provider-side revocation, successful rotation, or production recovery.
+- Start with **already redacted** local records. Exclude raw values before preparing the input.
+- Review the recorded exposure, dependencies and proposed recovery steps. Synthetic correction examples illustrate how to reassess the record. They cannot establish whether a provider changed anything or whether production service recovered.
 - **Playbook**: `plugins/identity-access/secrets-remediation-workbench/`
 - **Related Specialist**: `cops-secrets-remediation-specialist`
 

@@ -1,8 +1,12 @@
-# Universal Portability Architecture
+# Sharing packages across assistants
 
-Security teams don't work in a single tool. In any modern organization, security engineers and analysts use a mix of AI assistants: GitHub Copilot in the IDE or terminal, Claude Code for autonomous command-line workflows, OpenAI Codex or ChatGPT for research, and custom agent runtimes for orchestration.
+The repository keeps one catalog and generates host-specific layouts
+from it. This keeps package metadata in sync. An assistant still has to
+discover the package and run the intended command with the correct inputs.
 
-Writing separate security playbooks, skills, and configuration files for each assistant is frustrating, tedious, and invites configuration drift. COPS solves this with a **"Define Once, Adapt Everywhere"** architecture.
+See [the v0.1.0 qualification record](verification/v0.1.0.md) for the
+versions tested, how each command was launched and which checks used
+files copied into a temporary directory.
 
 ---
 
@@ -54,9 +58,10 @@ To keep the repository clean and avoid mixing developer tools with security runt
 
 ---
 
-## The Golden Rules of Portability
+## Five rules for portable packages
 
-To guarantee that any tool added to COPS works reliably across assistants without surprises, every package follows five portability rules:
+Use these rules when adding or changing a package. Verify discovery and
+execution separately for each host you intend to support.
 
 ### 1. Single Source of Truth
 Every package is registered once in `catalog/plugins.json` and assigned to exactly one primary category in `catalog/categories.json`. All host-specific marketplace manifests are derived from this catalog; we never edit host manifests by hand.

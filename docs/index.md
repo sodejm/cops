@@ -1,7 +1,7 @@
 ---
 layout: documentation
 title: "COPS — Cyber Operations Playbook Suite"
-description: "Universal catalog of 23 offline-first defensive cybersecurity plugins, 27 specialist AI agent profiles, and deterministic verification tools for GitHub Copilot, Claude Code, Codex, and Cursor."
+description: "Explore 23 local security packages, preview a specialist recommendation and check what has been verified in the draft release."
 ---
 
 <div class="cops-hero">
@@ -23,14 +23,15 @@ description: "Universal catalog of 23 offline-first defensive cybersecurity plug
 
 ## Why COPS?
 
-Whether your engineering and security teams operate in **GitHub Copilot**, **Claude Code**, **Codex**, or **Cursor**, COPS provides bounded, evidence-aware cybersecurity workflows without vendor lock-in.
+Start with a local question or a bundled example. You can inspect the
+catalog and try a demonstration with Python alone. For the first working
+build, [check the qualification record](verification/v0.1.0.md) before
+choosing a package or an assistant.
 
-- **Offline-First by Default**: Explore tools, run demos, and validate detection logic straight from your local terminal with standard Python. No cloud credentials, assistant installations, or live tenant connections required.
-- **Deterministic Script-First Tooling**: Offloads calculations, graph traversals, and schema validations to standard-library Python scripts. Fast, deterministic, and preserves model tokens.
-- **Universal Multi-Assistant Portability**: A single catalog in `catalog/plugins.json` powers the GitHub Copilot, Claude Code, Codex, and Cursor integrations.
-- **27 Specialist Agent Profiles**: Security personas spanning detection engineering, threat hunting, DFIR, cloud IAM, Active Directory, AppSec, Kubernetes context, host assessment, API security, cloud posture, network segmentation, secrets remediation, supply-chain security, and TLS/cryptography. Deterministic routing proposes specialists and Triad handoffs; it does not start agents or authorize execution.
-- **Truth-in-Advertising & Evidence Standard**: The schema retains four readiness values (`planned`, `import`, `laboratory`, `live-validated`). Supported capabilities use `planned` or `import`; laboratory and live validation are reserved historical classifications, not current runtime support.
-- **MITRE ATT&CK & Attack Flow Coverage**: Formally mapped against the pinned ATT&CK Enterprise Matrix (v18.0) and MITRE Attack Flow standards.
+- **Offline tools** run calculations and validate supplied records locally. Each package documents the kinds of evidence it accepts and what its results can establish.
+- **Assistant integrations** share one [catalog](https://github.com/sodejm/cops/blob/main/catalog/plugins.json). [Generated layouts](PORTABILITY.md) are available for multiple hosts. Discovery and execution depend on the assistant, platform and version.
+- **27 specialist profiles** describe reviewers. A routing preview can recommend one or ask for clarification. It cannot start an agent or authorize a task.
+- **Readiness labels** distinguish planned capabilities from imports of supplied evidence. The schema also retains `laboratory` and `live-validated` for historical records.
 
 ---
 
@@ -49,7 +50,7 @@ python3 -m cops doctor
 # 3. List all 23 plugins and their validation status
 python3 -m cops list
 
-# 4. Route a natural language security task to the optimal specialist
+# 4. Preview a specialist recommendation or a clarification question
 python3 -m cops route "Optimize Sentinel KQL query for high-volume sign-in events"
 
 # 5. Run a safe, offline demonstration with synthetic data
@@ -155,7 +156,10 @@ through malicious, benign, and insufficient-evidence cases.
 
 ## 27 Specialist Agent Profiles & Dynamic Routing
 
-COPS centralizes 27 callable specialist profiles housed in [`agents/`](specialist-agents.md) across offensive, defensive, forensics, identity, and governance domains. The additions are `cops-api-security-specialist`, `cops-cloud-posture-specialist`, `cops-network-segmentation-specialist`, `cops-secrets-remediation-specialist`, `cops-supply-chain-specialist`, and `cops-tls-crypto-specialist`.
+Browse the [27 specialist profiles](specialist-agents.md) to compare their
+responsibilities. The diagram groups profiles by subject. A recommendation
+is advisory. [Independent trials](verification/v0.1.0.md#routing-evidence)
+found that many ordinary requests still lead to unnecessary questions.
 
 ```mermaid
 flowchart LR
@@ -184,7 +188,7 @@ Learn more in the [Specialist Agents Guide](specialist-agents.md).
 - [Plugin Selection Guide](plugin-guide.md): Clear criteria on when to reach for each plugin.
 - [27 Specialist Agents](specialist-agents.md): Agent catalog, clarification, optional classifier routing, and Triad safety.
 - [ATT&CK Matrix (v18.0)](COVERAGE_MATRIX.md): Mappings and validation state across all capabilities.
-- [Universal Portability](PORTABILITY.md): Multi-assistant sync architecture.
+- [Sharing packages across assistants](PORTABILITY.md) explains which checks to run for each host.
 - [Contributor Guide](contributing.md): Development environment setup, adding plugins, and test gates.
 - [Troubleshooting](troubleshooting.md): Step-by-step solutions for common setup issues.
 - [Security Model](SECURITY_MODEL.md): Threat modeling, prompt injection resistance, and readiness modes.
