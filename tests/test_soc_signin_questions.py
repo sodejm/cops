@@ -1121,3 +1121,56 @@ def test_direct_review_of_supplied_history(tmp_path, capsys, query):
 )
 def test_source_and_deadline_do_not_override_limits(tmp_path, capsys, prevent_read, query):
     ask(tmp_path, capsys, query)
+
+
+ACCOUNT_CHOICE = "I'm unsure whether to include admin and standard accounts or just the admin accounts."
+ALL_ACCOUNTS = "Include the administrative accounts and all other accounts in this export."
+
+
+@pytest.mark.parametrize(
+    ("context", "answer"),
+    [
+        (ACCOUNT_CHOICE, ALL_ACCOUNTS),
+        (
+            "We haven't told you whether to include just privileged accounts or privileged and regular accounts.",
+            "Cover everyone else and the privileged accounts in this file.",
+        ),
+        (
+            "I'm still deciding between one account and all accounts in the export.",
+            "Please include all of the accounts in this file and assess whether any sign-ins are unusual.",
+        ),
+    ],
+)
+def test_account_dialogue_resolves_the_only_open_choice(tmp_path, capsys, monkeypatch, context, answer):
+    query = "Do the sign-ins look odd? " + context
+    with monkeypatch.context() as guard:
+
+        def fail_read(path):
+            pytest.fail("Opened the sign-in file before an account choice")
+
+        guard.setattr("cops.workflows.soc_case.read_json", fail_read)
+        first = ask(tmp_path, capsys, query)
+    assert first["status"] == "clarification_required" and "account" in first["question"]
+    ask(tmp_path, capsys, query, answer, written=True)
+
+
+@pytest.mark.parametrize(
+    ("context", "answer"),
+    [
+        (ACCOUNT_CHOICE, "Include administrative accounts and some other accounts in this export."),
+        (ACCOUNT_CHOICE, "Include privileged accounts and all other accounts in this export."),
+        (ACCOUNT_CHOICE, "Include all of the accounts in this file and assess only the first event."),
+        (ACCOUNT_CHOICE, "Include all of the accounts in this file and assess whether any logins before noon are odd."),
+        (ACCOUNT_CHOICE, ALL_ACCOUNTS + " Wait for me to confirm."),
+        (ACCOUNT_CHOICE, "If you may, " + ALL_ACCOUNTS),
+        (ACCOUNT_CHOICE, f'"{ALL_ACCOUNTS}"'),
+        (ACCOUNT_CHOICE + " I also haven't settled on which days.", ALL_ACCOUNTS),
+        (ACCOUNT_CHOICE + " Check just the kiosk logins.", ALL_ACCOUNTS),
+        ("I'm not sure whether to include admin accounts or only a few locations.", ALL_ACCOUNTS),
+        ("We haven't told you to review the file.", ALL_ACCOUNTS),
+    ],
+)
+def test_account_dialogue_keeps_unresolved_scope_closed(tmp_path, capsys, prevent_read, context, answer):
+    query = "Do the sign-ins look odd? " + context
+    ask(tmp_path, capsys, query)
+    ask(tmp_path, capsys, query, answer)

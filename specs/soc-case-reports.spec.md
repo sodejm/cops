@@ -77,7 +77,10 @@ or group. A condition on permission to review still requires a new request.
 A reply to an objective question must establish the assessment. For an
 unresolved time or account choice, the full period or every account in that
 export can resolve the scope. The reply can include the named cohort or
-outcome if it also explicitly selects the whole export. A different task, a
+outcome if it also explicitly selects the whole export. If the sole choice
+is whether to include accounts outside a named group, an answer selecting
+that group and every other account in the same export resolves the choice.
+It may repeat the same assessment. A different task, a
 bare affirmation or the inclusion of another subset leaves the export unopened.
 A one-event reply must name a single sign-in in the supplied file and pass
 the one-record check. The command does no filtering.
