@@ -57,20 +57,28 @@ INPUT_KINDS = tuple(_INPUT_GUIDANCE)
 
 _KIND_BY_PHRASE = {phrase: kind for kind, (_, phrases, _) in _INPUT_GUIDANCE.items() for phrase in phrases}
 _EVIDENCE_PHRASE = re.compile(r"\b(?:" + "|".join(map(re.escape, _KIND_BY_PHRASE)) + r")\b")
-# Require a withdrawn task or review verb. Negated account details and
-# constraints such as "do not include personal data" still permit a review.
-_NEGATED_CANCELLATION = re.compile(r"\b(?:do not|don ?t|never) (?:cancel|withdraw|stop|skip|hold off)\b")
+# A cancellation must introduce a task, not occur inside a question such
+# as "tell me whether to stop the investigation". Keep the lead-in shared
+# with clause splitting so "and could you please cancel" starts a new task.
+_DIRECTIVE_PREFIX = (
+    r"(?:(?:please|kindly|now|just|actually|then|(?:can|could|would|will)\s+you|"
+    r"(?:i|we)\s+(?:want|need)(?:\s+you)?\s+to|i\s+(?:would|d)\s+like\s+to|i|we)\s+){0,3}"
+)
 _WITHDRAWN = re.compile(
-    r"\b(?:"
+    _DIRECTIVE_PREFIX + r"(?:"
     r"(?:do not|don ?t|no longer (?:want|need)(?: help| to)?) "
     r"(?:review|check|investigate|triage|analy[sz]e|look at|triaging|reviewing|investigating)"
     r"|(?:cancel|withdraw|stop|skip|hold off(?: on)?) "
     r"(?:(?:this|that|the|all|my|our|any) )?(?:review|analysis|investigation|request|task|triage|reviewing|checking)"
     r"|(?:skip|cancel|withdraw) (?:(?:the|this|that|my|our) )?(?:" + _EVIDENCE_PHRASE.pattern + r")"
     r"|(?:cancel|never mind|no action)(?: please)?$"
-    r"|(?:request|review|task) (?:is |was )?(?:cancelled|canceled|withdrawn)"
     r"|never mind(?: about)? (?:reviewing|checking|investigating|the review)"
     r")\b"
+)
+_WITHDRAWAL_ASSERTION = re.compile(
+    r"(?:(?:the|this|that|my|our|your) )?(?:request|review|investigation|task)"
+    r"(?: (?:of|for) (?:(?:the|this|that|my|our) )?" + _EVIDENCE_PHRASE.pattern + r")?"
+    r" (?:is |was |has been )?(?:cancelled|canceled|withdrawn)\b"
 )
 _GENERIC_REQUEST_WORDS = frozenset(
     "a an and at can check could examine for have help i inspect look me my our please "
@@ -119,7 +127,8 @@ _REVIEW_TASK = re.compile(r"^" + _REVIEW_REQUEST)
 _TASK_BOUNDARY = re.compile(
     r"[;.!?\n]+|\b(?:but|instead|however)\b"
     r"|(?:,|\b(?:and|then)\b)\s*"
-    rf"(?={_REVIEW_REQUEST}|(?:please\s+)?(?:do not|don['’]?t|cancel|withdraw|skip|stop|never mind)\b)",
+    rf"(?={_REVIEW_REQUEST}|{_DIRECTIVE_PREFIX}"
+    r"(?:do not|don['’]?t|no longer|cancel|withdraw|skip|stop|hold off|never mind|no action)\b)",
     re.IGNORECASE,
 )
 
@@ -132,7 +141,7 @@ def _withdrawn_kinds(query: str, kinds: tuple[str, ...]) -> tuple[set[str], bool
         words = " ".join(re.findall(r"[a-z0-9]+", clause.lower()))
         targets = {_KIND_BY_PHRASE[phrase] for phrase in _EVIDENCE_PHRASE.findall(words)}
         # "Don't cancel" preserves the task. A separate refusal still applies.
-        if _WITHDRAWN.search(_NEGATED_CANCELLATION.sub(" ", words)):
+        if _WITHDRAWN.match(words) or _WITHDRAWAL_ASSERTION.match(words):
             if not targets:
                 return set(kinds), True
             withdrawn.update(targets)
