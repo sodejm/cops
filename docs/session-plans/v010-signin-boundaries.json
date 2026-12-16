@@ -46,6 +46,34 @@
         "tests/test_soc_signin_questions.py",
         "specs/soc-case-reports.spec.md"
       ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops ask",
+      "given": "A redacted local sign-in file, a clear assessment goal and an unresolved choice of rows.",
+      "when": "An explicit full-input assessment also includes a previously discussed period or group.",
+      "then": "Publish the assessment of both records in the supplied export.",
+      "runner": "pytest",
+      "test": "tests/test_soc_signin_questions.py::test_explicit_scope_answers_with_compatible_details",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "given": "A redacted local sign-in file, a clear assessment goal and an unresolved choice of rows.",
+      "when": "An answer selects a group, keeps a time limit or depends on permission.",
+      "then": "Leave the export unopened and create no case or report.",
+      "runner": "pytest",
+      "test": "tests/test_soc_signin_questions.py::test_context_alone_and_restricted_answers_keep_input_closed",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ]
     }
   ],
   "pending": []
