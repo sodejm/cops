@@ -136,6 +136,25 @@ def _assert_diagnostic(cops: Path, cwd: Path) -> None:
         raise AcceptanceError("offline diagnostic did not report the bundled Sentinel package ready")
 
 
+def assert_specialist_route(cops: Path, cwd: Path) -> None:
+    result = _require_success(
+        [str(cops), "route", "Analyze this suspicious PowerShell script", "--json"],
+        cwd=cwd,
+    )
+    try:
+        decision = json.loads(result.stdout)
+    except json.JSONDecodeError as error:
+        raise AcceptanceError("installed specialist route did not return JSON") from error
+    primary = decision.get("primary_profile") if isinstance(decision, dict) else None
+    if (
+        not isinstance(primary, dict)
+        or decision.get("status") != "routed"
+        or primary.get("id") != "cops-malware-analyst"
+        or "python3 -m cops assess malware_static" not in primary.get("tools", [])
+    ):
+        raise AcceptanceError("installed route did not select the malware analyst and its offline assessment")
+
+
 def _assert_retired_rejection(cops: Path, cwd: Path) -> None:
     result = _run([str(cops), "lab"], cwd=cwd)
     if result.returncode != 2 or "has been retired" not in result.stderr:
@@ -822,6 +841,7 @@ def check(wheel_directory: Path) -> dict[str, object]:
         if "install-skills" not in help_result.stdout:
             raise AcceptanceError("installed wheel console script lacks install-skills")
         _assert_diagnostic(cops, run_root)
+        assert_specialist_route(cops, run_root)
         _assert_retired_rejection(cops, run_root)
         _assert_detection_quality_review(cops, run_root, work / "state")
         run_store_result = "not exercised: POSIX no-follow directory access unavailable"
@@ -860,6 +880,7 @@ def check(wheel_directory: Path) -> dict[str, object]:
         "wheel": wheel.name,
         "installed_console_help": True,
         "offline_diagnostics": "sentinel-hunt-workbench ready",
+        "specialist_routing": "installed CLI selected the bundled malware specialist outside the checkout",
         "detection_quality_review": "installed run and resume verified",
         "orchestration_run_store": run_store_result,
         "headless_triad": "installed CLI and MCP bidirectional restart verified"

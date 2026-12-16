@@ -5,9 +5,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from .models import SpecialistProfile
+from cops.catalog import ROOT
 
-ROOT = Path(__file__).resolve().parents[2]
+from .models import SpecialistProfile
 
 
 class SpecialistCatalogError(ValueError):

@@ -74,6 +74,18 @@
         "command": "python3 -m cops generate && python3 -m cops generate --check && make check-agent-adapters",
         "expected": "Generated adapters match the canonical specialist contracts and the drift check exits successfully."
       }
+    },
+    {
+      "action": "Resolve the packaged specialist registry and verify routing from a wheel installed outside the checkout.",
+      "paths": [
+        "cops/routing/catalog.py",
+        "tools/check_offline_wheel.py",
+        "tests/test_headless_distribution.py"
+      ],
+      "verify": {
+        "command": "make check-offline-wheel",
+        "expected": "The installed console routes the PowerShell review example to the bundled malware analyst and advertises the local malware_static assessment."
+      }
     }
   ],
   "acceptance": [
@@ -216,11 +228,26 @@
       ],
       "runner": "pytest",
       "test": "tests/test_retired_discovery.py::test_specialists_preserve_offline_permissions_and_native_skill_references"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops route from an installed wheel",
+      "given": "The COPS wheel is installed in a fresh virtual environment and the caller is outside the source checkout.",
+      "when": "The caller asks for analysis of a suspicious PowerShell script.",
+      "then": "Routing reads the packaged registry and returns the malware analyst with its offline assessment command.",
+      "paths": [
+        "cops/routing/catalog.py",
+        "tools/check_offline_wheel.py",
+        "tests/test_headless_distribution.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_headless_distribution.py::test_foreign_directory_wheel_exports_bundle_with_work_run_and_delegation"
     }
   ],
   "pending": [],
   "validation_evidence": [
     "Baseline 8b5ac64e. The new charter structure, five assessment bindings, and six critical profile tests failed in a clean archive of the original tree. The original charter lacked the common headings, the malware binding pointed to an unavailable run skill, and the routing model had no triad_focus field.",
-    "Targeted pytest after implementation covers the 27 charter contracts, explicit CLI and script help, fixed assessment mappings, review roles, and routing clarification. The adapter generator and both drift checks report that the existing generated projections are current."
+    "Targeted pytest after implementation covers the 27 charter contracts, explicit CLI and script help, fixed assessment mappings, review roles, and routing clarification. The adapter generator and both drift checks report that the existing generated projections are current.",
+    "Before the installed route fix, the wheel console could not find the specialist registry from a directory outside the checkout. The wheel acceptance and its foreign-directory pytest case exercise the installed console with the same prompt."
   ]
 }
