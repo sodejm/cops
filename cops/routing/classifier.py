@@ -12,6 +12,7 @@ from queue import Empty, Queue
 from threading import Thread
 from typing import Protocol
 
+from ._outcomes import requested_outcomes
 from ._requests import REQUEST_PREFIX, alternative_tasks, registered_key, request_key, withheld_task
 from .catalog import get_specialist, load_specialists_registry
 from .features import RoutingFeatures, extract_routing_features
@@ -21,6 +22,7 @@ from .triad import assemble_triad_plan
 
 MIN_ROUTE_CONFIDENCE = 0.65
 MIN_LEAD_GAP = 0.15
+_REQUEST_SCORE = 8.0
 
 
 @dataclass(frozen=True)
@@ -148,6 +150,7 @@ def _candidate_scores(
     query: str,
     profiles: list[SpecialistProfile],
     features: RoutingFeatures,
+    outcomes: frozenset[str] = frozenset(),
 ) -> list[RoutingCandidate]:
     """Score each profile, counting a complete request at most once per owner."""
     query_lower = query.lower()
@@ -168,7 +171,7 @@ def _candidate_scores(
             if _is_request(profile, trigger):
                 phrase = trigger.removeprefix(REQUEST_PREFIX)
                 if request and not request_matched and registered_key(phrase) == request:
-                    score += 8.0
+                    score += _REQUEST_SCORE
                     # A longer example may include a follow-up the user did not request.
                     reasons.append(f"Matched complete request for {profile.display_name}.")
                     request_matched = True
@@ -186,6 +189,10 @@ def _candidate_scores(
                 if ratio:
                     score += 2.0 * ratio
                     reasons.append(f"Fuzzy symptom trigger '{trigger}' ({ratio:.2f})")
+
+        if not request_matched and profile.id in outcomes:
+            score += _REQUEST_SCORE
+            reasons.append(f"Matched topic and requested outcome for {profile.display_name}.")
 
         for trigger in profile.artifact_triggers:
             lowered = trigger.lower()
@@ -391,7 +398,10 @@ def route_request(
             )
             return _routed(clean_query, candidate, [candidate], registry_path, force_critical)
 
-    candidates = _candidate_scores(clean_query, profiles, features)
+    outcomes = requested_outcomes(clean_query).intersection(
+        profile.id for profile in profiles if any(_is_request(profile, t) for t in profile.symptom_triggers)
+    )
+    candidates = _candidate_scores(clean_query, profiles, features, outcomes)
     top = candidates[0] if candidates else None
     # Topic keywords alone can exceed the score threshold even after cancellation.
     # Do not offer an inferred specialist or send such text to an optional classifier.
@@ -421,6 +431,13 @@ def route_request(
         if not guidance and not input_kinds:
             choices = _alternative_choices(tasks, profiles)
             return _clarification(clean_query, choices, deterministic_reason, {}, question=question)
+        top = None
+    elif len(outcomes) > 1:
+        deterministic_reason = "The request describes multiple specialist outcomes."
+        question = "Which outcome should the review prioritize?"
+        if not guidance and not input_kinds:
+            options = [c for c in candidates if c.profile.id in outcomes]
+            return _clarification(clean_query, options, deterministic_reason, {}, question=question)
         top = None
     elif evidence_only and guidance:
         deterministic_reason = "The request describes evidence but leaves the desired outcome open."

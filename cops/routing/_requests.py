@@ -21,8 +21,8 @@ _TASK_VERB = (
 )
 _NEGATIVE_TASK = re.compile(rf"^(?:do not|don['’]?t|not|never) {_TASK_VERB}\b")
 _QUOTED_TASK = re.compile(
-    r"^(?:translate|rewrite|rephrase|paraphrase)\b"
-    r"(?: (?:this(?: (?:text|sentence))?|the (?:text|sentence)))?"
+    r"^(?:translate|rewrite|rephrase|paraphrase|explain|copy)\b"
+    r"(?: (?:this(?: (?:text|sentence|title))?|the (?:text|sentence|title)))?"
     r""" *:? *["'“‘\x60]"""
 )
 _ALTERNATIVE_TASK = re.compile(rf"\bor (?:please )?(?={_TASK_VERB} \w)")
@@ -34,6 +34,8 @@ def withheld_task(text: str) -> str | None:
     if _NEGATIVE_TASK.match(action):
         return "The requested action was declined."
     if _QUOTED_TASK.match(action):
+        if action.startswith(("explain", "copy")):
+            return "The request concerns the wording of quoted text."
         return "The quoted text is being edited or translated."
     return None
 
