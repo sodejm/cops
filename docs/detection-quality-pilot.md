@@ -2,28 +2,56 @@
 
 ## In Copilot chat
 
-Open this checkout as a trusted workspace with the COPS MCP server enabled and Python 3.14 or newer available to the host as `python3`. Ask in chat:
+Native Copilot chat and chat resume remain unverified. The local checks below
+cover the MCP server and CLI. If your client cannot start or continue a review,
+you can [start a separate terminal review](#from-the-command-line).
+
+To try the chat integration, open this checkout as a trusted workspace with
+Python 3.14 or newer available to the host as `python3`. Check that your client
+has enabled the COPS server from `.mcp.json` and lists `cops/request`. You can
+also try the optional **COPS** custom agent. See the [VS Code MCP configuration
+reference](https://code.visualstudio.com/docs/agents/reference/mcp-configuration).
+Ask in chat for the bundled review.
 
 > Check whether our Sentinel and Splunk detections catch the bundled cases.
 
-Copilot passes the original wording to `cops/request`. COPS selects the registered Detection Engineer, workbench and skill and returns a run ID. Copilot uses it in the same turn to run both suites and report the affected fixture cases. Copilot CLI and the Copilot harness in VS Code discover this tool from the workspace-root `.mcp.json`. The optional **COPS** custom agent gives a dedicated chat access to the same tool. [VS Code MCP configuration reference](https://code.visualstudio.com/docs/agents/reference/mcp-configuration)
+If the client sends that request to `cops/request`, COPS selects the registered
+Detection Engineer, workbench and skill. A run ID confirms acceptance. Save it
+in case the review stops. The client must continue the run using that ID before
+it can report the affected cases. Look for results from both suites.
 
-If the review is interrupted after acceptance, reopen the same conversation in the same checkout and say:
+If the review stops after acceptance, try asking in the same conversation.
 
 > Resume my review.
 
-Copilot uses the run ID already in the chat. If you start another chat, supply the original ID. If several reviews match, specify which one to continue. Checkpoints live under `$XDG_STATE_HOME/cops/copilot` (default `~/.local/state/cops/copilot`), grouped by checkout. Keep the same user, checkout path and state directory when resuming. A fresh request starts a separate review.
+Supply the original run ID if the client cannot identify the review or you
+start another chat. Keep the same user, checkout path and state directory.
+Chat checkpoints are grouped by checkout under `$XDG_STATE_HOME/cops/copilot`
+(default `~/.local/state/cops/copilot`). A fresh request starts a separate review.
 
 ## From the command line
 
-From the repository root, ask COPS to evaluate the packaged rules and explain the gaps. The command selects the registered Detection Engineer, its Detection Quality workbench and its `detection-quality-review` skill. It invokes the skill's local reference evaluator for both fixture sets. The checkpoint records every case outcome. The final result names each rule, its gaps and the digest of its verified receipt.
+From the repository root, ask COPS to evaluate the packaged rules and explain
+the gaps. The command selects the registered Detection Engineer, its Detection
+Quality workbench and its `detection-quality-review` skill. The skill's local
+reference evaluator runs both fixture sets and records each case outcome in
+the checkpoint. The first command shows each rule and its gaps. The second
+rechecks the saved results and includes each suite's receipt digest in the JSON.
 
 ```sh
 python3 -m cops ask "Check the bundled Sentinel and Splunk rules against their labeled fixtures and explain the coverage gaps." --run-dir ./quality-run
 python3 -m cops ask --resume ./quality-run --json
 ```
 
-Supply a **new directory** for a fresh run. Omitting `--run-dir` creates a private run directory beneath `$XDG_STATE_HOME/cops/detection-quality` (default `~/.local/state/cops/detection-quality`). The command prints the directory to standard error before evaluation, so an interrupted terminal run can be resumed from another process. Use `cops route` with the same request to preview the selected profile and skill.
+The `ask` options `--run-dir` and `--resume` apply only to Detection Quality
+terminal reviews. Supply a **new directory** with `--run-dir`. Omitting it
+creates a private run directory beneath `$XDG_STATE_HOME/cops/detection-quality`
+(default `~/.local/state/cops/detection-quality`). The command prints the
+directory to standard error before evaluation. Pass that directory to
+`--resume` to continue an interrupted review or recheck a completed one.
+Chat run IDs and sign-in case directories cannot be used here.
+Use `python3 -m cops route` with the same request to preview the selected
+profile and skill.
 
 The coordinator verifies the report against its schema, rule identity, ordered labeled cases, missing telemetry and aggregate counts. It commits each verified suite and its digest together. A resume rechecks both the saved evidence and the fingerprint of the packaged rules, fixtures, skill, evaluator and schema. Concurrent resumes serialize on the checkpoint. An interruption before a suite commits can repeat that local evaluation. An interruption after commit reuses its report. Treat the directory as trusted local state. These digests cannot authenticate evidence against someone who can replace the entire checkpoint.
 
@@ -60,7 +88,16 @@ return fails closed. These bindings do not authenticate a separate agent.
 
 The general router on the pilot's starting revision scored the Sentinel/Splunk request as a three-way tie below its 0.65 confidence floor. The fixture operation now recognizes a complete positive request, resolves its registered owner and selects the exact skill. Its fixed rule and fixture inputs come from the package. The CLI preview uses the same selection. General specialist thresholds and model configuration are unchanged.
 
-The recognizer accepts the pilot name, both platform names in either order and requests for both Detection Quality fixture sets. For “Check these detections,” the CLI and Copilot ask whether to review both bundled Sentinel and Splunk examples or the operator’s own rule data. Reply “Both bundled Sentinel and Splunk examples” alongside the original request. Both suites then run and yield verified receipts in that interaction. A choice of custom data, a single platform, a negation or a request for an additional action leaves the review unstarted. The bounded language can miss paraphrases. General routing calibration uses a separate held-out corpus.
+The recognizer accepts the pilot name, both platform names in either order
+and requests for both Detection Quality fixture sets. For “Check these
+detections,” the CLI and MCP tool ask whether to review both bundled Sentinel
+and Splunk examples or the operator’s own rule data. Reply “Both bundled
+Sentinel and Splunk examples” alongside the original request. The CLI runs
+both suites and saves verified receipts. In chat, completion depends on the
+client continuing the run. A choice of custom data, a single platform, a
+negation or a request for an additional action leaves the review unstarted.
+The bounded language can miss paraphrases. General routing calibration uses
+a separate held-out corpus.
 
 ## Local timing
 

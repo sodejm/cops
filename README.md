@@ -94,15 +94,31 @@ unverified. It reports `needs_execution_path` and
 `not_assessed`: no executable plan, approval, worker action, or recovery
 checkpoint is created.
 
-For a local sign-in case, use a redacted export in the [supported format](docs/getting-started.md) and a new directory. The command saves the case, report and handoffs and prints a brief.
+Try a local sign-in review from the checkout root using the synthetic export.
+Choose a new output directory for the case, report and handoffs.
 
 ```bash
-cops ask "Was this sign-in unusual?" --entra-export ./redacted.json --output ./signin-review
+python3 -m cops ask "Was this sign-in unusual?" \
+  --entra-export tests/fixtures/soc_case/redacted_entra_conflict.json \
+  --output ./signin-example
 ```
 
-The review covers the whole export. Supply only the records you want assessed. If the goal or scope is unclear, `cops ask` can ask one question before opening the file. A recognized refusal stops the review. Repeat the original request with [a specific reply and the file options](docs/getting-started.md#clarify-a-sign-in-request).
+The sample brief leaves the question unresolved because the evidence conflicts.
+The review covers the whole export. Supply a [redacted file](docs/getting-started.md)
+containing only the records you want assessed.
+If the goal or scope is unclear, COPS can ask one question before opening the
+file. [Repeat the request with your reply](docs/getting-started.md#clarify-a-sign-in-request)
+and both file options. A recognized refusal stops the review.
 
-In Copilot chat, ask “Check whether our Sentinel and Splunk detections catch the bundled cases.” COPS selects the workbench and skill, evaluates both fixture sets and reports the gaps. If interrupted, say “Resume my review” in the same chat. [Detection Quality pilot](docs/detection-quality-pilot.md)
+To check both bundled detection suites and see the gaps, run this local review.
+
+```bash
+python3 -m cops ask "Check whether our Sentinel and Splunk detections catch the bundled cases."
+```
+
+The [Detection Quality pilot](docs/detection-quality-pilot.md) explains how to
+resume a terminal review and try the optional Copilot integration. Native chat
+and chat resume remain unverified.
 
 For a persistent local headless review of the same bundled suites, discover and
 start the fixed operation with one JSON request on stdin:

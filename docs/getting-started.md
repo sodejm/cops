@@ -29,15 +29,20 @@ git clone https://github.com/sodejm/cops.git
 cd cops
 ```
 
-Route a goal, then inspect the recommended plugin:
+Run the examples from the checkout root with `python3 -m cops`. If you
+installed the CLI, you can also use `cops ask` for the reviews below.
+
+Preview a goal, then inspect the SOC workbench as an example.
 
 ```bash
 python3 -m cops route "Help me understand this suspicious login"
 python3 -m cops info soc-investigation-workbench
 ```
 
-Routing recommends a specialist; it does not launch an agent, contact a target,
-or grant permission. No assistant installation or cloud credentials are needed
+Routing can recommend a specialist or ask for clarification. You can review a
+sign-in export with `ask` even if the preview suggests no specialist. Routing
+does not launch an agent, contact a target, or grant permission.
+No assistant installation or cloud credentials are needed
 for these CLI commands. Run `python3 -m cops list` to browse the current catalog,
 or `python3 -m cops doctor` if you need environment diagnostics.
 
@@ -47,7 +52,8 @@ The preview shows a scope question or a plain-language interpretation and first
 step. Add `--details` for registered tools and input tiers.
 
 For a Detection Quality review, start with `python3 -m cops ask "Check these detections"`.
-If you choose the packaged fixtures, repeat the original request and include your answer.
+The command asks which data to use and exits with status 2. To choose the
+packaged fixtures, repeat the original request and include your answer.
 
 ```bash
 python3 -m cops ask "Check these detections" --reply "Both bundled Sentinel and Splunk examples"
@@ -60,15 +66,17 @@ directly. The report summarizes gaps across the synthetic examples.
 python3 -m cops ask "Review both bundled Sentinel and Splunk fixtures"
 ```
 
-To review a sign-in, supply a local file in the
-[redacted Entra format](https://github.com/sodejm/cops/blob/main/plugins/detection-hunting/soc-investigation-workbench/README.md#immutable-offline-case-revisions)
-and a new output directory. See the
+To review a sign-in, try the
 [synthetic JSON example](https://github.com/sodejm/cops/blob/main/tests/fixtures/soc_case/redacted_entra_conflict.json)
-for the required fields. The first response is an investigation brief with
+from the checkout. You can substitute your own local file in the
+[redacted Entra format](https://github.com/sodejm/cops/blob/main/plugins/detection-hunting/soc-investigation-workbench/README.md#immutable-offline-case-revisions).
+Choose a new output directory. The first response is an investigation brief with
 evidence references, coverage gaps, and a next action.
 
 ```bash
-cops ask "Was this sign-in unusual?" --entra-export ./redacted.json --output ./signin-review
+python3 -m cops ask "Was this sign-in unusual?" \
+  --entra-export tests/fixtures/soc_case/redacted_entra_conflict.json \
+  --output ./signin-review
 ```
 
 The command saves a case revision, report, and lifecycle handoffs under
@@ -78,6 +86,11 @@ Use a trusted local parent directory. The command prepares all files privately
 before publishing them together. After a `case_output_failed` write error,
 check free space and permissions, then retry with the same unused path.
 
+For a saved sign-in case, use the [SOC case commands](https://github.com/sodejm/cops/blob/main/plugins/detection-hunting/soc-investigation-workbench/README.md#immutable-offline-case-revisions).
+Use `case-followup` to reopen a report or `case-resume` to continue from a
+shift handoff. The `ask` options `--run-dir` and `--resume` apply only to
+[Detection Quality reviews](detection-quality-pilot.md#from-the-command-line).
+
 ### Clarify a sign-in request
 
 If you mention an account or provide an export without saying what to assess,
@@ -85,8 +98,11 @@ If you mention an account or provide an export without saying what to assess,
 and both file options. For example, run these commands one at a time.
 
 ```bash
-cops ask "Can you help me check this account?"
-cops ask "Can you help me check this account?" --reply "Check these sign-ins for unusual activity." --entra-export ./redacted.json --output ./signin-review
+python3 -m cops ask "Can you help me check this account?"
+python3 -m cops ask "Can you help me check this account?" \
+  --reply "Check these sign-ins for unusual activity." \
+  --entra-export tests/fixtures/soc_case/redacted_entra_conflict.json \
+  --output ./clarified-signin
 ```
 
 The first command exits with status 2. With `--json`, look for
