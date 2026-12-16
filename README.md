@@ -43,6 +43,12 @@ The lab engine has been retired. See the [archive and compatibility record](docs
 
 ## Five-Minute Quickstart
 
+The catalog commands below require a **source checkout**. With the installed
+wheel, start with `cops list --skills --json` and follow the
+[offline pack guide](docs/skill-installation.md). For a fresh install,
+[verify the wheel and standalone bundle](docs/getting-started.md#check-the-wheel-and-standalone-bundle)
+with the same synthetic example.
+
 Start with an ordinary-language goal, even if scope or evidence is incomplete.
 The [getting-started guide](docs/getting-started.md) separates drafting, local
 inspection, and contract validation.

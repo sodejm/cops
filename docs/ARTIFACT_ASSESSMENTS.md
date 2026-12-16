@@ -121,11 +121,12 @@ path component is opened without following symlinks. The adapter reads at most
 and emits an artifact and content-free custody receipt. Rejected or interrupted
 copies remove their partial output; originals remain unchanged.
 
-The laboratory gate exercises a real copy, denied collection, and a changed
-source. It imports that copy as both raw image kinds, rejects missing permission,
-missing custody and modified bytes, then verifies a restored copy. This adapter acquires synthetic lab files only. Native disk, memory,
-filesystem, and raw EVTX acquisition still require separately registered and
-validated tools; a copied regular file does not establish those capabilities.
+The adapter accepts synthetic lab files only. The checkout tests in
+`tests/test_acquisition.py` cover copying, custody, a changed source and
+rejection without partial output. `tests/test_forensic_import.py` covers the
+separate import step. The [archived lab run](EXPANSION_ACCEPTANCE.md) records
+historical results. Copying a regular file provides no evidence of native disk,
+memory, filesystem or raw EVTX acquisition.
 
 ## Raw disk and memory import
 
