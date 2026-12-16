@@ -334,6 +334,21 @@
         "tests/test_defensive_routing.py",
         "agents/README.md"
       ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops route",
+      "given": "A condition before or after a request to cancel or restart a review.",
+      "when": "The user requests an advisory route.",
+      "then": "Preserve the current review state until an unconditional instruction. Verify both active and withdrawn reviews.",
+      "runner": "pytest",
+      "test": "tests/test_defensive_routing.py::test_targeted_withdrawal",
+      "paths": [
+        "cops/routing/input_kinds.py",
+        "cops/routing/classifier.py",
+        "tests/test_defensive_routing.py",
+        "agents/README.md"
+      ]
     }
   ],
   "pending": []
