@@ -80,6 +80,24 @@
         "command": "python -m pytest -q tests/test_soc_ask.py",
         "expected": "Help identifies the two Detection Quality flags and the SOC output option."
       }
+    },
+    {
+      "action": "Clarify uncertain scope once. Before accepting a one-event reply, validate the same snapshot used by case-start.",
+      "paths": [
+        "cops/cli.py",
+        "cops/workflows/signin_intake.py",
+        "cops/workflows/soc_case.py",
+        "plugins/detection-hunting/soc-investigation-workbench/investigationwb/casework.py",
+        "tests/test_soc_ask.py",
+        "tests/test_soc_single_signin.py",
+        "docs/getting-started.md",
+        "docs/THREAT_MODEL.md",
+        "docs/verification/v0.1.0.md"
+      ],
+      "verify": {
+        "command": "python -m pytest -q tests/test_soc_ask.py tests/test_soc_single_signin.py",
+        "expected": "Clear requests receive a brief. A one-event reply only starts a case on an export containing one sign-in and no other observations."
+      }
     }
   ],
   "acceptance": [
@@ -181,6 +199,26 @@
         "README.md",
         "docs/getting-started.md",
         "docs/detection-quality-pilot.md"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "given": "An uncertain scope and a reply requesting a single local sign-in.",
+      "when": "The supplied file is replaced after the read.",
+      "then": "Only the validated one-record snapshot contributes to the case.",
+      "runner": "pytest",
+      "test": "tests/test_soc_single_signin.py::test_single_reply_reads_one_snapshot",
+      "paths": [
+        "cops/cli.py",
+        "cops/workflows/signin_intake.py",
+        "cops/workflows/soc_case.py",
+        "plugins/detection-hunting/soc-investigation-workbench/investigationwb/casework.py",
+        "tests/test_soc_ask.py",
+        "tests/test_soc_single_signin.py",
+        "docs/getting-started.md",
+        "docs/THREAT_MODEL.md",
+        "docs/verification/v0.1.0.md"
       ]
     }
   ],

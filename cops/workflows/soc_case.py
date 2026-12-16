@@ -15,13 +15,20 @@ from uuid import uuid4
 from cops.catalog import ROOT
 from cops.pack_assets.soc.review import read_json
 
+_PACKAGE = f"{__package__}._soc_investigation"
+
+
+class _ScopeMismatch(ValueError):
+    """The validated export exceeds or falls short of a one-event request."""
+
 
 @cache
 def _case_runner():
+    """Resolve the installed case entry point before passing it any file reader."""
     # Load the reviewed package from the checkout or wheel. Do not add the
     # caller's working directory or evidence directory to the import path.
     package = ROOT / "plugins/detection-hunting/soc-investigation-workbench/investigationwb"
-    name = f"{__package__}._soc_investigation"
+    name = _PACKAGE
     spec = spec_from_file_location(name, package / "__init__.py", submodule_search_locations=[str(package)])
     if spec is None or spec.loader is None:
         raise ImportError("SOC workbench package is unavailable.")
@@ -39,6 +46,16 @@ def _read_export(path: Path):
         raise ValueError("Unreadable export") from error
 
 
+def _read_single_export(path: Path):
+    """Check the exact snapshot passed to case-start, without filtering or rereading."""
+    workbench = import_module(f"{_PACKAGE}.casework")
+    snapshot = _read_export(path)
+    rows = workbench.validate_redacted_export(snapshot)["observations"]
+    if len(rows) != 1 or rows[0]["source"] != "entra-signins":
+        raise _ScopeMismatch
+    return snapshot
+
+
 def _stage_case(args: Namespace, staging: Path, output: Path) -> dict:
     """Build the whole revision privately and return only its final paths."""
     case_id = f"case-{uuid4().hex}" if args.case_id is None else args.case_id
@@ -52,7 +69,8 @@ def _stage_case(args: Namespace, staging: Path, output: Path) -> dict:
         handoff_dir=staging / "handoffs",
         template=None,
     )
-    result = _case_runner()(start_args, _read_export)
+    reader = _read_single_export if getattr(args, "single_signin", False) else _read_export
+    result = _case_runner()(start_args, reader)
 
     def published(path: str) -> str:
         return str(output / Path(path).relative_to(staging))
@@ -85,6 +103,12 @@ def command_ask_soc(args: Namespace) -> int:
                     with suppress(OSError):
                         output.rmdir()
                 raise
+    except _ScopeMismatch:
+        message = (
+            "Supply a redacted export containing exactly one sign-in and no other observations. No case was created."
+        )
+        print(json.dumps({"status": "input_required", "message": message}) if args.json else message)
+        return 2
     except FileExistsError:
         print('{"error":"invalid_output_directory"}', file=sys.stderr)
         return 2

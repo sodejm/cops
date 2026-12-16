@@ -115,7 +115,13 @@ a case. For a clear question missing its file, add both options without
 The assessment uses the entire export. The command cannot select rows
 from a prior conversation or filter a file for you. If it asks about scope,
 prepare a redacted export containing only the records you want assessed.
-Repeat the original request with both file options and
+For one event, repeat the request with both file options and
+`--reply "Check whether the single sign-in in the supplied file was unusual."`
+The file must contain exactly one sign-in and no other observations.
+If the scope does not match, the command returns `input_required` and
+creates no case. A malformed file returns `invalid_local_evidence`.
+
+To include every record, repeat the request with
 `--reply "Review all sign-ins for unusual activity."` A vague answer leaves
 the file unopened. The command cannot access live services or change accounts.
 

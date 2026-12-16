@@ -60,7 +60,8 @@ def _scope(value: Any) -> Document:
     return deepcopy(value)
 
 
-def _redacted_export(value: Mapping[str, object]) -> Document:
+def validate_redacted_export(value: Mapping[str, object]) -> Document:
+    """Validate and normalize the supplied snapshot before interpreting its scope."""
     require(type(value) is dict, "Redacted Entra export must be an object.")
     _fields(value, "schema_version exported_at scope coverage observations")
     require(value["schema_version"] == ENTRA_SCHEMA, "Unsupported redacted Entra export schema.")
@@ -193,7 +194,7 @@ def create_case_revision(question: str, entra_export: Mapping[str, object], *, c
         type(question) is str and question.strip() and len(question) <= 2000, "Question must be bounded non-empty text."
     )
     _alias(case_id)
-    export = _redacted_export(entra_export)
+    export = validate_redacted_export(entra_export)
     evidence = _evidence(export)
     claims, limitations = _analysis(evidence)
     return _seal(
@@ -263,7 +264,7 @@ def validate_case_revision(value: Mapping[str, object]) -> Document:
         for row in evidence["source_coverage"]:
             _fields(row, "source status start end match_count")
             coverage.append({key: item for key, item in row.items() if key != "match_count"})
-        export = _redacted_export(
+        export = validate_redacted_export(
             {
                 "schema_version": ENTRA_SCHEMA,
                 "exported_at": value["recorded_at"],
@@ -296,7 +297,7 @@ def revise_case(previous: Mapping[str, object], question: str, entra_export: Map
     require(
         type(question) is str and question.strip() and len(question) <= 2000, "Question must be bounded non-empty text."
     )
-    export = _redacted_export(entra_export)
+    export = validate_redacted_export(entra_export)
     require(export["scope"] == prior["scope"], "Scope changes must be recorded before collecting new evidence.")
     request_ref = digest({"question": question})
     export_digest = digest(export)

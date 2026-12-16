@@ -11,33 +11,62 @@ _ACCOUNT = re.compile(r"\b(?:accounts?|user activity)\b")
 _ASSESS = re.compile(
     r"\b(?:unusual(?:ly)?|suspicious(?:ly)?|unexpected(?:ly)?|abnormal|anomal(?:y|ies|ous)|odd|risky?|"
     r"concerning|concerned|worried|legitimate|normal|out of (?:the ordinary|character)|(?:looks?|seems?|anything|something) off|"
-    r"doesn'?t look right)\b"
+    r"doesn'?t look right|(?:needs?|warrants?|merits?) (?:a )?follow[ -]?up|"
+    r"worth following up|should (?:we |i )?follow up on)\b"
 )
 # Match a question or instruction at a clause boundary. A statement such as
 # "the sign-ins were unusual" contains the same keywords but requests no work.
 _REQUEST = re.compile(
     r"(?:^|[.,?!:]\s*)(?:(?:please|first)\s+)?"
-    r"(?:check|review|assess|flag|look at|use (?:the )?(?:whole|entire) (?:file|export)|compare|investigate|tell me|determine|verify|"
+    r"(?:check|review|assess|flag|(?:(?:take|have) a )?look at|use (?:the )?(?:whole|entire) (?:file|export)|"
+    r"compare|investigate|tell me|determine|verify|"
     r"i (?:want|need) to know|(?:can|could|would|will) you|is|are|was|were|did|does|do|should)\b"
 )
 # A terminal qualification can describe the answer to an assessment.
 # Remove it only when checking for refusals and competing goals. An earlier
 # "not" or "summarize" still blocks both the initial request and a retry.
 _ANSWER_SUFFIX = re.compile(r"\s+(?:or not|and summarize (?:the |your )?findings)[.?!]?$")
+# First-person uncertainty about a record is different from a refusal to
+# review it. Exempt only the specific context, then check the rest for a veto.
+_UNFAMILIAR_SIGNIN = re.compile(
+    r"\bi (?:don'?t|do not) recogni[sz]e (?:the|this|that|these|those|my) "
+    r"(?:account )?(?:sign[ -]?ins?|log[ -]?ins?)\b"
+)
+_UNCERTAIN_SCOPE = re.compile(
+    r"\bi(?:(?:'m| am) not sure| (?:don'?t|do not) know) "
+    r"(?:which|(?:whether|if) (?:i|we|you) (?:mean|meant))\b"
+)
 _DECLINED = re.compile(r"\b(?:not|don'?t|never|ignore|avoid|leave .{0,40}unassessed)\b")
-_DIFFERENT_TASK = re.compile(r"\b(?:how many|count|draft|summarize|list|which hours|what time)\b")
+_DIFFERENT_TASK = re.compile(
+    r"\b(?:how many|count|draft|summarize|list|which hours|what time|"
+    r"follow up with|contact|notify|send|e-?mail)\b"
+)
 _LIVE_ACTION = re.compile(r"\b(?:live|disable|block|delete|revoke|reset|deploy|suspend|unlock)\b")
 # A case assesses its entire input. A previous conversation or an unspecified
 # slice cannot identify the intended records in this stateless command.
 _LIMITED_SCOPE = re.compile(
-    r"\b(?:that one|(?:we|you|i) (?:talked about|discussed|mentioned)|"
+    r"\b(?:that one|(?:we|you|i) (?:talked about|discussed|mentioned|(?:were|was) (?:talking about|discussing))|"
+    r"(?:this|that) one (?:attempt |login |sign-in )?or|"
+    r"or (?:look at |check |review )?(?:(?:the )?(?:whole|entire)|every|all|another)|"
     r"(?:earlier|previous|last) (?:chat|conversation)|"
     r"(?:part|portion|subset|section|slice) of|only|"
-    r"(?:first|last) \w+ (?:sign[ -]?ins?|logins?|records?|rows?))\b"
+    r"(?:first|last) (?:\w+ )?(?:sign[ -]?ins?|log[ -]?ins?|records?|rows?))\b"
 )
 _WHOLE_SCOPE = re.compile(
-    r"\b(?:(?:whole|entire) (?:file|export|dataset)|all (?:the |these )?"
-    r"(?:sign[ -]?ins|log[ -]?ins|records|rows))\b"
+    r"\b(?:(?:whole|entire) (?:(?:sign[ -]?in|log[ -]?in) )?(?:file|export|dataset)|"
+    r"all (?:the |these )?(?:sign[ -]?ins|log[ -]?ins|records|rows)|"
+    r"every (?:sign[ -]?in|log[ -]?in|record|row))\b"
+)
+_SINGLE_SCOPE = re.compile(
+    r"\b(?:one of|(?:one|single) (?:\w+ )?(?:sign[ -]?in|log[ -]?in|record|row|event|attempt))\b"
+)
+_SINGLE_IN_FILE = re.compile(
+    r"\b(?:this|that|the) (?:(?:one|single) )?(?:sign[ -]?in|log[ -]?in) (?:already )?(?:in|from) "
+    r"(?:(?:the|this|my) )?(?:(?:supplied|attached|uploaded|provided|local|redacted) )?(?:file|report|export)\b"
+)
+_SINGLE_REQUEST = re.compile(
+    r"(?:^|[.,?!:]\s*| and )(?:(?:please|just) )?"
+    r"(?:check|review|assess|tell me|determine|verify|is|was|did|does)\b"
 )
 # A leading purpose clause can identify the audience for an assessment.
 # Keep all later mentions of a handoff subject to the alternate-goal check.
@@ -54,6 +83,15 @@ def _normalize(text: str) -> str:
     return " ".join(text.casefold().replace("’", "'").split()) if len(text) <= 2000 else ""
 
 
+def _needs_scope(query: str, *, allow_single: bool = False) -> bool:
+    """Use the same scope boundary for clarification and any subsequent reply."""
+    return bool(
+        _LIMITED_SCOPE.search(query)
+        or (not allow_single and _SINGLE_SCOPE.search(query))
+        or (_SIGNIN.search(query) and _UNCERTAIN_SCOPE.search(query))
+    )
+
+
 def needs_new_request(text: str) -> bool:
     """Do not use an assessment reply to override a refusal or a different task."""
     query = _normalize(text)
@@ -65,7 +103,10 @@ def needs_new_request(text: str) -> bool:
         and _ASSESS.search(assessment)
     ):
         query = assessment
-    return bool(not query or _DECLINED.search(query) or _DIFFERENT_TASK.search(query) or _LIVE_ACTION.search(query))
+    decision = _UNFAMILIAR_SIGNIN.sub("", query)
+    if _SIGNIN.search(query):
+        decision = _UNCERTAIN_SCOPE.sub("", decision)
+    return bool(not query or _DECLINED.search(decision) or _DIFFERENT_TASK.search(query) or _LIVE_ACTION.search(query))
 
 
 def asks_for_assessment(text: str) -> bool:
@@ -76,8 +117,23 @@ def asks_for_assessment(text: str) -> bool:
         and _REQUEST.search(query)
         and _SIGNIN.search(query)
         and _ASSESS.search(query)
-        and not _LIMITED_SCOPE.search(query)
+        and not _needs_scope(query)
         and not _OTHER_GOAL.search(_HANDOFF_CONTEXT.sub("", query))
+    )
+
+
+def requests_single_signin(text: str) -> bool:
+    """Recognize a one-event reply. The caller must validate the actual export size."""
+    query = _normalize(text)
+    return bool(
+        not needs_new_request(text)
+        and _SINGLE_IN_FILE.search(query)
+        and _SINGLE_REQUEST.search(query)
+        and _ASSESS.search(query)
+        and not _needs_scope(query, allow_single=True)
+        and not _WHOLE_SCOPE.search(query)
+        and not _OTHER_GOAL.search(query)
+        and " or " not in _ANSWER_SUFFIX.sub("", query)
     )
 
 
@@ -85,7 +141,7 @@ def accepts_reply(question: str, reply: str | None) -> bool:
     """A reply may clarify intent, but only explicit scope can broaden a review."""
     if reply is None or needs_new_request(question) or not asks_for_assessment(reply):
         return False
-    return not _LIMITED_SCOPE.search(_normalize(question)) or bool(_WHOLE_SCOPE.search(_normalize(reply)))
+    return not _needs_scope(_normalize(question)) or bool(_WHOLE_SCOPE.search(_normalize(reply)))
 
 
 def needs_signin_guidance(text: str) -> bool:
@@ -115,10 +171,14 @@ def request_signin_input(args: Namespace) -> int:
     if not clear and args.entra_export is None and _SIGNIN.search(_normalize(args.query)):
         question = "Which redacted local sign-in export and concern should I use for the review?"
     guidance = "Repeat the original request."
-    confirm_scope = not clear and _LIMITED_SCOPE.search(_normalize(args.query))
+    confirm_scope = not clear and _needs_scope(_normalize(args.query))
     if confirm_scope:
-        question = "Should I assess the entire export for unusual sign-ins, or will you supply a narrower export?"
-        guidance += ' Supply only the intended records and add --reply "Review all sign-ins for unusual activity."'
+        question = (
+            "Should I assess the entire export for unusual sign-ins, or do you want a specific sign-in or time range?"
+        )
+        guidance += " For a narrower review, supply a file containing only the intended records."
+        guidance += ' For one record, add --reply "Check whether the single sign-in in the supplied file was unusual."'
+        guidance += ' Add --reply "Review all sign-ins for unusual activity." to assess the entire supplied file.'
     elif not clear:
         guidance += ' For an unusual sign-in review, add --reply "Check these sign-ins for unusual activity."'
     if args.entra_export is None:
