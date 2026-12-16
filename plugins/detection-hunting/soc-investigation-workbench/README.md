@@ -76,6 +76,72 @@ The initial evidence is deliberately unassessed. Source severity, risk labels, e
 
 The H01 sign-in handoff carries the account and IP context. The independent H10 consent handoff carries the account and application context. Query aliases supply investigation context and do not promise server-side entity filtering.
 
+## Immutable offline case revisions
+
+The first local-only case slice accepts one ordinary investigation question and
+one already-redacted Entra export. The export uses opaque tenant, account, device,
+and location aliases. Unknown fields fail closed; raw provider records and the
+question text are not written to the case.
+
+```bash
+PYTHON="${PYTHON:-python3.14}"
+PACKAGE=plugins/detection-hunting/soc-investigation-workbench
+CASE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/cops-soc-revisions.XXXXXX")"
+HANDOFF_DIR="$(mktemp -d "${TMPDIR:-/tmp}/cops-soc-handoffs.XXXXXX")"
+REPORT_DIR="$(mktemp -d "${TMPDIR:-/tmp}/cops-soc-reports.XXXXXX")"
+"$PYTHON" "$PACKAGE/scripts/investigate.py" case-start \
+  --question "Did account-a have an unusual sign-in this morning?" \
+  --entra-export tests/fixtures/soc_case/redacted_entra_conflict.json \
+  --case-id case-a \
+  --case-dir "$CASE_DIR"
+"$PYTHON" "$PACKAGE/scripts/investigate.py" case-handoff \
+  "$CASE_DIR/case-r0000.json" \
+  --template shift-resume/v1 \
+  --producing-role soc-analyst \
+  --receiving-role incident-reviewer \
+  --next-owner review-queue \
+  --out-dir "$HANDOFF_DIR"
+"$PYTHON" "$PACKAGE/scripts/investigate.py" case-report \
+  "$CASE_DIR/case-r0000.json" \
+  --question "Did account-a have an unusual sign-in this morning?" \
+  --disposition "Unresolved pending device evidence" \
+  --confidence unknown \
+  --confidence-basis "Device coverage is unavailable" \
+  --next-action "Review device evidence" \
+  --out-dir "$REPORT_DIR"
+```
+
+Case revision, handoff, and report files are owner-only on POSIX. Exact retries return
+the existing version; different content cannot overwrite one. A changed scope
+must first create a linked interpretation revision with no collected evidence.
+The earlier revision remains available and unchanged.
+
+The report input boundary is
+`investigationwb.casework.build_report_snapshot(case_revision)`. It returns a
+plain `cops.soc-report-input/v1` mapping. Every source coverage entry includes
+`source_id`, `status`, `start`, `end`, and `result_count`. A complete zero-result
+source is explicit. Partial or unavailable coverage and conflicting evidence
+remain visible and cannot substantiate a negative finding. Report code must not
+import the case engine's private storage details.
+
+`case-report` writes matching JSON and Markdown from one validated case revision.
+The templates are `investigation-brief`, `technical-assessment`,
+`follow-up-retest`, and `shift-case-update`, each at version 1. The analyst
+supplies a disposition, confidence and basis, and next action; the export
+preserves coverage gaps and unresolved claims. Pass the prior JSON export with
+`--previous-report` to create the next report revision. These files record an
+analyst's assessment of supplied local evidence; they do not verify an account
+or make a remote query.
+
+Versioned handoffs use `cops.soc-handoff/v1` and one named `/v1` template:
+`ask-interpretation`, `interpretation-collection`, `collection-analysis`,
+`analysis-review`, `review-report`, `shift-resume`, `followup-interpretation`,
+or `followup-analysis`. Each artifact binds the exact case ID, revision, digest,
+transition, roles, next owner, allowed evidence references, open work, and
+limitations. JSON and Markdown views derive from the same validated envelope.
+These local contracts do not query Entra, Sentinel, an endpoint, or any other
+provider.
+
 ## Design and data flow
 
 The workbench treats the case snapshot as the single versioned state object. Commands read one validated snapshot and write a new file; evidence imports preserve content hashes and reject conflicting reuse of an evidence ID. Handoffs carry the case scope and question to another tool without embedding credentials. Reports and exports present recorded observations, assessments, reasons, gaps, and the full timeline.
@@ -87,6 +153,9 @@ The workbench treats the case snapshot as the single versioned state object. Com
 | Evidence observation | Import a content-addressed result without assigning a verdict | Evidence ID, source, status, observations, SHA-256 | Fixture evaluator or analyst import | Hypothesis assessment and report generation | Hash verification and conflicting-ID rejection | H10 consent observation supporting malicious activity |
 | Report and timeline | Present recorded facts, assessments, gaps, and chronology | Hypothesis status, rationale, evidence references, timeline entries | Reporting commands | Analyst and incident reviewer | Snapshot validation and evidence-reference integrity | Insufficient-evidence report with both hypotheses unresolved |
 | Playback summary | Qualify all three synthetic paths | Case outcomes, step counts, artifact paths, assertions | `scripts/run_demo.py` | Maintainer | Semantic assertions for malicious, benign, and failed-closed cases | `malicious` ends with a supported hypothesis |
+| Immutable case revision | Preserve one redacted Entra evidence view and its scope history | Case ID, revision links, request digest, scope, coverage, evidence refs, claims | `case-start` and casework API | Analyst and report builder | Exact schema, digest, aliases, scope joins, exclusive local creation | Conflicting sign-ins with unavailable device coverage remain unresolved |
+| Versioned lifecycle handoff | Transfer bounded work without raw provider records | Template version, exact case binding, transition, roles, owner, allowed refs, open work | `case-handoff` | Next named role | Template transition, content digest, case/revision binding, owner-only version files | Shift-resume handoff for case revision zero |
+| Versioned case report | Present an analyst assessment with coverage and open work | Template version, case binding, disposition, confidence basis, claims, gaps, next action | `case-report` | Analyst and reviewer | Validated snapshot, four templates, immutable JSON and Markdown versions | Unresolved sign-in assessment with missing device evidence |
 
 The Sentinel hunt catalog is a verified vendored snapshot. `vendor-lock.json` records its canonical source path, base revision, file hashes, snapshot hash, and license. Package validation fails closed when the snapshot is absent, modified, or inconsistent with the lock.
 

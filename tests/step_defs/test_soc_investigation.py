@@ -22,6 +22,13 @@ ROOT = Path(__file__).resolve().parents[2]
 PLUGIN = ROOT / "plugins/detection-hunting/soc-investigation-workbench"
 sys.path.insert(0, str(PLUGIN))
 
+from investigationwb.casework import (
+    build_report_snapshot,
+    change_scope,
+    create_case_revision,
+    revise_case,
+    write_case_revision,
+)
 from investigationwb.cli import read_json
 from investigationwb.engine import (
     ContractError,
@@ -44,6 +51,7 @@ from investigationwb.vendor import (
     validate_lock,
     verify,
 )
+from investigationwb.versioned_handoff import build_handoff, validate_handoff
 
 scenarios("../../specs/features/soc_investigation.feature")
 
@@ -116,6 +124,104 @@ def scoped():
     return {"case": case}
 
 
+@given("a redacted local Entra case request", target_fixture="local_case_state")
+def redacted_local_case_request():
+    supplied = json.loads(
+        (ROOT / "tests/fixtures/soc_case/redacted_entra_conflict.json").read_text()
+    )
+    question = "Did account-a have an unusual sign-in this morning?"
+    return {"export": supplied, "question": question,
+            "case": create_case_revision(question, supplied, case_id="case-a")}
+
+
+@when("the immutable case and versioned handoff are created")
+def create_local_case_handoff(local_case_state, tmp_path):
+    case = local_case_state["case"]
+    local_case_state["receipt"] = write_case_revision(tmp_path / "case", case)
+    local_case_state["handoff"] = build_handoff(
+        case, template_id="analysis-review/v1", producing_role="soc-analyst",
+        receiving_role="incident-reviewer", next_owner="review-queue",
+    )
+
+
+@then("conflicts coverage revisions and handoff bindings remain explicit")
+def local_case_boundaries_are_explicit(local_case_state):
+    case = local_case_state["case"]
+    handoff = validate_handoff(local_case_state["handoff"], case_revision=case)
+    assert local_case_state["receipt"]["status"] == "written"
+    assert case["claims"][0]["status"] == "unresolved"
+    assert case["claims"][0]["conflicting_refs"]
+    assert any(item["status"] == "unavailable"
+               for item in case["evidence"]["source_coverage"])
+    assert handoff["case_digest"] == case["case_digest"]
+
+
+@when("the case is retried and its scope changes")
+def retry_and_change_local_scope(local_case_state):
+    case = local_case_state["case"]
+    local_case_state["prior_bytes"] = json.dumps(case, sort_keys=True)
+    local_case_state["retry"] = revise_case(
+        case, local_case_state["question"], local_case_state["export"]
+    )
+    local_case_state["revised"] = change_scope(
+        case, "Check the prior day instead",
+        {"tenant_alias": "tenant-a", "account_alias": "account-a",
+         "start": "2026-12-13T00:00:00Z", "end": "2026-12-14T00:00:00Z"},
+        recorded_at="2026-12-14T12:10:00Z",
+    )
+
+
+@then("the prior revision remains unchanged and the new scope awaits collection")
+def scope_history_is_immutable(local_case_state):
+    case = local_case_state["case"]
+    revised = local_case_state["revised"]
+    assert local_case_state["retry"] == case
+    assert json.dumps(case, sort_keys=True) == local_case_state["prior_bytes"]
+    assert revised["previous_digest"] == case["case_digest"]
+    assert revised["stage"] == "interpretation"
+    assert revised["evidence"]["observations"] == []
+
+
+@when("the report input mapping is built")
+def build_local_report_input(local_case_state):
+    local_case_state["report_input"] = build_report_snapshot(local_case_state["case"])
+
+
+@then("coverage conflicts and uncertainty are preserved without raw identifiers")
+def report_input_is_redacted_and_explicit(local_case_state):
+    snapshot = local_case_state["report_input"]
+    encoded = json.dumps(snapshot)
+    assert snapshot["schema_version"] == "cops.soc-report-input/v1"
+    assert snapshot["claims"][0]["status"] == "contested"
+    assert snapshot["claims"][0]["conflicting_refs"]
+    assert any(item["status"] == "unavailable"
+               for item in snapshot["evidence"]["source_coverage"])
+    assert local_case_state["question"] not in encoded
+    assert "device-a" not in encoded
+
+
+@when("a handoff binding or transition is changed")
+def tamper_local_handoff(local_case_state):
+    handoff = build_handoff(
+        local_case_state["case"], template_id="analysis-review/v1",
+        producing_role="soc-analyst", receiving_role="incident-reviewer",
+        next_owner="review-queue",
+    )
+    handoff["transition"] = {"from": "review", "to": "report"}
+    body = {key: value for key, value in handoff.items() if key != "handoff_id"}
+    handoff["handoff_id"] = digest(body)
+    local_case_state["tampered_handoff"] = handoff
+
+
+@then("validation rejects the resealed handoff")
+def resealed_handoff_fails_closed(local_case_state):
+    with pytest.raises(ContractError):
+        validate_handoff(
+            local_case_state["tampered_handoff"],
+            case_revision=local_case_state["case"],
+        )
+
+
 @when("malicious benign and insufficient-evidence playbacks complete")
 def complete_malicious_access_playback(state, tmp_path):
     output = tmp_path / "soc-playback"
@@ -174,6 +280,50 @@ def test_default_playback_output_is_disposable_and_private(tmp_path):
     assert all(summary["assertions"].values())
     assert str(tmp_path) not in completed.stdout
     assert str(tmp_path) not in completed.stderr
+    assert not list(tmp_path.glob("cops-soc-playback-*"))
+
+
+def test_default_playback_completes_with_network_access_denied(tmp_path):
+    guard = tmp_path / "network-guard"
+    guard.mkdir()
+    (guard / "sitecustomize.py").write_text(
+        """import builtins
+import sys
+
+builtins.COPS_NETWORK_GUARD_ACTIVE = True
+
+def deny_network(event, _args):
+    if event.startswith(("socket.", "urllib.", "http.client.")):
+        raise RuntimeError("SOC playback attempted network access")
+
+sys.addaudithook(deny_network)
+"""
+    )
+    script = str(PLUGIN / "scripts/run_demo.py")
+    runner = (
+        "import builtins, runpy, sys; "
+        "assert builtins.COPS_NETWORK_GUARD_ACTIVE; "
+        f"sys.argv = [{script!r}]; "
+        f"runpy.run_path({script!r}, run_name='__main__')"
+    )
+    environment = {
+        **os.environ,
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTHONPATH": str(guard),
+        "TMPDIR": str(tmp_path),
+    }
+
+    completed = subprocess.run(
+        [sys.executable, "-c", runner],
+        capture_output=True,
+        text=True,
+        timeout=90,
+        env=environment,
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    assert not completed.stderr
+    assert json.loads(completed.stdout)["status"] == "passed"
     assert not list(tmp_path.glob("cops-soc-playback-*"))
 
 

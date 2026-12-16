@@ -1,0 +1,50 @@
+{
+  "schema_version": "cops.redacted-entra-export/v1",
+  "exported_at": "2026-12-14T12:00:00Z",
+  "scope": {
+    "tenant_alias": "tenant-a",
+    "account_alias": "account-a",
+    "start": "2026-12-14T00:00:00Z",
+    "end": "2026-12-14T12:00:00Z"
+  },
+  "coverage": [
+    {
+      "source": "entra-signins",
+      "status": "complete",
+      "start": "2026-12-14T00:00:00Z",
+      "end": "2026-12-14T12:00:00Z"
+    },
+    {
+      "source": "entra-device",
+      "status": "unavailable",
+      "start": "2026-12-14T00:00:00Z",
+      "end": "2026-12-14T12:00:00Z"
+    }
+  ],
+  "observations": [
+    {
+      "ref": "1111111111111111111111111111111111111111111111111111111111111111",
+      "event_time": "2026-12-14T04:15:00Z",
+      "source": "entra-signins",
+      "account_alias": "account-a",
+      "device_alias": "device-a",
+      "location_alias": "region-a",
+      "result": "success",
+      "risk": "high",
+      "device_state": "unavailable",
+      "disposition": "supports"
+    },
+    {
+      "ref": "2222222222222222222222222222222222222222222222222222222222222222",
+      "event_time": "2026-12-14T04:16:00Z",
+      "source": "entra-signins",
+      "account_alias": "account-a",
+      "device_alias": "device-a",
+      "location_alias": "region-a",
+      "result": "success",
+      "risk": "low",
+      "device_state": "managed",
+      "disposition": "conflicts"
+    }
+  ]
+}

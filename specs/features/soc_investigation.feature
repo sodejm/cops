@@ -53,3 +53,23 @@ Feature: Analyst-led SOC investigation planning
     Given a scoped synthetic investigation
     When malicious benign and insufficient-evidence playbacks complete
     Then assessments are explicit and missing evidence never becomes benign
+
+  Scenario: AC12 Redacted local case path preserves evidence boundaries
+    Given a redacted local Entra case request
+    When the immutable case and versioned handoff are created
+    Then conflicts coverage revisions and handoff bindings remain explicit
+
+  Scenario: AC13 Case revisions preserve immutable scope history
+    Given a redacted local Entra case request
+    When the case is retried and its scope changes
+    Then the prior revision remains unchanged and the new scope awaits collection
+
+  Scenario: AC14 Report input is explicit and redacted
+    Given a redacted local Entra case request
+    When the report input mapping is built
+    Then coverage conflicts and uncertainty are preserved without raw identifiers
+
+  Scenario: AC15 Versioned handoffs fail closed
+    Given a redacted local Entra case request
+    When a handoff binding or transition is changed
+    Then validation rejects the resealed handoff

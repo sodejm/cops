@@ -37,6 +37,46 @@ python3 "$P/scripts/m365-offline-demo.py"
 
 Compare the normalized intake with all three source fixtures. Follow the imported case through the report and handoff artifacts. Repeat on a sanitized case with an independently specified timeline, evidence references, hypotheses, and known gaps.
 
+## Versioned local case exercise
+
+Run the case, handoff, and report commands with one already-redacted export. The
+commands write private local artifacts and make no provider calls.
+
+```bash
+P=plugins/detection-hunting/soc-investigation-workbench
+CASE_DIR=$(mktemp -d)
+HANDOFF_DIR=$(mktemp -d)
+REPORT_DIR=$(mktemp -d)
+python3 "$P/scripts/investigate.py" case-start \
+  --question "Did account-a have an unusual sign-in this morning?" \
+  --entra-export tests/fixtures/soc_case/redacted_entra_conflict.json \
+  --case-id case-a \
+  --case-dir "$CASE_DIR"
+python3 "$P/scripts/investigate.py" case-handoff \
+  "$CASE_DIR/case-r0000.json" \
+  --template shift-resume/v1 \
+  --producing-role soc-analyst \
+  --receiving-role incident-reviewer \
+  --next-owner review-queue \
+  --out-dir "$HANDOFF_DIR"
+python3 "$P/scripts/investigate.py" case-report \
+  "$CASE_DIR/case-r0000.json" \
+  --question "Did account-a have an unusual sign-in this morning?" \
+  --disposition "Unresolved pending device evidence" \
+  --confidence unknown \
+  --confidence-basis "Device coverage is unavailable" \
+  --next-action "Review device evidence" \
+  --out-dir "$REPORT_DIR"
+```
+
+Compare both JSON and Markdown exports with the case revision. Confirm the
+handoff binds the same case ID, revision, and digest, and names the next owner.
+Confirm the report retains conflicting sign-ins and unavailable device coverage
+without calling the case benign. Repeat each export with identical inputs; the
+existing version should be returned. Change one field and confirm the command
+refuses to overwrite that version. Record the file permissions, output digests,
+and any failed or unperformed step.
+
 ## Acceptance criteria
 
 - Tenant, workspace, time window, case revision, and evidence digests remain bound across intake, imports, report, and handoff.
@@ -67,6 +107,21 @@ Check discovery, referenced-file/script resolution, output against the CLI and
 independent oracle, refusal/uncertainty behavior, and test-installation cleanup.
 Record unavailable hosts as blocked and failed installation/invocation as failed.
 The host exercise itself supplies no live-service or offensive-action authority.
+
+## v0.1.0 stability qualification
+
+The supplied-local-artifact workflow is locally qualified for intake, bounded
+case progression, malicious and benign counterfactuals, insufficient evidence,
+review, and handoff export. Focused tests also verify fail-closed malformed and
+out-of-window inputs. The public playback completes while Python network audit
+events are denied in the parent and spawned interpreters, so this evidence does
+not depend on provider access.
+
+Keep the package at **beta** until the complete exercise is repeated by a second
+operator in a fresh environment, the advertised host exercises are recorded,
+and an independent reviewer accepts the qualification record. Live Sentinel and
+Microsoft 365 integrations remain separately unverified and must not be inferred
+from the offline result.
 
 ## Record and promote
 

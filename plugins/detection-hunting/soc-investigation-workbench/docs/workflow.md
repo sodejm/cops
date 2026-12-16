@@ -116,6 +116,43 @@ coverage. Review these alongside coverage gaps and hypothesis assessments to
 explain why a branch became eligible, including after a complete empty query.
 Evidence summaries and assessment reasons remain excluded from reports.
 
+## Versioned case report presentations
+
+`investigationwb.reports` turns a redacted `cops.soc-report-input/v1` mapping
+into an immutable `cops.soc-case-report/v1` record. The mapping is the narrow
+boundary between case construction and report presentation. It contains aliases,
+digests, coverage, evidence references, claims, and limitations; it must not
+contain raw provider records or request text.
+
+Call `build_report(snapshot, ...)` with the analyst's question, disposition,
+confidence and basis, and next action. The default template is
+`investigation-brief`. `render_markdown` and `render_json` accept any of these
+version 1 templates without changing the stored findings:
+
+- `investigation-brief`
+- `technical-assessment`
+- `follow-up-retest`
+- `shift-case-update`
+
+Pass the prior record as `previous_report` when new evidence or an analyst
+revision changes the report. Identical semantic input returns the prior record
+unchanged. A changed case revision, evidence snapshot, conclusion, or next step
+creates the next report revision and records a deterministic change summary.
+Keep the prior JSON alongside the new revision when longitudinal readability is
+required; the formatter itself does not create or manage files. The
+`case-report` command validates one immutable case revision and writes owner-only
+JSON and Markdown together. Supply its prior JSON export with
+`--previous-report` for a later revision. Exact retries reuse the files;
+different content cannot overwrite them.
+
+The renderer is local-only and opens no provider connection or socket. Markdown
+and JSON are deterministic for the same record, template, and template version.
+Opaque hashes are stable references, not authenticity proofs. A complete source
+with zero results remains visible as complete and empty; an unavailable or
+partial source remains a limitation and cannot support a broad negative finding.
+Sensitive fields and credential-like values are removed from accepted input,
+but callers must still redact raw evidence before creating the case snapshot.
+
 ## Selection and uncertainty
 
 Only uncompleted steps whose dependencies, guards, and evidence basis are ready
