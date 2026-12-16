@@ -13,9 +13,7 @@ from cops.routing.classifier import route_request
 from cops.routing.cli import main as cli_main
 
 _RECORD_REQUESTS = {
-    "ai-adversary-specialist": (
-        "Summarize the consent decisions documented in this redacted assistant transcript"
-    ),
+    "ai-adversary-specialist": ("Summarize the consent decisions documented in this redacted assistant transcript"),
     "threat-hunter": "Check this existing hunt log coverage plan for missing source owners",
     "malware-analyst": "Summarize the file metadata recorded in this completed static lab report",
     "exposure-analyst": "Put the supplied remediation backlog in order using its recorded priorities and due dates",
@@ -47,9 +45,7 @@ def test_offline_record_request_keys_are_distinct_and_routable(owner: str) -> No
     assert len(keys) == len(profile.symptom_triggers) >= 15
 
     whole_requests = [
-        trigger.removeprefix("request: ")
-        for trigger in profile.symptom_triggers
-        if trigger.startswith("request: ")
+        trigger.removeprefix("request: ") for trigger in profile.symptom_triggers if trigger.startswith("request: ")
     ]
     assert len(whole_requests) >= 10
     for request_text in whole_requests:
