@@ -73,6 +73,46 @@ def test_clear_question_uses_supplied_file(tmp_path, capsys, query):
 
 
 @pytest.mark.parametrize(
+    "query",
+    [
+        "The attached file contains the full batch. Could you check whether there are any signs of unusual activity?",
+        "My export has all the rows. Does anything look odd?",
+        "This file includes the entire set. Is there anything unexpected?",
+        "The file has the complete batch. Can you see if there are signs of anything unusual?",
+    ],
+)
+def test_complete_export_question_uses_supplied_context(tmp_path, capsys, query):
+    ask(tmp_path, capsys, query, written=True)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "The supplied file contains the full batch.",
+        "Does anything look odd?",
+        "The file contains the full batch. Can you check it?",
+        "The file has the whole batch. Is there anything unusual about the totals?",
+        "The invoice file contains the full batch. Is there anything unexpected?",
+        "The spreadsheet has all the rows. Does anything look odd?",
+        "My export has all the rows. Does anything look odd in the shipping log?",
+        "The file contains the entire set of receipts. Is there anything unusual?",
+        'The file contains the entire set. "Is there anything unusual?"',
+        '"My export has all the rows." Does anything look odd?',
+        "If approval arrives, the file has the whole batch. Does anything look odd?",
+        "My export has all the rows. Does anything look odd? Only if approved.",
+        "My export has all the rows. Does anything look odd? Actually, hold off.",
+        "This file includes the entire set. Is there anything unexpected on Monday?",
+    ],
+)
+def test_file_context_requires_direct_unqualified_assessment(tmp_path, capsys, prevent_read, query):
+    ask(tmp_path, capsys, query)
+
+
+def test_complete_file_description_cannot_resolve_a_scope_choice(tmp_path, capsys, prevent_read):
+    ask(tmp_path, capsys, LIMITED, reply="My export has all the rows. Does anything look odd?")
+
+
+@pytest.mark.parametrize(
     ("query", "topic"),
     [
         (LIMITED, "location"),

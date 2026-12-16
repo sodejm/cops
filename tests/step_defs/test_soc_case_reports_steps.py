@@ -133,6 +133,11 @@ def ask_about_sign_in(state):
     state["response"] = run_signin_ask(state, "Was this sign-in unusual?")
 
 
+@when("I describe the complete export and ask about unusual activity without repeating the record type")
+def ask_about_complete_export(state):
+    state["response"] = run_signin_ask(state, "The export has all the records. Does anything look unusual?")
+
+
 def run_signin_ask(state, query, *, reply=None, clarify=False):
     guard = """
 import sys
