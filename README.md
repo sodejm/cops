@@ -15,8 +15,14 @@
 
 **COPS — Cyber Operations Playbook Suite** is a source-available catalog of 23 defensive cybersecurity plugins, 27 specialist agent profiles, 37 canonical scenarios, and deterministic offline verification tools. The current registries reconcile these sources into 87 capabilities.
 
-**v0.1.0 is in draft.** [Check the qualification results](docs/verification/v0.1.0.md)
-and run the three beta workbenches locally with bundled examples.
+**v0.1.0 is in draft.** Start with the [local playbooks](docs/verification/v0.1.0.md#reproduce-from-a-checkout)
+for Detection Quality, SOC Investigation and Exposure Triage. All three are
+beta. The examples use bundled synthetic data.
+
+[Qualification results](docs/verification/v0.1.0.md) cover the offline workflows
+and their limits. [Everyday request routing](https://github.com/sodejm/cops/issues/336)
+still misses clear requests. Representative inputs, host qualification and
+human review of the release candidate are outstanding.
 
 The [AI asset inventory](docs/AI_ASSET_INVENTORY.md) documents the bounded, offline evidence graph contract.
 

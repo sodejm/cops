@@ -5,24 +5,14 @@
 - Avoid a spurious storage failure when concurrent starts of the same request
   overlap SQLite removing a private rollback journal.
 
-- Recognize complete questions about sign-in alerts, incident response,
-  Sentinel rules, Entra access, logging, detection and audit evidence.
-  Ask which review to prioritize when a request offers alternatives.
-  Pause on common declined tasks and editing requests with quoted text.
-  Explain complete matches without suggesting unrelated follow-up tasks.
-  Use the subject of an earlier sentence to interpret a specific question.
-  Ask for a priority when the request names competing outcomes.
-  Ask which input to use when the request leaves a version or scope open.
-  Distinguish requested outputs from filenames, background material and
-  undecided choices about which result to produce.
-  Ask which review to do first when a request gives equal priority
-  to different tasks or leaves the subject undecided.
-  Qualification across the full registry remains open in [#336](https://github.com/sodejm/cops/issues/336).
+- Recognize requests for a sign-in assessment, incident response, a Sentinel
+  rule, Entra permissions, logging, detection quality or audit evidence.
+  Ask which result or input to use when the request leaves a choice open.
+  Explain the suggested specialist and next step. Evaluate everyday wording
+  separately in [#336](https://github.com/sodejm/cops/issues/336).
 
-- Add plain-language clarification choices and next steps to specialist
-  routing. Resolve the specialist registry in installed wheels and explain
-  which commands require a source checkout. Everyday routing accuracy remains
-  under evaluation in [#336](https://github.com/sodejm/cops/issues/336).
+- Load the specialist registry from installed wheels. Document which playbooks
+  need a source checkout and how to repeat, recover and clean up local runs.
 
 - Track local SOC investigations across case revisions, seven role handoffs and
   four report formats. Use `cops ask` or the installed review skill to start from a
@@ -31,9 +21,11 @@
   Saved v1 assessments retain their original rendering unless the operator
   selects the newer view.
 
-- Ask for the intended sign-in assessment before reading an export when the
-  goal is unclear. Repeat the question with `--reply` and both file options.
-  A recognized refusal stops the review even if a reply is supplied.
+- Check the requested assessment and its scope before reading a sign-in export.
+  A recognized refusal stops the review. To answer a scope question, repeat
+  the request with `--reply` and both file options. A partial answer can leave
+  the review on hold.
+
 - Reject inconsistent Detection Quality fixtures and keep uncertain Exposure
   Triage matches unresolved. Neither workflow contacts a provider.
 
