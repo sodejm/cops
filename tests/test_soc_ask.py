@@ -173,6 +173,9 @@ def test_ask_cleans_reservation_after_failed_publish(tmp_path, capsys, monkeypat
         "I do not recognize the sign-in from my file. Was it normal?",
         "Take a look at these logins and tell me if anything seems off.",
         "Please have a look at my sign-ins for anything odd.",
+        "Review all sign-ins from these records for unusual activity.",
+        "Review the entire sign-in export for unusual activity.",
+        "Review all sign-ins in the attached file for unusual activity.",
     ],
 )
 def test_clear_signin_goal_needs_no_reply(tmp_path, capsys, question):
@@ -334,6 +337,77 @@ def test_statements_and_other_goals_do_not_start_cases(tmp_path, capsys, prompt)
     assert not response.err
     assert json.loads(response.out)["status"] in {"clarification_required", "input_required"}
     assert not list(tmp_path.iterdir())
+
+
+def test_time_limited_reply_does_not_authorize_all_records(tmp_path, capsys):
+    """The conflict fixture includes a record exactly at the excluded cutoff."""
+    output = tmp_path / "review"
+    args = [
+        "ask",
+        "Check only the first sign-in for unusual activity.",
+        "--reply",
+        "Review all sign-ins before 2026-12-14T04:16:00Z for unusual activity.",
+        "--entra-export",
+        str(FIXTURE),
+        "--output",
+        str(output),
+        "--json",
+    ]
+    code = main(args)
+    response = json.loads(capsys.readouterr().out)
+    assert code == 2, response.get("answer")
+    assert response["status"] == "input_required"
+    assert "only the intended records" in response["message"]
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize(
+    "request_text",
+    [
+        "Review all sign-ins before 04:16 for unusual activity.",
+        "Check every sign-in after noon for unusual activity.",
+        "Review all sign-ins between midnight and noon for unusual activity.",
+        "Review all sign-ins from 04:15 to 04:16 for unusual activity.",
+        "Were the sign-ins on 2026-12-14 unusual?",
+        "Check the logins since yesterday for anything suspicious.",
+        "Review all sign-ins during the last hour for unusual activity.",
+        "Assess all sign-ins for unusual activity up to and including noon.",
+        "Check all logins in the export for unusual activity. Exclude the newest one.",
+        "Review all sign-ins from London for unusual activity.",
+        "Review all sign-ins in London for unusual activity.",
+        "Review all logins for unusual activity, restricted to mobile devices.",
+        "Check sign-in #2 for anything unusual.",
+        "Review all sign-ins in the attached file with a device name for unusual activity.",
+        "Review all sign-ins in the attached file on Friday for unusual activity.",
+        "Review all sign-ins in the supplied export at noon for unusual activity.",
+        "Check every login with a device name for unusual activity.",
+        "Review all sign-ins that failed for unusual activity.",
+        "Review the second login for unusual activity.",
+        "Check whether the single sign-in in the supplied file before noon was unusual.",
+        "Check whether the single login in the export from London was odd.",
+    ],
+)
+def test_scoped_requests_pause_before_reading_on_both_turns(tmp_path, capsys, monkeypatch, request_text):
+    """A whole-file phrase or a single-record claim cannot override a selection."""
+
+    def unexpected_read(_path):
+        pytest.fail("A qualified assessment tried to read the export")
+
+    monkeypatch.setattr("cops.workflows.soc_case.read_json", unexpected_read)
+    flags = ["--json", "--entra-export", str(FIXTURE), "--output", str(tmp_path / "review")]
+    for query in (None, "Check only the first sign-in for unusual activity.", "Can you help with this login?"):
+        args = [request_text] if query is None else [query, "--reply", request_text]
+        assert main(["ask", *args, *flags]) == 2
+        response = capsys.readouterr()
+        assert not response.err
+        result = json.loads(response.out)
+        if query is None:
+            assert result["status"] == "clarification_required"
+            assert result["question"].count("?") == 1 and "entire export" in result["question"]
+        else:
+            assert result["status"] == "input_required" and "question" not in result
+        assert "only the intended records" in result["message"]
+        assert not list(tmp_path.iterdir())
 
 
 @pytest.mark.parametrize(
