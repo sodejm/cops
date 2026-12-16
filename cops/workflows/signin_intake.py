@@ -116,6 +116,7 @@ _VERDICT_UNCERTAINTY = re.compile(r"\b(?:i|we) can'?t tell (?:whether|if) (?=[^.
 _NO_FILTER = re.compile(r"\bno (?:(?:time|event|record) (?:or (?:time|event|record) )?)?filters?\b")
 _DECLINED = re.compile(
     r"\b(?:not|don'?t|never|ignore|avoid|leave .{0,40}unassessed|pause|stop|cancel|decline|hold off|"
+    r"hold (?:the |this |our )?(?:sign[ -]?in |log[ -]?in )?(?:review|check|assessment)|"
     r"wait|disregard|abort|withdraw|never mind|scratch that|changed (?:my|our) mind|no|nope|"
     r"stand down|declin(?:ed|ing)(?! (?:entries|records|rows|sign[ -]?ins|logins|attempts)\b)|skip (?:the|this|that) (?:check|review|assessment)|drop (?:the|this|that) (?:request|review|assessment)|"
     r"(?:leav(?:e|ing)|keep) [^.!?;]{0,60}\b(?:alone|untouched|unopened|on hold)|"
@@ -357,6 +358,7 @@ _REPLY_SCOPE_CONTEXT = re.compile(
     rf"(?:drop the (?:cutoff|marker|boundary)|forget the reference to one {_RECORD}|"
     rf"(?:let's do |include )?all (?:the )?{_SCOPE_COHORT}(?: represented {_EVIDENCE_SOURCE})?|"
     rf"cover the {_COMPLETE} (?:exported )?(?:time span|period|date range)|"
+    rf"including {_RECORD} (?:recorded )?(?:before|after) (?:the )?(?:handoff|handover|shift change)|"
     r"both sides of (?:the )?(?:handover|handoff|shift change)|"
     r"include the (?:earlier|later) (?:part|portion) (?:too|as well)|"
     r"including (?:the )?(?:morning|afternoon|evening|night) and everything else (?:recorded )?in it|"
@@ -561,7 +563,22 @@ _UNSPECIFIED_RECORD = re.compile(
     rf"\b(?:a|one|the|that) {_RECORD_UNIT} (?:but )?"
     r"(?:doesn'?t|does not|don'?t|do not) (?:say|name|specify) which\b"
 )
+_MISSING_REFERENCE = re.compile(
+    r"\b(?:i|we) (?:don't|do not) have the (?:list|time (?:the )?(?:break|shift|meeting) (?:started|ended))(?=[.!?;]|$)"
+)
+# A quoted cutoff in a description of the assignment needs a time choice.
+# Never strip a direct instruction to stop, or any separate cancellation.
+_REPORTED_CUTOFF = re.compile(
+    r"\b(?:one|a|the) (?:note|request|instruction) says to stop at (?:the )?(?:shift change|handoff|handover)(?=[,.!?;]|$)"
+)
+# References to unavailable material and delivery deadlines leave the
+# original scope question open. These cues only affect the guidance.
+_INDIRECT_REPLY = re.compile(
+    r"\b(?:(?:in|from) (?:the |our |my )?(?:[\w']+ )?(?:notes?|handover|handoff|discussion|meeting)|"
+    r"(?:notes?|report|answer|results?) by \w+)\b"
+)
 _MISSING_SCOPE = re.compile(
+    rf"{_MISSING_REFERENCE.pattern}|{_REPORTED_CUTOFF.pattern}|"
     r"\b(?:(?:the (?:notes?|handoff|instructions?|request)|they) "
     r"(?:don'?t|doesn'?t|do not|does not) (?:say|name|specify) "
     r"(?:which|who|what|where|if (?:we are|we're) counting)\b|"
@@ -638,6 +655,8 @@ def _requests_assessment(query: str, request: re.Pattern[str] = _REQUEST) -> boo
 
 def _time_detail(selection: str, unresolved: bool) -> str | None:
     """Describe known windows using only bounded vocabulary from the question."""
+    if _REPORTED_CUTOFF.search(selection):
+        return "a specific time range"
     if _SHIFT_SELECTION.search(selection):
         return "sign-ins during a specific shift"
     if unresolved and re.search(r"\bbefore and after (?:a|the) (?:password )?reset\b", selection):
@@ -1020,7 +1039,8 @@ def request_signin_input(args: Namespace) -> int:
     elif not confirm_scope:
         guidance += " Keep the same file and output options."
     result = {"status": "input_required", "message": guidance}
-    if args.reply is None:
+    reply = _normalize(args.reply or "")
+    if args.reply is None or (confirm_scope and (_MISSING_REFERENCE.search(reply) or _INDIRECT_REPLY.search(reply))):
         result.update(status="clarification_required", question=question, message=question + "\n" + guidance)
     print(json.dumps(result, indent=2) if args.json else result["message"])
     return 2

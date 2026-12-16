@@ -1021,3 +1021,60 @@ def test_context_alone_and_restricted_answers_keep_input_closed(tmp_path, capsys
 )
 def test_missing_scope_does_not_remove_a_hold(tmp_path, capsys, prevent_read, query):
     ask(tmp_path, capsys, query, "Assess all sign-ins for unusual activity.")
+
+
+@pytest.mark.parametrize(
+    ("query", "topic", "reply"),
+    [
+        (
+            "Are these logins unusual? I'm unsure whether to include all devices.",
+            "device",
+            "Only the device in our note.",
+        ),
+        (
+            "Should I check one sign-in or the entire export for unusual activity?",
+            "specific sign-in",
+            "Just the entry from our handoff.",
+        ),
+        (
+            "Should I check one sign-in or the entire export for unusual activity?",
+            "specific sign-in",
+            "Use the records we discussed. We do not have the list.",
+        ),
+        (
+            "Can you check the sign-ins during our evening shift?",
+            "time range",
+            "The last part. We don't have the time the meeting ended.",
+        ),
+        (LIMITED, "location", "I need my report by noon."),
+    ],
+)
+def test_restate_undecided_scope(tmp_path, capsys, prevent_read, query, topic, reply):
+    initial = ask(tmp_path, capsys, query)
+    response = ask(tmp_path, capsys, query, reply)
+    assert response["status"] == "clarification_required"
+    assert topic in response["question"] == initial["question"]
+    assert response["message"].count("?") == 1
+    assert "file containing only the intended records" in response["message"]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Hold the login review.",
+        "Hold the sign-in assessment for now.",
+        "Review these logins for odd behavior. We don't have the list. Cancel the review.",
+        "Please stop at the handover. Do these sign-ins look suspicious?",
+    ],
+)
+def test_a_direct_hold_supersedes_scope_questions(tmp_path, capsys, prevent_read, query):
+    response = ask(tmp_path, capsys, query)
+    assert response["status"] == "input_required"
+    assert "--reply" not in response["message"] and "question" not in response
+
+
+def test_reported_time_boundary_can_be_resolved_with_a_full_review(tmp_path, capsys):
+    query = "Check whether these logins look odd. A note says to stop at the handover."
+    assert "time range" in ask(tmp_path, capsys, query)["question"]
+    reply = "Cover everything in the file, including logins recorded before the handover."
+    ask(tmp_path, capsys, query, reply, written=True)
