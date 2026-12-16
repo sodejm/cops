@@ -142,9 +142,9 @@ def _withdrawn_kinds(query: str, kinds: tuple[str, ...]) -> tuple[set[str], bool
         targets = {_KIND_BY_PHRASE[phrase] for phrase in _EVIDENCE_PHRASE.findall(words)}
         # "Don't cancel" preserves the task. A separate refusal still applies.
         if _WITHDRAWN.match(words) or _WITHDRAWAL_ASSERTION.match(words):
-            if not targets:
-                return set(kinds), True
-            withdrawn.update(targets)
+            # An unqualified cancellation pauses every kind, including
+            # later mentions. Only an explicit new review can restore one.
+            withdrawn.update(targets or kinds)
             saw_withdrawal = True
         elif _REVIEW_TASK.match(words):
             # A new review can use the same evidence kind as a canceled one.

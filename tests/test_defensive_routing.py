@@ -2,7 +2,7 @@
 
 import pytest
 
-from cops.routing import route_request
+from cops.routing import RoutingDecision, route_request
 
 
 @pytest.mark.parametrize(
@@ -192,23 +192,14 @@ def test_recovery_constraint_preserves_review(question: str) -> None:
     assert decision.primary_profile and decision.primary_profile.id == "cops-incident-responder"
 
 
-@pytest.mark.parametrize(
-    "question",
-    [
-        "Do not review my login alert.",
-        "Please cancel the review of this security incident report.",
-        "Please check my sign-in logs. Never mind.",
-        "Do not start incident recovery or review the plan.",
-        "Cancel incident recovery. Do not review our incident recovery plan.",
-    ],
-)
-def test_withdrawal_bypasses_optional_classifier(question: str) -> None:
-    """A paused request must never reach an optional provider."""
+def _paused_decision(question: str) -> RoutingDecision:
+    """Verify that a withdrawal prevents delegation even if a new review follows."""
     from cops.routing.classifier import ClassifierRequest, ClassifierResponse
 
     calls = []
 
     def classify(request: ClassifierRequest) -> ClassifierResponse:
+        """Record accidental submission of a query containing a withdrawn task."""
         calls.append(request)
         return ClassifierResponse("cops-soc-analyst", 0.99)
 
@@ -222,6 +213,22 @@ def test_withdrawal_bypasses_optional_classifier(question: str) -> None:
     assert not calls
     assert decision.status == "clarification_required"
     assert decision.primary_profile is None and decision.triad_plan is None
+    return decision
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Do not review my login alert.",
+        "Please cancel the review of this security incident report.",
+        "Please check my sign-in logs. Never mind.",
+        "Do not start incident recovery or review the plan.",
+        "Cancel incident recovery. Do not review our incident recovery plan.",
+    ],
+)
+def test_withdrawal_bypasses_optional_classifier(question: str) -> None:
+    """A paused request must never reach an optional provider."""
+    decision = _paused_decision(question)
     assert decision.clarification and not decision.clarification["options"]
 
 
@@ -245,6 +252,20 @@ def test_withdrawal_bypasses_optional_classifier(question: str) -> None:
         ("Skip the login export, but could you check my new sign-in records?", "cops-soc-analyst"),
         ("Cancel the review of the security incident report. Review our incident timeline.", "cops-incident-responder"),
         ("Do not review the old sign-in alert. The new login alert is archived.", None),
+        ("Cancel the review. Please check the incident timeline.", "cops-incident-responder"),
+        ("Review my login alert. Never mind. Check the incident timeline.", "cops-incident-responder"),
+        ("Review the policy document and the incident timeline. Cancel. Review my login alert.", "cops-soc-analyst"),
+        ("Cancel the review, then please check my sign-in records.", "cops-soc-analyst"),
+        ("The request was withdrawn. Can you assess this incident timeline?", "cops-incident-responder"),
+        ("Review my sign-in alert. Cancel the review. Please check the control matrix.", "cops-compliance-auditor"),
+        ("Review my sign-in records. Never mind. Please check the new sign-in alert.", "cops-soc-analyst"),
+        ("Review my login alert. Cancel the review. The incident timeline is attached.", None),
+        ("Cancel the review. Please check my sign-in logs. Never mind.", None),
+        ("Cancel the review. Do not review the incident timeline.", None),
+        (
+            "Never mind. Review my login alert. Stop the investigation. Check my incident timeline.",
+            "cops-incident-responder",
+        ),
         ("Review my login alert. Cancel the review of my login alert.", None),
         ("Do not cancel the review of my sign-in alert. Never mind.", None),
         ("Do not review the old sign-in alert. Review the new login alert. Cancel.", None),
@@ -254,9 +275,7 @@ def test_withdrawal_bypasses_optional_classifier(question: str) -> None:
 )
 def test_targeted_withdrawal(question: str, expected: str | None) -> None:
     """Pause inference and retain only evidence choices belonging to active reviews."""
-    decision = route_request(question)
-    assert decision.status == "clarification_required"
-    assert decision.primary_profile is None and decision.triad_plan is None
+    decision = _paused_decision(question)
     assert decision.clarification
     options = [item["specialist_id"] for item in decision.clarification["options"]]
     assert options == ([expected] if expected else [])
