@@ -151,9 +151,10 @@ remain visible and cannot substantiate a negative finding. Report code must not
 import the case engine's private storage details.
 
 `case-report` writes matching JSON and Markdown from one validated case revision.
-The templates are `investigation-brief`, `technical-assessment`,
-`follow-up-retest`, and `shift-case-update`, each at version 1. The analyst
-supplies a disposition, confidence and basis, and next action; the export
+New technical assessments use `technical-assessment` version 2. The
+`investigation-brief`, `follow-up-retest` and `shift-case-update` templates
+use version 1. The analyst supplies a disposition, confidence and basis,
+and next action. The export
 preserves coverage gaps and unresolved claims. Pass the prior JSON export with
 `--previous-report` to revise the assessment of that same case revision.
 Reuse the question from the earlier JSON report (`report.question`).
@@ -163,6 +164,12 @@ keep the same report ID and revision. A different view cannot overwrite the
 original files. For the unusual sign-in claim, the technical view lists
 expected account use and unexpected sign-in activity as hypotheses. Read the
 disposition and open questions to see what the evidence actually establishes.
+
+An archived technical report still renders with version 1 when opened with
+`case-followup` without a template override. Select `--template technical-assessment`
+to render version 2 from that same record. Use a fresh output directory for
+the new view. The original JSON and Markdown pair remains available for replay.
+
 For new evidence use `case-followup` with the original case and report as above. These files record an
 analyst's assessment of supplied local evidence; they do not verify an account
 or make a remote query.

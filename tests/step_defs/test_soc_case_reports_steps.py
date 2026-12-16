@@ -91,8 +91,10 @@ def same_findings(state):
 @then("each presentation identifies its template ID and version")
 def versioned_templates(state):
     for template_id, (markdown, exported) in state["presentations"].items():
-        assert f"`{template_id}` version 1" in markdown
-        assert f'"id":"{template_id}"' in exported
+        version = TEMPLATE_VERSIONS[template_id]
+        assert f"`{template_id}` version {version}" in markdown
+        payload = json.loads(exported)
+        assert payload["template"] == payload["report"]["template"] == {"id": template_id, "version": version}
 
 
 @then("the report ID is unchanged and the revision increases")

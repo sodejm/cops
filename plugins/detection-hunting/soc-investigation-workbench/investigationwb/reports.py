@@ -17,7 +17,7 @@ REPORT_SCHEMA = "cops.soc-case-report/v1"
 EXPORT_SCHEMA = "cops.soc-case-report-export/v1"
 TEMPLATE_VERSIONS = {
     "investigation-brief": 1,
-    "technical-assessment": 1,
+    "technical-assessment": 2,
     "follow-up-retest": 1,
     "shift-case-update": 1,
 }
@@ -451,6 +451,10 @@ def validate_report(report: Mapping[str, object]) -> dict[str, Any]:
             open_questions=value["open_questions"],
             recommendations=value["recommendations"],
         )
+        # Preserve the original presentation for archived technical records.
+        # Canonical comparison below still enforces exact types and fields.
+        if value["template"] == {"id": "technical-assessment", "version": 1}:
+            expected["template"] = {"id": "technical-assessment", "version": 1}
         revision = _integer(value["revision"], "revision", minimum=1)
         if revision > 1:
             changes = value["changes"]
@@ -509,10 +513,11 @@ def present_report(report: Mapping[str, object], template_id: str | None) -> dic
     copy_report = validate_report(report)
     if copy_report.get("schema_version") != REPORT_SCHEMA:
         _fail("report.schema_version", f"must be {REPORT_SCHEMA}")
-    selected = template_id or copy_report.get("template", {}).get("id")
-    if selected not in TEMPLATE_VERSIONS:
+    if template_id is None:
+        return copy_report
+    if template_id not in TEMPLATE_VERSIONS:
         _fail("template_id", "is not supported")
-    copy_report["template"] = {"id": selected, "version": TEMPLATE_VERSIONS[selected]}
+    copy_report["template"] = {"id": template_id, "version": TEMPLATE_VERSIONS[template_id]}
     _canonical_bytes(copy_report)
     return copy_report
 
@@ -603,9 +608,11 @@ def _brief(report: Mapping[str, Any]) -> list[str]:
 
 def _technical(report: Mapping[str, Any]) -> list[str]:
     """Keep hypotheses distinct from findings, including on older report revisions."""
-    hypotheses = []
-    if any(claim["claim_id"] == SIGNIN_CLAIM_ID for claim in report["claims"]):
-        hypotheses = ["### Hypotheses considered", "", *_bullet(SIGNIN_ALTERNATIVES), ""]
+    discussion = []
+    if report["template"]["version"] == 2:
+        if any(claim["claim_id"] == SIGNIN_CLAIM_ID for claim in report["claims"]):
+            discussion.extend(["### Hypotheses considered", "", *_bullet(SIGNIN_ALTERNATIVES), ""])
+        discussion.extend(["## Open questions", "", *_bullet(report["open_questions"]), ""])
     return [
         "## Assessment question",
         "",
@@ -625,11 +632,7 @@ def _technical(report: Mapping[str, Any]) -> list[str]:
         "",
         f"Disposition: {report['disposition']}",
         "",
-        *hypotheses,
-        "## Open questions",
-        "",
-        *_bullet(report["open_questions"]),
-        "",
+        *discussion,
         "## Limitations",
         "",
         *_bullet(report["limitations"]),

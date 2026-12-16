@@ -230,7 +230,7 @@ def test_installed_soc_case_to_versioned_report_offline(installed):
     technical = successful(run(installed, skill, *view_args))
     assert technical["status"] == "written"
     presented = json.loads(next(Path(p) for p in technical["paths"] if p.endswith(".json")).read_text())
-    assert presented["template"] == {"id": "technical-assessment", "version": 1}
+    assert presented["template"] == {"id": "technical-assessment", "version": 2}
     assert presented["report"] == {**exported["report"], "template": presented["template"]}
     assessment = next(Path(p) for p in technical["paths"] if p.endswith(".md")).read_text()
     assert "Template: `technical-assessment`" in assessment
