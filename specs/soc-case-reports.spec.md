@@ -46,7 +46,10 @@ accompany an explicit request without narrowing it.
 
 If the scope is unclear, ask one question that distinguishes the entire export
 from the requested subset, such as an account group, device, time range or
-outcome. An unsettled scope blocks file access even if stated separately.
+outcome. For an unresolved choice about whether to include a named group,
+offer the entire export or a review excluding that group. When choosing
+between successes and failures, offer the entire export and each named
+outcome separately. An unsettled scope blocks file access even if stated separately.
 Leave the export unopened and the output directory absent. Repeat the request
 and file options with `--reply` to explicitly choose a whole-file assessment.
 A mention of the complete file, conditional permission, a competing choice
@@ -54,7 +57,10 @@ or a restricted reply cannot broaden the review. If the original question
 establishes the assessment, the reply can carry that assessment forward by
 explicitly choosing the complete supplied evidence. For an unresolved time
 or account choice, that can mean the full period or every account in that
-export, provided the choice resolves the remaining scope. A different task,
+export, provided the choice resolves the remaining scope. A reply can
+explicitly include a named administrative or privileged account group and
+all remaining accounts in the same export when that inclusion is the only
+open scope question. A different task,
 a bare affirmation or the inclusion of another subset leaves the export unopened.
 A one-event reply must name a single sign-in in the supplied file and pass
 the one-record check. The command does no filtering.

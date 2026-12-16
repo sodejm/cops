@@ -133,8 +133,14 @@ Prepare a redacted file with only the intended records and check its time
 window before confirming a review of the whole file.
 
 To include every record in that file, repeat the request with
-`--reply "Review all sign-ins for unusual activity."` A vague answer leaves
-the file unopened. The command cannot access live services or change accounts.
+`--reply "Review all sign-ins for unusual activity."` If the one open question
+is whether to include accounts beyond the administrative group, you can reply
+“Include the administrative accounts and all other accounts in this export.”
+For a question about keeping only successes or failures, confirm a review of
+the entire file or prepare a redacted export with the chosen outcome. If you
+choose to exclude a named device group, prepare a redacted export without
+that group. A vague answer leaves the file unopened. The command cannot access
+live services or change accounts.
 
 If you decline the assessment or request a different output such as a count
 or a draft note, the command can return `input_required` without asking for

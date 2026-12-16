@@ -270,7 +270,7 @@ def test_inherited_assessment_requires_unqualified_review_directive(tmp_path, ca
         ),
         (
             "I haven't picked between privileged accounts and the whole export.",
-            "administrative",
+            "privileged accounts",
             "Include every account from the supplied export.",
         ),
         (
@@ -477,3 +477,116 @@ def test_composed_reply_requires_clear_complete_selection(tmp_path, capsys, prev
 )
 def test_scope_clarification_inherits_only_authorized_intent(tmp_path, capsys, prevent_read, query, reply):
     assert ask(tmp_path, capsys, query, reply=reply)["status"] == "input_required"
+
+
+@pytest.mark.parametrize(
+    ("context", "choices", "reply"),
+    [
+        (
+            "The file includes failed attempts and successful attempts. We haven't picked which results to assess.",
+            "only successful sign-ins or only failed sign-ins?",
+            "Review the whole export, failures and successes.",
+        ),
+        (
+            "There were successes and failures. I haven't chosen which outcome to look at.",
+            "only successful sign-ins or only failed sign-ins?",
+            "Assess the entire export, including successes and failures.",
+        ),
+        (
+            "There are shared workstation logins. We're unsure whether to include them.",
+            "or exclude sign-ins from shared devices such as kiosks?",
+            "Use the entire supplied export.",
+        ),
+        (
+            "Several people used kiosks. We're still deciding whether those are in scope.",
+            "or exclude sign-ins from shared devices such as kiosks?",
+            "Use the whole file.",
+        ),
+        (
+            "I'm unsure whether to include only kiosk sign-ins.",
+            "or only sign-ins from shared devices such as kiosks?",
+            "Use the entire supplied export.",
+        ),
+        (
+            "I can't decide between just the kiosk activity or the whole export.",
+            "or only sign-ins from shared devices such as kiosks?",
+            "Use the entire supplied export.",
+        ),
+        (
+            "The request from our team mentions administrative accounts. I'm unsure whether to include the remaining accounts.",
+            "or only sign-ins for administrative accounts?",
+            "Include the administrative accounts and all other accounts in this export.",
+        ),
+        (
+            "I'm unsure whether to include everyone else as well as privileged accounts.",
+            "or only sign-ins for privileged accounts?",
+            "Cover everyone else and the privileged accounts in the supplied export.",
+        ),
+    ],
+)
+def test_scope_question_distinguishes_named_inclusion_and_subset(
+    tmp_path, capsys, monkeypatch, context, choices, reply
+):
+    query = "Could you assess whether these sign-ins look unusual? " + context
+
+    def unexpected_read(path):
+        pytest.fail("Unresolved intake opened the local sign-in file")
+
+    with monkeypatch.context() as guards:
+        guards.setattr("cops.workflows.soc_case.read_json", unexpected_read)
+        first = ask(tmp_path, capsys, query)
+    assert first["status"] == "clarification_required"
+    assert first["question"].endswith(choices) and first["question"].count("?") == 1
+    ask(tmp_path, capsys, query, reply, written=True)
+
+
+@pytest.mark.parametrize(
+    ("context", "reply"),
+    [
+        ("I'm unsure whether to include the kiosk sign-ins.", "Exclude kiosk sign-ins."),
+        ("I'm unsure whether to include the kiosk sign-ins.", "Yes, include those."),
+        ("I haven't picked between failed and successful logins.", "Check failed attempts only."),
+        ("I'm unsure whether to include people besides admin accounts.", "Include admin accounts."),
+        ("I'm unsure whether to include people besides admin accounts.", "Include admin accounts and everyone else."),
+        (
+            "I'm unsure whether to include people besides admin accounts.",
+            "Include admin accounts and other accounts in the export.",
+        ),
+        (
+            "I'm unsure whether to include people besides admin accounts. I'm still deciding what cutoffs to use.",
+            "Include admin accounts and everyone else in the export.",
+        ),
+        (
+            "I'm unsure whether to include people besides admin accounts.",
+            "Include privileged accounts and everyone else in the export.",
+        ),
+        (
+            "I'm unsure whether to include people besides admin accounts.",
+            "Include admin accounts and everyone else in the export before noon.",
+        ),
+        (
+            "I'm unsure whether to include people besides admin accounts. I haven't settled on a location.",
+            "Include admin accounts and everyone else in the export.",
+        ),
+        (
+            "I'm unsure whether to include people besides admin accounts. I haven't picked which days.",
+            "Include admin accounts and everyone else in the export.",
+        ),
+        (
+            "The team asked about administrative accounts. I'm undecided what kind of application to check.",
+            "Include the administrative accounts and everyone else in the export.",
+        ),
+        (
+            "I'm unsure whether to include people besides admin accounts.",
+            "Include admin accounts and everyone else in the export. Actually, wait.",
+        ),
+        (
+            "I'm unsure whether to include people besides admin accounts.",
+            '"Include admin accounts and everyone else in the export."',
+        ),
+    ],
+)
+def test_subset_and_other_limits_do_not_become_whole_file_permission(tmp_path, capsys, prevent_read, context, reply):
+    query = "Could you assess whether these sign-ins look unusual? " + context
+    assert ask(tmp_path, capsys, query)["status"] == "clarification_required"
+    assert ask(tmp_path, capsys, query, reply)["status"] == "input_required"
