@@ -12,6 +12,7 @@ from queue import Empty, Queue
 from threading import Thread
 from typing import Protocol
 
+from ._boundaries import stand_down, unsettled_question
 from ._outcomes import requested_outcomes
 from ._requests import (
     REQUEST_PREFIX,
@@ -321,6 +322,20 @@ def _clarification(
     )
 
 
+def _paused(query: str, reason: str) -> RoutingDecision:
+    """Retain the non-routing wire status without soliciting a new action."""
+    result = _clarification(query, [], reason, {}, question="The review is on hold.")
+    return replace(
+        result,
+        clarification={**(result.clarification or {}), "free_word_reply": "No reply is needed."},
+        next_steps={
+            "interpretation": reason,
+            "first_step": "No reply is needed.",
+            "you_provide": {"to_discuss": [], "to_analyze": [], "to_execute": []},
+        },
+    )
+
+
 def _routed(
     query: str,
     candidate: RoutingCandidate,
@@ -406,6 +421,14 @@ def route_request(
             )
             return _routed(clean_query, candidate, [candidate], registry_path, force_critical)
 
+    # A stop is terminal unless there are other declared or still-active
+    # evidence choices. Preserve intentional specialist selection above.
+    if not input_kinds and not (withdrawn and guidance):
+        if withdrawn:
+            return _paused(clean_query, "The evidence review was withdrawn.")
+        if stand_down(clean_query):
+            return _paused(clean_query, "The requested action was declined.")
+
     outcomes = requested_outcomes(clean_query).intersection(
         profile.id for profile in profiles if any(_is_request(profile, t) for t in profile.symptom_triggers)
     )
@@ -431,11 +454,11 @@ def route_request(
             if withdrawn and guidance
             else pause
         )
-    elif missing_target(clean_query):
+    elif (choice := unsettled_question(clean_query)) or missing_target(clean_query):
         # Even a perfect topic match cannot pick a missing version or scope.
         # Preserve input guidance, but do not have a provider make that choice.
         deterministic_reason = "The request leaves the input or scope undecided."
-        question = "Which input or scope should the review use?"
+        question = choice or "Which input or scope should the review use?"
         if not guidance and not input_kinds:
             return _clarification(clean_query, [], deterministic_reason, {}, question=question)
         candidates = []

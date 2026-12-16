@@ -103,6 +103,13 @@ An instruction to omit names does not withdraw a review. A declared
 input can still supply choices. These checks use a limited set of
 verbs and sentence patterns and do not interpret arbitrary prose.
 
+A recognized cancellation with no other active evidence choice keeps
+the existing `clarification_required` wire status. The message puts
+the review on hold and asks for no reply. The result offers no
+specialist, skill or next input. When the user is still choosing a task,
+the question can name two competing outcomes or a missing input such
+as the reference column. Neither path calls the optional classifier.
+
 Ask which task to do first when the user gives separate reviews
 equal priority, asks for a choice between two activities or names
 different subjects without choosing one. For example, “Is this about
