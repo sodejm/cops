@@ -79,8 +79,10 @@ of tenant or cross-host validation are included.
 - The local case-revision contract accepts only an allowlisted, redacted Entra
   export. It records the ordinary question as a digest, binds observations and
   coverage to an opaque account and UTC scope, and creates owner-only immutable
-  revisions. Exact retries are idempotent. A scope change creates a linked
-  interpretation revision before evidence for the changed boundary is accepted.
+  revisions. Exact retries are idempotent. The CLI pauses on a scope change.
+  The Python API creates a linked interpretation revision without evidence.
+  Use case-report to revise an assessment on the same snapshot and case-followup
+  with the original case and report to incorporate new same-scope evidence.
 - The stable `cops.soc-report-input/v1` mapping exposes case identity, revision,
   digest, scope, explicit source coverage, observation references, claims, and
   limitations. Coverage entries include source, completeness, covered start/end,

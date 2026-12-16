@@ -225,6 +225,16 @@ class VersionedHandoffTests(unittest.TestCase):
         self.assertIn("`analysis` to `review`", text)
         self.assertNotIn("device-a", json.dumps(handoff) + text)
 
+    def test_failed_sync_removes_only_new_files_and_allows_retry(self) -> None:
+        handoff = self.build()
+        for index in (0, 1):
+            out = self.out / str(index)
+            with patch.object(os, "fsync", side_effect=[None] * index + [OSError("sync failed")]):
+                with self.assertRaisesRegex(OSError, "sync failed"):
+                    write_handoff_version(out, handoff)
+            self.assertEqual(list(out.iterdir()), [])
+            self.assertEqual(write_handoff_version(out, handoff)["status"], "written")
+
     def test_retry_writes_one_version_without_overwrite(self) -> None:
         handoff = self.build()
         first = write_handoff_version(self.out, handoff)

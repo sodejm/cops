@@ -108,8 +108,10 @@ JSON and Markdown report, run `case-report <case-revision.json> --question
 device evidence" --out-dir <private-directory>`. The four template IDs are
 `investigation-brief`, `technical-assessment`, `follow-up-retest`, and
 `shift-case-update`; select one with `--template`. Use `--previous-report` with
-the earlier JSON export to create a new revision when the case or assessment
-changes. Inputs must be regular local JSON files of at most 1 MiB. Output files
+the earlier JSON export to revise the assessment of the same case revision.
+For new same-scope evidence, use case-followup with the original case and report
+as shown above. A scope change pauses the CLI. It cannot create the linked
+empty revision available through the Python API. Inputs must be regular local JSON files of at most 1 MiB. Output files
 are owner-only on POSIX and exact retries leave them unchanged. Reports present
 the operator's disposition; they do not verify it or contact a provider.
 """

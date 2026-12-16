@@ -137,8 +137,9 @@ to pause for a confirmed scope and new supplied evidence. Add `--handoff-dir`
 with a private directory to record either follow-up route.
 
 Case revision, handoff, and report files are owner-only on POSIX. Exact retries return
-the existing version; different content cannot overwrite one. A changed scope
-must first create a linked interpretation revision with no collected evidence.
+the existing version; different content cannot overwrite one. The CLI pauses on a changed
+scope. Only the Python API (`casework.change_scope`) creates a linked
+interpretation revision with no collected evidence.
 The earlier revision remains available and unchanged.
 
 The report input boundary is
@@ -154,7 +155,8 @@ The templates are `investigation-brief`, `technical-assessment`,
 `follow-up-retest`, and `shift-case-update`, each at version 1. The analyst
 supplies a disposition, confidence and basis, and next action; the export
 preserves coverage gaps and unresolved claims. Pass the prior JSON export with
-`--previous-report` to create the next report revision. These files record an
+`--previous-report` to revise the assessment of that same case revision.
+For new evidence use `case-followup` with the original case and report as above. These files record an
 analyst's assessment of supplied local evidence; they do not verify an account
 or make a remote query.
 

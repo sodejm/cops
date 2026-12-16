@@ -1,5 +1,6 @@
 """Focused unit tests for deterministic versioned SOC reports."""
 
+import os
 import sys
 from copy import deepcopy
 from pathlib import Path
@@ -10,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "plugins/detection-hunting/soc-investigation-workbench"
 sys.path.insert(0, str(PLUGIN))
 
+from investigationwb.report_files import write_report_version  # noqa: E402
 from investigationwb.reports import (  # noqa: E402
     TEMPLATE_VERSIONS,
     ReportError,
@@ -89,6 +91,23 @@ def report_input(**overrides):
     }
     values.update(overrides)
     return values
+
+
+@pytest.mark.parametrize("index", [0, 1])
+def test_interrupted_report_export_allows_retry(tmp_path, monkeypatch, index):
+    report = build_report(snapshot(), **report_input())
+    calls = iter(range(2))
+
+    def interrupt_sync(_descriptor):
+        if next(calls) == index:
+            raise OSError("sync failed")
+
+    with monkeypatch.context() as context:
+        context.setattr(os, "fsync", interrupt_sync)
+        with pytest.raises(OSError, match="sync failed"):
+            write_report_version(tmp_path, report)
+    assert list(tmp_path.iterdir()) == []
+    assert write_report_version(tmp_path, report)["status"] == "written"
 
 
 def test_default_brief_and_json_are_deterministic_and_traceable():
