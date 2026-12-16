@@ -29,6 +29,7 @@ COVERAGE = {"complete", "partial", "unavailable", "stale", "error"}
 DISPOSITIONS = {"supports", "conflicts", "neutral"}
 # These are the two hypotheses under review, independent of the case outcome.
 SIGNIN_CLAIM_ID = "claim-unusual-signin"
+SIGNIN_COVERAGE_ACTION = "Review the supplied observations and confirm coverage for the scoped account and time window."
 SIGNIN_ALTERNATIVES = ("Expected account use", "Unexpected sign-in activity")
 
 
