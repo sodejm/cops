@@ -1,0 +1,230 @@
+{
+  "stage": "implementation",
+  "request": "Integrate the local SOC case, lifecycle handoff and versioned report workflow for #287, #364 and #365.",
+  "scope": "Offline redacted exports, private case and report artifacts, review runner, SOC documentation and tests.",
+  "setup": "Use Python 3.14 with repository test dependencies from the repository root.",
+  "constraints": "Synthetic data only. No provider access, hosted writes or live refresh.",
+  "steps": [
+    {
+      "action": "Add a regression that runs the public SOC playback with inherited Python network audit denial and verifies all three outcomes complete without retained output.",
+      "paths": [
+        "tests/step_defs/test_soc_investigation.py"
+      ],
+      "verify": {
+        "command": "uv run --no-project --with-requirements requirements.txt pytest -q tests/step_defs/test_soc_investigation.py::test_default_playback_completes_with_network_access_denied",
+        "expected": "The public playback passes, emits no stderr, and leaves no playback directory while network audit events are denied."
+      }
+    },
+    {
+      "action": "Document the network-denied playback evidence and the remaining independent-review and host-exercise conditions for stable status.",
+      "paths": [
+        "plugins/detection-hunting/soc-investigation-workbench/docs/VERIFICATION.md",
+        "plugins/detection-hunting/soc-investigation-workbench/docs/validation.md"
+      ],
+      "verify": {
+        "command": "python3 -m cops check soc-investigation-workbench",
+        "expected": "The development package validator passes while the package remains beta and live-provider behavior remains unverified."
+      }
+    },
+    {
+      "action": "Specify the versioned input, record, revision, redaction, and template contracts before implementation.",
+      "verify": {
+        "command": "python3 tools/push_gate/session_delivery.py plan docs/session-plans/issue-365-soc-case-reports.json",
+        "expected": "The delivery plan and exact acceptance selectors validate."
+      },
+      "paths": [
+        "specs/soc-case-reports.spec.md",
+        "specs/features/soc_case_reports.feature",
+        "docs/session-plans/issue-365-soc-case-reports.json"
+      ]
+    },
+    {
+      "action": "Implement and document a standalone standard-library report module with canonical JSON and fixed Markdown templates.",
+      "verify": {
+        "command": "pytest -q tests/test_soc_case_reports.py tests/step_defs/test_soc_case_reports_steps.py",
+        "expected": "All deterministic report unit and executable acceptance scenarios pass."
+      },
+      "paths": [
+        "plugins/detection-hunting/soc-investigation-workbench/investigationwb/reports.py",
+        "plugins/detection-hunting/soc-investigation-workbench/docs/workflow.md",
+        "docs/THREAT_MODEL.md",
+        "tests/test_soc_case_reports.py",
+        "tests/step_defs/test_soc_case_reports_steps.py"
+      ]
+    },
+    {
+      "action": "Create and validate immutable case revisions from one ordinary question and one allowlisted redacted Entra export.",
+      "paths": [
+        "plugins/detection-hunting/soc-investigation-workbench/investigationwb/casework.py",
+        "tests/fixtures/soc_case/redacted_entra_conflict.json"
+      ],
+      "verify": {
+        "command": "uv run --no-project --with-requirements requirements.txt pytest -q tests/test_soc_casework.py",
+        "expected": "The scoped brief, complete-empty, conflict, unavailable coverage, retry, revision, scope-change, private-write, and network-denial cases pass."
+      }
+    },
+    {
+      "action": "Create validated versioned lifecycle handoffs and derive matching structured and human-readable local files.",
+      "paths": [
+        "plugins/detection-hunting/soc-investigation-workbench/investigationwb/versioned_handoff.py",
+        "plugins/detection-hunting/soc-investigation-workbench/investigationwb/cli.py"
+      ],
+      "verify": {
+        "command": "uv run --no-project --with-requirements requirements.txt pytest -q tests/test_soc_casework.py",
+        "expected": "Template, transition, version, case, revision, evidence-reference, idempotence, redaction, permissions, and view-equivalence assertions pass."
+      }
+    },
+    {
+      "action": "Expose case-start, case-handoff, and case-report through the source command and installed review facet, using the same case and report contracts.",
+      "verify": {
+        "command": "python3 -m pytest -q tests/test_pack_soc.py::test_installed_soc_case_to_versioned_report_offline",
+        "expected": "An installed skill writes an immutable case, handoff, and two report revisions from redacted local input."
+      },
+      "paths": [
+        "cops/pack_assets/soc/review.py",
+        "cops/pack_soc.py",
+        "plugins/detection-hunting/soc-investigation-workbench/investigationwb/casework.py",
+        "plugins/detection-hunting/soc-investigation-workbench/investigationwb/cli.py",
+        "plugins/detection-hunting/soc-investigation-workbench/investigationwb/report_files.py",
+        "plugins/detection-hunting/soc-investigation-workbench/investigationwb/reports.py",
+        "tests/test_pack_soc.py"
+      ]
+    },
+    {
+      "action": "Document valid template transitions and local report exports without claiming independent evidence verification.",
+      "verify": {
+        "command": "make check-docs PYTHON=python3",
+        "expected": "Documentation checks pass."
+      },
+      "paths": [
+        "plugins/detection-hunting/soc-investigation-workbench/README.md",
+        "plugins/detection-hunting/soc-investigation-workbench/docs/workflow.md",
+        "cops/pack_soc.py"
+      ]
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "plugins/detection-hunting/soc-investigation-workbench/scripts/run_demo.py",
+      "given": "The packaged malicious, benign, and insufficient-evidence fixtures and a private disposable output directory.",
+      "when": "Run the default public playback through the repository Python interpreter.",
+      "then": "The playback reports passed and removes its private temporary output.",
+      "paths": [
+        "tests/step_defs/test_soc_investigation.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/step_defs/test_soc_investigation.py::test_default_playback_output_is_disposable_and_private"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "plugins/detection-hunting/soc-investigation-workbench/scripts/run_demo.py",
+      "given": "The same packaged fixtures with a sitecustomize audit hook that rejects socket, urllib, and http.client events in every Python interpreter.",
+      "when": "Run the public playback, including its local case CLI and vendored evaluator subprocesses.",
+      "then": "All three outcomes pass without network audit events, stderr, or retained playback output.",
+      "paths": [
+        "tests/step_defs/test_soc_investigation.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/step_defs/test_soc_investigation.py::test_default_playback_completes_with_network_access_denied"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "The local report API receives one redacted case snapshot.",
+      "given": "A snapshot with complete and unavailable coverage plus evidence-linked claims.",
+      "when": "The default report is built and rendered as Markdown and JSON.",
+      "then": "Both formats are deterministic and preserve stable IDs, revision, coverage, and claim references.",
+      "runner": "pytest",
+      "test": "tests/test_soc_case_reports.py::test_default_brief_and_json_are_deterministic_and_traceable",
+      "paths": [
+        "plugins/detection-hunting/soc-investigation-workbench/investigationwb/reports.py",
+        "specs/features/soc_case_reports.feature",
+        "tests/test_soc_case_reports.py",
+        "tests/step_defs/test_soc_case_reports_steps.py"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "The local report API receives input containing sensitive material.",
+      "given": "A permitted claim also contains a direct identifier field and credential-like text.",
+      "when": "The report and both export formats are built.",
+      "then": "Sensitive values are absent and the report records bounded redaction paths.",
+      "runner": "pytest",
+      "test": "tests/test_soc_case_reports.py::test_sensitive_fields_and_credential_values_are_redacted",
+      "paths": [
+        "plugins/detection-hunting/soc-investigation-workbench/investigationwb/reports.py",
+        "specs/features/soc_case_reports.feature",
+        "tests/test_soc_case_reports.py",
+        "tests/step_defs/test_soc_case_reports_steps.py"
+      ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "plugins/detection-hunting/soc-investigation-workbench/scripts/investigate.py case-start",
+      "given": "One ordinary question and an allowlisted redacted Entra export with conflicting sign-ins and unavailable device coverage.",
+      "when": "Create the case revision and scoped brief locally.",
+      "then": "The owner-only revision is immutable, the brief remains unresolved, and no provider or socket is used.",
+      "paths": [
+        "plugins/detection-hunting/soc-investigation-workbench/investigationwb/casework.py",
+        "plugins/detection-hunting/soc-investigation-workbench/investigationwb/cli.py",
+        "plugins/detection-hunting/soc-investigation-workbench/scripts/validate-package.py",
+        "specs/features/soc_investigation.feature",
+        "tests/fixtures/soc_case/redacted_entra_conflict.json",
+        "tests/step_defs/test_soc_investigation.py",
+        "tests/test_soc_casework.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_soc_casework.py::SOCCaseRevisionTests::test_normal_cli_entry_point_returns_brief_and_local_export"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "plugins/detection-hunting/soc-investigation-workbench/scripts/investigate.py case-handoff",
+      "given": "One validated immutable case revision and a named version-one lifecycle template.",
+      "when": "Create, retry, render, or tamper with the handoff.",
+      "then": "Exact retries remain unchanged and mismatched versions, transitions, case bindings, revisions, or evidence references fail closed.",
+      "paths": [
+        "plugins/detection-hunting/soc-investigation-workbench/investigationwb/cli.py",
+        "plugins/detection-hunting/soc-investigation-workbench/investigationwb/versioned_handoff.py",
+        "specs/features/soc_investigation.feature",
+        "tests/step_defs/test_soc_investigation.py",
+        "tests/test_soc_casework.py"
+      ],
+      "runner": "pytest",
+      "test": "tests/test_soc_casework.py::VersionedHandoffTests::test_mismatched_case_revision_transition_and_template_fail_closed"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "The installed SOC review command reads one redacted local Entra fixture.",
+      "given": "A new case with conflicting observations and missing device coverage.",
+      "when": "The operator starts a case, exports a shift handoff, exports a report, and revises that report.",
+      "then": "Owner-only local JSON and Markdown versions bind the case digest, preserve gaps, and reuse exact retries without overwriting prior versions.",
+      "runner": "pytest",
+      "test": "tests/test_pack_soc.py::test_installed_soc_case_to_versioned_report_offline",
+      "paths": [
+        "cops/pack_assets/soc/review.py",
+        "cops/pack_soc.py",
+        "plugins/detection-hunting/soc-investigation-workbench/investigationwb/casework.py",
+        "plugins/detection-hunting/soc-investigation-workbench/investigationwb/cli.py",
+        "plugins/detection-hunting/soc-investigation-workbench/investigationwb/report_files.py",
+        "plugins/detection-hunting/soc-investigation-workbench/investigationwb/reports.py",
+        "tests/test_pack_soc.py"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "The installed SOC review command receives an invalid previous report file.",
+      "given": "A valid case revision and a JSON file with the wrong report schema.",
+      "when": "The operator requests a later report revision.",
+      "then": "The command rejects the file without creating a report directory or leaking input content.",
+      "runner": "pytest",
+      "test": "tests/test_pack_soc.py::test_installed_soc_case_report_rejects_bad_previous_export",
+      "paths": [
+        "cops/pack_assets/soc/review.py",
+        "plugins/detection-hunting/soc-investigation-workbench/investigationwb/cli.py",
+        "plugins/detection-hunting/soc-investigation-workbench/investigationwb/report_files.py",
+        "tests/test_pack_soc.py"
+      ]
+    }
+  ],
+  "pending": []
+}

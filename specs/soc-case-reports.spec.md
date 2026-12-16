@@ -1,0 +1,69 @@
+# Versioned SOC case reports
+
+## Purpose
+
+Turn one redacted, immutable SOC case revision into a versioned report record
+and deterministic local Markdown or JSON. Report templates change presentation,
+not findings. The implementation performs no provider, network, or socket calls.
+
+## Input contract
+
+`investigationwb.reports.build_report` consumes a mapping with schema
+`cops.soc-report-input/v1`. It contains a case alias and revision, a case digest,
+a bounded tenant/account scope, source coverage, opaque observation digests,
+claims, and limitations. Raw provider records, query text, credentials, and
+direct identifiers are outside the contract.
+
+Source coverage entries identify the source alias, status (`complete`, `partial`,
+`unavailable`, or `error`), time window, and result count. A complete empty
+source is represented by `complete` and a result count of zero; it is never
+silently converted into evidence for a negative conclusion. Claim status is
+`observation`, `assessment`, `unknown`, or `contested`. Factual claims reference
+supporting observation digests; contested claims also reference conflicting
+observation digests. Unknown claims carry no claim-level references; source
+coverage and opaque observation inventory remain visible without implying a
+finding.
+
+## Report record
+
+The validated record has stable report ID, monotonically increasing revision,
+template ID/version, case ID/revision/digest, evidence snapshot digest and time
+window, source coverage, claim-to-evidence references, limitations, open
+questions, next action, and redaction metadata.
+
+The report ID is derived from the case alias and normalized question. Rebuilding
+with identical semantic input returns the previous record unchanged. New case
+evidence or a revised conclusion creates the next report revision and a stable,
+sorted change summary. The previous record remains readable. A follow-up/retest
+template exposes the baseline revision and changes.
+
+Sensitive mapping fields are removed and credential-like values in permitted
+text are replaced before validation. Unknown non-sensitive fields, raw evidence,
+invalid digests, missing required data, and unsupported template versions are
+rejected with bounded errors that do not echo input values.
+
+## Templates and exports
+
+Version 1 provides:
+
+- `investigation-brief` (default): answer, confidence and basis, evidence,
+  scope/gaps, unresolved questions, and next action.
+- `technical-assessment`: question, scope/method, coverage, findings and
+  competing explanations, conflicts, limitations, and recommendations.
+- `follow-up-retest`: question, baseline revision, changes, outcome/confidence,
+  evidence added or reused, gaps, and next action.
+- `shift-case-update`: disposition, changes, open questions, next owner/action,
+  and case/evidence references.
+
+Markdown uses fixed headings and ordering. JSON uses sorted keys, compact
+separators, ASCII escaping, rejects non-finite numbers, and ends with one newline.
+Both formats include the selected template ID/version. Rendering another
+template creates a presentation copy and cannot change findings or revision.
+
+## Security boundaries
+
+This feature is a local formatter, not a source-query client, identity resolver,
+truth oracle, calibrated confidence model, or authenticity mechanism. Digests
+provide stable references, not proof. Analysts remain responsible for source
+authorization, accurate aliases, redaction before case construction, and
+appropriately narrow conclusions when coverage is partial or unavailable.

@@ -148,6 +148,64 @@ def test_soc_real_input_and_shared_evaluator(installed):
     assert "not independent evaluators" in SOURCES["soc-investigation-review"]["workflow"]
 
 
+def test_installed_soc_case_to_versioned_report_offline(installed):
+    skill = "soc-investigation-review"
+    export = installed / skill / "assets/fixtures/redacted_entra_conflict.json"
+    case_dir = installed / "case-revisions"
+    report_dir = installed / "case-reports"
+    start_args = ("case-start", "--question", "Was this sign-in unusual?",
+                  "--entra-export", str(export), "--case-id", "case-a",
+                  "--case-dir", str(case_dir))
+    started = successful(run(installed, skill, *start_args))
+    assert started["status"] == "written"
+    assert successful(run(installed, skill, *start_args))["status"] == "unchanged"
+    case_path = Path(started["case_path"])
+    assert case_path.is_file()
+    handoff_dir = installed / "case-handoffs"
+    handoff_args = ("case-handoff", str(case_path), "--template", "shift-resume/v1",
+                    "--producing-role", "soc-analyst", "--receiving-role", "incident-reviewer",
+                    "--next-owner", "review-queue", "--out-dir", str(handoff_dir))
+    handoff = successful(run(installed, skill, *handoff_args))
+    assert handoff["status"] == "written"
+    assert successful(run(installed, skill, *handoff_args))["status"] == "unchanged"
+    handoff_json = next(Path(path) for path in handoff["paths"] if path.endswith(".json"))
+    assert json.loads(handoff_json.read_text())["case_digest"] == started["case_digest"]
+    report_args = ("case-report", str(case_path), "--question", "Was this sign-in unusual?",
+                   "--disposition", "Unresolved pending device evidence",
+                   "--confidence", "unknown", "--confidence-basis", "Device coverage is unavailable",
+                   "--next-action", "Review device evidence", "--out-dir", str(report_dir))
+    first = successful(run(installed, skill, *report_args))
+    assert first["status"] == "written" and first["revision"] == 1
+    assert successful(run(installed, skill, *report_args))["status"] == "unchanged"
+    json_path = next(Path(path) for path in first["paths"] if path.endswith(".json"))
+    markdown_path = next(Path(path) for path in first["paths"] if path.endswith(".md"))
+    exported = json.loads(json_path.read_text())
+    original = json_path.read_bytes()
+    assert exported["report"]["case"]["digest"] == started["case_digest"]
+    assert "Device coverage is unavailable" in markdown_path.read_text()
+    second_args = (*report_args, "--previous-report", str(json_path),
+                   "--open-question", "Did the device state change?")
+    second = successful(run(installed, skill, *second_args))
+    assert second["status"] == "written" and second["revision"] == 2
+    assert json_path.read_bytes() == original
+
+
+def test_installed_soc_case_report_rejects_bad_previous_export(installed):
+    skill = "soc-investigation-review"
+    export = installed / skill / "assets/fixtures/redacted_entra_conflict.json"
+    started = successful(run(installed, skill, "case-start", "--question", "Was this sign-in unusual?",
+                             "--entra-export", str(export), "--case-id", "case-a",
+                             "--case-dir", str(installed / "case-revisions")))
+    wrong = installed / "wrong-report.json"
+    wrong.write_text('{"schema_version":"not-a-report","report":{}}')
+    result = run(installed, skill, "case-report", started["case_path"], "--question", "Was this sign-in unusual?",
+                 "--disposition", "Unresolved", "--confidence", "unknown", "--confidence-basis", "No device coverage",
+                 "--next-action", "Review device evidence", "--previous-report", str(wrong),
+                 "--out-dir", str(installed / "case-reports"))
+    rejected(result)
+    assert not (installed / "case-reports").exists()
+
+
 def test_inventory_real_input_has_counts_and_rejects_path_queries(installed):
     value = inventory(installed)
     result = successful(run(installed, "ad-inventory-and-paths", "review", write_input(installed, value)))

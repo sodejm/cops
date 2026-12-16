@@ -76,6 +76,22 @@ of tenant or cross-host validation are included.
   evidence prose. Inputs must already be redacted; this is not a DLP tool.
   Every completed result exposes its ID, step, outcome, and coverage, including
   complete empty queries, so branch decisions remain inspectable.
+- The local case-revision contract accepts only an allowlisted, redacted Entra
+  export. It records the ordinary question as a digest, binds observations and
+  coverage to an opaque account and UTC scope, and creates owner-only immutable
+  revisions. Exact retries are idempotent. A scope change creates a linked
+  interpretation revision before evidence for the changed boundary is accepted.
+- The stable `cops.soc-report-input/v1` mapping exposes case identity, revision,
+  digest, scope, explicit source coverage, observation references, claims, and
+  limitations. Coverage entries include source, completeness, covered start/end,
+  and result count. Conflicting or incomplete evidence remains unresolved;
+  complete zero-result evidence is explicitly not observed, not benign.
+- `cops.soc-handoff/v1` envelopes use named `/v1` lifecycle templates and bind
+  one exact case revision. They carry transition, producing and receiving roles,
+  next owner, allowed evidence references, open work, and limitations. Validation
+  rejects unsupported versions, incorrect transitions, cross-case references,
+  and case or revision mismatches. Structured and Markdown files are derived
+  from the same validated content and are never overwritten.
 
 ## Acceptance criteria
 
@@ -95,6 +111,19 @@ of tenant or cross-host validation are included.
   is private, is removed after success or failure, and is never reported. Its
   assessment summary is returned inline; only an explicit output directory is
   retained and reported.
+- [x] AC12: One ordinary question and an allowlisted redacted Entra export create
+  a scoped brief and owner-only local revision without provider or socket access.
+  Conflicts and unavailable device coverage remain unresolved, while a complete
+  zero-result sign-in source is explicit.
+- [x] AC13: Case revisions are immutable and linked. Exact retries are
+  idempotent, different evidence creates a new revision, and a changed scope is
+  recorded before collection without altering the prior revision.
+- [x] AC14: The report-input mapping preserves explicit source completeness,
+  covered windows, result counts, supporting and conflicting references, and
+  claim uncertainty without exposing the question or provider identifiers.
+- [x] AC15: Versioned lifecycle handoffs bind one exact case revision and fail
+  closed on wrong templates, versions, transitions, case bindings, revisions,
+  and evidence references. Their JSON and Markdown views agree.
 
 Each criterion has a matching executable scenario in
 `features/soc_investigation.feature`. Unit tests add boundary coverage. Release

@@ -9,11 +9,16 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from .casework import (build_investigation_brief, build_report_snapshot, create_case_revision,
+                       validate_case_revision, write_case_revision)
 from .engine import ContractError, digest, import_result, next_steps, report, revise, validate
 from .files import read_regular
 from .handoff import write_handoff
 from .intake import ingest_sources
+from .report_files import write_report_version
+from .reports import ReportError, build_report
 from .vendor import handoff, sync, verify
+from .versioned_handoff import build_handoff, write_handoff_version
 
 
 def _pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -74,6 +79,42 @@ def main(argv: list[str] | None = None) -> int:
     handoff_cmd.add_argument("case", type=Path, help="Case snapshot JSON.")
     handoff_cmd.add_argument("--out-dir", type=Path, required=True, help="Destination directory for handoff artifacts.")
 
+    case_start = commands.add_parser(
+        "case-start", help="Create an immutable local case revision from a redacted Entra export."
+    )
+    case_start.add_argument("--question", required=True, help="One ordinary investigation question.")
+    case_start.add_argument("--entra-export", type=Path, required=True,
+                            help="Allowlisted, already-redacted Entra JSON export.")
+    case_start.add_argument("--case-id", required=True, help="Opaque lowercase case alias.")
+    case_start.add_argument("--case-dir", type=Path, required=True,
+                            help="Private directory for immutable case revisions.")
+
+    case_handoff = commands.add_parser(
+        "case-handoff", help="Export a validated versioned handoff for one case revision."
+    )
+    case_handoff.add_argument("case", type=Path, help="Immutable case revision JSON.")
+    case_handoff.add_argument("--template", required=True, help="Versioned template, for example analysis-review/v1.")
+    case_handoff.add_argument("--producing-role", required=True)
+    case_handoff.add_argument("--receiving-role", required=True)
+    case_handoff.add_argument("--next-owner", required=True)
+    case_handoff.add_argument("--out-dir", type=Path, required=True)
+
+    case_report = commands.add_parser(
+        "case-report", help="Export a versioned report from one local case revision."
+    )
+    case_report.add_argument("case", type=Path, help="Immutable case revision JSON.")
+    case_report.add_argument("--question", required=True)
+    case_report.add_argument("--disposition", required=True)
+    case_report.add_argument("--confidence", choices=("low", "moderate", "high", "unknown"), required=True)
+    case_report.add_argument("--confidence-basis", required=True)
+    case_report.add_argument("--next-action", required=True)
+    case_report.add_argument("--next-owner")
+    case_report.add_argument("--open-question", action="append", default=[])
+    case_report.add_argument("--recommendation", action="append", default=[])
+    case_report.add_argument("--template", default="investigation-brief")
+    case_report.add_argument("--previous-report", type=Path)
+    case_report.add_argument("--out-dir", type=Path, required=True)
+
     command = commands.add_parser("verify-vendor")
     command.add_argument("--source", type=Path)
     command = commands.add_parser("vendor-sync")
@@ -98,6 +139,41 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "export-handoff":
             case = validate(read_json(args.case))
             output = write_handoff(args.out_dir, case)
+        elif args.command == "case-start":
+            case = create_case_revision(
+                args.question, read_json(args.entra_export), case_id=args.case_id
+            )
+            receipt = write_case_revision(args.case_dir, case)
+            output = {"status": receipt["status"], "brief": build_investigation_brief(case),
+                      "case_path": receipt["path"]}
+        elif args.command == "case-handoff":
+            case = validate_case_revision(read_json(args.case))
+            exported = build_handoff(
+                case, template_id=args.template, producing_role=args.producing_role,
+                receiving_role=args.receiving_role, next_owner=args.next_owner,
+                expected_case_id=case["case_id"], expected_revision=case["revision"],
+            )
+            output = write_handoff_version(args.out_dir, exported)
+        elif args.command == "case-report":
+            case = validate_case_revision(read_json(args.case))
+            previous = None
+            if args.previous_report:
+                previous_export = read_json(args.previous_report)
+                if (not isinstance(previous_export, dict) or
+                        previous_export.get("schema_version") != "cops.soc-case-report-export/v1" or
+                        previous_export.get("format") != "json" or
+                        not isinstance(previous_export.get("report"), dict)):
+                    raise ReportError("previous_report: expected a case report JSON export")
+                previous = previous_export["report"]
+            exported = build_report(
+                build_report_snapshot(case), question=args.question,
+                disposition=args.disposition, confidence=args.confidence,
+                confidence_basis=args.confidence_basis, next_action=args.next_action,
+                next_owner=args.next_owner, open_questions=args.open_question,
+                recommendations=args.recommendation, template_id=args.template,
+                previous_report=previous,
+            )
+            output = write_report_version(args.out_dir, exported)
         else:
             case = validate(read_json(args.case))
             if args.command == "validate":
@@ -115,7 +191,7 @@ def main(argv: list[str] | None = None) -> int:
                 output = {"status": "written", "snapshot_hash": digest(revised)}
         print(json.dumps(output, indent=2, allow_nan=False))
         return 0
-    except ContractError as exc:
+    except (ContractError, ReportError) as exc:
         print(json.dumps({"error": "contract", "message": str(exc)}), file=sys.stderr)
         return 2
     except (OSError, UnicodeError, ValueError, TypeError, KeyError, RecursionError):

@@ -107,8 +107,11 @@ def check(allow_pending_vendor=False):
     feature = (ROOT / "specs/features/soc_investigation.feature").read_text(encoding="utf-8")
     criteria = re.findall(r"^- \[[ x]\] (AC\d+):", spec, re.M)
     scenarios = re.findall(r"^  Scenario: (AC\d+) ", feature, re.M)
+    expected_criteria = {f"AC{number:02d}" for number in range(1, 16)}
     require(
-        len(criteria) == 11 and len(set(criteria)) == 11 and sorted(criteria) == sorted(scenarios),
+        set(criteria) == expected_criteria
+        and len(criteria) == len(expected_criteria)
+        and sorted(criteria) == sorted(scenarios),
         "Acceptance criteria and executable scenarios do not match.",
     )
     validate(read_json(PACKAGE / "examples/case.json"))

@@ -1,7 +1,7 @@
 # Validation and assurance limits
 
 The case engine is tested independently of upstream hunt qualification. The
-executable scenarios map one-to-one to AC01–AC10 in
+executable scenarios map one-to-one to AC01–AC11 in
 `specs/soc-investigation-workbench.spec.md` at the repository root. They cover
 scope and identity, replay and duplicate evidence, contradictions and coverage,
 branching and ranking, DAG validity, budgets, resume/revision, vendor handoffs,
@@ -22,6 +22,9 @@ Dependency reads additionally reject final symlinks or Windows reparse points.
 Vendor hashing streams arbitrary-size regular files in 64 KiB chunks. Tests
 also reject incomplete provenance locks, installed cache additions, and cases
 missing either malicious or benign hypotheses, and verify portable handoff paths.
+The public three-outcome playback also runs with Python network audit events
+denied in every spawned interpreter. Local subprocesses remain allowed because
+the playback intentionally invokes the case CLI and vendored fixture evaluator.
 CI runs the SOC suite and development package validator on Windows with Python
 3.14, alongside the full repository checks on Ubuntu with Python 3.14.
 Vendor tests use clearly synthetic local fixtures; they do not assert that

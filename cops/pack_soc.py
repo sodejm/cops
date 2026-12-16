@@ -17,7 +17,8 @@ raise SystemExit(main({facet!r}, assets))
 '''
 
 
-def _spec(source, plugin, category, facet, description, assets, workflow, extra_assets=None):
+def _spec(source, plugin, category, facet, description, assets, workflow, extra_assets=None,
+          instructions=None):
     return {
         "source_skill": source,
         "plugin_id": plugin,
@@ -28,12 +29,16 @@ def _spec(source, plugin, category, facet, description, assets, workflow, extra_
         "demo": "scripts/run_demo.py",
         "extra_assets": {**_HELPER, **(extra_assets or {})},
         "launcher": _launcher(facet),
-        "instructions": "This installed facet is an offline static review. Follow references/workflow.md for its exact input and command boundary.",
+        "instructions": instructions or "This installed facet is an offline static review. Follow references/workflow.md for its exact input and command boundary.",
         "workflow": workflow,
     }
 
 
 _SOC_ASSETS = ("investigationwb/__init__.py", "investigationwb/engine.py", "examples/case.json")
+_SOC_CASE_ASSETS = _SOC_ASSETS + (
+    "investigationwb/casework.py", "investigationwb/reports.py",
+    "investigationwb/report_files.py", "investigationwb/versioned_handoff.py",
+)
 _SOC_CONTEXT = """
 Use sanitized aliases and content-hashed entity keys in a saved SOC case. The
 canonical case engine checks scope, evidence references, competing malicious and
@@ -69,7 +74,7 @@ components and the stop reason. Start with the complete input contract in
         "detection-hunting",
         "review",
         "Review saved SOC hypothesis support, contradictory evidence and coverage gaps without running hunts.",
-        _SOC_ASSETS,
+        _SOC_CASE_ASSETS,
         """# Saved SOC investigation review
 
 Run `python3 <skill-directory>/scripts/run.py --help` or `demo`. Review real local
@@ -78,8 +83,29 @@ input with `python3 <skill-directory>/scripts/run.py report <case.json>`.
 hypothesis evidence references, completed outcomes, coverage gaps and limitations.
 The report also includes the planning engine's `next` field. It does not establish
 a final malicious/benign verdict, independently verify evidence, or qualify a hunt.
+
+To start a local immutable case from an already-redacted Entra export, run
+`case-start --question "Was this sign-in unusual?" --entra-export <export.json>
+--case-id <opaque-alias> --case-dir <private-directory>`. The input contract is
+shown in `assets/fixtures/redacted_entra_conflict.json`. Use `case-handoff
+<case-revision.json> --template shift-resume/v1 --producing-role soc-analyst
+--receiving-role incident-reviewer --next-owner review-queue --out-dir
+<private-directory>` for a versioned local JSON and Markdown handoff. To export a versioned
+JSON and Markdown report, run `case-report <case-revision.json> --question
+"Was this sign-in unusual?" --disposition "Unresolved" --confidence unknown
+--confidence-basis "Device coverage is unavailable" --next-action "Review
+device evidence" --out-dir <private-directory>`. The four template IDs are
+`investigation-brief`, `technical-assessment`, `follow-up-retest`, and
+`shift-case-update`; select one with `--template`. Use `--previous-report` with
+the earlier JSON export to create a new revision when the case or assessment
+changes. Inputs must be regular local JSON files of at most 1 MiB. Output files
+are owner-only on POSIX and exact retries leave them unchanged. Reports present
+the operator's disposition; they do not verify it or contact a provider.
 """
         + _SOC_CONTEXT,
+        extra_assets={"tests/fixtures/soc_case/redacted_entra_conflict.json":
+                      "fixtures/redacted_entra_conflict.json"},
+        instructions="This installed facet reviews saved evidence and creates local case and report files. Follow references/workflow.md for its input and command boundary.",
     ),
     _spec(
         "ad-inventory-and-paths",
