@@ -1,6 +1,6 @@
 # COPS Secrets Remediation Workbench
 
-Assess redacted Git history and identity evidence to plan credential exposure remediation and review declared correction evidence.
+Review supplied redacted Git history and identity records offline to plan remediation and assess correction evidence.
 
 Maturity: **experimental**. Offline correction playback is available. Worker execution is retired; results are limited to supplied evidence.
 
@@ -19,8 +19,9 @@ From an exported package, run `python3 scripts/demo.py`. Inspect supplied input
 with `python3 scripts/assess.py --input examples/input.json --as-of
 2026-10-15T12:00:00Z`.
 
-The retired Git-history collector is not distributed. Supply previously collected,
-redacted local evidence; this package does not scan repositories or verify live revocation.
+Supply previously collected, redacted local evidence. Repository scans and live
+revocation checks are outside this package’s scope. Correction playback uses
+synthetic fixtures.
 
 Create a strict native report with `python3 scripts/report.py --input
 examples/input.json --as-of 2026-10-15T12:00:00Z --report-id report-demo

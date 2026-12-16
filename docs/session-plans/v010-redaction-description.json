@@ -1,0 +1,65 @@
+{
+  "stage": "implementation",
+  "request": "Describe the Secrets Remediation Workbench as an offline review of supplied redacted records for #336.",
+  "scope": "Portable and native capability descriptions, marketplace descriptions, and workbench documentation.",
+  "setup": "From the repository root, use Python 3.14 with the local test dependencies.",
+  "constraints": "Review supplied redacted records and synthetic fixture outputs locally. Preserve the existing skill lead and routing behavior.",
+  "steps": [
+    {
+      "action": "Revise the source descriptions, regenerate their host projections, and document the evidence limits in the workbench README.",
+      "paths": [
+        "plugins/identity-access/secrets-remediation-workbench/plugin.json",
+        "scripts/agent/native_overrides.json",
+        "plugins/identity-access/secrets-remediation-workbench/.codex-plugin/plugin.json",
+        "plugins/identity-access/secrets-remediation-workbench/.claude-plugin/plugin.json",
+        ".github/plugin/marketplace.json",
+        ".claude-plugin/marketplace.json",
+        "plugins/identity-access/secrets-remediation-workbench/README.md",
+        "tests/test_secrets_remediation_description.py"
+      ],
+      "verify": {
+        "command": "python -m pytest -q tests/test_secrets_remediation_description.py && python -m scripts.agent.native_manifests && python -m cops generate --check && make check check-docs",
+        "expected": "The description regression, generated metadata checks, and repository checks pass."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "Portable, Codex, Claude and GitHub Copilot plugin metadata",
+      "given": "A reader discovers the Secrets Remediation Workbench in a manifest or marketplace.",
+      "when": "The host presents the workbench description.",
+      "then": "The description identifies offline review of supplied redacted records and the published projections agree.",
+      "runner": "pytest",
+      "test": "tests/test_secrets_remediation_description.py::test_secrets_workbench_publishes_offline_evidence_scope",
+      "paths": [
+        "plugins/identity-access/secrets-remediation-workbench/plugin.json",
+        "scripts/agent/native_overrides.json",
+        "plugins/identity-access/secrets-remediation-workbench/.codex-plugin/plugin.json",
+        "plugins/identity-access/secrets-remediation-workbench/.claude-plugin/plugin.json",
+        ".github/plugin/marketplace.json",
+        ".claude-plugin/marketplace.json",
+        "tests/test_secrets_remediation_description.py"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "Portable, Codex, Claude and GitHub Copilot plugin metadata",
+      "given": "The available correction evidence is limited to supplied artifacts and fixture playback.",
+      "when": "A reader checks the short or full description for supported capabilities.",
+      "then": "The descriptions stay within evidence review and omit scanning, verification, and revocation claims.",
+      "runner": "pytest",
+      "test": "tests/test_secrets_remediation_description.py::test_secrets_workbench_descriptions_omit_operational_claims",
+      "paths": [
+        "plugins/identity-access/secrets-remediation-workbench/plugin.json",
+        "scripts/agent/native_overrides.json",
+        "plugins/identity-access/secrets-remediation-workbench/.codex-plugin/plugin.json",
+        "plugins/identity-access/secrets-remediation-workbench/.claude-plugin/plugin.json",
+        ".github/plugin/marketplace.json",
+        ".claude-plugin/marketplace.json",
+        "tests/test_secrets_remediation_description.py"
+      ]
+    }
+  ],
+  "pending": []
+}
