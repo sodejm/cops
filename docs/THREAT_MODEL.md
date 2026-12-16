@@ -1508,6 +1508,14 @@ cross-tenant, stale, conflicting, incomplete, duplicate and malformed records,
 wrong-target HTTP rejection and unchanged source evidence. Producer assertions
 and production Graph semantics remain outside this synthetic service boundary.
 
+## Local advisory and inventory records
+
+A supplied bundle can misstate urgency through string booleans, out-of-range
+scores, uncertain version syntax or future inventory dates. Intake checks JSON
+types and ranges. Unsupported version evidence and ambiguous timestamps require
+verification. The queue summarizes supplied claims only. It cannot establish
+the authenticity of a record or the current state of an asset.
+
 ## Exposure correlation abuse cases
 
 Untrusted imports could substitute a clean route, stale authentication result or

@@ -1,0 +1,45 @@
+{
+  "stage": "implementation",
+  "request": "Qualify the local Exposure Triage path for v0.1.0 without turning ambiguous supplied evidence into a confirmed finding.",
+  "scope": "Tighten intake and evaluation for local JSON bundles, add behavioral acceptance, and correct operator claims. Keep the existing offline CLI and report format.",
+  "setup": "Use isolated codex/v010-exposure-qualification worktree from origin/main. Run with the repository Python 3.14 environment and no remote target access.",
+  "constraints": "Input is operator supplied and untrusted. Unsupported version ranges and timestamps remain unknown. No network discovery, live vulnerability verification, or external data retrieval.",
+  "steps": [
+    {
+      "action": "Reject malformed boolean, score, and collection inputs and retain uncertainty for unsupported version syntax and future inventory times.",
+      "paths": ["plugins/vulnerability-management/exposure-triage-workbench/exposuretriage/ingestion.py", "plugins/vulnerability-management/exposure-triage-workbench/exposuretriage/evaluator.py", "plugins/vulnerability-management/exposure-triage-workbench/tests/test_workbench.py"],
+      "verify": {"command": "python -m pytest -q plugins/vulnerability-management/exposure-triage-workbench/tests/test_workbench.py", "expected": "Intake boundaries and conservative evaluation pass."}
+    },
+    {
+      "action": "Specify and exercise the local CLI evidence boundary, then describe its actual limits in the operator guide.",
+      "paths": ["specs/features/exposure_triage_local_evidence.feature", "tests/step_defs/test_exposure_triage_local_evidence_steps.py", "specs/exposure-triage-local-evidence.spec.md", "plugins/vulnerability-management/exposure-triage-workbench/README.md", "plugins/vulnerability-management/exposure-triage-workbench/docs/PLAYBOOK.md", "plugins/vulnerability-management/exposure-triage-workbench/docs/VERIFICATION.md"],
+      "verify": {"command": "python -m pytest -q tests/step_defs/test_exposure_triage_local_evidence_steps.py", "expected": "CLI rejects misleading input and reports unresolved ranges without remote access."}
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "boundary",
+      "entrypoint": "Exposure Triage CLI intake",
+      "given": "A local bundle contains a string instead of a JSON boolean or an invalid score",
+      "when": "The operator runs the local report command",
+      "then": "The input is rejected before a report is produced",
+      "paths": ["plugins/vulnerability-management/exposure-triage-workbench/exposuretriage/ingestion.py", "plugins/vulnerability-management/exposure-triage-workbench/tests/test_workbench.py", "specs/features/exposure_triage_local_evidence.feature", "tests/step_defs/test_exposure_triage_local_evidence_steps.py"],
+      "runner": "pytest",
+      "test": "plugins/vulnerability-management/exposure-triage-workbench/tests/test_workbench.py::test_boolean_strings_are_rejected_at_intake"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "Exposure Triage local queue",
+      "given": "An advisory range or installed version cannot be parsed reliably",
+      "when": "The local bundle is evaluated",
+      "then": "The finding remains unresolved and requests verification instead of claiming vulnerability",
+      "paths": ["plugins/vulnerability-management/exposure-triage-workbench/exposuretriage/evaluator.py"],
+      "runner": "pytest",
+      "test": "plugins/vulnerability-management/exposure-triage-workbench/tests/test_workbench.py::test_unsupported_version_evidence_never_confirms_vulnerability"
+    }
+  ],
+  "baseline_evidence": "Existing synthetic fixture and CLI tests passed before the added conservative-evidence cases. The new cases exercise unsupported ranges, invalid input types, and future inventory timestamps.",
+  "pending": [],
+  "delivery_pending": ["Exact committed-source full gate and installed wheel acceptance", "Integrated v0.1.0 branch and hosted checks", "Independent human qualification"],
+  "qualification_limitations": ["Synthetic local JSON evidence does not prove live exposure, package presence, source authenticity, or real remediation effectiveness."]
+}
