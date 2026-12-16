@@ -27,8 +27,7 @@
       "runner": "pytest",
       "test": "tests/test_operations_headless.py::test_duplicate_admission_one_run",
       "paths": [
-        "cops/orchestration_store.py",
-        "tests/test_operations_headless.py"
+        "cops/orchestration_store.py"
       ]
     },
     {
