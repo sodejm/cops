@@ -7,14 +7,14 @@ for the required gates and documentation update process.
 ## Identity and scope
 
 - Plugin ID and package version: TODO
-- Tested commit and working-tree/patch state: TODO
+- Tested source commit (full SHA) and working-tree/patch state: TODO
 - Run date/time in UTC, operator, and independent reviewer aliases: TODO
 - Current maturity and proposed maturity: TODO
 - Declared workflow, output contract, and scope being qualified: TODO
 - Python/tool versions, OS, and installation prerequisites: TODO
 - Synthetic input IDs/digests and sanitized representative-input digests: TODO
 - Approved host/data handling context; separate live authorization if applicable: TODO
-- Playbook revision and private evidence bundle alias/digest: TODO
+- Playbook path at the tested revision and private evidence bundle alias/digest: TODO
 
 ## Results
 

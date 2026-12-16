@@ -235,11 +235,16 @@ To contribute a new cybersecurity capability to COPS:
    - `governance-compliance`
 
 2. **Register the Package in `catalog/plugins.json`**:
-   Add the plugin definition including its ID, name, version, category, maturity (`experimental`, `beta`, `stable`), and operational mode (`planned`, `guidance`, `import`, `laboratory`, `live-validated`).
+   Add a catalog entry with `id`, `name`, `version`, `primary_category`, and
+   `path`. Declare package maturity in its `package.json` as `experimental`,
+   `beta`, or `stable`. Declare [support fields](COMPATIBILITY.md#read-the-support-fields)
+   in the same manifest. The [capability registry](CAPABILITIES.md) tracks
+   operational modes separately.
 
 3. **Create the Package Directory Structure**:
    Place the package at `plugins/<category>/<plugin-id>/` with:
    - `plugin.json`: Core Agent Plugins v1.0.0 manifest.
+   - `package.json`: Runtime, maturity, support, and evidence declarations.
    - `README.md`: Overview, target practitioners, and prerequisites.
    - `docs/PLAYBOOK.md`: Step-by-step practitioner playbook.
    - `playbooks/offline-assessment.json`: Generated offline workflow contract.
