@@ -88,6 +88,34 @@
         "tests/test_soc_signin_questions.py",
         "specs/soc-case-reports.spec.md"
       ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops ask",
+      "given": "An operator supplies a redacted local history for an assessment.",
+      "when": "The question asks about the complete log and may name its origin or a deadline for the review.",
+      "then": "Review the supplied sign-ins without asking for a verdict adjective or another scope choice.",
+      "runner": "pytest",
+      "test": "tests/test_soc_signin_questions.py::test_direct_review_of_supplied_history",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "given": "An operator supplies a redacted local history.",
+      "when": "The question limits the records, names another document as the review target or withdraws the task.",
+      "then": "Do not open the history or create a case.",
+      "runner": "pytest",
+      "test": "tests/test_soc_signin_questions.py::test_source_and_deadline_do_not_override_limits",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ]
     }
   ],
   "pending": []

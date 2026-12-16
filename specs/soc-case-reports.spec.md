@@ -90,6 +90,12 @@ scope question. A note reporting a cutoff calls for a time choice. A direct
 instruction to stop still ends the review. In all unresolved cases, the
 export stays closed and the command creates no case.
 
+A request to assess the supplied sign-in history can ask whether the logins
+look as expected or warrant follow-up. A stated deadline for the review
+does not limit the records. A limit on when the sign-ins occurred still
+requires a scope choice. Mentioning a sign-in file while requesting review
+of another document does not authorize the sign-in assessment.
+
 ## Report record
 
 The validated record has stable report ID, monotonically increasing revision,

@@ -15,6 +15,7 @@ _FILE = r"(?:file|export|dataset|attachment|log)"
 _ACCOUNT = re.compile(r"\b(?:accounts?|user activity)\b")
 _REVIEW_VERB = (
     r"(?:check|review|assess|flag|(?:take a (?:look|pass) |have a look |look )(?:over|across|at|through)|"
+    r"read (?:it|the (?:file|export|attachment)) end[ -]to[ -]end|"
     r"(?:go|walk|scan|read) through|size up|compare|investigate|determine|verify|consider|evaluate|judge|"
     r"(?:tell me|let me know|say|see) (?:whether|if|what)|give me (?:a |your )?(?:view|assessment|read)|"
     r"(?:help me )?(?:spot|find|look for|point out|call out|highlight)|use)"
@@ -29,6 +30,7 @@ _ASSESS = re.compile(
     r"what (?:we|you)(?:'d| would) expect|"
     r"(?:looks?|seems?|anything|something) (?:off|wrong)|(?:anything|something) funny|"
     r"(?:doesn'?t|does not) (?:look right|fit(?: in| the rest)?)|(?:needs?|warrants?|merits?) (?:a )?follow[ -]?up|"
+    r"what you make of (?:the |these |those )?(?:sign[ -]?ins|log[ -]?ins)|"
     r"worth following up|should (?:we |i )?follow up(?: on)?|"
     r"(?:anything|something) (?:the (?:next )?(?:shift|analyst|team)|we|i) should look at|"
     r"(?:worth|needs?|deserves?|merits?|warrants?|(?:should |make you )?take) (?:a )?(?:closer|second) look|"
@@ -45,6 +47,7 @@ _VOICE = r"(?:(?:can|could|would|will) you |we should |let's |go ahead and )"
 _REQUEST = re.compile(
     rf"^(?:please |first )?(?:{_VOICE}?{_REVIEW_VERB}|take a look|give|"
     rf"{_OPERATOR_INTENT} (?:you to|to|an? {_REVIEW_NOUN}|for)|"
+    r"(?:can|could) (?:i|we) get (?:a|an|your) (?:read|assessment) on (?:if|whether)|"
     r"(?:can|could|would|will) you|what(?:'s| is) (?=(?:odd|worth|out of|unusual)\b)|"
     r"what (?=(?:in |would you call out|jumps? out|stands? out|sticks? out|looks?))|"
     rf"how (?={_ASSESS.pattern})|is|are|was|were|did|does|do|should|would)\b"
@@ -208,6 +211,7 @@ _EVIDENCE_FILE = (
 )
 _SOURCE_REFERENCE = re.compile(
     rf"(?:^| )(?:in|from) (?:{_EVIDENCE_FILE}|"
+    r"(?:(?:the|this) )?(?:attached|supplied|provided) copy|"
     r"(?:(?:the|these|my|our) )?(?:records|evidence|it|(?:sign[ -]?in|log[ -]?in) (?:list|history)))\b"
 )
 # A leading description of the supplied history or its stated coverage
@@ -215,6 +219,9 @@ _SOURCE_REFERENCE = re.compile(
 _COVERAGE_CONTEXT = re.compile(
     r"^i(?:'m| am) looking at [\w' -]+ history from (?=\w+ to \w+\b)|"
     r"\bduring the (?:morning|afternoon|evening|day|week|month) covered by (?:these|the) records\b|"
+    r"^before (?:the |my |our )?next shift, (?=(?:please )?(?:review|check|assess) (?:the )?"
+    r"(?:complete|entire|whole|full|all|every) )|"
+    r"\bbefore (?:i|we) (?:update|finish|complete) (?:my|our|the) notes(?=[.?!]|$)|"
     r"^before (?:i|we) (?:file (?:this|it)|(?:finish|complete) (?:my|our|the) notes), |"
     r"^before (?:i|we) (?:hand|turn|pass) [^,.!?]+, |"
     r"^i(?:'m| am) (?:covering|working) (?:the )?(?:desk|shift) this (?:morning|afternoon|evening)[.,] "
@@ -224,7 +231,7 @@ _COVERAGE_CONTEXT = re.compile(
 _INCLUSIVE = re.compile(
     r"\b(?:from start to finish|from (?:both sides|either side) of the (?:alert|event|reset)|"
     r"(?:go|look|walk|read|scan) through (?=(?:all )?(?:the |this |my |every )?(?:full |whole |entire |complete )?"
-    rf"(?:(?:sign[ -]?in |log[ -]?in )?(?:{_FILE}|history|records?)|{_RECORD}|the lot|all of (?:it|them))\b)|"
+    rf"(?:(?:sign[ -]?in |log[ -]?in )?(?:{_FILE}|history|records?)|{_RECORD}|it|the lot|all of (?:it|them))\b)|"
     rf"regardless of (?:location|device)|including every (?:location|device)|"
     rf"covering every account and (?:day|date) in {_EVIDENCE_FILE})\b"
 )
@@ -439,6 +446,35 @@ _CONCERN = re.compile(
     r"(?:the|my|our) concern (?:is|was) (?:unusual|suspicious) (?:sign[ -]?ins|logins)|"
     r"something (?:looks?|seems?) off with [^;]*" + _SIGNIN.pattern + "|" + _VERDICT_UNCERTAINTY.pattern + r"[^.!?;]+"
 )
+# Keep source attribution separate from a trailing "from our shift" limit.
+_SHIFT_SOURCE = re.compile(
+    r"^i(?:'ve| have)? (?:attached|supplied|provided) (?:the |this )?(?:file|export) from (?:the|my|our) shift[.] "
+)
+# A review can be unambiguous without a verdict adjective when the operator
+# asks for an assessment of the supplied log or a review of every entry.
+_DOCUMENT_REVIEW = re.compile(
+    rf"(?:please )?{_VOICE}?(?:review {_ALL_RECORDS} {_EVIDENCE_SOURCE}|"
+    r"give (?:me|us) (?:a (?:brief|short|quick)|an) assessment of (?:the |this )?"
+    r"(?:supplied|provided|attached) (?:sign[ -]?in|log[ -]?in) (?:file|log|history|export))\s*[.!?]?"
+)
+# A follow-up without an adjective must refer to the same sign-in records.
+# "I attached logins. Check the invoices for anything to follow up" is unrelated.
+_FOLLOWUP_REVIEW = re.compile(
+    rf"(?:please )?{_VOICE}?(?:check|review|assess) (?:{_ALL_RECORDS}|{_DETERMINER}{_COMPLETE} "
+    r"(?:security )?(?:sign[ -]?in|log[ -]?in) (?:log|history|file|export|extract)) "
+    r"(?:for (?:anything|something) (?:i|we|you) (?:need|ought) to follow[ -]?up|"
+    r"(?:and )?(?:tell me|let me know) (?:if|whether) there(?:'s| is) "
+    r"(?:a )?(?:cause|reason) to look (?:further|closer))[.!?]?"
+)
+_BATCH_QUESTION = re.compile(
+    rf"(?:^|[.!?] )(?:please )?{_VOICE}?(?:check|review|assess) {_DETERMINER}{_COMPLETE} "
+    r"(?:batch|set|list|group) of (?:recorded )?(?:sign[ -]?ins|log[ -]?ins)(?: together)?[.] "
+    r"(?:are there any that|do any) raise (?:a question|(?:any )?questions)[?]$"
+)
+_ACTIVITY_QUESTION = re.compile(
+    r"(?:sign[ -]?ins|log[ -]?ins) (?:look|seem) as expected\b|"
+    r"(?:sign[ -]?ins|log[ -]?ins) raise (?:a question|(?:any )?questions)\b"
+)
 _PLAIN_REVIEW = re.compile(
     r"(?:please )?(?:(?:can|could|would) you )?(?:take a look|"
     r"(?:look at|check|review|assess) (?:(?:the lot|all of it)|(?:[\w'-]+ )*(?:sign[ -]?ins|logins)))"
@@ -633,19 +669,27 @@ def _different_assessment(query: str) -> bool:
 
 def _requests_assessment(query: str, request: re.Pattern[str] = _REQUEST) -> bool:
     """Find a requested verdict, allowing a neighboring clause to name the evidence."""
-    if request is _REQUEST and _VERDICT_QUESTION.match(query):
+    if request is _REQUEST and (_VERDICT_QUESTION.match(query) or _BATCH_QUESTION.search(query)):
         return True
     named_concern = False
     query = _COVERAGE_CONTEXT.sub("", query)
     query = re.sub(r", (?:taken (?:together|as a group)|as a group|as a whole),", "", _REVIEW_CONTEXT.sub("", query))
     for sentence in _SENTENCE.split(query):
+        if (
+            request is _REQUEST
+            and _SIGNIN.search(sentence)
+            and (
+                _DOCUMENT_REVIEW.fullmatch(sentence) or _FOLLOWUP_REVIEW.fullmatch(_SOURCE_REFERENCE.sub("", sentence))
+            )
+        ):
+            return True
         if request is _REQUEST and sentence.endswith("?") and _EVIDENCE_QUESTION.match(sentence):
             return True
         for part in _CLAUSE.split(sentence):
             clause = part.strip()
             if not clause:
                 continue
-            if request.search(clause) and _ASSESS.search(clause):
+            if request.search(clause) and (_ASSESS.search(clause) or _ACTIVITY_QUESTION.search(clause)):
                 return True
             if request is _REQUEST and named_concern and _PLAIN_REVIEW.fullmatch(_SOURCE_REFERENCE.sub("", clause)):
                 return True
@@ -720,6 +764,7 @@ def _scope_detail(query: str, *, allow_single: bool = False) -> _Scope | None:
     selection = _INCLUSIVE.sub("", _COVERAGE_CONTEXT.sub("", selection))
     selection = _SOURCE_REFERENCE.sub("", selection)
     if _WHOLE_SCOPE.search(query):
+        selection = _SHIFT_SOURCE.sub("", selection)
         selection = " ".join(part for part in _SENTENCE.split(selection) if not _NOUN_CONTEXT.fullmatch(part))
     # Category words give specificity to a question when scope is uncertain.
     # Direct device, location and result selectors need no uncertainty cue.
