@@ -129,11 +129,41 @@ _LAYOUT = re.compile(r", (?:with )?one row per (?:machine|computer|service|recor
 _REVIEW = re.compile(r"^for (?:the|our) (?:annual|practice) review, ")
 
 
-_EXERCISE_LOG = rf"{_PREFIX}(?:tabletop exercise|rehearsal(?: incident)?|practice incident) (?:logs?|records?|forms?)"
+# A rehearsal is the context, never an instruction to start another exercise.
+# Require an exercise record and an explicit ordering of events. Do not strip
+# arbitrary trailing text, which could name another task or discard evidence.
+_SCENARIO = (
+    r"(?:(?:tabletop|practice|training) exercise|rehearsal(?: incident)?|"
+    r"(?:practice|training|mock|fictional|sample|pretend) (?:incident|case))"
+)
+_EXERCISE_DOCUMENT = r"(?:logs?|records?|forms?|files?|notes?|sheets?|cards?|slips?|packets?)"
+_EXERCISE_LOG = rf"{_PREFIX}{_SCENARIO} {_EXERCISE_DOCUMENT}"
+_EVENTS = r"(?:(?:the|our|all) )?(?:event entries|entries|events|timestamps)"
+_EXERCISE_INPUT = rf"(?:{_EVENTS} (?:in|from|on) )?{_EXERCISE_LOG}"
+_CHRONOLOGY = (
+    r"(?:a|one|a single) (?:chronology|timeline|chronological index|"
+    r"(?:dated|chronological|ordered) list of events)"
+)
+_MAKE_ORDER = rf"(?:make|build|create|prepare|assemble|give me) {_CHRONOLOGY}"
+_SORT = r"(?:group|sort|order|arrange|put|list)"
+_BY_TIME = (
+    r"(?:by (?:event (?:date|time)|timestamp|when (?:each event|the events) (?:happened|occurred))|"
+    r"in (?:chronological order|time order|the order they (?:happened|occurred))|"
+    r"from (?:earliest to latest|first to last|oldest to newest))"
+)
+_FROM_LOG = rf"(?:from|for|using(?: only)?) {_EXERCISE_LOG}, {_COURTESY.pattern}"
+_ORDER_NOTE = (
+    r"(?:, (?:keeping (?:equal times|events (?:with the same|that share a) timestamp) together|"
+    r"with undated (?:events|entries) (?:first|last)))?"
+)
 _EVENT_ORDER = re.compile(
-    rf"(?:(?:make|create|prepare) a (?:chronology|timeline) (?:of|from) {_EXERCISE_LOG}|"
-    rf"(?:turn|convert) {_EXERCISE_LOG} into a (?:timeline|chronology)|"
-    rf"(?:group|sort) (?:the )?entries (?:in|from) {_EXERCISE_LOG} by (?:event date|timestamp))"
+    rf"(?:{_MAKE_ORDER} (?:of|from) {_EXERCISE_INPUT}|"
+    rf"(?:turn|convert) {_EXERCISE_INPUT} into {_CHRONOLOGY}|"
+    rf"{_SORT} {_EXERCISE_INPUT} {_BY_TIME}|"
+    rf"{_FROM_LOG}(?:{_MAKE_ORDER}|{_SORT} {_EVENTS} {_BY_TIME})|"
+    rf"{_MAKE_ORDER} (?:of|for) {_PREFIX}{_SCENARIO} from {_PREFIX}{_EXERCISE_DOCUMENT}|"
+    rf"(?:from|using(?: only)?) {_PREFIX}{_EXERCISE_DOCUMENT}, {_COURTESY.pattern}"
+    rf"{_MAKE_ORDER} (?:of|for) {_PREFIX}{_SCENARIO}){_ORDER_NOTE}"
 )
 
 
