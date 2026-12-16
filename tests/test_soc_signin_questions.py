@@ -1219,3 +1219,53 @@ def test_withdrawn_assessment_is_terminal(tmp_path, capsys, prevent_read, withdr
 )
 def test_whole_export_language_never_overrides_other_limits(tmp_path, capsys, prevent_read, query):
     ask(tmp_path, capsys, query)
+
+
+DEVICE_CHOICE = "Check the logins for unusual activity. Should we include tablet logins or just the laptops?"
+OUTCOME_CHOICE = (
+    "Review these sign-ins for odd activity. I haven't decided if you should include successes or only failures."
+)
+TIME_CHOICE = "Check sign-ins before lunch for odd activity."
+
+
+@pytest.mark.parametrize(
+    ("query", "topic", "reply"),
+    [
+        (DEVICE_CHOICE, "device", "Include every login in the file, whatever the device, and check for odd activity."),
+        (
+            OUTCOME_CHOICE,
+            "failed",
+            "All records in the supplied export are in scope. Please review them for unusual sign-ins.",
+        ),
+        (
+            "Review sign-ins for unusual activity. Should we include failed attempts or just the successes?",
+            "successful",
+            "All logins in the current file are in scope. Assess them for unusual activity.",
+        ),
+        (TIME_CHOICE, "time", "Review every sign-in in this export for unusual activity, without the lunch cutoff."),
+    ],
+)
+def test_full_file_selection_and_repeated_goal(tmp_path, capsys, query, topic, reply):
+    question = ask(tmp_path, capsys, query)["question"]
+    assert topic in question and "entire export" in question and question.count("?") == 1
+    ask(tmp_path, capsys, query, reply, written=True)
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "Include only the laptops and check for odd activity.",
+        "Include every login in the file, whatever the device, and check only the first entry.",
+        "All records in the export are in scope? Review them for unusual activity.",
+        "All records in the export are in scope for the afternoon. Assess them for odd activity.",
+        "All records in the export are in scope. Please review only failures.",
+        "All records in the export are in scope. Assess them for unusual activity if the manager agrees.",
+        "Review every sign-in for odd activity, without the morning cutoff but only before lunch.",
+        "Review them for unusual activity.",
+        "Without the noon cutoff.",
+    ],
+)
+def test_incomplete_or_restricted_selection_stays_closed(tmp_path, capsys, prevent_read, reply):
+    for query in (TIME_CHOICE, DEVICE_CHOICE, OUTCOME_CHOICE):
+        ask(tmp_path, capsys, query)
+        ask(tmp_path, capsys, query, reply)

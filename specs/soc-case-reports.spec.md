@@ -85,7 +85,10 @@ export can resolve the scope. The reply can include the named cohort or
 outcome if it also explicitly selects the whole export. If the sole choice
 is whether to include accounts outside a named group, an answer selecting
 that group and every other account in the same export resolves the choice.
-It may repeat the same assessment. A different task, a
+For a device or outcome choice, ask about the records in question. A reply
+may declare every record in the supplied file in scope and repeat the
+assessment. A statement removing a time limit can accompany a whole-file
+request. Removing a limit alone leaves the choice unresolved. A different task, a
 bare affirmation or the inclusion of another subset leaves the export unopened.
 A one-event reply must name a single sign-in in the supplied file and pass
 the one-record check. The command does no filtering.
