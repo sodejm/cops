@@ -62,6 +62,19 @@ The host exercise itself supplies no live-service or offensive-action authority.
 
 ## Record and promote
 
+### v0.1.0 supplied-artifact qualification
+
+The repository exercise qualifies the supplied-local-artifact path when copied
+rule and fixture directories pass the playback, malformed and misbound inputs
+fail cleanly, stale anchored events remain non-matches, and a socket-blocked
+test run completes. This is evidence for the offline workflow, not for native
+SIEM execution or production detection rates.
+
+Keep the plugin at beta until the fresh-environment second-operator run, each
+advertised host exercise, and independent review below are accepted. A local
+demo, package validation, or focused test pass alone does not meet those stable
+status gates.
+
 Follow [the shared qualification and status-update guide](https://sodejm.github.io/cops/plugin-verification.html)
 to save a sanitized run record, apply every intervening maturity gate, and request
 independent review. After acceptance, update package.json maturity and all public

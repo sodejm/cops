@@ -21,10 +21,23 @@ from detectionquality.models import FixtureSuite, QualityError, Rule  # noqa: E4
 from detectionquality.reporting import render_json_report, render_markdown_report  # noqa: E402
 
 
+def _load_json_object(path: Path, artifact: str) -> dict[str, object]:
+    """Reject unreadable or malformed artifacts before evaluating any cases."""
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise QualityError(f"Malformed JSON in {artifact} {path}: {exc.msg}") from exc
+    except OSError as exc:
+        raise QualityError(f"Cannot read {artifact} {path}: {exc}") from exc
+    if not isinstance(payload, dict):
+        raise QualityError(f"{artifact.capitalize()} must be a JSON object: {path}")
+    return payload
+
+
 def _assert_json_artifact(path: Path, schema_value: str) -> dict[str, object]:
     if not path.is_file() or path.stat().st_size == 0:
         raise QualityError(f"Missing or empty playback artifact: {path}")
-    payload = json.loads(path.read_text(encoding="utf-8"))
+    payload = _load_json_object(path, "playback artifact")
     if payload.get("schema_version") != schema_value:
         raise QualityError(f"Unexpected schema in playback artifact: {path}")
     return payload
@@ -66,13 +79,16 @@ def _load_reports(rules_dir: Path, fixtures_dir: Path) -> dict[str, dict[str, ob
 
     reports: dict[str, dict[str, object]] = {}
     for name in sorted(rules):
-        rule = Rule.from_dict(json.loads(rules[name].read_text(encoding="utf-8")))
-        suite = FixtureSuite.from_dict(json.loads(fixtures[name].read_text(encoding="utf-8")))
+        rule = Rule.from_dict(_load_json_object(rules[name], "rule"))
+        suite = FixtureSuite.from_dict(_load_json_object(fixtures[name], "fixture suite"))
         reports[name] = evaluate_rule_suite(rule, suite)
     return reports
 
 
 def run_playback(rules_dir: Path, fixtures_dir: Path, out_dir: Path) -> dict[str, object]:
+    """Publish a fresh summary only after both evaluations agree."""
+    summary_path = out_dir / "playback-summary.json"
+    summary_path.unlink(missing_ok=True)
     reports = _load_reports(rules_dir, fixtures_dir)
     rule_results: list[dict[str, object]] = []
     for name, report in reports.items():
@@ -117,8 +133,8 @@ def run_playback(rules_dir: Path, fixtures_dir: Path, out_dir: Path) -> dict[str
             "Fixture precision and recall are not production efficacy measurements.",
         ],
     }
-    (out_dir / "playback-summary.json").write_text(render_json_report(summary), encoding="utf-8")
-    written_summary = _assert_json_artifact(out_dir / "playback-summary.json", "cops.detection-quality-playback/v1")
+    summary_path.write_text(render_json_report(summary), encoding="utf-8")
+    written_summary = _assert_json_artifact(summary_path, "cops.detection-quality-playback/v1")
     if written_summary.get("status") != "passed":
         raise QualityError("Written playback summary did not pass validation")
     return summary

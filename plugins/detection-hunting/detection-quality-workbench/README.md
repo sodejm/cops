@@ -141,6 +141,24 @@ missing-field path was reported, no false positive or false negative occurred,
 and a second evaluation produced the same result. A nonzero exit means one of
 those assertions failed.
 
+To evaluate an authorized local rule and fixture set, copy both directories to
+a private workspace and keep matching JSON basenames:
+
+```bash
+python3 plugins/detection-hunting/detection-quality-workbench/scripts/run_demo.py \
+  --rules-dir /path/to/private/rules \
+  --fixtures-dir /path/to/private/fixtures \
+  --out-dir /path/to/private/reports
+```
+
+The runner reads only those local files and does not contact a provider. It
+also checks that each fixture's `target_rule_id` names the paired rule and that
+case IDs are unique. Malformed JSON, duplicate case IDs, or a misbound fixture
+fails the run and removes any earlier passing summary from the output directory.
+Time-window evaluation uses
+the fixture's `evaluation_time`, so events outside the declared window remain
+non-matches instead of becoming fresh alerts.
+
 ### 2. Validate Rule Contracts via CLI
 
 Verify that all rule definitions follow strict schema requirements:
