@@ -74,6 +74,11 @@ A part of the day, a shift boundary or a selected hour also narrows the
 review. A missing timestamp does not grant permission to read every row.
 An explicit whole-file answer may include the previously discussed period
 or group. A condition on permission to review still requires a new request.
+Walking through a supplied export describes how to read the records. A time
+limit on those records still requires clarification. Asking to highlight
+events that do not look ordinary describes the findings. An instruction to
+keep the file closed or a withdrawal on either turn stops the review.
+
 A reply to an objective question must establish the assessment. For an
 unresolved time or account choice, the full period or every account in that
 export can resolve the scope. The reply can include the named cohort or

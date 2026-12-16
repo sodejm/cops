@@ -1174,3 +1174,48 @@ def test_account_dialogue_keeps_unresolved_scope_closed(tmp_path, capsys, preven
     query = "Do the sign-ins look odd? " + context
     ask(tmp_path, capsys, query)
     ask(tmp_path, capsys, query, answer)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Walk through the supplied login export. Does anything look off?",
+        "Go through all the recorded sign-ins for unusual activity.",
+        "I would like a suspicious login review using every record in this file.",
+        "Check all the logins and highlight any that do not seem ordinary.",
+        "Could you review the supplied sign-ins and flag any entries that don't look normal?",
+    ],
+)
+def test_whole_export_assessment_and_reporting(tmp_path, capsys, query):
+    ask(tmp_path, capsys, query, written=True)
+
+
+@pytest.mark.parametrize(
+    "withdrawal",
+    [
+        "Review all logins for odd activity. Keep the file closed.",
+        "I won't be asking for a login assessment this morning.",
+        "Review every sign-in for anything odd. We won't authorize a review.",
+        "Check all sign-ins and flag any that don't look normal. Actually, don't read the file.",
+        "Don't examine logins and flag any records that don't look normal.",
+    ],
+)
+def test_withdrawn_assessment_is_terminal(tmp_path, capsys, prevent_read, withdrawal):
+    for query, reply in ((withdrawal, None), (withdrawal, WHOLE), (LIMITED, withdrawal)):
+        result = ask(tmp_path, capsys, query, reply)
+        assert result["status"] == "input_required" and "--reply" not in result["message"]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Read through the attached sign-in log through Friday and check for odd activity.",
+        "Review only sign-ins that don't look normal.",
+        "Review only the first login and flag any records that do not seem ordinary.",
+        "I'd like to edit an unusual sign-in review.",
+        "I would like a suspicious login review using records from a specific shift.",
+        "Check only the sign-ins before lunch and highlight any that do not seem normal.",
+    ],
+)
+def test_whole_export_language_never_overrides_other_limits(tmp_path, capsys, prevent_read, query):
+    ask(tmp_path, capsys, query)
