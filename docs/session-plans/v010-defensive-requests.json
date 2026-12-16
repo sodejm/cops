@@ -263,9 +263,9 @@
       "entrypoint": "cops route",
       "given": "A request to plan a hunt.",
       "when": "Ask for an advisory recommendation.",
-      "then": "Ask for the platform and redacted evidence without assuming a query exists.",
+      "then": "Offer both reviewers and ask about the outcome and evidence without assuming a query exists.",
       "runner": "pytest",
-      "test": "tests/test_defensive_requests.py::test_sentinel_planning_question_does_not_assume_a_query",
+      "test": "tests/test_defensive_requests.py::test_shared_planning_skill_lead_offers_both_reviewers",
       "paths": [
         "agents/registry.json",
         "cops/routing/_requests.py",
