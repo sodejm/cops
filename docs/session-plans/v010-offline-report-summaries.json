@@ -46,7 +46,7 @@
       "entrypoint": "cops route",
       "given": "The complete offline record requests for all five owners.",
       "when": "The operator submits each complete request individually.",
-      "then": "Each request matches its intended owner. Each profile has more than 15 unique symptom trigger keys.",
+      "then": "Each supplied record request selects its intended owner. The separate shared planning lead asks for clarification with both skill owners and selects neither. Each profile has more than 15 unique symptom trigger keys.",
       "runner": "pytest",
       "test": "tests/test_offline_report_summaries.py::test_offline_record_request_keys_are_distinct_and_routable",
       "paths": ["agents/registry.json", "tests/test_offline_report_summaries.py"]
