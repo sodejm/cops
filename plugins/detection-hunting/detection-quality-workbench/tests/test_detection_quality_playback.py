@@ -67,6 +67,27 @@ def test_playback_writes_rule_reports_and_schema_failures(tmp_path: Path) -> Non
         assert (out_dir / item["markdown_report"]).is_file()
 
 
+def test_playbook_summary_matches_packaged_outputs(tmp_path: Path) -> None:
+    """Keep the operator example and its relative report paths usable on disk."""
+    completed = _run_playback(PLUGIN_ROOT / "rules", PLUGIN_ROOT / "fixtures", tmp_path)
+    assert completed.returncode == 0, completed.stderr
+    summary = json.loads((tmp_path / "playback-summary.json").read_text(encoding="utf-8"))
+    guide = (PLUGIN_ROOT / "docs" / "PLAYBOOK.md").read_text(encoding="utf-8")
+    contract = guide.split("### Artifact contract", 1)[1].split("\n### ", 1)[0]
+    example = json.loads(contract.split("```json\n", 1)[1].split("```", 1)[0])
+
+    (rule,) = example.pop("rules")
+    for key, value in example.items():
+        assert summary[key] == value
+    actual = next(item for item in summary["rules"] if item["rule_id"] == rule["rule_id"])
+    assert rule == actual
+    report = json.loads((tmp_path / rule["json_report"]).read_text(encoding="utf-8"))
+    for field in ("rule", "metrics", "static_checks", "case_results"):
+        assert field in report
+        assert f"`{field}`" in contract
+    assert (tmp_path / rule["markdown_report"]).is_file()
+
+
 def test_playback_fails_when_fixtures_are_missing_or_empty(tmp_path: Path) -> None:
     out_dir = tmp_path / "quality-output"
     missing = subprocess.run(
