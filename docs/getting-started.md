@@ -174,6 +174,13 @@ cannot turn a format check into an assessment. If you want a review
 later, ask for one in a new command. The same applies if you asked for
 help wording a question or said to wait until you return.
 
+“Check every sign-in for the training account” still names a subset.
+Prepare an export containing only the records you may review. When you
+have permission, ask “Do any sign-ins in this file look unusual?” If the
+CLI asks which records to include, choose the whole file only when every
+record belongs in the review. A reply about records cannot grant pending
+approval.
+
 This English-language check recognizes common requests to assess unusual
 sign-ins. It may ask you to rephrase. Only the clarified question contributes
 to the request digest. The command keeps no conversation between calls.

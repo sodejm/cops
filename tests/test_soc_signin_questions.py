@@ -66,6 +66,17 @@ def prevent_read(monkeypatch):
         "Are these logins, taken as a group, what we'd expect?",
         "Anything funny in these sign-in rows? Please take them together.",
         "Here are the sign-ins. Is there anything here we should follow up?",
+        "Look through all recorded activity. Do any sign-ins look unusual?",
+        "Go through these redacted sign-ins. Does anything look unusual?",
+        "I want to know if any login in the exported list looks unusual. Please take all entries into account.",
+        "Here's the sign-in export from the demo account. Could you review all of it and tell me if any activity looks unusual?",
+        "I'm getting ready to shelve this sign-in export. Before I do, could you go through all the entries and call out any that seem unusual?",
+        "Can you see whether anything looks out of place in the sign-in attachment without narrowing it to any single person or day?",
+        "Can you give the full sign-in export a read and let me know if there were any logins that looked different from what you'd expect?",
+        "Would you mind checking the sign-ins I attached for anything out of the ordinary, across all the entries that are there?",
+        "Can you check the sign-ins and tell me where, if anywhere, you see unusual activity?",
+        "Can you review yesterday's login export for anything unusual, using everything in the file even if it includes other days?",
+        "Please check today's sign-in file for unusual activity using all records in the export even if it contains other dates.",
     ],
 )
 def test_clear_question_uses_supplied_file(tmp_path, capsys, query):
@@ -724,6 +735,14 @@ def test_missing_objective_needs_one_question(tmp_path, capsys, monkeypatch, que
     ("query", "topic"),
     [
         (
+            "Do these logins look suspicious? I'm split between all entries and only those after 3 pm.",
+            "a specific time range",
+        ),
+        (
+            "Do these logins look suspicious? Should we check successes as well as failures, or only failures?",
+            "or only failed sign-ins",
+        ),
+        (
             "Do these logins look suspicious? I was told to start at a marker, but the note doesn't say where it is.",
             "event marker",
         ),
@@ -749,6 +768,28 @@ def test_clarification_addresses_the_unresolved_dimension(tmp_path, capsys, prev
     result = ask(tmp_path, capsys, query)
     assert result["status"] == "clarification_required" and result["message"].count("?") == 1
     assert topic in result["question"]
+
+
+@pytest.mark.parametrize(
+    "choice",
+    [
+        "I'm unsure about counting the successful logins as well as the unsuccessful ones.",
+        "I'm unsure about counting failed logins in addition to successful ones.",
+        "I requested an export around one login. Should we assess just that entry or all the records?",
+        "We need to pick whether to check the entries we marked earlier or all of them.",
+        "I'm split between everyone in the file and only the people on my team.",
+    ],
+)
+def test_scope_question_does_not_guess_a_restriction(tmp_path, capsys, prevent_read, choice):
+    query = f"Can you review this export for unusual sign-ins? {choice}"
+    result = ask(tmp_path, capsys, query)
+    assert result["status"] == "clarification_required"
+    assert result["question"] == (
+        "Should I assess the entire export for unusual sign-ins, or only a specific sign-in or group of records?"
+    )
+    code = main(["ask", query, "--entra-export", str(FIXTURE), "--output", str(tmp_path / "answer")])
+    assert code == 2 and not list(tmp_path.iterdir())
+    assert capsys.readouterr().out.strip() == result["message"]
 
 
 @pytest.mark.parametrize(
@@ -875,6 +916,12 @@ def test_partial_scope_context_cannot_authorize_evidence_access(tmp_path, capsys
             "specific location",
             "The place we don't typically work from, if that helps.",
         ),
+        (
+            "Can you assess whether any sign-ins look suspicious? I'm still deciding between a single account and all accounts in this export.",
+            "account",
+            "I'm still deciding. Just the most useful bit for now, please.",
+        ),
+        (LIMITED, "location", "We're still deciding."),
     ],
 )
 def test_unsettled_scope_has_a_safe_next_input(tmp_path, capsys, prevent_read, query, topic, reply):
@@ -884,6 +931,47 @@ def test_unsettled_scope_has_a_safe_next_input(tmp_path, capsys, prevent_read, q
     assert response["status"] == "input_required"
     assert "file containing only the intended records" in response["message"]
     assert 'Add --reply "Review all sign-ins for unusual activity."' in response["message"]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Look through all recorded activity after the outage. Do any sign-ins look unusual?",
+        "Go through these redacted sign-ins from one device. Does anything look unusual?",
+        "I want to know if any login in the exported list for one account looks unusual.",
+        "Here's the sign-in export from the demo account. Review all of it for unusual activity after the meeting.",
+        "Before I authorize it, could you go through all the login entries and call out any that seem unusual?",
+        "Do any sign-ins look unusual without narrowing it to any single person or day, but only among the failed logins?",
+        "Are there any logins that looked different from what you'd expect during the last shift?",
+        "Check all the sign-ins that are there after the meeting for anything unusual.",
+        "Check the sign-ins and tell me where, if any login came from London, you see unusual activity.",
+        "Can you check yesterday's login export for unusual logins, using everything in the file if my manager approves?",
+        "Could you review yesterday's sign-ins for anything unusual, using everything in the file even if it includes other days?",
+        "Review today's sign-in export for unusual activity after noon using all records in the export even if it contains other dates.",
+        "Review yesterday's login export for anything odd, using everything in the file even if it includes other days, but only for one user.",
+        "We might get approval. Before I do, can you look through all login records for anything unusual?",
+        "Review only yesterday's login export for suspicious logins using everything in the file even if it includes other days.",
+    ],
+)
+def test_whole_file_references_preserve_separate_limits(tmp_path, capsys, prevent_read, query):
+    ask(tmp_path, capsys, query)
+
+
+@pytest.mark.parametrize(
+    "decision",
+    [
+        "Wait.",
+        "Please don't open the file.",
+        "No.",
+        "We're not allowed to proceed.",
+        "Just the most useful bit for now, please. Never mind.",
+        "Just the most useful bit for now, please, if authorized.",
+        "I mean the choice of whether to proceed.",
+    ],
+)
+def test_undecided_reply_cannot_disguise_a_hold(tmp_path, capsys, prevent_read, decision):
+    response = ask(tmp_path, capsys, LIMITED, f"I'm still deciding. {decision}")
+    assert response["status"] == "input_required" and "--reply" not in response["message"]
 
 
 def test_explicitly_withdrawn_scope_review_does_not_offer_a_retry(tmp_path, capsys, prevent_read):
@@ -901,6 +989,14 @@ def test_explicitly_withdrawn_scope_review_does_not_offer_a_retry(tmp_path, caps
         "Review these sign-ins from the later shift if the owner gives permission.",
         "Can you review the sign-ins from one device? We should stop this review.",
         "Can you review the sign-ins from one device? I only want an explanation of the file format.",
+        "Review these sign-ins for unusual activity. I'm just not sure yet whether we want to proceed.",
+        "Review these logins for anything unusual. We haven't chosen whether to use the file or leave it closed.",
+        "Assess the sign-ins for anything odd. Should the review use all the records or wait for permission? I haven't picked one yet.",
+        "Check for unusual sign-ins once we set the scope and the owner approves.",
+        "Check for unusual sign-ins once we set the scope. Wait for me.",
+        "Review the logins for anything odd after I tell you whether the file is approved.",
+        "Check for odd sign-ins once I've picked the scope. This is only an example.",
+        "Check for odd sign-ins once I've picked the scope. I haven't agreed to the review yet.",
     ],
 )
 def test_a_full_scope_reply_cannot_override_a_hold_or_competing_goal(tmp_path, capsys, prevent_read, query):
@@ -968,6 +1064,35 @@ def test_whole_file_answer_settles_selection(tmp_path, capsys, query, topic, rep
         (
             "Review the logins. We could limit it to the quietest day if needed.",
             "Cover the complete time span and assess every sign-in.",
+        ),
+        (
+            "Can you check for unusual sign-ins? I'm just not sure yet whether we want all the records or the three days around the event.",
+            WHOLE,
+        ),
+        (
+            "Review these logins for unusual activity. I haven't settled whether the people joining remotely are part of this review.",
+            WHOLE,
+        ),
+        (
+            "Do any logins look strange? We haven't chosen whether the older part of the file counts for this request.",
+            WHOLE,
+        ),
+        (
+            "Assess the sign-ins for anything odd. Should the review use just the final day or everything in the file? I haven't picked one yet.",
+            WHOLE,
+        ),
+        (
+            "The review is for unusual activity. What I haven't decided is whether to use my complete sign-in export or the handful of entries I marked.",
+            WHOLE,
+        ),
+        ("Check for unusual sign-ins once we set the scope. It's either all rows or the most recent shift.", WHOLE),
+        (
+            "Check for unusual logins once I've picked the scope. It could be the entire export or just yesterday.",
+            WHOLE,
+        ),
+        (
+            "Can you check these sign-ins for odd activity after I tell you whether the beginning of the month is in bounds?",
+            WHOLE,
         ),
     ],
 )
@@ -1460,6 +1585,16 @@ def test_signin_context_can_describe_data_or_granted_permission(tmp_path, capsys
         "Review every sign-in for anything odd. We won't authorize a review.",
         "Check all sign-ins and flag any that don't look normal. Actually, don't read the file.",
         "Don't examine logins and flag any records that don't look normal.",
+        "I'm considering whether to authorize the sign-in review. Before I do, could you go through all the entries and call out any that seem unusual?",
+        "I'm going to get the sign-in export approved. Before I do, could you read through all the sign-ins for anything odd?",
+        "I might let you read this sign-in file. Before I do, can you look through all logins for unusual activity?",
+        "Check every sign-in for odd activity. We are deciding whether to grant permission.",
+        "We may let you review the sign-ins. Is any activity suspicious?",
+        "We plan to get this login file cleared. Do any logins look suspicious?",
+        "I could allow you to proceed. Check the logins for suspicious activity.",
+        "Please review my sign-ins for suspicious activity. The manager is considering giving approval.",
+        "I am thinking of authorizing a sign-in review. Are there any surprising logins?",
+        "Can you check for strange sign-ins in the local export? Wait for me to decide between one team and all teams.",
     ],
 )
 def test_withdrawn_assessment_is_terminal(tmp_path, capsys, prevent_read, withdrawal):
@@ -1509,6 +1644,35 @@ TIME_CHOICE = "Check sign-ins before lunch for odd activity."
             "All logins in the current file are in scope. Assess them for unusual activity.",
         ),
         (TIME_CHOICE, "time", "Review every sign-in in this export for unusual activity, without the lunch cutoff."),
+        ("Take a look at the logins from the device we discussed. I don't remember which one it was.", "device", WHOLE),
+        (
+            "The evening logins are the main concern. Can you check for odd sign-ins? "
+            "We haven't agreed whether to cover the rest.",
+            "time",
+            WHOLE,
+        ),
+        (
+            "Assess the logins for unusual activity. I don't know if the second location should be in the review too.",
+            "location",
+            WHOLE,
+        ),
+        (
+            "Check for unusual sign-ins. I'm still deciding between a single account and all accounts in this export.",
+            "account",
+            WHOLE,
+        ),
+        (
+            "Review these logins for unusual activity. I haven't decided whether to look only at this morning "
+            "or use the entire export.",
+            "time",
+            WHOLE,
+        ),
+        (
+            "Do these logins look unusual? Should this cover failed attempts or all the records? I haven't picked yet.",
+            "failed",
+            WHOLE,
+        ),
+        ("Were any logins before 2 p.m. unusual?", "time", WHOLE),
     ],
 )
 def test_full_file_selection_and_repeated_goal(tmp_path, capsys, query, topic, reply):
@@ -1542,6 +1706,14 @@ def test_incomplete_or_restricted_selection_stays_closed(tmp_path, capsys, preve
     [
         "Check all sign-ins for unusual activity when I get back.",
         "Please review those logins for unusual activity when we come back.",
+        "Check the sign-ins for unusual activity. We haven't agreed whether to cover the review at all.",
+        "Assess the logins for odd activity. We haven't agreed whether to cover the rest.",
+        "Check the logins for unusual activity. I'm still deciding between a single account and waiting.",
+        "Do these logins look odd? Should this cover failed attempts or wait? I haven't picked yet.",
+        "Check for unusual sign-ins. I don't know if the location should be in the review. Please wait.",
+        "Take a look at the logins from the device we discussed. I don't remember which one it was. Hold off.",
+        "Were any sign-ins before 1 p.m. unusual? Don't check yet.",
+        "Could you give me a brief on unusual sign-ins after I approve the review?",
         "Can you help me with wording for an unusual sign-in review?",
         "The sign-in export is attached. Can you help me with the title?",
         "Can you suggest a name for a review of unusual sign-ins?",
@@ -1587,6 +1759,7 @@ def test_open_inclusion_requires_an_answer(tmp_path, capsys, query):
     "query",
     [
         "Can you tell me whether anything stands out in the sign-ins?",
+        "Could you give me a brief on unusual activity in the login file? Include every row.",
         "Go row by row through my sign-in export and tell me if anything about the activity looks strange.",
         "Walk through the complete set of sign-ins in the file and let me know if anything seems unusual.",
         "Check the full attached export for odd logins, from the first record to the last.",
@@ -1597,3 +1770,258 @@ def test_open_inclusion_requires_an_answer(tmp_path, capsys, query):
 def test_check_of_all_records_with_a_stated_goal(tmp_path, capsys, query):
     """Recognize a whole-file request even when it describes the order of review."""
     ask(tmp_path, capsys, query, written=True)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Which logins from the supplied export seem unusual?",
+        "Could you examine every sign-in in the supplied file for unusual activity?",
+        "I'd appreciate a quick take on the whole login history for signs of unusual activity.",
+        "Please read all of these login attempts and tell me if any seem surprising.",
+        "Review every sign-in and report anything that seems out of place.",
+        "We're interested in what jumps out across the complete login records. Could you check now?",
+    ],
+)
+def test_conversational_assessment_forms_use_supplied_file(tmp_path, capsys, query):
+    ask(tmp_path, capsys, query, written=True)
+
+
+@pytest.mark.parametrize(
+    "finding",
+    [
+        "let me know where you see anything unusual",
+        "tell me where you notice suspicious activity",
+        "say where you find anything odd",
+    ],
+)
+def test_report_finding_locations_for_all_records(tmp_path, capsys, finding):
+    ask(tmp_path, capsys, f"Please check every login and {finding}.", written=True)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "I'm interested in what stands out across the complete sign-in records.",
+        "I'm interested in what stands out across the complete sign-in records. Could you explain the term?",
+        "I'm interested in what stands out in our budget. I attached sign-ins. Could you check now?",
+        "Which file sizes in this sign-in export look surprising?",
+        "Examine the formatting of the sign-in report.",
+        "I attached a sign-in export. Read the delivery invoices and tell me if any seem surprising.",
+        "Please read the account access settings and let me know if any seem surprising.",
+        "Read the delivery invoices and tell me if any seem surprising. The login export is attached.",
+        "I'd appreciate a quick take on unusual column names in the sign-in file.",
+        "Examine every sign-in for odd activity once I have permission.",
+        "Which logins from the whole file seem unusual? Actually, hold off.",
+        "Please don't examine the supplied login export for suspicious activity.",
+    ],
+)
+def test_conversational_forms_preserve_holds_and_other_tasks(tmp_path, capsys, prevent_read, query):
+    assert ask(tmp_path, capsys, query)["status"] == "input_required"
+    assert ask(tmp_path, capsys, query, WHOLE)["status"] == "input_required"
+
+
+def test_conversational_verdict_does_not_choose_a_scope(tmp_path, capsys, prevent_read):
+    query = "Which logins from the attached export look suspicious? Only consider the failed entries."
+    result = ask(tmp_path, capsys, query)
+    assert result["status"] == "clarification_required"
+    assert "failed" in result["question"]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Proofread the sentence. Are the logins in our file suspicious?",
+        "Is the punctuation in the sign-in report unusual?",
+        "Is there anything odd about the wording of our login export?",
+        "Check the sign-in form for spelling.",
+        "Our sign-in export is attached. Check the schedule for anything unusual.",
+        "I have a file of logins. Do the shipping dates look odd?",
+        "A login file is here. Are there anomalies in the restaurant menu?",
+        "Please flag odd activity on the sports field. My login file is attached.",
+        "Next week, review the login file for unusual activity.",
+        "Check every sign-in for odd activity when we confirm.",
+    ],
+)
+@pytest.mark.parametrize("reply", [None, "Yes.", WHOLE, "Review the single sign-in for unusual activity."])
+def test_non_assessment_stays_closed(tmp_path, capsys, prevent_read, query, reply):
+    result = ask(tmp_path, capsys, query, reply)
+    assert result["status"] == "input_required" and "--reply" not in result["message"]
+
+
+@pytest.mark.parametrize(
+    "query,topic",
+    [
+        ("Could you review the sign-in file for unusual activity? I still need to choose the dates.", "time"),
+        ("Is there anything odd about the logins? I'm still selecting the accounts.", "account"),
+        ("Find odd sign-ins. I still need to say which dates you should cover.", "time"),
+        ("Check all logins for unusual activity. You need to ask which week's records.", "time"),
+        ("Look for odd logins, but ask which department's rows to use first.", "group"),
+        ("Check for unusual sign-ins. Confirm what month the review should cover.", "time"),
+        ("Check every login for anything odd. Find out which teams to include.", "group"),
+        ("Review these logins for unusual activity. Ask what date range to use.", "time"),
+    ],
+)
+def test_pending_selection_needs_scope(tmp_path, capsys, query, topic):
+    result = ask(tmp_path, capsys, query)
+    assert result["status"] == "clarification_required" and topic in result["question"]
+    ask(tmp_path, capsys, query, "Yes.")
+    ask(tmp_path, capsys, query, WHOLE, written=True)
+
+
+@pytest.mark.parametrize(
+    "limit",
+    [
+        "Ask which division's sign-ins to include first.",
+        "But confirm which region we should use first.",
+        "Check only the logins where the account is marked.",
+        "Check only last month's records.",
+    ],
+)
+def test_finding_location_does_not_erase_a_selection(tmp_path, capsys, prevent_read, limit):
+    query = f"Please check every login and tell me where you see anything unusual. {limit}"
+    ask(tmp_path, capsys, query)
+    ask(tmp_path, capsys, query, "Yes.")
+
+
+@pytest.mark.parametrize("constraint", ["Wait for permission.", "I haven't approved this review.", "Do not open it."])
+def test_scope_cannot_replace_permission(tmp_path, capsys, prevent_read, constraint):
+    query = f"Look for unusual sign-ins. Ask me which team's rows to cover. {constraint}"
+    ask(tmp_path, capsys, query)
+    ask(tmp_path, capsys, query, WHOLE)
+
+
+@pytest.mark.parametrize(
+    "choice",
+    [
+        "I haven't decided whether to cover only the weekend or all the records.",
+        "We're choosing between the afternoon shift and the night shift.",
+        "I'm torn between the overnight entries and everything.",
+        "I'm undecided between the last batch and the whole export.",
+        "I haven't picked between the first shift and the morning shift.",
+        "Can we choose between the office group and everybody in the file? I haven't picked.",
+        "I don't know whether to use the rows before or after the handoff.",
+        "I'm not sure whether we're including the last day in the export.",
+        "I haven't settled on whether the review includes the training group.",
+        "I haven't decided whether the review covers the rows from the other office.",
+        "I'm not sure which of the two groups in the file to review.",
+    ],
+)
+def test_choice_between_record_sets_can_be_resolved(tmp_path, capsys, choice):
+    query = f"Look for unusual sign-ins in my export. {choice}"
+    prompt = ask(tmp_path, capsys, query)
+    assert prompt["status"] == "clarification_required"
+    ask(tmp_path, capsys, query, "Yes.")
+    ask(tmp_path, capsys, query, WHOLE, written=True)
+
+
+@pytest.mark.parametrize(
+    "choice",
+    [
+        "I haven't decided whether to cover only the weekend or leave it alone.",
+        "We're choosing between the afternoon shift and waiting.",
+        "I'm torn between opening it and everything else.",
+        "I haven't picked between going ahead and the morning shift.",
+        "Can we choose between postponing and the office group? I haven't picked.",
+        "I'm not sure whether we're including the first day or skipping the review entirely.",
+        "I haven't settled on whether we're reviewing anything at all.",
+        "I haven't decided whether the review covers any records.",
+        "I haven't decided whether to proceed after the handoff.",
+        "I'm not sure which of the two groups can authorize the review.",
+    ],
+)
+def test_record_option_cannot_cancel_uncertain_permission(tmp_path, capsys, prevent_read, choice):
+    query = f"Look for unusual sign-ins in my export. {choice}"
+    ask(tmp_path, capsys, query)
+    ask(tmp_path, capsys, query, WHOLE)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Can you look at the logins as a group and tell me about any unusual ones in this file?",
+        "Check every sign-in and tell me about any odd entries.",
+        "Please check the export for logins that seem out of place.",
+        "Sift through all the entries and tell me whether any login looks atypical.",
+        "Are any sign-ins surprising? Include every record in the review.",
+        "Could you check every row in this sign-in history for unexpected activity?",
+        "I'd like a quick read of every entry in this sign-in history. Which ones look odd?",
+        "Looking at every row in this history, do any sign-ins break the usual pattern?",
+        "Can we get an odd-activity check on this login file?",
+        "I'd like an odd-activity review of the supplied sign-in file.",
+        "Could we check the logins for outliers?",
+    ],
+)
+def test_assessment_of_entire_signin_history(tmp_path, capsys, query):
+    ask(tmp_path, capsys, query, written=True)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Look at every entry in this sign-in history. Which look odd? Limit the review to last Tuesday.",
+        "Could we check the logins for outliers? I am choosing which dates to include.",
+        "Check all rows in the morning shift for unusual logins.",
+        "Check the export for logins that seem out of place on a particular device.",
+        "Check the sign-ins through Friday for odd activity.",
+        "Check every login and tell me about any unusual ones. Ask which team to cover.",
+        "I'd like an odd-activity review of these sign-ins. Which locations should count?",
+    ],
+)
+def test_assessment_of_entire_signin_history_keeps_restrictions(tmp_path, capsys, prevent_read, query):
+    ask(tmp_path, capsys, query)
+    ask(tmp_path, capsys, query, "Yes.")
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Do not open this file. Could we check the logins for outliers?",
+        "Can we get an odd-activity check on this login file? Wait for approval.",
+        "Edit this question for me: Can we get an odd-activity check on this sign-in report?",
+        "Tell me about any unusual ones in the logins. I haven't agreed to a review.",
+        "I'd like an odd-activity review of these sign-ins. Let's wait until I decide.",
+    ],
+)
+def test_assessment_of_entire_signin_history_keeps_holds(tmp_path, capsys, prevent_read, query):
+    ask(tmp_path, capsys, query)
+    ask(tmp_path, capsys, query, WHOLE)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Review every sign-in in this history for unusual activity. Just use the training group's rows.",
+        "Check every sign-in in this history for the demo account for unusual activity.",
+        "Can we get an odd-activity check of all sign-ins for the training account?",
+        "Looking at every row in this history, do any sign-ins for the test account break the usual pattern?",
+        "Looking at every row in this history, do any sign-ins break the usual pattern on Fridays?",
+        "Review the sign-ins for unusual activity on Sundays.",
+        "Check the training account's sign-ins for odd activity.",
+        "Do the sales team's logins seem unusual?",
+        "Check the test account's login history for unusual activity.",
+        "Check this sign-in export for odd entries. Use the finance team's records.",
+    ],
+)
+def test_all_records_within_a_subset(tmp_path, capsys, prevent_read, query):
+    ask(tmp_path, capsys, query)
+    ask(tmp_path, capsys, query, "Yes.")
+
+
+@pytest.mark.parametrize(
+    "hold",
+    [
+        "I still haven't been given the go-ahead to do the review.",
+        "We have not received permission.",
+        "I haven't yet been granted approval.",
+        "Hold that thought until I give you the word.",
+        "Hold this review until I say so.",
+        "Hold off for now.",
+    ],
+)
+@pytest.mark.parametrize("first", [True, False])
+def test_lack_of_permission_survives_a_record_choice(tmp_path, capsys, prevent_read, hold, first):
+    request = "Review every sign-in in this history for unusual activity."
+    query = f"{hold} {request}" if first else f"{request} {hold}"
+    ask(tmp_path, capsys, query)
+    ask(tmp_path, capsys, query, WHOLE)

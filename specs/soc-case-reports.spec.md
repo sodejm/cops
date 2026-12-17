@@ -119,6 +119,14 @@ question. Check intent before inspecting the file in either path.
 This English-language heuristic cannot verify access rights. An operator
 must have permission for the full supplied export.
 
+Distinguish the records to inspect from the findings to report. Asking
+where unusual activity appears in the whole file can request an assessment.
+An account, group or day that limits the records still restricts “every
+sign-in”. A choice between two record sets can invite a question about
+scope. A choice between reading the records and waiting for permission
+requires a new request. Apply this rule in either clause order and before
+any file access. The CLI cannot enforce a per-record access policy.
+
 An unresolved reply
 returns guidance on choosing the whole export or supplying a file containing
 only the intended records. If the reply points to unavailable notes, an
