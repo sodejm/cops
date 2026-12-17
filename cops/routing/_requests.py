@@ -32,7 +32,9 @@ _ALTERNATIVE_TASK = re.compile(rf"\bor (?:please )?(?={_TASK_VERB} \w)")
 # to discover a fact in the selected evidence ("which grants are too broad?").
 _MISSING_TARGET = re.compile(
     r"\b(?:"
-    r"(?:can't|cannot|can not|don't|do not) (?:remember|recall)|"
+    r"(?:can't|cannot|can not|don't|do not) (?:remember|recall)"
+    r"(?= (?:which|what) (?:version|export|file|draft|revision|row|one|input|data ?set|source|"
+    r"scope|account|group|shift|period|time (?:period|range|window)|date range|report|metric)\b)|"
     r"(?:don't|do not) know(?= (?:which|what) (?:version|export|file|draft|revision|one|input)\b)|"
     r"(?:can't|cannot|can not) tell(?= which (?:version|export|file|draft|revision|row|one|input)\b)|"
     r"left out|forgot|(?:haven't|have not) heard|"

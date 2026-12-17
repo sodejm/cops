@@ -8,6 +8,12 @@ from cops.routing import route_request
 @pytest.mark.parametrize(
     ("question", "owner"),
     [
+        ("Review my Microsoft Sentinel rule. I cannot recall what this operator does.", "sentinel-kql-engineer"),
+        ("Review my Microsoft Sentinel rule. I can't remember which operator it uses.", "sentinel-kql-engineer"),
+        ("Review my Microsoft Sentinel rule using the recorded logs.", "sentinel-kql-engineer"),
+        ("Review the recorded authentication records for suspicious activity.", "soc-analyst"),
+        ("What should be recorded in the application logs?", "logging-architect"),
+        ("How should authentication records be recorded?", "logging-architect"),
         ("The export shows a login after a string of failures. Does that look suspicious?", "soc-analyst"),
         ("I have several alerts from the same account. Can you tell if they belong to one case?", "soc-analyst"),
         ("Our team declared an incident. Who should we notify and when do we escalate?", "incident-responder"),
@@ -261,6 +267,8 @@ def test_long_input_keeps_the_existing_scoring_path() -> None:
 @pytest.mark.parametrize(
     "query",
     [
+        "Review my Microsoft Sentinel rule. I cannot recall which version to use.",
+        "Review my suspicious login. I don't remember what time period to check.",
         "Please fix this Sentinel query. There are several versions and I can't remember which one failed.",
         "Please draft a KQL query. Our notes don't say which events to count.",
         "Review my suspicious login. I haven't chosen which export to use.",

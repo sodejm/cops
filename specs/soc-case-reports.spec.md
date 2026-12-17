@@ -60,8 +60,13 @@ shift, time boundary, event marker or outcome before starting the review. A
 quoted record selector attributed to a request or handoff leaves scope
 unresolved. The same applies if the notes suggest flagged or selected rows,
 or the requester was never told which record to assess. Receipt of a complete
-file does not settle either choice. Quoted directions cannot authorize a review. If the requested
-assessment is unclear, ask what to assess in the supplied sign-ins.
+file does not settle either choice. Quoted directions cannot authorize a review.
+Apart from the reported selectors above, a recognized quotation in the
+request or reply requires a new request. Keep the export closed even for an
+unfinished quote or a restriction such as "only yesterday" that omits the
+word "sign-ins". Apostrophes in contractions and possessives are allowed.
+
+If the requested assessment is unclear, ask what to assess in the supplied sign-ins.
 Leave the export unopened and the output directory absent. Repeat the request
 and file options with `--reply` to explicitly choose a whole-file assessment.
 A mention of the complete file, conditional permission, a competing choice

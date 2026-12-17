@@ -173,6 +173,13 @@ If the command stops without asking a question, start a fresh request once
 you have permission. For example, ask “Review all sign-ins in this export
 for unusual activity.”
 
+For example, a ticket might say "only yesterday" even though your question
+asks about all sign-ins. The CLI leaves the export closed. A reply asking
+for every record cannot clear that restriction. Check the approved dates,
+prepare an export limited to those dates and start a new request in your
+own words. A reference such as `The ticket says "one record"` can instead
+prompt a question about which records to review.
+
 “Review all support team sign-ins for unusual activity” limits the
 review to one team. “Review all sign-ins near the staff meeting for
 unusual activity” limits it to a time window. In both examples, the

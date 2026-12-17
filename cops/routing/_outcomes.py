@@ -128,7 +128,7 @@ _PAIRS = (
     ),
     (
         "soc-analyst",
-        _terms(r"sign ins?|logins?|alerts?|failed attempts|failures? (?:followed by|then)"),
+        _terms(r"sign ins?|logins?|authentication records|alerts?|failed attempts|failures? (?:followed by|then)"),
         _terms(
             r"reconstruct|what happened|same (?:activity|event|sequence)|back (?:that|it|this) up|"
             r"supports? or contradicts?|(?:usual|new) (?:device|location)|(?:failed|"
@@ -226,7 +226,10 @@ _PAIRS = (
             r"logging format|timestamp fields|(?:original|recorded) event time|(?:app|"
             r"service) (?:should )?log|(?:keep|pick|send|store) (?:\w+ ){0,5}logs|(?:where|what|"
             r"how) to record|(?:record|store) (?:the )?outcome|searchable|archive|(?:which|"
-            r"what) (?:\w+ ){0,3}(?:fields|events)|recorded|capture|collect(?:ing|ion)?|"
+            r"what) (?:\w+ ){0,3}(?:fields|events)|capture|collect(?:ing|ion)?|"
+            # "Recorded logs" describes the evidence. A request about what
+            # should be recorded asks for a logging decision.
+            r"(?:should|must|needs? to|ought to) (?:\w+ ){0,4}be recorded|"
             r"timestamp conventions?|instrument|emit|"
             r"(?:link|correlate) (?:\w+ ){0,4}log (?:records|entries)|common format|log fields|"
             r"(?:write|add) to (?:\w+ ){0,3}audit log|"

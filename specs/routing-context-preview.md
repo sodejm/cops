@@ -76,6 +76,12 @@ at most once per specialist. If multiple pairs match, ask which outcome
 to prioritize before consulting any optional classifier. Preserve an
 explicit specialist selection and any choices tied to declared evidence.
 
+A missing rule version can prevent selection of an input. Forgetting
+what an operator does leaves the rule available for review. Similarly,
+“recorded logs” describes existing evidence. A question about what the
+application should record asks for a logging decision. Assessing unusual
+activity in authentication records belongs to SOC.
+
 For short questions with a broad outcome such as “What stands out?”,
 require a matching subject in that same sentence. “Which login records
 stand out?” asks for an assessment. Mentioning a login report in one

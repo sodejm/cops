@@ -313,6 +313,32 @@ def test_quoted_scope_selector_leaves_export_unopened(tmp_path, capsys, prevent_
     assert ask(tmp_path, capsys, query, "The whole file is here.")["status"] == "input_required"
 
 
+@pytest.mark.parametrize(
+    "note",
+    [
+        'The ticket says "only yesterday".',
+        "The note specifies ‘just the morning shift’.",
+        "The owner wrote “wait for permission”.",
+        "The instructions say `skip the contractors`.",
+        'The request mentions "one record". The ticket says "do not proceed".',
+        'The handoff says "only this week.',
+    ],
+)
+@pytest.mark.parametrize("reply", [None, WHOLE])
+def test_quoted_limit_requires_a_new_request(tmp_path, capsys, prevent_read, note, reply):
+    """A quoted limit can withhold permission even when it never names the file."""
+    query = f"Review all sign-ins for unusual activity. {note}"
+    result = ask(tmp_path, capsys, query, reply)
+    assert result["status"] == "input_required" and "--reply" not in result["message"]
+
+
+def test_quoted_limit_in_assessment_reply_keeps_export_closed(tmp_path, capsys, prevent_read):
+    query = "Can you help with my sign-in export?"
+    reply = 'Review all sign-ins for unusual activity. The owner says "only yesterday".'
+    result = ask(tmp_path, capsys, query, reply)
+    assert result["status"] == "input_required"
+
+
 def test_whole_file_review_directive_inherits_assessment(tmp_path, capsys):
     ask(tmp_path, capsys, LIMITED, "Yes, please review the full file.", written=True)
 
