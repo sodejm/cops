@@ -1641,6 +1641,10 @@ and native discovery separately. Never infer consent from a client directory.
   previous discussion or part of a file require clarification. A recognized
   time limit still restricts a request that mentions all sign-ins. An
   account question can set a limit before the reply names sign-ins.
+  “All” can refer to a group, location or time window. The CLI checks for
+  these limits before reading the file, including after a clarification.
+  If the parser misses a limit, the review can include records outside
+  the requested scope. Restrict the export to approved records first.
   The intake checks for an assessment request within a clause. A separate
   observation about suspicious records does not supply the goal for a
   format check. This heuristic cannot interpret arbitrary prose. Check

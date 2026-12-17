@@ -2084,3 +2084,158 @@ def test_time_choice_does_not_release_a_hold(tmp_path, capsys, prevent_read, hol
 )
 def test_settled_dates_keep_the_full_file_request(tmp_path, capsys, past):
     ask(tmp_path, capsys, f"{past} Check all sign-ins for unusual activity.", written=True)
+
+
+@pytest.mark.parametrize(
+    "scope",
+    [
+        "sign-ins across the eastern region",
+        "logins outside Canada",
+        "sign-ins across the north",
+        "sign-ins surrounding the announcement",
+        "logins while the office was closed",
+        "logins outside our branch",
+        "support team sign-ins",
+        "sign-ins for the West Coast team",
+        "sign-ins near the staff meeting",
+        "logins following the handover",
+        "sign-ins belonging to the afternoon crew",
+        "sign-ins on either side of the announcement",
+        "logins outside working hours",
+        "after-hours sign-ins",
+    ],
+)
+@pytest.mark.parametrize("as_reply", [False, True])
+def test_subset_stays_unread_even_with_all(tmp_path, capsys, prevent_read, scope, as_reply):
+    limited = f"Review all {scope} for unusual activity."
+    query, reply = (LIMITED, limited) if as_reply else (limited, None)
+    result = ask(tmp_path, capsys, query, reply)
+    if as_reply:
+        assert result["status"] == "input_required"
+        assert "question" not in result
+    else:
+        assert "entire export" in result["question"]
+        assert result["question"].count("?") == 1
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Were the sign-ins near the conference unusual?",
+        "Were the operations team logins unusual?",
+    ],
+)
+def test_subset_requires_an_affirmative_choice(tmp_path, capsys, query):
+    ask(tmp_path, capsys, query, WHOLE, written=True)
+
+
+def test_subset_does_not_reopen_a_postponed_request(tmp_path, capsys, prevent_read):
+    query = "Wait for my permission to review the sales team logins for unusual activity."
+    result = ask(tmp_path, capsys, query, WHOLE)
+    assert "question" not in result
+    assert "--reply" not in str(result)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Our team supplied the file. Review all sign-ins for unusual activity.",
+        "Review all logins across the entire file for unusual activity.",
+    ],
+)
+def test_team_background_or_file_coverage_keeps_full_review(tmp_path, capsys, query):
+    ask(tmp_path, capsys, query, written=True)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Check the logins for anything strange at our downtown office.",
+        "Review every sign-in in the file for unusual activity within our division.",
+        "I need an unusual login review of this export for just one department.",
+        "Check the sign-ins across the entire file for unusual activity at our other site.",
+        "Review all logins across the full length of the file for the sales team.",
+    ],
+)
+@pytest.mark.parametrize("as_reply", [False, True])
+def test_subset_after_goal_or_source_keeps_file_closed(tmp_path, capsys, prevent_read, query, as_reply):
+    result = ask(tmp_path, capsys, LIMITED, query) if as_reply else ask(tmp_path, capsys, query)
+    if as_reply:
+        assert result["status"] == "input_required"
+        assert "question" not in result
+    else:
+        assert "entire export" in result["question"]
+        assert result["question"].count("?") == 1
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Review the logins across the full length of this file for unusual activity.",
+        "Check the sign-ins across the entire run of records for anything suspicious.",
+        "Review all logins across the whole span of the export for unusual activity.",
+        "Please review every sign-in for unusual activity. Our team supplied the file.",
+    ],
+)
+def test_whole_source_or_separate_team_context_is_not_a_subset(tmp_path, capsys, query):
+    ask(tmp_path, capsys, query, written=True)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Review all South Asia logins for unusual activity.",
+        "Review every engineering sign-in for unusual activity.",
+        "Check all the Lisbon sign-ins for unusual activity.",
+        "Review all logins for payroll for anything out of the ordinary.",
+        "Review each login for West Coast Partners for unusual activity.",
+        "Review all logins for Billing for unusual activity. I work near the office.",
+    ],
+)
+def test_unspecified_record_modifier_is_not_whole_file_permission(tmp_path, capsys, prevent_read, query):
+    result = ask(tmp_path, capsys, query)
+    assert result["question"].count("?") == 1
+    assert "entire export" in result["question"]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Review all logins for unusual activity. I work near the branch.",
+        "We work near the office. Check every login for unusual activity.",
+        "Our branch works near the marina. Review all logins in this export for unusual activity.",
+        "Review all logins for unusual activity. We work near a port.",
+        "Review all the supplied sign-ins for unusual activity.",
+        "Review each recorded login for unusual activity.",
+        "Review all sign-ins for anything unusual for me.",
+        "Review every sign-in for unusual activity.",
+    ],
+)
+def test_ordinary_record_descriptions_keep_the_full_review(tmp_path, capsys, query):
+    ask(tmp_path, capsys, query, written=True)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "The export is redacted. Review all of its logins for unusual activity.",
+        "Check for unexpected sign-ins across the complete history I've attached.",
+    ],
+)
+def test_complete_source_reference_includes_entire_history(tmp_path, capsys, query):
+    ask(tmp_path, capsys, query, written=True)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Review all of its finance logins for unusual activity.",
+        "Review all sign-ins for unusual activity among the finance staff.",
+        "Review all logins for unusual activity across the file belonging to our support crew.",
+        "Our site works near a port. Review all logins for unusual activity among remote staff.",
+        "Review all logins across the full history for our West Coast branch for unusual activity.",
+    ],
+)
+def test_complete_source_preserves_group_selector(tmp_path, capsys, prevent_read, query):
+    result = ask(tmp_path, capsys, query)
+    assert result["question"].count("?") == 1

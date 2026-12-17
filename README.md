@@ -29,8 +29,9 @@ redacted file you can review in full. Omit the file when discussing an
 example or waiting for permission. A reply about which records to include
 cannot settle whether a review is allowed. If the CLI asks for a new
 request, state the review goal and the records to include together.
-If you may review only one account or time period, supply an export
-that already contains just those records.
+If you may review only one account, team, location or time period,
+supply an export that already contains just those records. The CLI can
+miss a limit in ordinary language and read the whole file.
 
 The [AI asset inventory](docs/AI_ASSET_INVENTORY.md) documents the bounded, offline evidence graph contract.
 
