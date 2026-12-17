@@ -1,0 +1,81 @@
+{
+  "stage": "implementation",
+  "request": "Preserve existing Detection Quality files on evaluate retries and confirm successful saves with labeled fixture results for #428.",
+  "scope": "The offline Detection Quality evaluate command, its workbench tests and its local usage guide.",
+  "setup": "Use Python 3.14 and pytest from the repository root. Tests copy the bundled fictional Entra rule and labeled cases to temporary directories.",
+  "constraints": "Create each export exclusively. Preserve report bytes and standard output without a destination. Use existing evaluator metrics and exclude case contents from the receipt.",
+  "steps": [
+    {
+      "action": "Document and check new report creation, conflicting paths, write failures, retry and the save receipt.",
+      "paths": [
+        "plugins/detection-hunting/detection-quality-workbench/detectionquality/cli.py",
+        "plugins/detection-hunting/detection-quality-workbench/tests/test_workbench.py",
+        "plugins/detection-hunting/detection-quality-workbench/README.md"
+      ],
+      "verify": {
+        "command": "python -m pytest -q plugins/detection-hunting/detection-quality-workbench/tests/test_workbench.py -k 'evaluate_save_and_retry or evaluate_preserves_existing_files or evaluate_bad_destination or evaluate_write_failure'",
+        "expected": "Eight cases pass with no skips. Both output formats match the reports printed without a destination."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "plugins/detection-hunting/detection-quality-workbench/detectionquality/cli.py",
+      "given": "A supported rule and labeled fixture suite include two cases with schema errors.",
+      "when": "An operator evaluates the same inputs with and without a fresh output path in each format and then retries with the other format.",
+      "then": "The saved report matches the original standard output. The save receipt shows the evaluated counts and unavailable rates. The retry exits 2 and preserves the first report.",
+      "paths": [
+        "plugins/detection-hunting/detection-quality-workbench/detectionquality/cli.py",
+        "plugins/detection-hunting/detection-quality-workbench/tests/test_workbench.py",
+        "plugins/detection-hunting/detection-quality-workbench/README.md"
+      ],
+      "runner": "pytest",
+      "test": "plugins/detection-hunting/detection-quality-workbench/tests/test_workbench.py::test_evaluate_save_and_retry"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "plugins/detection-hunting/detection-quality-workbench/detectionquality/cli.py",
+      "given": "A local destination already contains data or names either input.",
+      "when": "An operator requests that path as the output file.",
+      "then": "The command exits 2 with a new-path instruction and preserves every existing file.",
+      "paths": [
+        "plugins/detection-hunting/detection-quality-workbench/detectionquality/cli.py",
+        "plugins/detection-hunting/detection-quality-workbench/tests/test_workbench.py",
+        "plugins/detection-hunting/detection-quality-workbench/README.md"
+      ],
+      "runner": "pytest",
+      "test": "plugins/detection-hunting/detection-quality-workbench/tests/test_workbench.py::test_evaluate_preserves_existing_files"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "plugins/detection-hunting/detection-quality-workbench/detectionquality/cli.py",
+      "given": "A file blocks creation of the output directory.",
+      "when": "An operator requests an export there and retries with a fresh path and complete fixture data.",
+      "then": "The first run returns 2 with a directory diagnostic. The new save succeeds and reports numeric rates.",
+      "paths": [
+        "plugins/detection-hunting/detection-quality-workbench/detectionquality/cli.py",
+        "plugins/detection-hunting/detection-quality-workbench/tests/test_workbench.py",
+        "plugins/detection-hunting/detection-quality-workbench/README.md"
+      ],
+      "runner": "pytest",
+      "test": "plugins/detection-hunting/detection-quality-workbench/tests/test_workbench.py::test_evaluate_bad_destination_and_recovery"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "plugins/detection-hunting/detection-quality-workbench/detectionquality/cli.py",
+      "given": "An output stream fails during a write.",
+      "when": "An operator evaluates the supported inputs with an output path.",
+      "then": "The command exits 2 without printing a success receipt or the raw error detail.",
+      "paths": [
+        "plugins/detection-hunting/detection-quality-workbench/detectionquality/cli.py",
+        "plugins/detection-hunting/detection-quality-workbench/tests/test_workbench.py",
+        "plugins/detection-hunting/detection-quality-workbench/README.md"
+      ],
+      "runner": "pytest",
+      "test": "plugins/detection-hunting/detection-quality-workbench/tests/test_workbench.py::test_evaluate_write_failure_has_no_success_receipt"
+    }
+  ],
+  "pending": [],
+  "delivery_pending": []
+}

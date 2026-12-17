@@ -5,6 +5,7 @@
 import json
 import sys
 from pathlib import Path
+from unittest.mock import mock_open
 
 import pytest
 
@@ -334,3 +335,104 @@ def test_cli_suite_requires_review_for_positive_case_with_missing_telemetry(kql_
     (fixtures_dir / "rule.json").write_text(json.dumps(suite.to_dict()), encoding="utf-8")
 
     assert cli_main(["test-suite", "--rules-dir", str(rules_dir), "--fixtures-dir", str(fixtures_dir)]) == 1
+
+
+@pytest.fixture
+def evaluate_args(tmp_path: Path, rules_dir: Path, fixtures_dir: Path) -> list[str]:
+    """Run all save and input-collision checks on disposable copies."""
+    name = "RULE-KQL-ENTRA-ANOMALOUS-SIGNIN.json"
+    rule = tmp_path / "rule.json"
+    fixtures = tmp_path / "fixtures.json"
+    rule.write_bytes((rules_dir / name).read_bytes())
+    fixtures.write_bytes((fixtures_dir / name).read_bytes())
+    return ["evaluate", "--rule", str(rule), "--fixtures", str(fixtures)]
+
+
+@pytest.mark.parametrize("json_output", [False, True])
+def test_evaluate_save_and_retry(evaluate_args: list[str], json_output: bool, tmp_path: Path, capsys):
+    args = [*evaluate_args, *(["--json"] if json_output else [])]
+    assert cli_main(args) == 0
+    report = capsys.readouterr().out
+    if json_output:
+        assert json.loads(report)["schema_version"] == "cops.detection-quality-report/v2"
+    else:
+        assert report.startswith("# Detection Quality & Regression Report:")
+        assert "Wrote quality report" not in report
+
+    path = tmp_path / "new" / "report"
+    assert cli_main([*args, "--output", str(path)]) == 0
+    saved = capsys.readouterr()
+    assert path.read_text(encoding="utf-8") == report
+    original = path.read_bytes()
+
+    # Retry with different bytes so an accidental overwrite is observable.
+    retry = [*evaluate_args, *([] if json_output else ["--json"]), "--output", str(path)]
+    result = cli_main(retry)
+    failure = capsys.readouterr()
+    assert path.read_bytes() == original
+    assert result == 2
+    assert not failure.out
+    assert "already exists" in failure.err and "new path" in failure.err
+    assert not saved.err
+    assert saved.out.splitlines() == [
+        f"Wrote quality report to {path}",
+        "Labeled fixtures: 9/11 evaluated, 2 schema errors. TP 4, FP 0, TN 5, FN 0.",
+        "Precision: N/A, recall: N/A.",
+    ]
+
+
+@pytest.mark.parametrize("destination", ["rule.json", "fixtures.json", "existing", "link"])
+def test_evaluate_preserves_existing_files(evaluate_args: list[str], destination: str, tmp_path: Path, capsys):
+    existing = tmp_path / "existing"
+    existing.write_bytes(b"keep these bytes\xff")
+    target = tmp_path / destination
+    if destination == "link":
+        target.hardlink_to(existing)
+    before = {p: p.read_bytes() for p in tmp_path.iterdir()}
+    result = cli_main([*evaluate_args, "--output", str(target)])
+    assert {p: p.read_bytes() for p in tmp_path.iterdir()} == before
+    assert result == 2
+    failure = capsys.readouterr()
+    assert not failure.out
+    assert "already exists" in failure.err and "new path" in failure.err
+    assert str(target) not in failure.err
+
+
+def test_evaluate_bad_destination_and_recovery(evaluate_args: list[str], tmp_path: Path, capsys):
+    blocker = tmp_path / "not-a-directory"
+    blocker.write_bytes(b"unchanged")
+    assert cli_main([*evaluate_args, "--output", str(blocker / "report")]) == 2
+    failure = capsys.readouterr()
+    assert blocker.read_bytes() == b"unchanged"
+    assert not failure.out
+    assert "writable" in failure.err and "Traceback" not in failure.err
+    assert str(blocker) not in failure.err
+
+    fixtures = tmp_path / "fixtures.json"
+    suite = json.loads(fixtures.read_bytes())
+    suite["cases"] = suite["cases"][:1]
+    fixtures.write_text(json.dumps(suite), encoding="utf-8")
+    assert cli_main([*evaluate_args, "--output", str(tmp_path / "fresh")]) == 0
+    receipt = capsys.readouterr()
+    assert "1/1 evaluated, 0 schema errors" in receipt.out
+    assert "Precision: 100.0%, recall: 100.0%." in receipt.out
+    assert not receipt.err
+
+
+def test_evaluate_write_failure_has_no_success_receipt(evaluate_args: list[str], tmp_path: Path, capsys, monkeypatch):
+    target = tmp_path / "report"
+    real_open = Path.open
+    failed_open = mock_open()
+    failed_open.return_value.write.side_effect = OSError("private write failure")
+
+    def open_file(path, *args, **kwargs):
+        if path == target:
+            return failed_open(*args, **kwargs)
+        return real_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", open_file)
+    assert cli_main([*evaluate_args, "--output", str(target)]) == 2
+    failure = capsys.readouterr()
+    assert not failure.out
+    assert "Cannot save" in failure.err and "new path" in failure.err
+    assert "private write failure" not in failure.err
