@@ -641,6 +641,7 @@ def test_assessment_goal_belongs_to_request(tmp_path, capsys, monkeypatch, promp
     flags = ["--json", "--entra-export", str(FIXTURE), "--output", str(tmp_path / "review")]
     assert main(["ask", *turn, *flags]) == 2
     result = json.loads(capsys.readouterr().out)
-    assert result["status"] == ("input_required" if as_reply else "clarification_required")
+    assert result["status"] == "input_required"
+    assert "question" not in result and "--reply" not in result["message"]
     assert not requests_single_signin(prompt)
     assert not list(tmp_path.iterdir())

@@ -126,7 +126,6 @@ def test_complete_file_description_cannot_resolve_a_scope_choice(tmp_path, capsy
         ("Are these logins suspicious? I'm not clear whether to include successful attempts.", "successful"),
         ("Are these sign-ins odd? I don't know if that's meant to cover ones marked risky.", "risk"),
         ("Are the logins normal? I haven't decided whether to review entries before the alert.", "time"),
-        ("Check all sign-ins for unusual activity when I get back.", "sign-in"),
         ("Do the logins seem ordinary? The request does not say if we're counting failed ones.", "failed"),
         ("Is the earliest sign-in abnormal or should we look at all rows?", "sign-in"),
         ("Should I review the entire login file for unusual activity or just one record?", "sign-in"),
@@ -1536,3 +1535,65 @@ def test_incomplete_or_restricted_selection_stays_closed(tmp_path, capsys, preve
     for query in (TIME_CHOICE, DEVICE_CHOICE, OUTCOME_CHOICE):
         ask(tmp_path, capsys, query)
         ask(tmp_path, capsys, query, reply)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Check all sign-ins for unusual activity when I get back.",
+        "Please review those logins for unusual activity when we come back.",
+        "Can you help me with wording for an unusual sign-in review?",
+        "The sign-in export is attached. Can you help me with the title?",
+        "Can you suggest a name for a review of unusual sign-ins?",
+        "Can you help me with the cover note about these sign-ins?",
+        "The sign-in file I shared stays closed. Can you suggest a calendar title for our review?",
+        "Would a request to look for unusual activity in these sign-ins sound clearer with 'check'?",
+        "Can you give me heading ideas for a document about how to ask for a check of unusual sign-ins?",
+        "Please alphabetize the headings from my notes: Review unusual sign-ins, Open questions, Follow-up.",
+        "I have attached the sign-in records. The meeting plan mentions a review for suspicious activity.",
+        "I have sign-ins. Check the invoices and tell me if there's reason to look further.",
+        "I supplied logins. Look over the invoices for anything we need to follow up.",
+        "I attached the sign-in records. Can you help with the invoices?",
+        "Please verify the sign-in file format. The logins look strange.",
+        "Review the sign-in export for duplicates because the data looks unusual.",
+        "Can you check this login export for missing fields? Some entries seem odd.",
+        "Could you check this sign-in in the file for schema errors? The event looks suspicious.",
+    ],
+)
+@pytest.mark.parametrize("reply", [None, WHOLE, "Check whether the single sign-in in the supplied file was unusual."])
+def test_record_scope_cannot_grant_permission(tmp_path, capsys, prevent_read, query, reply):
+    """Decline a deferred, editorial or unrelated task even after a record choice."""
+    result = ask(tmp_path, capsys, query, reply)
+    assert result["status"] == "input_required"
+    assert "question" not in result and "--reply" not in result["message"]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "I want you to identify anything unusual in these sign-ins. The open question is whether the review includes both shifts.",
+        "Are the logins unusual? An unresolved question is whether to include the training records.",
+        "Can you check these sign-ins for anything odd? The remaining decision is whether our check covers contractors.",
+    ],
+)
+def test_open_inclusion_requires_an_answer(tmp_path, capsys, query):
+    """Ask before reading records and honor an explicit answer to a real scope question."""
+    first = ask(tmp_path, capsys, query)
+    assert first["status"] == "clarification_required" and "entire export" in first["question"]
+    ask(tmp_path, capsys, query, WHOLE, written=True)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Can you tell me whether anything stands out in the sign-ins?",
+        "Go row by row through my sign-in export and tell me if anything about the activity looks strange.",
+        "Walk through the complete set of sign-ins in the file and let me know if anything seems unusual.",
+        "Check the full attached export for odd logins, from the first record to the last.",
+        "Look for unusual sign-ins in the attached file. I'd like every entry in scope.",
+        "Give the redacted export a review for logins that seem unusual, wherever they occur in the file.",
+    ],
+)
+def test_check_of_all_records_with_a_stated_goal(tmp_path, capsys, query):
+    """Recognize a whole-file request even when it describes the order of review."""
+    ask(tmp_path, capsys, query, written=True)
