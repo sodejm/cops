@@ -77,6 +77,9 @@ _REQUEST = re.compile(
     rf"how (?={_ASSESS.pattern})|is|are|was|were|did|does|do|should|would)\b"
 )
 _QUOTED = re.compile(r'"[^"]*"|“[^”]*”|(?<!\w)\x27[^\x27]+\x27(?!\w)|\x60[^\x60]*\x60')
+# Even an unfinished quotation may contain a limit. Apostrophes within
+# words and trailing possessives are part of the surrounding request.
+_QUOTE_MARK = re.compile(r'["“”\x60]|(?<!\w)\x27')
 # A reported selector can limit consent, while quoted directions cannot grant it.
 _REPORTED_SCOPE = re.compile(
     rf"\b(?:the|a|our|my) (?:ticket|request|handoff|notes?|instructions?) "
@@ -1423,14 +1426,12 @@ def _interpret(text: str, *, allow_single: bool = False) -> _Request:
     ]
     for match in reversed(reported_scope):
         normalized = normalized[: match.start()] + " " + normalized[match.end() :]
-    # A quoted sign-in question is reported speech. A reply about file
-    # scope cannot turn it into an instruction. Keep quoted record selectors
-    # separate so the operator can still clarify an actual scope choice.
-    quoted_question = any(
-        _SIGNIN.search(match[0]) and (_REQUEST.match(match[0][1:-1].strip()) or _ASSESS.search(match[0]))
-        for match in _QUOTED.finditer(normalized)
-    )
-    query = _QUOTED.sub(" ", normalized).strip()
+    # Only the reported selectors above have a defined interpretation.
+    # Removing other quotations could discard a limit or a refusal. Require
+    # a new request even if the surrounding words authorize the whole file.
+    if _QUOTE_MARK.search(normalized):
+        return _Request(normalized, assessment=False, signin=False, blocked=True, scope=None, other_goal=False)
+    query = normalized.strip()
     # A parenthesis inside a finding question is not an access condition.
     # Require both commas and the verb. Keep "if any <group>..." intact.
     query = re.sub(r"\b(sign[ -]?ins|log[ -]?ins|ones), if any, (?=(?:look|seem|appear) )", r"\1 ", query)
@@ -1454,7 +1455,7 @@ def _interpret(text: str, *, allow_single: bool = False) -> _Request:
         query,
         assessment,
         signin,
-        quoted_question or different_assessment or _blocked(query, assessment and signin),
+        different_assessment or _blocked(query, assessment and signin),
         scope,
         bool(_OTHER_GOAL.search(context)),
     )
@@ -1587,7 +1588,7 @@ def _resolves_scope(original: _Request, reply: str) -> bool:
         inherited_goal = False
 
     choice = _normalize(reply)
-    if _QUOTED.search(choice):
+    if _QUOTE_MARK.search(choice):
         return False
     choice = _SCOPE_INCLUSION.sub("", choice.removesuffix(".").removesuffix("!"))
     # Keep modifiers with their objects. A clause lifting a filter must also

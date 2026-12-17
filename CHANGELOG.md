@@ -8,6 +8,9 @@
 - Recognize requests for a sign-in assessment, incident response, a Sentinel
   rule, Entra permissions, logging, detection quality or audit evidence.
   Ask which result or input to use when the request leaves a choice open.
+  Keep a sign-in export closed when a quotation might restrict the review.
+  Distinguish a question about how a rule works from a missing input, and
+  distinguish recorded evidence from a request to design logging.
   Explain the suggested specialist and next step. Evaluate everyday wording
   separately in [#336](https://github.com/sodejm/cops/issues/336).
 

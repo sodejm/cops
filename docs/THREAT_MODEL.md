@@ -1643,6 +1643,10 @@ and native discovery separately. Never infer consent from a client directory.
   account question can set a limit before the reply names sign-ins.
   “All” can refer to a group, location or time window. The CLI checks for
   these limits before reading the file, including after a clarification.
+  A recognized quotation may hide a limit or a refusal. A reported
+  selection such as “one record” can trigger a scope question. Other
+  recognized quotations require a new request, even if a reply asks
+  for the entire export.
   If the parser misses a limit, the review can include records outside
   the requested scope. Restrict the export to approved records first.
   The intake checks for an assessment request within a clause. A separate

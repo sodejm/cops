@@ -21,7 +21,7 @@
       ],
       "verify": {
         "command": "python -m pytest -q tests/test_soc_signin_questions.py tests/test_soc_ask.py tests/test_soc_single_signin.py tests/step_defs/test_soc_case_reports_steps.py",
-        "expected": "Clear requests produce a case and report. Scope and objective choices pause before reading. A whole-file assessment needs an affirmative request. A review directive can inherit a clearly established activity assessment. File context never supplies scope or purpose by itself. A postponed or reported request cannot start a case. Dates in the evidence and granted approval still permit review after any needed scope clarification. Only a question about record selection can accept a scope reply. Unrelated questions and unresolved permission leave the file closed. Both a whole-file reply and a one-event reply require an actual review request."
+        "expected": "Clear requests produce a case and report. Scope and objective choices pause before reading. A whole-file assessment needs an affirmative request. A review directive can inherit a clearly established activity assessment. File context never supplies scope or purpose by itself. A postponed or reported request cannot start a case. Dates in the evidence and granted approval still permit review after any needed scope clarification. Only a question about record selection can accept a scope reply. Unrelated questions and unresolved permission leave the file closed. Both a whole-file reply and a one-event reply require an actual review request. A possible quoted limit cannot be removed by a whole-file reply."
       }
     }
   ],
@@ -454,6 +454,34 @@
       "then": "Ask one question and leave the file closed.",
       "runner": "pytest",
       "test": "tests/test_soc_signin_questions.py::test_complete_source_preserves_group_selector",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "given": "A ticket quotes a time limit or a refusal.",
+      "when": "Ask for a full review with or without a reply.",
+      "then": "Require a new request before opening the export.",
+      "runner": "pytest",
+      "test": "tests/test_soc_signin_questions.py::test_quoted_limit_requires_a_new_request",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "given": "A sign-in assessment still needs an objective.",
+      "when": "Give a reply containing a quoted time limit.",
+      "then": "Leave the export closed.",
+      "runner": "pytest",
+      "test": "tests/test_soc_signin_questions.py::test_quoted_limit_in_assessment_reply_keeps_export_closed",
       "paths": [
         "cops/workflows/signin_intake.py",
         "tests/test_soc_signin_questions.py",
