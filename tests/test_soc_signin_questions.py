@@ -1180,6 +1180,14 @@ def test_account_dialogue_keeps_unresolved_scope_closed(tmp_path, capsys, preven
     "query",
     [
         "Walk through the supplied login export. Does anything look off?",
+        "Which sign-ins, if any, look out of place in the whole export?",
+        "From the first login on the list to the last, does anything look out of place in this file?",
+        "Please take a pass through every login. Do any entries in this sign-in file raise an eyebrow?",
+        "Do the sign-ins in the whole file worry you?",
+        "The file contains wording for a column heading. Are any sign-ins in the full export unusual?",
+        "Can you check the full sign-in history for anything odd? What do you find?",
+        "Do the sign-ins look surprising?",
+        "Does anything stand out about the sign-ins when you go through the file from beginning to end?",
         "Go through all the recorded sign-ins for unusual activity.",
         "I would like a suspicious login review using every record in this file.",
         "Check all the logins and highlight any that do not seem ordinary.",
@@ -1203,6 +1211,36 @@ def test_whole_export_assessment_and_reporting(tmp_path, capsys, query):
         "We might review it next week.",
         "Please defer the review.",
         "We still need permission.",
+        "I am unsure whether a review is allowed.",
+        "We haven't agreed on doing that yet.",
+        "We haven't determined if a sign-in review is appropriate.",
+        "I haven't decided if now is a good time.",
+        "I haven't decided whether I want you to include anyone at all.",
+        "I haven't decided whether the export may be used.",
+        "I haven't decided yet.",
+        "I'm still deciding whether to proceed with this.",
+        "I'm not sure if a sign-in review is allowed even for failed sign-ins.",
+        "We haven't agreed to look at these records.",
+        "We haven't decided whether to use this file at all.",
+        "I haven't decided whether to go ahead or whether to include the failed attempts.",
+        "I have not decided whether to include anything at all.",
+        "I have an export but haven't decided whether you should look at it.",
+        "I haven't decided whether to review any of them.",
+        "I haven't said you may read this.",
+        "I'm on the fence about whether to proceed.",
+        "I haven't decided whether to proceed, and I might select failed attempts only or include successes.",
+        "We haven't decided if we should have this checked.",
+        "I haven't agreed to proceed.",
+        "We're still deciding if we want a check.",
+        "When our coordinator approves the review, I'm still deciding which rows to include.",
+        "Let's do that later rather than now.",
+        "I may ask again next week.",
+        "Please set aside the sign-in file.",
+        "Keep the export unread.",
+        "It should stay unopened.",
+        "Please skip the sign-ins.",
+        "This is a sample title.",
+        "I only want advice about the wording.",
         "Permission will be granted tomorrow.",
         "The owner still has to approve it.",
         "We still need to get our manager's written approval.",
@@ -1303,6 +1341,61 @@ def test_record_timing_allows_a_scope_clarification(tmp_path, capsys, context):
     ask(tmp_path, capsys, query, WHOLE, written=True)
 
 
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Do any logins look odd? I'm torn between the morning entries and doing nothing.",
+        "Do any logins look odd? I'm torn between doing nothing and the morning entries.",
+        "Do any logins look odd? I'm torn between waiting for approval and the afternoon entries.",
+        "Do any logins look odd? I'm torn between the afternoon entries and waiting for approval.",
+        "Do any logins look odd? I'm weighing one account against leaving it alone.",
+        "Do any logins look odd? I'm undecided between the whole file and every record.",
+        "Do any logins look odd? I haven't decided which colleague can authorize this.",
+        "Do any logins look odd? I'm not sure which request to make.",
+        "Do any logins look odd? I'm torn between that and the entire export.",
+        "Does the column order worry you? I attached the sign-in export.",
+        "Do the invoices worry you? I have the login file.",
+        "Is the price surprising? I attached the sign-in file.",
+        "Can you suggest wording for a request to assess the complete export for unusual sign-ins?",
+        "Can you suggest a better phrasing for this? Which sign-ins look odd?",
+        "When our coordinator approves the review, check the full export for unusual sign-ins. "
+        "I'm still deciding which rows to include.",
+    ],
+)
+def test_other_subjects_and_unmet_conditions_cannot_authorize_review(tmp_path, capsys, prevent_read, query):
+    for reply in (None, WHOLE):
+        response = ask(tmp_path, capsys, query, reply)
+        assert response["status"] == "input_required" and "--reply" not in response["message"]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Do any logins look odd? I'm torn between using just the afternoon entries and using the whole file.",
+        "Do any logins look odd? I'm torn between using the whole file and using just the afternoon entries.",
+        "Do any logins look odd? I'm weighing the full export against just the evening logins.",
+        "Can you assess my logins for unusual activity? I'm torn between just the morning entries "
+        "and every row in the export.",
+        "Can you check the logins for odd activity? I'm unsure whether to review entries after the alert.",
+        "Check my logins for suspicious activity. I haven't decided if I want you to review only "
+        "failed attempts or include successes.",
+        "When you check the full export, can you tell me whether the sign-ins look unusual? "
+        "I'm not sure whether to include just the failed attempts or all rows.",
+        "Could you check this file for unusual sign-ins? I haven't told you whether to include "
+        "the attempts that never finished.",
+        "Can you review the file for unusual sign-ins? I have two teams' records in the same "
+        "export and haven't said which team's sign-ins to check.",
+    ],
+)
+def test_undecided_inclusion_allows_only_an_explicit_selection(tmp_path, capsys, monkeypatch, query):
+    with monkeypatch.context() as guards:
+        guards.setattr("cops.workflows.soc_case.read_json", lambda _: pytest.fail("Read before scope selection"))
+        first = ask(tmp_path, capsys, query)
+        assert first["status"] == "clarification_required" and first["message"].count("?") == 1
+        ask(tmp_path, capsys, query, "Only the first few.")
+    ask(tmp_path, capsys, query, WHOLE, written=True)
+
+
 @pytest.mark.parametrize("quotation", ["Do these sign-ins look unusual?", "Look through the logins and flag concerns."])
 @pytest.mark.parametrize("reply", [None, WHOLE, "Check whether the single sign-in in the supplied file was unusual."])
 def test_reported_assessment_cannot_be_confirmed_by_a_scope_reply(tmp_path, capsys, prevent_read, quotation, reply):
@@ -1385,6 +1478,10 @@ def test_withdrawn_assessment_is_terminal(tmp_path, capsys, prevent_read, withdr
         "I'd like to edit an unusual sign-in review.",
         "I would like a suspicious login review using records from a specific shift.",
         "Check only the sign-ins before lunch and highlight any that do not seem normal.",
+        "Which sign-ins look out of place if you check only the late entries?",
+        "When you check the full export after lunch, do any sign-ins look unusual?",
+        "Check the logins that never finished, but never open the sign-in export.",
+        "Which sign-ins, if any, look surprising? Leave the file closed.",
     ],
 )
 def test_whole_export_language_never_overrides_other_limits(tmp_path, capsys, prevent_read, query):

@@ -101,6 +101,15 @@ override that stop. A description of example records, a past incident or
 granted permission may accompany a real request. Treat any unresolved
 record limit separately.
 
+When the requester expresses uncertainty, require a recognizable record
+choice before offering a scope reply. A second clause can share its subject
+with the first (“I have the export but haven’t decided”). For an explicit
+choice between two options, both must describe records and at least one
+must describe a subset. A choice between morning entries and the whole
+file can be clarified. A choice between morning entries and waiting
+requires a fresh request. A question about another subject or about how
+to word a request does not authorize an assessment of an attached file.
+
 An unresolved reply
 returns guidance on choosing the whole export or supplying a file containing
 only the intended records. If the reply points to unavailable notes, an

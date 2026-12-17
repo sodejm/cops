@@ -22,11 +22,13 @@ _REVIEW_VERB = (
 )
 _REVIEW_NOUN = r"(?:(?:quick )?read|review|assessment|check|(?:(?:closer|second) )?look|unusual[ -]activity check)"
 _ASSESS = re.compile(
-    r"\b(?:unusual(?:ly)?|suspicious(?:ly)?|unexpected(?:ly)?|abnormal|anomal(?:y|ies|ous)|odd|risky?|"
+    r"\b(?:unusual(?:ly)?|suspicious(?:ly)?|unexpected(?:ly)?|surprising|abnormal|anomal(?:y|ies|ous)|odd|risky?|"
     r"concerning|concerned|worried|legitimate|normal|ordinary|routine|strange|questionable|business as usual|"
     r"(?:stands?|jumps?|sticks?) out|weird|consistent|dodgy|out[ -]of[ -]pattern|rais(?:e|es|ed) (?:any )?eyebrows|"
     r"atypical|sketchy|cause for concern|anything to worry about|rais(?:e|es|ed) (?:any )?red flags?|"
     r"out[ -]of[ -](?:the[ -]ordinary|character|place)|"
+    r"(?:looks?|seems?) amiss|rais(?:e|es|ed) an eyebrow|worry (?:you|us|me)|"
+    r"stranger than (?:we|you)(?:'d| would) expect|"
     r"what (?:we|you)(?:'d| would) expect|"
     r"(?:looks?|seems?|anything|something) (?:off|wrong)|(?:anything|something) funny|"
     r"(?:doesn'?t|does not) (?:look right|fit(?: in| the rest)?)|(?:needs?|warrants?|merits?) (?:a )?follow[ -]?up|"
@@ -50,6 +52,8 @@ _REQUEST = re.compile(
     rf"{_OPERATOR_INTENT} (?:you to|to|an? (?:{_CONCERN} (?:sign[ -]?in|log[ -]?in) )?{_REVIEW_NOUN}|for)|"
     r"(?:can|could) (?:i|we) get (?:a|an|your) (?:read|assessment) on (?:if|whether)|"
     r"(?:can|could|would|will) you|what(?:'s| is) (?=(?:odd|worth|out of|unusual)\b)|"
+    r"(?:tell me )?which (?=(?:sign[ -]?ins|log[ -]?ins|ones) (?:seem|look|appear)\b)|"
+    r"identify (?=(?:any )?(?:unusual|suspicious|odd) (?:sign[ -]?ins|log[ -]?ins)\b)|"
     r"what (?=(?:in |would you call out|jumps? out|stands? out|sticks? out|looks?))|"
     rf"how (?={_ASSESS.pattern})|is|are|was|were|did|does|do|should|would)\b"
 )
@@ -65,11 +69,21 @@ _QUOTED_RECORD_SELECTOR = re.compile(
 )
 _NON_ACTIVITY = (
     r"(?:billing|purchases?|expenses?|invoices?|invoice[ -]?activity|account (?:access )?settings|"
-    r"configuration|schema|formats?|formatting|file sizes?|field names?)"
+    r"configuration|schema|formats?|formatting|file sizes?|field names?|column (?:order|names?|headings?))"
 )
 _OTHER_VERDICT = re.compile(
+    rf"\b{_NON_ACTIVITY} (?:worry|concern|surprise)s? (?:you|us|me)\b|"
     rf"{_ASSESS.pattern} {_NON_ACTIVITY}\b|"
     rf"\b{_NON_ACTIVITY} (?:looks?|seems?|is|are|was|were) {_ASSESS.pattern}"
+)
+# These conversational verdicts can just as easily describe an unrelated
+# subject. Require the question to name the activity or ask about a finding.
+_INFORMAL_VERDICT = re.compile(r"\b(?:surprising|worry (?:you|us|me)|rais(?:e|es|ed) an eyebrow)\b")
+_ACTIVITY_SUBJECT = re.compile(
+    rf"\b(?:{_RECORD}|activity|behaviou?r|anything|something|what|which ones?)"
+    r"(?: in (?:the|this) (?:(?:entire|whole|full) )?(?:(?:sign[ -]?in|login) )?(?:file|export|attachment))?"
+    r"(?: looks?| seems?| is| are| was| were| that)?(?= (?:surprising|worry|rais(?:e|es|ed) an eyebrow)\b)|"
+    rf"\bsurprising (?:{_RECORD}|activity|behaviou?r)\b"
 )
 _ASSESSMENT_TARGET = re.compile(
     rf"\bfor {_CONCERN}"
@@ -98,24 +112,19 @@ _UNFAMILIAR_SIGNIN = re.compile(
 # Genuine uncertainty about what to include is still unresolved even when
 # the question elsewhere asks clearly for an unusual-activity assessment.
 _UNCERTAIN_SCOPE = re.compile(
-    r"\b(?:i|we)(?:'m|'re| am| are)? (?:"
+    # A second clause can borrow its subject ("I have X but haven't
+    # decided ..."). Check it for deferred permission as well as scope.
+    r"\b(?:(?:(?:i|we) )?(?:haven'?t|have not) (?:yet )?"
+    r"(?:decided|settled|pinned down|picked|determined|chosen|agreed|worked out|said|specified)|"
+    r"(?:i|we)(?:'m|'re| am| are)? (?:"
     r"not (?:sure|clear) (?:which|whether|if)|(?:don'?t|do not) (?:yet )?know (?:which|whether|if)|"
     r"(?:don'?t|do not|can'?t) (?:remember|recall) (?:which|who|(?:whether|if) (?:that meant|we (?:chose|picked)))|"
-    r"hazy on (?:which|whether)|can'?t decide|unsure|unclear|undecided|torn between|still deciding|"
-    r"haven'?t (?:decided|settled|pinned down|picked|determined|chosen|agreed|worked out|said)|"
+    r"hazy on (?:which|whether)|can'?t decide|unsure|unclear|undecided|torn between|still deciding|on the fence (?:about|over)|"
     r"(?:haven'?t|have not) told you (?=whether|which|if)|"
     r"haven'?t made up (?:my|our) mind|(?:will|can) decide (?:which|whether)|"
-    r"(?:are )?weighing)\b"
+    r"(?:are )?weighing))\b"
 )
 _UNCERTAIN_COUNT = re.compile(rf"({_UNCERTAIN_SCOPE.pattern}) (?:(?:about )?counting|to count)\b")
-_DEFERRED_PERMISSION = re.compile(
-    rf"{_UNCERTAIN_SCOPE.pattern}(?: (?:whether|if))? (?:i|we) "
-    r"(?:want (?:a review|you to)|give (?:my|our|you) permission|should (?:ask|authorize))\b"
-)
-_SCOPED_PERMISSION = re.compile(
-    r"\b(?:only|alone|which (?:entries|records|attempts|accounts))\b[^.!?;]*"
-    r"\bor (?:include|use|review|check|look)\b"
-)
 _VERDICT_UNCERTAINTY = re.compile(r"\b(?:i|we) can'?t tell (?:whether|if) (?=[^.!?;]{0,100}?" + _ASSESS.pattern + ")")
 # A scope without filters does not decline a review. Leave any other
 # negative in the same request intact, including a final "actually, no".
@@ -133,8 +142,11 @@ _DECLINED = re.compile(
     r"(?:haven'?t|have not) (?:told|asked|authorized) you to|"
     r"hold (?:the |this |our )?(?:sign[ -]?in |log[ -]?in )?(?:review|check|assessment)|"
     r"wait|disregard|abort|no|nope|"
+    r"set aside (?=(?:(?:the|these|this|those|our|my) )?(?:attached |supplied )?"
+    r"(?:file|export|sign[ -]?ins?|log[ -]?ins?|review|check|assessment)\b)|skip (?:the |these |those )?(?:sign[ -]?ins?|log[ -]?ins?)|"
+    r"(?:stay|remain|be (?:kept|left)) (?:unread|untouched|unopened|closed)|"
     r"stand down|declin(?:ed|ing)(?! (?:entries|records|rows|sign[ -]?ins|logins|attempts)\b)|skip (?:the|this|that) (?:check|review|assessment)|drop (?:the|this|that) (?:request|review|assessment)|"
-    r"(?:leav(?:e|ing)|keep) [^.!?;]{0,60}\b(?:alone|untouched|unopened|closed|on hold)|"
+    r"(?:leav(?:e|ing)|keep) [^.!?;]{0,60}\b(?:alone|untouched|unopened|unread|closed|on hold)|"
     r"set(?:ting)? (?:this|that|the) [^.!?;]{0,30}\baside|nothing to (?:do|review) here|hypothetic(?:al|ally))\b"
 )
 _HYPOTHETICAL = re.compile(
@@ -142,9 +154,14 @@ _HYPOTHETICAL = re.compile(
 )
 # An example of a request is not permission to act. Keep the qualifier
 # attached to the request so that "the file contains example data" works.
-_SPEECH = r"(?:request|question|instruction|prompt|sentence|wording|script)"
+_SPEECH = r"(?:request|question|instruction|prompt|sentence|wording|script|heading|title)"
 _EXAMPLE_REQUEST = re.compile(
     r"\b(?:for (?:example|illustration|illustrative purposes)|pretend|illustrat(?:e|ing)|"
+    r"(?:advice|help|suggestions?) (?:on|about|with) (?:the )?(?:wording|phrasing)|"
+    r"(?:wording|phrasing) (?:suggestions?|advice|help)|"
+    r"(?:suggest|edit|draft|revise|improve|write|compare) (?:(?:a|the|some) )?(?:better |new )?"
+    r"(?:terms?|wording|phrasing)|(?:as|are) (?:words?|terms?) for|"
+    r"(?:draft|example|sample) (?:wording|phrasing)|"
     r"(?:example|sample) (?:would|could|should|might|says?|shows?)|"
     rf"(?:example|sample|practice|illustrative|fictional|mock|training|pretend) {_SPEECH}|"
     r"(?:example|sample|illustration|demonstration|practice)(?= (?:only|of|for|reads|would be|is)\b| *[:.!?;]|$))\b"
@@ -158,10 +175,11 @@ _LATER = (
     rf"after (?:lunch|(?:(?:the|our) )?(?:meeting|break|call))|at a later (?:date|time)|(?:on|next) {_WEEKDAY})"
 )
 _POSTPONED_REVIEW = re.compile(
-    r"\b(?:defer(?:red|ring)?|postpon(?:e|ed|ing)|on hold|put a pin in|"
+    r"\b(?:defer(?:red|ring)?|postpon(?:e|ed|ing)|on hold|put a pin in|(?:instead of|rather than) now|"
     rf"put {_REVIEW_OBJECT} off|(?:save|leave|keep) {_REVIEW_OBJECT} (?:for|until|till)|"
     rf"(?:save|leave|keep)\b[^.!?;]{{1,96}}\bfor (?:(?:the|our) )?{_LATER}|"
     rf"(?:come|get) back to {_REVIEW_OBJECT}|(?:pick|take) {_REVIEW_OBJECT} up {_LATER}|"
+    rf"(?:ask|request)(?: again)? {_LATER}|"
     rf"(?:decide|revisit|review|check|assess|do|run|start|proceed)(?: {_REVIEW_OBJECT})? {_LATER}|"
     r"later, (?:once|when|after)|(?:after|when|once) (?:i|we)(?:'m|'ve|'re| have| are| am)? "
     r"(?:back|finish(?:ed)?|return|ready|free|done))\b"
@@ -200,7 +218,7 @@ _PENDING_PERMISSION = re.compile(
     rf"(?:{_PERMISSION}|(?:release|consent|approval) form)(?: [\w'-]+){{0,3}} unsigned|"
     r"(?:hasn'?t|haven'?t) been told (?:that )?(?:it's|it is) (?:ok(?:ay)?|allowed|permitted))\b"
 )
-_LIST_NOUN = re.compile(r"\b(?:the|this|that) (?:(?:full|complete|sign[ -]?in|login) )?list\b")
+_LIST_NOUN = re.compile(r"\b(?:the|this|that) (?:(?:full|complete|whole|entire|sign[ -]?in|login) )?list\b")
 _DIFFERENT_TASK = re.compile(
     r"\b(?:how many|count(?:ing)?|draft|edit|rewrite|translate|summarize|(?<!sign-in )(?<!sign in )(?<!login )(?<!log-in )list|which hours|what time|"
     r"follow up with|contact|notify|send|e-?mail(?! (?:app|application)\b))\b"
@@ -241,10 +259,20 @@ _REVIEW_CONTEXT = re.compile(
     r"(?<=\brequest) from (?:my|our|the) team\b|"
     r"\bwhen (?:you|we) compar(?:e|ing) (?:accounts|locations|devices|times|results)"
     r"(?: and (?:accounts|locations|devices|times|results))* across (?:the |this )?(?:export|file|records)\b|"
-    r"\bwhen you (?:check|review|assess)(?=[.!?]|$)|"
-    r"\b(?:when you take (?:the )?(?:attached |supplied )?(?:file|export|records) together|after looking at every (?:row|record|entry)|"
-    r"from the first (?:login|sign-in|entry|row) to the last)\b|"
-    r"\bafter you(?:'ve| have) (?:considered|reviewed|read) (?:the )?(?:entire|whole|full) (?:file|export)\b"
+    r"\bwhen you (?:check|review|assess|look)(?=[.!?]|$)|"
+    r"\bwhen you (?:go|look|read|walk) through (?:the|this) (?:file|export) "
+    r"from (?:beginning to end|start to finish|top to bottom)(?=[.!?]|$)|"
+    # Require a whole input and a clause boundary. A time or other
+    # qualifier after the object must still trigger a scope question.
+    r"\b(?:(?:by|after) (?:checking|reviewing|examining|looking at)|when you (?:check|review|examine)) "
+    rf"(?:(?:the )?(?:full|entire|whole|complete) {_FILE}|all (?:the )?(?:{_RECORD}|records)|"
+    r"every (?:login|sign[ -]?in|record|row|entry))"
+    rf"(?: in (?:the|this) {_FILE})?(?: together| (?:i|we)'ve (?:shared|attached|sent))?(?=[.,!?]|$)|"
+    rf"\b(?:when you take (?:(?:the )?(?:(?:attached|supplied|full|whole|entire) )?(?:file|export|records)|"
+    rf"all (?:the )?{_RECORD}(?: in (?:the|this) {_FILE})?) together|"
+    r"after looking at every (?:row|record|entry)|"
+    r"from the first (?:login|sign-in|entry|row)(?: on the list)? to the last|"
+    r"after you(?:'ve| have) (?:considered|reviewed|read) (?:the )?(?:entire|whole|full) (?:file|export))(?=[.,!?]|$)"
 )
 # An observed login in an open question is the event being discussed.
 # Keep this separate from directives conditioned on a later event.
@@ -301,10 +329,10 @@ _COVERAGE_CONTEXT = re.compile(
 # These expressions describe traversing the input or including both sides
 # of a boundary. Strip only the idiom, preserving any actual selector.
 _INCLUSIVE = re.compile(
-    r"\b(?:from start to finish|from (?:both sides|either side) of the (?:alert|event|reset)|"
-    r"(?:go|look|walk|read|scan) through (?=(?:all )?(?:the |this |my |every )?(?:full |whole |entire |complete )?"
+    r"\b(?:from start to finish|from top to bottom|from beginning to end|from (?:both sides|either side) of the (?:alert|event|reset)|"
+    r"(?:go|look|walk|read|scan|take a pass) through (?=(?:all )?(?:the |this |my |every )?(?:full |whole |entire |complete )?"
     r"(?:supplied |attached |recorded |provided )?"
-    rf"(?:(?:sign[ -]?in |log[ -]?in )?(?:{_FILE}|history|records?)|{_RECORD}|it|the lot|all of (?:it|them))\b)|"
+    rf"(?:(?:sign[ -]?in |log[ -]?in )?(?:{_FILE}|history|records?|thing)|{_RECORD}|it|the lot|all of (?:it|them))\b)|"
     rf"regardless of (?:location|device)|including every (?:location|device)|"
     rf"covering every account and (?:day|date) in {_EVIDENCE_FILE})\b"
 )
@@ -626,6 +654,24 @@ _INCLUSION_QUESTION = re.compile(
     r"(?:we are|we\x27re) counting (?:the )?(?P<outcome>[^.!?;,]+)|"
     r"(?P<member>[^.!?;,]{1,40}) belong(?:s)? in (?:it|the review|the scope)\b)"
 )
+# Scope can settle *which records*, never *whether to review*. Match
+# the choice at the uncertainty cue so a later selection cannot stand in
+# for permission. "I haven't decided yet" by itself stays on hold.
+_SELECTION = re.compile(
+    r"(?:(?:using )?(?:just |only )?(?:one |a |the )?(?:past |short )?(?:two )?"
+    r"(?:side|shifts?|handoffs?|aliases|alias|offices?|locations?|computers?|accounts?|groups?|devices?|"
+    rf"(?:morning|afternoon|evening|night) {_RECORD}|"
+    r"hours?|days?|date|cutoffs?|period|time range|(?:failed|successful) (?:and|or)|kiosk|browser|privileged|"
+    r"that and|one they meant|it was|(?:sign[ -]?in|log[ -]?in)s? they meant)|"
+    r"i meant (?:this|that) one|that means (?:just|only)|"
+    r"(?:that(?:'s)? (?:meant to|should|is meant to)|it should) (?:include|limit|cover)|"
+    r"the scope (?:ends|starts)|the [^.!?;,]{1,60} should (?:be the limit|include|be included)|"
+    r"counting|(?:we're|we are) only (?:reviewing|checking)|"
+    r"(?:to|(?:i|we) want you to|(?:you|i|we) should) "
+    r"(?:include|exclude|leave out|limit|count|(?:review|check|look at|assess|use) "
+    rf"(?:just|only|the (?:short|first|last)|failed|successful|admin|browser|privileged|{_RECORD} (?:before|after|from))))\b"
+)
+_UNCERTAIN_AUTHORITY = re.compile(r"\b(?:at all|anyone|anything|permission|allowed|approval|consent)\b")
 _REFERENTIAL_INCLUSION = re.compile(rf"(?:them|those|these)(?: {_RECORD})?")
 _INCLUSION_LIMIT = re.compile(r"\b(?:only|just|or)\b")
 _EXCLUDED_COHORT = re.compile(
@@ -671,6 +717,29 @@ _CHOOSE_BETWEEN = re.compile(
     r"scope is (?:still )?open|chosen(?: yet)?) between\b"
 )
 
+
+# Match both alternatives in a choice. A whole-file option does not turn
+# "between one account and waiting" into permission to review the file.
+_OPTION_ACTION = re.compile(r"^(?:(?:to )?(?:use|review|check|include)|using|reviewing|checking|including) ")
+_LIMITED_OPTION = re.compile(
+    rf"(?:only |just )?{_DETERMINER}(?:(?:morning|afternoon|evening|night) {_RECORD_UNIT}|"
+    rf"(?:one |a )(?:device|account|office|shift|group|location|{_RECORD_UNIT})|"
+    rf"(?:{_ADMIN_GROUP}|service|standard) accounts?|accounts in the [\w -]{{1,32}}|"
+    rf"(?:kiosk|browser) (?:activity|{_RECORD_UNIT})|{_SUCCESS}|{_FAILURE}|"
+    rf"{_TIME_WINDOW.pattern}|hours? {_TIME_RELATIVE.pattern})"
+)
+_COMPLETE_OPTION = re.compile(
+    rf"(?:{_WHOLE_INPUT}|(?:all (?:accounts|devices|locations)|the full span)(?: {_EVIDENCE_SOURCE})?)"
+)
+_PRIOR_SUBSET = re.compile(
+    rf"\b(?:the (?:top|first|last) (?:page|{_RECORD_UNIT})|(?:this|that|a) (?:cohort|group|account))\b"
+)
+_OPEN_SELECTION = re.compile(
+    rf"(?:which|what) (?:(?:kind|type) of )?(?:{_RECORD_UNIT}|application|cutoffs?|period|dates?|times?|"
+    r"results?|outcomes?|side|shifts?|handoffs?|alias(?:es)?|offices?|locations?|computers?|accounts?|"
+    rf"groups?|devices?|hours?|days?|one|team(?:'s {_RECORD})?)"
+    r"(?: to (?:use|check|assess|include|review|look at)| they meant| we picked)?"
+)
 
 # The missing object of an affirmative review request can block its scope
 # without withholding permission for every review. Keep the exception bounded
@@ -742,6 +811,8 @@ def _normalize(text: str) -> str:
 
 
 def _different_assessment(query: str) -> bool:
+    if any(_INFORMAL_VERDICT.search(part) and not _ACTIVITY_SUBJECT.search(part) for part in _CLAUSE.split(query)):
+        return True
     return bool(_OTHER_VERDICT.search(query)) or any(
         not _ACTIVITY_TERMS.fullmatch(target["target"]) for target in _ASSESSMENT_TARGET.finditer(query)
     )
@@ -917,15 +988,54 @@ def _scope_detail(query: str, *, allow_single: bool = False) -> _Scope | None:
     return None
 
 
+def _record_pair(phrase: str, context: str, *, weighing: bool) -> bool:
+    """Require two record options, including at least one restricted selection."""
+
+    def option(text: str) -> str | None:
+        obj = _OPTION_ACTION.sub("", text)
+        if _COMPLETE_OPTION.fullmatch(obj):
+            return "whole"
+        if _LIMITED_OPTION.fullmatch(obj) or (obj == "that" and _PRIOR_SUBSET.search(context)):
+            return "subset"
+        return None
+
+    for join in re.finditer(r" against " if weighing else r" (?:and|or) ", phrase):
+        left = option(phrase[: join.start()])
+        right = option(phrase[join.end() :])
+        if left and right and "subset" in (left, right):
+            return True
+    return False
+
+
+def _record_choice(query: str, uncertain: re.Match[str]) -> bool:
+    """Keep an undecided review on hold even after a whole-file answer."""
+    phrase = _SENTENCE.split(query[uncertain.end() :], maxsplit=1)[0].strip(" .!?;")
+    if _UNCERTAIN_AUTHORITY.search(phrase):
+        return False
+    if uncertain[0].endswith(" which"):
+        if not phrase:
+            return bool(re.search(r"\bor\b", query[: uncertain.start()]))
+        phrase = f"which {phrase}"
+    phrase = phrase.removeprefix("on ").removeprefix("about ").removeprefix("whether ").removeprefix("if ")
+    weighing = uncertain[0].endswith("weighing")
+    if weighing or uncertain[0].endswith("between") or phrase.startswith("between "):
+        return _record_pair(phrase.removeprefix("between "), query[: uncertain.start()], weighing=weighing)
+    if phrase.startswith(("what ", "which ")):
+        return bool(_OPEN_SELECTION.fullmatch(phrase))
+    return bool(_SELECTION.match(phrase) or _INCLUSION_QUESTION.match(f"whether {phrase}"))
+
+
 def _blocked(query: str, assessment: bool) -> bool:
     """A refusal, hypothetical or competing directive prevents this workflow."""
     decision = _FINDINGS_SUFFIX.sub("", _ANSWER_SUFFIX.sub("", query)) if assessment else query
     decision = _NO_FILTER.sub("", _UNFAMILIAR_SIGNIN.sub("", decision))
     decision = re.sub(r"\bgive (?:us|me|you) pause\b", "", decision)
-    for match in _DEFERRED_PERMISSION.finditer(decision):
-        clause = re.split(r"[.!?;]", decision[match.end() :], maxsplit=1)[0]
-        if not _SCOPED_PERMISSION.search(clause):
-            return True
+    if any(not _record_choice(decision, match) for match in _UNCERTAIN_SCOPE.finditer(decision)):
+        return True
+    # A description of an incomplete attempt does not refuse a review.
+    decision = re.sub(
+        r"\b(attempts?|sign[ -]?ins?|log[ -]?ins?) that never (?:finished|completed|succeeded)\b", r"\1", decision
+    )
     # Mentioning a count while describing an undecided scope does not
     # request a count. Leave a separate instruction to count intact.
     decision = _UNCERTAIN_COUNT.sub(r"\1", decision)
@@ -973,6 +1083,9 @@ def _interpret(text: str, *, allow_single: bool = False) -> _Request:
         for match in _QUOTED.finditer(normalized)
     )
     query = _QUOTED.sub(" ", normalized).strip()
+    # A parenthesis inside a finding question is not an access condition.
+    # Require both commas and the verb. Keep "if any <group>..." intact.
+    query = re.sub(r"\b(sign[ -]?ins|log[ -]?ins|ones), if any, (?=(?:look|seem|appear) )", r"\1 ", query)
     different_assessment = _different_assessment(query)
     unset_objective = bool(_UNSET_OBJECTIVE.search(query))
     assessment = not (different_assessment or unset_objective) and _requests_assessment(
@@ -980,6 +1093,8 @@ def _interpret(text: str, *, allow_single: bool = False) -> _Request:
     )
     signin = bool(_SIGNIN.search(query))
     context = _VERDICT_QUESTION.sub("", _HANDOFF_CONTEXT.sub("", _REVIEW_CONTEXT.sub("", query)))
+    if assessment and signin:
+        context = re.sub(r"(?:^|(?<=[.!?] ))what do you (?:find|see|think)\?(?= |$)", "", context)
     context = _MISSING_SCOPE.sub("", _SCOPE_TIME_CONTEXT.sub("", context))
     context = re.sub(r"^the handoff (?:mentions|describes|notes) [^.!?;]+[.] ", "", context)
     scope = _scope_detail(_UNSET_OBJECTIVE.sub("", _HANDOFF_CONTEXT.sub("", query)), allow_single=allow_single)
@@ -1045,7 +1160,10 @@ def _resolves_scope(original: _Request, reply: str) -> bool:
         _SCOPED_REVIEW.match(original.query) or _REVIEW_CHECK.fullmatch(original.query)
     )
     inherited_goal = original.signin and (original.assessment or bool(original.scope and scoped_review))
-    conditions = _MISSING_SCOPE.sub("", _SCOPE_UNCERTAINTY.sub("", _ASSESSMENT_IF.sub("", original.query)))
+    # Apply the same whole-file context rules on both turns. A real
+    # prerequisite elsewhere in the original question must survive.
+    conditions = _REVIEW_CONTEXT.sub("", original.query)
+    conditions = _MISSING_SCOPE.sub("", _SCOPE_UNCERTAINTY.sub("", _ASSESSMENT_IF.sub("", conditions)))
     # A condition on a proposed subset can be resolved with a fresh, explicit
     # assessment request. A condition on permission survives a scope answer.
     subset_condition = re.compile(r"\bif you just look at (?:the |a )?(?:right )?(?:part|slice|subset) of\b")
@@ -1059,6 +1177,11 @@ def _resolves_scope(original: _Request, reply: str) -> bool:
             "",
             conditions,
         )
+    # A past reference to supplying this file is not a condition on
+    # reading it. Preserve a future "when I send it" and any other clause.
+    conditions = re.sub(
+        r"\bwhen (?:i|we) (?:sent|shared|attached|provided) (?:it|the (?:file|export))\b", "", conditions
+    )
     if _CONDITIONAL_REVIEW.search(subset_condition.sub("", _COURTESY.sub("", conditions))):
         return False
     if subset_condition.search(conditions):

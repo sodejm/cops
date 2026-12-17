@@ -162,6 +162,12 @@ If the command stops without asking a question, start a fresh request once
 you have permission. For example, ask “Review all sign-ins in this export
 for unusual activity.”
 
+Suppose you ask for a review and add “I haven’t decided whether to
+include failed attempts.” The CLI can ask which records to include. You
+can confirm the entire file or start over with a smaller export. If you
+haven’t decided whether to proceed at all, wait. A reply choosing every
+record answers only the question about coverage.
+
 This English-language check recognizes common requests to assess unusual
 sign-ins. It may ask you to rephrase. Only the clarified question contributes
 to the request digest. The command keeps no conversation between calls.
