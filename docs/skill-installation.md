@@ -160,6 +160,32 @@ repository paths map to bundled runtime and data under `assets/`. Development
 adapter and release packaging commands are outside the installed payload.
 No Sentinel tenant connection, credential lookup or live service validation runs.
 
+## Evaluate one Detection Quality rule
+
+From the project root, supply one authorized rule and its matching labeled
+fixture suite. Use Python 3.14 or later. The installed `SKILL.md` shows the
+launcher path for that project. For Codex and other clients using
+`.agents/skills`, the command is
+
+```sh
+python3.14 .agents/skills/cops-detection-quality-review/scripts/run.py evaluate --rule detection.json --fixtures cases.json --json --output quality.json
+```
+
+Substitute your filenames. Claude uses `.claude/skills` and Kiro uses
+`.kiro/skills`. For a synthetic example, use the matching
+`RULE-KQL-ENTRA-ANOMALOUS-SIGNIN.json` files from the skill's `assets/rules`
+and `assets/fixtures` directories. That pair has 11 cases. Nine can be
+evaluated, with four true positives and five true negatives. Two cases lack
+required fields, so precision and recall are unavailable. Read `case_results`
+in the report before explaining an individual outcome.
+
+Choose a new path in a private directory you control. The command prints
+the path and a summary after saving. An existing destination, including an
+input file, causes exit code 2. Keep the original and choose a different
+name for a new run. Omit `--output quality.json` to print the report, or omit
+`--json` to request Markdown. If an earlier pack has different instructions,
+install in a clean project as described below.
+
 ## Repeat installation and conflicts
 
 An identical skill is returned in `unchanged`. An existing skill with different

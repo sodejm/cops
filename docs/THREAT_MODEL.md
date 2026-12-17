@@ -7,6 +7,14 @@ Treat imported telemetry, saved receipts, handoffs and their file paths as
 untrusted. Verify the recorded digest and signer before attributing an action,
 retain uncertainty for incomplete evidence, and redact sensitive fields in
 exports. The CLI rejects retired execution requests before creating job state.
+
+The Detection Quality `evaluate` command creates its report exclusively.
+This preserves a pre-existing file on retries, including an input selected
+as the destination. The operator still controls the parent directory and
+must choose a private, trusted location. A write interruption can leave a
+partial report. Check for a successful exit before using it and retry with
+a new name.
+
 The archive custodian controls access to the pinned source independently of the
 installed pack. The [retirement decision](decisions/0002-lab-engine-retirement.md)
 records the source identity, restore checks and custody.

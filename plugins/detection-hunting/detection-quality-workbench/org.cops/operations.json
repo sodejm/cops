@@ -21,31 +21,31 @@
       "plugin_id": "detection-quality-workbench",
       "reason": "No reviewed structured binding exists for this public CLI entrypoint.",
       "source": "plugins/detection-hunting/detection-quality-workbench/detectionquality/cli.py",
-      "source_digest": "e2f8dbce29b3b0e3c9af06272184a8d02913981ca8f7fc3cbe694ce4f39408f5"
+      "source_digest": "7b112232d08bce672166661b78f8b5f9fd89aac69f8c7400ff8d24fc06a52ab0"
     },
     {
       "command": "validate",
-      "feature_id": "cli:plugins/detection-hunting/detection-quality-workbench/detectionquality/cli.py:36",
+      "feature_id": "cli:plugins/detection-hunting/detection-quality-workbench/detectionquality/cli.py:38",
       "headless_status": "unsupported",
       "kind": "cli",
-      "line": 36,
+      "line": 38,
       "operation_ids": [],
       "plugin_id": "detection-quality-workbench",
       "reason": "No reviewed structured binding exists for this public CLI entrypoint.",
       "source": "plugins/detection-hunting/detection-quality-workbench/detectionquality/cli.py",
-      "source_digest": "e2f8dbce29b3b0e3c9af06272184a8d02913981ca8f7fc3cbe694ce4f39408f5"
+      "source_digest": "7b112232d08bce672166661b78f8b5f9fd89aac69f8c7400ff8d24fc06a52ab0"
     },
     {
       "command": "test-suite",
-      "feature_id": "cli:plugins/detection-hunting/detection-quality-workbench/detectionquality/cli.py:40",
+      "feature_id": "cli:plugins/detection-hunting/detection-quality-workbench/detectionquality/cli.py:42",
       "headless_status": "unsupported",
       "kind": "cli",
-      "line": 40,
+      "line": 42,
       "operation_ids": [],
       "plugin_id": "detection-quality-workbench",
       "reason": "No reviewed structured binding exists for this public CLI entrypoint.",
       "source": "plugins/detection-hunting/detection-quality-workbench/detectionquality/cli.py",
-      "source_digest": "e2f8dbce29b3b0e3c9af06272184a8d02913981ca8f7fc3cbe694ce4f39408f5"
+      "source_digest": "7b112232d08bce672166661b78f8b5f9fd89aac69f8c7400ff8d24fc06a52ab0"
     },
     {
       "command": "entrypoint",

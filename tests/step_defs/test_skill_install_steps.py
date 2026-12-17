@@ -118,3 +118,41 @@ def reviewed_entire_catalog():
 def reviewed_names_installed(installed_names):
     accepted = {"cops-" + name for name, decision in catalog_review().items() if decision == "Included"}
     assert installed_names == original_pack() | accepted
+
+
+@when("the operator saves the same fixture evaluation twice to one Markdown path", target_fixture="evaluation")
+def retry_evaluation(project):
+    skill = project / ".agents/skills/cops-detection-quality-review"
+    suite = "RULE-KQL-ENTRA-ANOMALOUS-SIGNIN.json"
+    command = [
+        sys.executable,
+        "-I",
+        "-B",
+        skill / "scripts/run.py",
+        "evaluate",
+        "--rule",
+        skill / "assets/rules" / suite,
+        "--fixtures",
+        skill / "assets/fixtures" / suite,
+    ]
+
+    def run(*arguments):
+        return subprocess.run([*command, *arguments], cwd=project, text=True, capture_output=True, timeout=30)
+
+    standard = run()
+    first = run("--output", "quality.md")
+    report = project / "quality.md"
+    original = report.read_bytes()
+    retry = run("--output", "quality.md")
+    return standard, first, original, retry
+
+
+@then("the first report matches standard output and the retry preserves the report")
+def verify_preserved_report(project, evaluation):
+    standard, first, original, retry = evaluation
+    assert standard.returncode == first.returncode == 0
+    assert standard.stdout.startswith("# ")
+    assert original.decode("utf-8").splitlines() == standard.stdout.splitlines()
+    assert retry.returncode == 2
+    assert "already exists" in retry.stderr and not retry.stdout
+    assert (project / "quality.md").read_bytes() == original

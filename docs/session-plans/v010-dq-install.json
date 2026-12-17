@@ -1,0 +1,104 @@
+{
+  "stage": "implementation",
+  "request": "For #428, give each installed Detection Quality skill a runnable example and keep reports and input files intact on retry.",
+  "scope": "The offline skill installer and the single-rule evaluate launcher for the shared, Claude and Kiro project directories.",
+  "setup": "Use the checkout root with Python 3.14, pytest and pytest-bdd. Tests install the pack in disposable projects and copy a bundled synthetic rule and its matching suite.",
+  "constraints": "Retain the existing report formats and installer conflict handling. Snapshot assets once and use the same per-layout contents for preflight, installation and rollback. Keep operator-controlled inputs separate from reports. Synthetic results do not qualify an integration.",
+  "steps": [
+    {
+      "action": "Render the launcher's project-relative path in the installed guide. Run it from the project root with a rule and matching suite, then repeat with existing destinations.",
+      "paths": [
+        "cops/skill_install.py",
+        "tests/test_detection_quality_install.py",
+        "specs/features/skill_install.feature",
+        "tests/step_defs/test_skill_install_steps.py",
+        "README.md",
+        "docs/skill-installation.md",
+        "docs/THREAT_MODEL.md",
+        "specs/detection-quality-workbench.spec.md",
+        "docs/security/REVIEW_COVERAGE.md"
+      ],
+      "verify": {
+        "command": "python -m pytest -q tests/test_detection_quality_install.py tests/step_defs/test_skill_install_steps.py",
+        "expected": "Before the fix six tests find no example. With the example alone all three JSON conflict checks and the Markdown retry return success instead of exit 2. After the CLI fix all ten cases pass."
+      }
+    },
+    {
+      "action": "Regenerate the catalog and operation metadata after the evaluator's command source changes.",
+      "paths": [
+        "catalog/features.json",
+        "plugins/detection-hunting/detection-quality-workbench/org.cops/operations.json"
+      ],
+      "verify": {
+        "command": "python scripts/agent/check_headless_operations.py",
+        "expected": "The regenerated command locations and source digests match the installed package definitions."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "runner": "pytest",
+      "paths": [
+        "cops/skill_install.py",
+        "tests/test_detection_quality_install.py",
+        "README.md",
+        "docs/skill-installation.md",
+        "docs/THREAT_MODEL.md",
+        "specs/detection-quality-workbench.spec.md",
+        "docs/security/REVIEW_COVERAGE.md"
+      ],
+      "kind": "success",
+      "entrypoint": "scripts/run.py evaluate --rule detection.json --fixtures cases.json --json --output quality.json",
+      "given": "The shared, Claude and Kiro installations and the bundled anomalous sign-in example.",
+      "when": "The operator runs the command from each installed guide with and without a destination and repeats installation.",
+      "then": "Each saved report matches standard output, shows nine of eleven cases evaluated and two schema errors with unavailable precision and recall. Installation reports no changes.",
+      "test": "tests/test_detection_quality_install.py::test_installed_example_matches_stdout"
+    },
+    {
+      "runner": "pytest",
+      "paths": [
+        "cops/skill_install.py",
+        "tests/test_detection_quality_install.py",
+        "README.md",
+        "docs/skill-installation.md",
+        "docs/THREAT_MODEL.md",
+        "specs/detection-quality-workbench.spec.md",
+        "docs/security/REVIEW_COVERAGE.md"
+      ],
+      "kind": "boundary",
+      "entrypoint": "scripts/run.py evaluate --rule detection.json --fixtures cases.json --json --output quality.json",
+      "given": "A saved report, a pre-existing file, an input rule and the matching suite.",
+      "when": "Each is requested as the output of the same evaluation.",
+      "then": "Each command exits 2, prints no success receipt and leaves the bytes of all four files unchanged.",
+      "test": "tests/test_detection_quality_install.py::test_installed_example_preserves_reports_and_inputs"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "python -m cops.skill_install --client codex --root PROJECT --json",
+      "given": "A fresh project with the installed Codex pack and bundled fixture suite.",
+      "when": "The installed evaluator is invoked twice for the same Markdown destination.",
+      "then": "The first file matches standard output. The second write exits 2 and leaves the original intact.",
+      "runner": "pytest",
+      "test": "tests/step_defs/test_skill_install_steps.py::test_preserve_a_local_detection_quality_report_on_retry",
+      "paths": [
+        "specs/features/skill_install.feature",
+        "tests/step_defs/test_skill_install_steps.py",
+        "specs/detection-quality-workbench.spec.md"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "python scripts/agent/check_headless_operations.py",
+      "given": "The updated Detection Quality CLI and checked-in operations inventory.",
+      "when": "The operation metadata is validated against a fresh rendering.",
+      "then": "The source digests and command locations agree, with no change to the implemented operation count.",
+      "runner": "pytest",
+      "test": "tests/test_headless_inventory.py::test_generated_metadata_is_closed_current_and_truthful",
+      "paths": [
+        "catalog/features.json",
+        "plugins/detection-hunting/detection-quality-workbench/org.cops/operations.json"
+      ]
+    }
+  ],
+  "pending": []
+}

@@ -15,3 +15,9 @@ Feature: Install offline defensive skills into a host project
     When the operator installs the reviewed Codex skill pack
     Then every catalog skill outside the original pack has a documented disposition
     And the installed skill names match the accepted catalog entries
+
+  Scenario: Preserve a local Detection Quality report on retry
+    Given an empty project for offline defensive skills
+    When the operator installs the reviewed Codex skill pack
+    And the operator saves the same fixture evaluation twice to one Markdown path
+    Then the first report matches standard output and the retry preserves the report

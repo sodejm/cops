@@ -261,6 +261,11 @@ not expose every installed skill as a command. See the
 [public commands](docs/defensive-commands.md), and
 [full skill review](docs/phase1-skill-review.md) for supported inputs and exclusions.
 
+To [evaluate one Detection Quality rule](docs/skill-installation.md#evaluate-one-detection-quality-rule),
+use the example in the installed skill with a matching labeled suite. Choose
+a new report path. The launcher preserves existing reports and input files
+on a retry.
+
 ## Available Security Plugins (23 Packages)
 
 Each package lives in its own self-contained directory under `plugins/<category>/<plugin-id>/` and includes a complete practitioner playbook:
