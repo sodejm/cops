@@ -10,6 +10,10 @@ from cops.routing._requests import REQUEST_PREFIX, request_key
 from cops.routing.cli import render_decision
 
 _EXAMPLES = {
+    "cops-threat-intel-analyst": (
+        "Could you please review the supplied threat summary to see whether the cited reports support the attribution?",
+        "threat-intelligence-enrichment",
+    ),
     "cops-forensic-collector": (
         "Could you please make a timeline from the supplied test event logs?",
         "telemetry-proof-tracing",
@@ -42,6 +46,7 @@ _TELEMETRY_OWNERS = {
     "cops-compliance-auditor",
 }
 _SKILL_LEADS = {
+    "cops-threat-intel-analyst": "Find context for this suspicious indicator.",
     "cops-tls-crypto-specialist": "Check which TLS certificates expire first in the supplied inventory.",
     "cops-supply-chain-specialist": "Check which source revision produced the artifact in the supplied build records.",
     "cops-secrets-remediation-specialist": "Draft a remediation checklist from the redacted exposure summary.",
@@ -137,6 +142,10 @@ def test_offline_request_inventory_is_distinct_and_reaches_its_owner(owner: str)
 @pytest.mark.parametrize(
     "prompt",
     [
+        "Find context for this.",
+        "The editor wrote 'find context for this suspicious indicator'.",
+        "Do not find context for this suspicious indicator.",
+        "Copy the bibliography of the supplied threat summary.",
         "Do not make a timeline from the supplied test event logs.",
         "Translate 'check which TLS certificates expire first in the supplied inventory' into Spanish.",
         "The request did not say which build records to review.",
