@@ -127,6 +127,13 @@ scope. A choice between reading the records and waiting for permission
 requires a new request. Apply this rule in either clause order and before
 any file access. The CLI cannot enforce a per-record access policy.
 
+When the user still needs to confirm dates, the CLI asks whether the
+whole export is in scope. A bare agreement leaves the file closed. A
+clear choice of the whole export can resolve that question. If permission
+is also pending, the CLI requires a fresh request even after the user
+selects all records. A statement that the dates have already been
+confirmed does not block a clear request to review the entire export.
+
 An unresolved reply
 returns guidance on choosing the whole export or supplying a file containing
 only the intended records. If the reply points to unavailable notes, an

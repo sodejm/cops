@@ -10,7 +10,7 @@ that the installed package does not ship.
 | --- | --- | --- |
 | Repository root with Python 3.14 | `python3 -m cops validate`, then `python3 -m cops demo soc-investigation-workbench` and `python3 -m cops check soc-investigation-workbench` | Catalog validation and the selected package's synthetic workflow and checks. |
 | Installed wheel outside the checkout | `cops list --skills --json` and `cops diagnostics --package sentinel-hunt-workbench --json` | Which bundled skills the CLI can find and the selected package's diagnostic results. Catalog commands such as `info`, `demo` and `check` require the source tree. |
-| [Standalone copy](HEADLESS_AGENT_WORKFLOWS.md) | Run `python3 -I cops_headless.py --verify` inside the extracted directory. | The bundle matches its local manifest. Verify the origin of the archive and its digest separately before running any code. |
+| [Standalone copy](HEADLESS_AGENT_WORKFLOWS.md) | Run `python3.14 -I -B cops_headless.py --verify` inside the extracted directory. | The bundle matches its local manifest. Verify the origin of the archive and its digest separately before running any code. |
 | [Installed assistant skills](skill-installation.md) | Start a new client session in the prepared project, confirm discovery and run a supported synthetic example. | Discovery and invocation are separate observations for that client, version and operating system. |
 | [Portable plugin export](PORTABLE_EXPANSION.md) | Compare the export and its declared files with the package's verification playbook. | A complete export still needs an installation test in each claimed host. |
 

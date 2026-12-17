@@ -29,8 +29,9 @@ git clone https://github.com/sodejm/cops.git
 cd cops
 ```
 
-Run the examples from the checkout root with `python3 -m cops`. If you
-installed the CLI, you can also use `cops ask` for the reviews below.
+Run the `python3 -m cops` examples from the checkout root. The sample
+sign-in files under `tests/` require a checkout. If you installed the
+CLI, you can use `cops ask` with your own approved, redacted local export.
 
 Preview a goal, then inspect the SOC workbench as an example.
 
@@ -74,7 +75,7 @@ Choose a new output directory. The first response is an investigation brief with
 evidence references, coverage gaps, and a next action.
 
 ```bash
-python3 -m cops ask "Was this sign-in unusual?" \
+python3 -m cops ask "Review all sign-ins in this export for unusual activity." \
   --entra-export tests/fixtures/soc_case/redacted_entra_conflict.json \
   --output ./signin-review
 ```
@@ -82,6 +83,15 @@ python3 -m cops ask "Was this sign-in unusual?" \
 The command saves a case revision, report, and lifecycle handoffs under
 `signin-review`. Add `--case-id` to supply an opaque alias or `--json` to receive
 the brief and artifact paths as JSON. The review uses only the supplied file.
+
+For an installed CLI, replace `./approved.json` with an export you have
+permission to review in full. Choose a fresh destination for the case.
+
+```bash
+cops ask "Review all sign-ins in this export for unusual activity." \
+  --entra-export ./approved.json --output ./local-review
+```
+
 Choose a trusted local parent directory with room for the case. The command
 prepares the files in a private `.cops-case-*` directory beside the destination
 and renames it when the case is complete. On POSIX systems it briefly reserves
@@ -101,8 +111,9 @@ shift handoff. The `ask` options `--run-dir` and `--resume` apply only to
 ### Clarify a sign-in request
 
 If you mention an account or provide an export without saying what to assess,
-`cops ask` can ask one question. Repeat the original request with the answer
-and both file options. For example, run these commands one at a time.
+`cops ask` can ask one question. Run the first command without a file to see the
+question. Only if the CLI asks for clarification, repeat the original
+request with `--reply` and both file options.
 
 ```bash
 python3 -m cops ask "Can you help me check this account?"
@@ -182,8 +193,8 @@ record belongs in the review. A reply about records cannot grant pending
 approval.
 
 This English-language check recognizes common requests to assess unusual
-sign-ins. It may ask you to rephrase. Only the clarified question contributes
-to the request digest. The command keeps no conversation between calls.
+sign-ins. It may ask you to rephrase. For a direct review the request digest uses
+the original question. After clarification it uses the accepted reply. The command keeps no conversation between calls.
 It cannot change an account or retrieve current data.
 
 ### Try the synthetic example

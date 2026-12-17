@@ -43,6 +43,12 @@ python3 -m cops ask "Check the bundled Sentinel and Splunk rules against their l
 python3 -m cops ask --resume ./quality-run --json
 ```
 
+For a single rule and your own labeled cases, see the
+[one-rule example](https://github.com/sodejm/cops/blob/6d4ea05bb9544dbc04a9af7b879b794ea5290e84/docs/skill-installation.md#evaluate-one-detection-quality-rule)
+from [#429](https://github.com/sodejm/cops/pull/429). That revision adds
+`evaluate --json --output` for saving a report to a new file. A report
+file cannot resume a bundled review.
+
 The `ask` options `--run-dir` and `--resume` apply only to Detection Quality
 terminal reviews. Supply a **new directory** with `--run-dir`. Omitting it
 creates a private run directory beneath `$XDG_STATE_HOME/cops/detection-quality`
@@ -101,8 +107,9 @@ a separate held-out corpus.
 
 ## Local timing
 
-Seven interleaved samples per cell use the same two packaged suites, verify all
-18 cases, and yield matching suite receipts across revisions. Both revisions
+Seven interleaved samples per cell use the same two packaged suites, verify the
+outcomes of all 18 cases including three schema errors, and yield matching
+suite receipts across revisions. Both revisions
 use the same Python interpreter with bytecode reads and writes disabled. Each
 cold sample launches and initializes a fresh local MCP process. Warm samples
 reuse an initialized process. The first response accepts a clear request or

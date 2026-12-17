@@ -120,7 +120,7 @@ must be trusted and writable. The command prepares the files in a private
 temporary directory beside the destination before renaming it.
 
 ```bash
-python3 -m cops ask "Was this sign-in unusual?" \
+python3 -m cops ask "Review all sign-ins in this export for unusual activity." \
   --entra-export tests/fixtures/soc_case/redacted_entra_conflict.json \
   --output ./signin-example
 ```
