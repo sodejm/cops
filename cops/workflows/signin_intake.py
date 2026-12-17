@@ -350,11 +350,14 @@ _OBSERVED_EVENT = re.compile(
 # including after the assessment goal and in a one-record reply. We never
 # open the file to infer whether a requested boundary happens to match it.
 _TIME_SLICE = r"(?:busiest|quietest|first|last) (?:hour|day|week)"
+_WORK_HOURS = r"(?:work(?:ing)?|business|office)[ -]hours"
+_OUTSIDE_HOURS = rf"(?:outside (?:of )?(?:(?:our|normal|regular) ){{0,2}}{_WORK_HOURS}|(?:off|after)[ -]hours)"
+_EVENT_WINDOW = r"(?:around|near|close to|either side of|preceding|following(?! up\b)|leading up to|surrounding|while (?:the|our|a))"
 _TIME_SCOPE = re.compile(
     r"\b(?:before|after|earlier|later|prior to|since|until|till|through|between|within|(?<!add )up to|as of|"
     rf"(?:morning|afternoon|evening|night) {_RECORD}|(?:start|end) of (?:the |our |a )?shift|"
-    rf"{_TIME_SLICE}|(?:work|business|office) hours|weekends?|weekdays?|halfway|(?:latest|earliest) (?:day|week)|"
-    r"during|around|starting|ending|yesterday|today|tonight|overnight|recent(?:ly)?|"
+    rf"{_TIME_SLICE}|{_WORK_HOURS}|{_OUTSIDE_HOURS}|weekends?|weekdays?|halfway|(?:latest|earliest) (?:day|week)|"
+    rf"during|{_EVENT_WINDOW}|starting|ending|yesterday|today|tonight|overnight|recent(?:ly)?|"
     r"(?:this|last|past|previous|next) (?:\w+ )?(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?|"
     r"mornings?|afternoons?|evenings?|nights?|weekends?)|"
     rf"{_WEEKDAY}s?|\d{{1,2}} ?[ap]m)\b|"
@@ -364,7 +367,7 @@ _RECORD_SCOPE = re.compile(
     r"\b(?:exclude|excluding|omit|skip|except|other than|apart from|(?:restrict|limit)(?:ed)? to|"
     r"leave out|leaving out|matching|where|whose|failed|successful|latest|earliest|newest|oldest|from|"
     rf"(?:first|last|second|third|fourth|fifth|top|bottom|\d+(?:st|nd|rd|th)) (?:\w+ )?{_RECORD}|"
-    rf"{_RECORD} (?:with|without|on|by|at|in|that|which|involving|related to|(?:#|number )?\d+)|"
+    rf"{_RECORD} (?:with|without|on|by|at|in|inside|outside|across|that|which|involving|related to|(?:#|number )?\d+)|"
     r"(?:of|for) (?:one|a particular|a specific|the selected) (?:account|app|group|user|device)|"
     r"(?:sign[ -]?ins?|logins?) for (?:a|one|my|our|specific|selected|only the) (?:account|app|group|user|device)|"
     # "Every login for the test account" still selects a subset. Check
@@ -416,6 +419,22 @@ _INCLUSIVE = re.compile(
 )
 _DETERMINER = r"(?:the |this |that |these |those |my |our )?"
 _COMPLETE = r"(?:whole|entire|full|complete)"
+_SOURCE_COVERAGE = re.compile(
+    rf"(?:^| )(?:inside|across) (?:the {_COMPLETE} (?:run|span|length|duration) of )?"
+    rf"(?:{_EVIDENCE_FILE}|records|entries|rows|{_DETERMINER}{_COMPLETE} history)\b"
+)
+# "Every" can quantify a subset. Inspect modifiers without needing a list
+# of company names, regions or team names. Stop at the first record noun.
+_COUNTED_RECORDS = re.compile(rf"\b(?:all (?:of )?|every |each )(?P<description>(?:[\w'-]+ ){{0,6}}?){_RECORD}\b")
+_SOURCE_DESCRIPTION = re.compile(
+    rf"(?:its |{_DETERMINER})(?:(?:recorded|supplied|attached|uploaded|provided|exported|local|redacted|{_COMPLETE}) )?"
+)
+# The first "for" can name a population and the second the assessment.
+_POPULATION = re.compile(
+    rf"\b(?:{_RECORD} for (?:[\w'-]+ ){{1,5}}for (?:anything|something|any|{_ASSESS.pattern})|"
+    # A population can follow the review goal. Stay within the same phrase.
+    rf"(?:{_RECORD}|{_FILE}) (?:[\w'-]+ ){{0,6}}(?:among(?:st)?|belonging to))\b"
+)
 _SUPPLIED_BY_USER = (
     r"(?: (?:i|we) (?:already |just )?(?:sent|shared|supplied|provided|attached|gave you)|"
     r" that(?:'s| is) (?:here|attached|supplied)| it contains)?"
@@ -713,6 +732,8 @@ _FOLLOW_FINDINGS_GOAL = re.compile(
     r"(?: and tell me what you (?:see|find))?[.!?]?"
 )
 _NOUN_CONTEXT = re.compile(
+    # A separate statement about a workplace does not select records.
+    r"(?:(?:i|we) work|our (?:branch|site|office|team) works) near (?:the|our|a) [\w'-]+[.]|"
     r"(?:a|one|the|my|our) [\w' -]{1,48} (?:saw|noticed|observed|reported) "
     r"(?:a|an|one|the) (?:unfamiliar|unknown|unexpected) device[.]"
 )
@@ -722,7 +743,25 @@ _RECORD_ALTERNATIVE = "or only a specific sign-in or group of records"
 _INCIDENTAL_TIME = re.compile(
     rf"\b(?:split between|(?:marked|selected|flagged|picked) earlier|around (?:one|that|a single) {_RECORD})\b"
 )
+
+
+def _cohort_selector(noun: str) -> str:
+    """Match a cohort modifying the records, without treating a team mention as a filter."""
+    return (
+        rf"\b(?:{noun}(?:'s|s')? {_RECORD}|"
+        # A qualifier may follow the review goal or the supplied file. Keep
+        # the match within the phrase so a separate team mention is context.
+        rf"(?:{_RECORD}|{_FILE}) (?:[\w'-]+ ){{0,4}}"
+        rf"(?:for|across|outside|inside|within|in|at|by|from)(?: [\w'-]+){{0,4}} {noun})\b"
+    )
+
+
 _DIRECT_TOPICS = (
+    (
+        _cohort_selector(r"(?:regions?|countries|country|branches|branch|sites?|offices?(?![ -]hours))"),
+        "records for a specific location",
+    ),
+    (_cohort_selector(r"(?:teams?|departments?|divisions?|groups?)"), "records for a specific group"),
     (
         r"\b(?:locations?|(?:from|at) (?:the|those) sites|(?:one|which) (?:site|office))\b",
         "records for a specific location",
@@ -1078,8 +1117,10 @@ def _time_detail(selection: str, unresolved: bool) -> str | None:
         return "sign-ins during a specific shift"
     if unresolved and re.search(r"\bbefore and after (?:a|the) (?:password )?reset\b", selection):
         return "sign-ins from one side of the password reset"
+    if re.search(rf"\b{_OUTSIDE_HOURS}\b", selection):
+        return "sign-ins outside working hours"
     explicit = re.search(
-        r"\b(?:work hours|business hours|office hours|weekend|weekday|latest day|earliest day|"
+        rf"\b(?:{_WORK_HOURS}|weekend|weekday|latest day|earliest day|"
         r"halfway(?: through)?)\b",
         _CHOOSE_BETWEEN.sub("", selection),
     )
@@ -1163,6 +1204,9 @@ def _scope_detail(query: str, *, allow_single: bool = False) -> _Scope | None:
         r"\1",
         selection,
     )
+    # Remove just the supplied source. Keep any trailing filter, including
+    # a place without an explicit label such as "region".
+    selection = _SOURCE_COVERAGE.sub("", selection)
     selection = _SOURCE_REFERENCE.sub("", selection)
     # "Logins that look unusual?" asks for a finding. Keep modifiers
     # such as "that came from a different location" as record selectors.
@@ -1183,7 +1227,12 @@ def _scope_detail(query: str, *, allow_single: bool = False) -> _Scope | None:
         selection = " ".join(part for part in _SENTENCE.split(selection) if not _NOUN_CONTEXT.fullmatch(part))
     # Category words give specificity to a question when scope is uncertain.
     # Direct device, location and result selectors need no uncertainty cue.
-    record_selector = bool(_RECORD_SCOPE.search(selection) or (not allow_single and _SINGLE_SCOPE.search(query)))
+    record_selector = bool(
+        _RECORD_SCOPE.search(selection)
+        or _POPULATION.search(selection)
+        or any(not _SOURCE_DESCRIPTION.fullmatch(m["description"]) for m in _COUNTED_RECORDS.finditer(selection))
+        or (not allow_single and _SINGLE_SCOPE.search(query))
+    )
     unresolved = bool(
         record_selector
         or _LIMITED_SCOPE.search(_ASSESSMENT_IF.sub("", conditions))

@@ -93,6 +93,13 @@ bare affirmation or the inclusion of another subset leaves the export unopened.
 A one-event reply must name a single sign-in in the supplied file and pass
 the one-record check. The command does no filtering.
 For a narrower review, supply a file limited to the intended records.
+
+A request for all sign-ins within a named group, location or time
+window can still select a subset. If the CLI recognizes the limit, it
+leaves the file closed and asks whether to review the entire export.
+Repeating the limit in the reply leaves the file closed. A separate
+statement about where someone works can be incidental. For example,
+“We work near the office” leaves an explicit full-file request intact.
 A withdrawal or pause on either turn stops the review. A recognized example,
 quoted assessment, postponement or pending permission requires a new
 request. The command must leave the export unopened, write nothing and

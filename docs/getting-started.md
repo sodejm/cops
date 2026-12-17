@@ -173,6 +173,13 @@ If the command stops without asking a question, start a fresh request once
 you have permission. For example, ask “Review all sign-ins in this export
 for unusual activity.”
 
+“Review all support team sign-ins for unusual activity” limits the
+review to one team. “Review all sign-ins near the staff meeting for
+unusual activity” limits it to a time window. In both examples, the
+CLI asks whether to review the entire export. If the file includes
+other records, prepare a smaller export first. The CLI cannot filter
+the file for you and can miss limits expressed in other ways.
+
 Suppose you ask for a review and add “I haven’t decided whether to
 include failed attempts.” The CLI can ask which records to include. You
 can confirm the entire file or start over with a smaller export. If you

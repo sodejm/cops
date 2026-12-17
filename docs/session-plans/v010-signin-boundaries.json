@@ -16,7 +16,8 @@
         "docs/verification/v0.1.0.md",
         "README.md",
         "docs/COMPATIBILITY.md",
-        "docs/detection-quality-pilot.md"
+        "docs/detection-quality-pilot.md",
+        "docs/THREAT_MODEL.md"
       ],
       "verify": {
         "command": "python -m pytest -q tests/test_soc_signin_questions.py tests/test_soc_ask.py tests/test_soc_single_signin.py tests/step_defs/test_soc_case_reports_steps.py",
@@ -383,6 +384,76 @@
       "then": "Review the entire file.",
       "runner": "pytest",
       "test": "tests/test_soc_signin_questions.py::test_settled_dates_keep_the_full_file_request",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "given": "A location, time window or group limits the request.",
+      "when": "The user asks for all records in that subset or repeats the limit in a reply.",
+      "then": "Ask about scope on the first turn and leave the file closed on both turns.",
+      "runner": "pytest",
+      "test": "tests/test_soc_signin_questions.py::test_subset_stays_unread_even_with_all",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "given": "The request names a goal or source.",
+      "when": "The user adds a limit after it.",
+      "then": "Leave the file closed.",
+      "runner": "pytest",
+      "test": "tests/test_soc_signin_questions.py::test_subset_after_goal_or_source_keeps_file_closed",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "given": "The user names a subset without a group label.",
+      "when": "The user asks for every sign-in in that subset.",
+      "then": "Clarify before reading.",
+      "runner": "pytest",
+      "test": "tests/test_soc_signin_questions.py::test_unspecified_record_modifier_is_not_whole_file_permission",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "given": "The request names the entire history.",
+      "when": "The user asks for a full review.",
+      "then": "Review the supplied file.",
+      "runner": "pytest",
+      "test": "tests/test_soc_signin_questions.py::test_complete_source_reference_includes_entire_history",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "given": "The request refers to all sign-ins.",
+      "when": "The user limits the review to a group.",
+      "then": "Ask one question and leave the file closed.",
+      "runner": "pytest",
+      "test": "tests/test_soc_signin_questions.py::test_complete_source_preserves_group_selector",
       "paths": [
         "cops/workflows/signin_intake.py",
         "tests/test_soc_signin_questions.py",
