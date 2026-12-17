@@ -1191,6 +1191,163 @@ def test_whole_export_assessment_and_reporting(tmp_path, capsys, query):
 
 
 @pytest.mark.parametrize(
+    "qualification",
+    [
+        "This is just an example.",
+        "This is only an example.",
+        "That was a sample request.",
+        "For illustration only.",
+        "Example only:",
+        "We will decide later.",
+        "I'll decide tomorrow.",
+        "We might review it next week.",
+        "Please defer the review.",
+        "We still need permission.",
+        "Permission will be granted tomorrow.",
+        "The owner still has to approve it.",
+        "We still need to get our manager's written approval.",
+        "The owner is still deciding.",
+        "The owner will approve it tomorrow.",
+        "Review this after lunch.",
+        "We can do this after the meeting.",
+        "We were waiting for permission. We have it now. Please wait.",
+        "The review was on hold. The owner approved it. We still need consent.",
+        "This needs approval. The owner might sign off.",
+        "The owner may authorize this.",
+        "Consent could be given tomorrow.",
+        "Our supervisor has to sign off.",
+        "We have to get the owner's permission first.",
+        "We must get approval first.",
+        "We're still seeking the manager's permission.",
+        "We lack permission.",
+        "We'll need to get the manager's approval.",
+        "I'm waiting to get permission.",
+        "Approval is still outstanding.",
+        "The owner hasn't given permission.",
+        "The owner has yet to give permission.",
+        "Only once the supervisor says yes.",
+        "This needs to be approved.",
+        "Let's review this on Monday.",
+        "Let's take this up next Friday.",
+        "The logins require approval to review.",
+        "Approval isn't in place.",
+        "The file is a sample. This is only an example.",
+        "Approval isn't required. We still need consent.",
+        "We must get approval from the owner.",
+        "Approval is pending.",
+        "We're waiting for the owner's consent.",
+        "Only after approval.",
+        "If approved.",
+        "The review needs authorization.",
+        "This is a fictional question.",
+        "The request is an example for training.",
+        "That question is for a sample script.",
+        "This is an illustration of a request.",
+        "This is only a demonstration.",
+        "Here is how my example reads.",
+        "We'll come back to it another day.",
+        "Leave that for later.",
+        "Save this request for the next meeting.",
+        "Leave it until we meet.",
+        "Only if the owner agrees.",
+        "We have yet to approve this.",
+        "The owner hasn't signed off.",
+        "Approval hasn't been granted yet.",
+        "Let's put the review on hold.",
+        "Save the full assessment of the export for next week.",
+        "Let's pick this up next month.",
+        "We can do this later.",
+        "I'll get back to it.",
+        "When I'm back.",
+        "After we finish the meeting.",
+        "Put a pin in this.",
+        "The release form remains unsigned.",
+        "We're waiting for the supervisor to say yes.",
+        "I'm still waiting for confirmation.",
+        "We are waiting on approval.",
+        "When the owner clears it.",
+        "I still need the go ahead.",
+        "I haven't been told it's okay to use it.",
+        "I'm illustrating how to ask.",
+        "Pretend this is a request.",
+        "The sample should show how to ask.",
+        "To illustrate my wording:",
+    ],
+)
+@pytest.mark.parametrize("turn", ["initial", "whole", "single", "reply"])
+def test_assessment_requires_present_permission(tmp_path, capsys, prevent_read, qualification, turn):
+    assessment = "Review all sign-ins for unusual activity."
+    request = f"{qualification} {assessment}" if qualification.endswith(":") else f"{assessment} {qualification}"
+    single = "Check whether the single sign-in in the supplied file was unusual."
+    query, reply = {
+        "initial": (request, None),
+        "whole": (request, WHOLE),
+        "single": (request, single),
+        "reply": (LIMITED, request),
+    }[turn]
+    result = ask(tmp_path, capsys, query, reply)
+    assert result["status"] == "input_required" and "--reply" not in result["message"]
+
+
+@pytest.mark.parametrize(
+    "context",
+    [
+        "The later shift supplied the export.",
+        "The incident happened last week.",
+        "After approval was granted, we received this export.",
+    ],
+)
+def test_record_timing_allows_a_scope_clarification(tmp_path, capsys, context):
+    query = f"{context} Review all sign-ins for unusual activity."
+    assert ask(tmp_path, capsys, query)["status"] == "clarification_required"
+    ask(tmp_path, capsys, query, WHOLE, written=True)
+
+
+@pytest.mark.parametrize("quotation", ["Do these sign-ins look unusual?", "Look through the logins and flag concerns."])
+@pytest.mark.parametrize("reply", [None, WHOLE, "Check whether the single sign-in in the supplied file was unusual."])
+def test_reported_assessment_cannot_be_confirmed_by_a_scope_reply(tmp_path, capsys, prevent_read, quotation, reply):
+    query = f'Here is a line from my notes: "{quotation}"'
+    result = ask(tmp_path, capsys, query, reply)
+    assert result["status"] == "input_required" and "--reply" not in result["message"]
+
+
+@pytest.mark.parametrize(
+    "context",
+    [
+        "We have permission.",
+        "The owner approved the review.",
+        "Approval was granted.",
+        "The file contains example data.",
+        "Some logins required approval.",
+        "These are fictional logins.",
+        "I have signed off.",
+        "This is a sample file.",
+        "All the users have agreed.",
+        "The export contains demonstration data.",
+        "The owner gave us the go-ahead.",
+        "The review was on hold. The owner approved it.",
+        "The meeting was postponed. The owner authorized this review.",
+        "The sample is synthetic. The owner has approved this review.",
+        "Permission isn't pending anymore. The owner signed off.",
+        "We were waiting for approval. We have it now.",
+        "These sign-ins require approval. I have permission to review them.",
+        "Approval isn't required.",
+        "Approval isn't needed.",
+        "Approval isn't pending.",
+        "The logins require approval.",
+        "The sign-ins need prior authorization.",
+        "Each login requires manager approval.",
+        "The file contains practice data.",
+        "This attachment is a sample.",
+        "The export is an example.",
+        "The release form is signed.",
+    ],
+)
+def test_signin_context_can_describe_data_or_granted_permission(tmp_path, capsys, context):
+    ask(tmp_path, capsys, f"{context} Review all sign-ins for unusual activity.", written=True)
+
+
+@pytest.mark.parametrize(
     "withdrawal",
     [
         "Review all logins for odd activity. Keep the file closed.",

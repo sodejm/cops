@@ -140,6 +140,66 @@ _DECLINED = re.compile(
 _HYPOTHETICAL = re.compile(
     r"(?:^|[.,!?;] *)suppose\b|\b(?:can|could|would) (?:i|we) (?:ask|request) (?:you )?(?:whether|if|for)\b"
 )
+# An example of a request is not permission to act. Keep the qualifier
+# attached to the request so that "the file contains example data" works.
+_SPEECH = r"(?:request|question|instruction|prompt|sentence|wording|script)"
+_EXAMPLE_REQUEST = re.compile(
+    r"\b(?:for (?:example|illustration|illustrative purposes)|pretend|illustrat(?:e|ing)|"
+    r"(?:example|sample) (?:would|could|should|might|says?|shows?)|"
+    rf"(?:example|sample|practice|illustrative|fictional|mock|training|pretend) {_SPEECH}|"
+    r"(?:example|sample|illustration|demonstration|practice)(?= (?:only|of|for|reads|would be|is)\b| *[:.!?;]|$))\b"
+)
+# Look for timing on the decision itself. "We'll decide which accounts
+# to include later" is a scope choice that a reply can still resolve.
+_REVIEW_OBJECT = r"(?:it|(?:(?:the|this|that|our) )?(?:review|assessment|check|question|request|decision)|this|that)"
+_WEEKDAY = r"(?:mon|tues|wednes|thurs|fri|satur|sun)day"
+_LATER = (
+    rf"(?:later|tomorrow|another (?:day|time)|next (?:week|month|time|session|meeting)|"
+    rf"after (?:lunch|(?:(?:the|our) )?(?:meeting|break|call))|at a later (?:date|time)|(?:on|next) {_WEEKDAY})"
+)
+_POSTPONED_REVIEW = re.compile(
+    r"\b(?:defer(?:red|ring)?|postpon(?:e|ed|ing)|on hold|put a pin in|"
+    rf"put {_REVIEW_OBJECT} off|(?:save|leave|keep) {_REVIEW_OBJECT} (?:for|until|till)|"
+    rf"(?:save|leave|keep)\b[^.!?;]{{1,96}}\bfor (?:(?:the|our) )?{_LATER}|"
+    rf"(?:come|get) back to {_REVIEW_OBJECT}|(?:pick|take) {_REVIEW_OBJECT} up {_LATER}|"
+    rf"(?:decide|revisit|review|check|assess|do|run|start|proceed)(?: {_REVIEW_OBJECT})? {_LATER}|"
+    r"later, (?:once|when|after)|(?:after|when|once) (?:i|we)(?:'m|'ve|'re| have| are| am)? "
+    r"(?:back|finish(?:ed)?|return|ready|free|done))\b"
+)
+_PERMISSION = r"(?:approval|permission|consent|authori[sz]ation|clearance|sign[ -]?off|go[ -]?ahead|confirmation)"
+_AUTHORIZE = (
+    r"(?:approv(?:es?|ed)|consents?|agrees?|authori[sz](?:es?|ed)|sign(?:s|ed)? off|clears? (?:it|this)|says? yes)"
+)
+# Only set aside complete background statements. A resolved condition
+# needs its own explicit resolution. Leave later refusals in place and
+# keep qualifiers such as "the logins require approval to review".
+_REVIEW_BACKGROUND = re.compile(
+    rf"(?:^|(?<=[.!?;])) *(?:(?:(?:the|these|each|all|some) )?(?:sign[ -]?ins?|log[ -]?ins?) "
+    rf"(?:needs?|requires?) (?:(?:prior|manager|supervisor) )?{_PERMISSION}|"
+    rf"(?:this|the) (?:file|export|attachment) is an? (?:example|sample)|"
+    rf"(?:the|our) (?:meeting|call) was postponed|(?:the|this) sample is synthetic|"
+    rf"{_PERMISSION} isn'?t (?:required|needed|pending)(?: anymore)?|"
+    rf"the review was on hold\. (?:the|our) (?:owner|manager|supervisor) approved (?:it|this review)|"
+    rf"we were waiting for {_PERMISSION}\. we have it now|"
+    rf"after {_PERMISSION} was granted, (?:we|i) received (?:the|this) (?:export|file))(?= *[.!;]|$)"
+)
+# A scope clarification cannot grant outstanding permission. Bound the
+# optional owner and modifiers to the same clause as the condition.
+_PENDING_PERMISSION = re.compile(
+    rf"\b(?:{_PERMISSION} (?:(?:is|remains|has been|still) ){{0,2}}(?:pending|needed|required|outstanding)|"
+    rf"{_PERMISSION} (?:will|may|might|could|would) be (?:given|granted|issued)|"
+    rf"(?:has to|have to|will|must|needs? to|may|might|could|would) {_AUTHORIZE}|"
+    rf"(?:owner|manager|reviewer|supervisor) is (?:still )?deciding|"
+    rf"(?:needs?(?: to (?:get|obtain))?|requires?|lacks?|seeking|waiting (?:for|on|to)|await(?:ing)?|after|upon|pending|"
+    rf"subject to|until|(?:have to|must) (?:get|obtain|seek))(?: [\w'-]+){{0,4}} {_PERMISSION}|"
+    rf"(?:needs?|has|have) to be (?:approved|authori[sz]ed)|"
+    rf"(?:if|once|when|unless|until|after|provided that|waiting for)(?: [\w'-]+){{0,4}} "
+    rf"(?:{_PERMISSION}|{_AUTHORIZE})|"
+    rf"(?:yet to|hasn'?t|haven'?t)(?: [\w'-]+){{0,2}} (?:{_AUTHORIZE}|{_PERMISSION})|"
+    rf"{_PERMISSION} (?:hasn'?t|isn'?t)|"
+    rf"(?:{_PERMISSION}|(?:release|consent|approval) form)(?: [\w'-]+){{0,3}} unsigned|"
+    r"(?:hasn'?t|haven'?t) been told (?:that )?(?:it's|it is) (?:ok(?:ay)?|allowed|permitted))\b"
+)
 _LIST_NOUN = re.compile(r"\b(?:the|this|that) (?:(?:full|complete|sign[ -]?in|login) )?list\b")
 _DIFFERENT_TASK = re.compile(
     r"\b(?:how many|count(?:ing)?|draft|edit|rewrite|translate|summarize|(?<!sign-in )(?<!sign in )(?<!login )(?<!log-in )list|which hours|what time|"
@@ -872,6 +932,7 @@ def _blocked(query: str, assessment: bool) -> bool:
     decision = _UNCERTAIN_SCOPE.sub("", _VERDICT_UNCERTAINTY.sub("", decision))
     # An empty time selection is a scope question. Keep other refusals.
     decision = _NO_SHIFT_SELECTED.sub("", _MISSING_SCOPE.sub("", _UNSET_OBJECTIVE.sub("", decision)))
+    instruction = _REVIEW_BACKGROUND.sub("", query)
     return bool(
         not query
         or _WITHDRAWAL.search(decision)
@@ -879,6 +940,9 @@ def _blocked(query: str, assessment: bool) -> bool:
         or _DIFFERENT_TASK.search(_LIST_NOUN.sub("", decision))
         or _LIVE_ACTION.search(query)
         or _HYPOTHETICAL.search(query)
+        or _EXAMPLE_REQUEST.search(instruction)
+        or _POSTPONED_REVIEW.search(instruction)
+        or _PENDING_PERMISSION.search(instruction)
     )
 
 
@@ -901,6 +965,13 @@ def _interpret(text: str, *, allow_single: bool = False) -> _Request:
     ]
     for match in reversed(reported_scope):
         normalized = normalized[: match.start()] + " " + normalized[match.end() :]
+    # A quoted sign-in question is reported speech. A reply about file
+    # scope cannot turn it into an instruction. Keep quoted record selectors
+    # separate so the operator can still clarify an actual scope choice.
+    quoted_question = any(
+        _SIGNIN.search(match[0]) and (_REQUEST.match(match[0][1:-1].strip()) or _ASSESS.search(match[0]))
+        for match in _QUOTED.finditer(normalized)
+    )
     query = _QUOTED.sub(" ", normalized).strip()
     different_assessment = _different_assessment(query)
     unset_objective = bool(_UNSET_OBJECTIVE.search(query))
@@ -918,7 +989,7 @@ def _interpret(text: str, *, allow_single: bool = False) -> _Request:
         query,
         assessment,
         signin,
-        different_assessment or _blocked(query, assessment and signin),
+        quoted_question or different_assessment or _blocked(query, assessment and signin),
         scope,
         bool(_OTHER_GOAL.search(context)),
     )

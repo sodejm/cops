@@ -93,7 +93,15 @@ bare affirmation or the inclusion of another subset leaves the export unopened.
 A one-event reply must name a single sign-in in the supplied file and pass
 the one-record check. The command does no filtering.
 For a narrower review, supply a file limited to the intended records.
-A withdrawal or pause on either turn stops the review. An unresolved reply
+A withdrawal or pause on either turn stops the review. A recognized example,
+quoted assessment, postponement or pending permission requires a new
+request. The command must leave the export unopened, write nothing and
+omit the scope reply prompt. A scope answer about one or all records cannot
+override that stop. A description of example records, a past incident or
+granted permission may accompany a real request. Treat any unresolved
+record limit separately.
+
+An unresolved reply
 returns guidance on choosing the whole export or supplying a file containing
 only the intended records. If the reply points to unavailable notes, an
 unknown cutoff or a delivery deadline, the command repeats the original

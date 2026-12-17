@@ -24,6 +24,10 @@ and their limits. [Everyday request routing](https://github.com/sodejm/cops/issu
 still misses clear requests. Representative inputs, host qualification and
 human review of the release candidate are outstanding.
 
+When using [the sign-in review](docs/getting-started.md), attach only a
+redacted file you can review in full. Omit the file when discussing an
+example or waiting for permission.
+
 The [AI asset inventory](docs/AI_ASSET_INVENTORY.md) documents the bounded, offline evidence graph contract.
 
 Start with [Investigate possible malicious access](docs/investigate-malicious-access.md)
