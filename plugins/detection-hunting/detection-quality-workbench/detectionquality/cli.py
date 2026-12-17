@@ -30,7 +30,9 @@ def build_parser() -> argparse.ArgumentParser:
     eval_parser.add_argument("--rule", type=Path, required=True, help="path to rule JSON")
     eval_parser.add_argument("--fixtures", type=Path, required=True, help="path to fixture suite JSON")
     eval_parser.add_argument("--json", action="store_true", help="output structured JSON instead of Markdown")
-    eval_parser.add_argument("--output", type=Path, help="write report output to file")
+    eval_parser.add_argument(
+        "--output", type=Path, help="save the report to a new file without overwriting existing files"
+    )
 
     # validate command
     val_parser = subparsers.add_parser("validate", help="validate rule definitions against contract schema")
@@ -78,6 +80,38 @@ def _read_json(path: Path, *, artifact: str) -> dict:
     return data
 
 
+def _percentage(value: float | None) -> str:
+    return "N/A" if value is None else f"{value * 100:.1f}%"
+
+
+def _save_report(path: Path, report: str, metrics: dict) -> None:
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+    except OSError, ValueError:
+        raise QualityError("Cannot prepare the output directory. Choose a writable directory for --output.") from None
+
+    try:
+        # Exclusive creation protects reports and inputs even on simultaneous retries.
+        with path.open("x", encoding="utf-8") as destination:
+            destination.write(report)
+    except FileExistsError:
+        raise QualityError("Output already exists. Choose a new path for --output.") from None
+    except OSError, ValueError:
+        raise QualityError("Cannot save the report. Choose a new path in a writable directory for --output.") from None
+
+    print(f"Wrote quality report to {path}")
+    print(
+        f"Labeled fixtures: {metrics['evaluated_cases']}/{metrics['total_cases']} evaluated, "
+        f"{metrics['schema_error_cases']} schema errors. "
+        f"TP {metrics['true_positives']}, FP {metrics['false_positives']}, "
+        f"TN {metrics['true_negatives']}, FN {metrics['false_negatives']}."
+    )
+    print(
+        f"Precision: {_percentage(metrics['precision_on_labeled_fixtures'])}, "
+        f"recall: {_percentage(metrics['recall_on_labeled_fixtures'])}."
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -100,9 +134,7 @@ def main(argv: list[str] | None = None) -> int:
                 out = render_markdown_report(report_data)
 
             if args.output:
-                args.output.parent.mkdir(parents=True, exist_ok=True)
-                args.output.write_text(out, encoding="utf-8")
-                print(f"Wrote quality report to {args.output}")
+                _save_report(args.output, out, report_data["metrics"])
             else:
                 print(out, end="")
             return 0
@@ -153,10 +185,8 @@ def main(argv: list[str] | None = None) -> int:
                 rep = evaluate_rule_suite(rule, suite)
 
                 metrics = rep["metrics"]
-                precision = metrics["precision_on_labeled_fixtures"]
-                recall = metrics["recall_on_labeled_fixtures"]
-                prec = "N/A" if precision is None else f"{precision * 100:.1f}%"
-                rec = "N/A" if recall is None else f"{recall * 100:.1f}%"
+                prec = _percentage(metrics["precision_on_labeled_fixtures"])
+                rec = _percentage(metrics["recall_on_labeled_fixtures"])
                 errors = metrics["schema_error_cases"]
                 unexpected_schema_errors = any(
                     result["outcome_classification"] == "missing_field_error" and result["expected_match"]

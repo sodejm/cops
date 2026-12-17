@@ -188,6 +188,15 @@ python3 plugins/detection-hunting/detection-quality-workbench/detectionquality/c
   --output report.json
 ```
 
+Use a new filename for each export. If the destination already exists, including
+a rule or fixture file, the command leaves it untouched and exits with status 2.
+Retry with a fresh path such as `--output report-2.json`. A successful save prints
+the path and a brief summary of the labeled fixture results. Precision and recall
+appear as `N/A` if even one case has a schema error.
+
+Omit `--output` to print only the report to standard output. Use `--json` for
+JSON or leave it out for Markdown.
+
 ### 4. Run the Full Quality Test Suite
 
 Run regression evaluation across all rules in one command:
