@@ -201,7 +201,9 @@ a stale passing summary as current evidence.
 | `rules/<fixture-stem>/report.json` | Case results and metrics; `rule`, `metrics`, `static_checks`, `case_results` | evaluator to automation or reviewer | `cops.detection-quality-report/v2`; parsed and asserted by the runner |
 | `rules/<fixture-stem>/report.md` | Human-readable dependency, metric, and case review | report renderer to detection engineer | Derived from the v2 JSON report; existence and nonempty content are required |
 
-The summary is defined by this shape:
+This excerpt shows one packaged rule. The full summary also lists the other
+rules, the scope of the evidence and its limits. Resolve the report paths
+relative to the directory containing `playback-summary.json`.
 
 ```json
 {
@@ -212,20 +214,33 @@ The summary is defined by this shape:
       "rule_id": "RULE-KQL-ENTRA-ANOMALOUS-SIGNIN",
       "platform": "sentinel_kql",
       "metrics": {
+        "total_cases": 11,
+        "evaluated_cases": 9,
+        "schema_error_cases": 2,
         "true_positives": 4,
-        "true_negatives": 5,
         "false_positives": 0,
+        "true_negatives": 5,
         "false_negatives": 0,
-        "schema_error_cases": 2
+        "precision_on_labeled_fixtures": null,
+        "recall_on_labeled_fixtures": null
       },
-      "json_report": "rules/kql-entra-anomalous-signin/report.json",
-      "markdown_report": "rules/kql-entra-anomalous-signin/report.md",
+      "json_report": "rules/RULE-KQL-ENTRA-ANOMALOUS-SIGNIN/report.json",
+      "markdown_report": "rules/RULE-KQL-ENTRA-ANOMALOUS-SIGNIN/report.md",
       "passed": true
     }
   ],
   "rerun_equivalent": true
 }
 ```
+
+The counts alone cannot identify an excluded case or its missing fields. Open
+the JSON report and check `case_id`, `outcome_classification` and `details` in
+each entry of `case_results` before describing a schema error.
+
+For a direct `evaluate --output` export, choose a new file path. The command
+exits with code `2` if the destination already exists. The playback runner
+manages its own files under `--out-dir` and replaces them on rerun. Use a
+separate directory to keep a previous playback for comparison.
 
 ### Failure, resume, rerun, and cleanup
 

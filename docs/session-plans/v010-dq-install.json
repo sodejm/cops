@@ -1,7 +1,7 @@
 {
   "stage": "implementation",
   "request": "For #428, give each installed Detection Quality skill a runnable example and keep reports and input files intact on retry.",
-  "scope": "The offline skill installer and the single-rule evaluate launcher for the shared, Claude and Kiro project directories.",
+  "scope": "The offline skill installer and the single-rule evaluate launcher for the shared, Claude and Kiro project directories. The packaged playback example documents how operators find and interpret saved reports.",
   "setup": "Use the checkout root with Python 3.14, pytest and pytest-bdd. Tests install the pack in disposable projects and copy a bundled synthetic rule and its matching suite.",
   "constraints": "Retain the existing report formats and installer conflict handling. Snapshot assets once and use the same per-layout contents for preflight, installation and rollback. Keep operator-controlled inputs separate from reports. Synthetic results do not qualify an integration.",
   "steps": [
@@ -32,6 +32,17 @@
       "verify": {
         "command": "python scripts/agent/check_headless_operations.py",
         "expected": "The regenerated command locations and source digests match the installed package definitions."
+      }
+    },
+    {
+      "action": "Compare the playbook excerpt with a fresh packaged playback and follow its relative report paths.",
+      "paths": [
+        "plugins/detection-hunting/detection-quality-workbench/docs/PLAYBOOK.md",
+        "plugins/detection-hunting/detection-quality-workbench/tests/test_detection_quality_playback.py"
+      ],
+      "verify": {
+        "command": "python -m pytest -q plugins/detection-hunting/detection-quality-workbench/tests/test_detection_quality_playback.py",
+        "expected": "The published rule, metrics and paths match the summary, both reports exist and the documented JSON fields are present."
       }
     }
   ],
@@ -97,6 +108,19 @@
       "paths": [
         "catalog/features.json",
         "plugins/detection-hunting/detection-quality-workbench/org.cops/operations.json"
+      ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "python plugins/detection-hunting/detection-quality-workbench/scripts/run_demo.py --out-dir OUTPUT",
+      "given": "The packaged rules and fixtures and the playbook example.",
+      "when": "An operator runs the playback in a fresh output directory and follows the example.",
+      "then": "The example names the generated JSON and Markdown reports, matches every metric for the illustrated rule and lists the saved case and static check fields.",
+      "runner": "pytest",
+      "test": "plugins/detection-hunting/detection-quality-workbench/tests/test_detection_quality_playback.py::test_playbook_summary_matches_packaged_outputs",
+      "paths": [
+        "plugins/detection-hunting/detection-quality-workbench/docs/PLAYBOOK.md",
+        "plugins/detection-hunting/detection-quality-workbench/tests/test_detection_quality_playback.py"
       ]
     }
   ],
