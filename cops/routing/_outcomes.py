@@ -24,7 +24,7 @@ _REQUEST = re.compile(
     r"(?:^|, )(?:(?:please|kindly) )?"
     r"(?:"
     r"(?:can|will|could|would) you|(?:i|we)(?: (?:want|need|would like)|'d like)|"
-    r"how (?:many|much|often|long should|can|did|does|do|should|would|to)|which|what|who|(?:where|when) (?:can|do|should|would)|"
+    r"how (?:many|much|often|long should|can|did|does|do|should|would|to)|which|what|who|where (?:does|did)|(?:where|when) (?:can|do|should|would)|"
     r"(?:can|are|is|does|do|would|should|did) (?:it|its|they|we|i|the|this|these|those|our|any|anything|anyone|"
     r"that|there|one|an?)|"
     r"need|report|triage|spot|draw up|work out|score|judge|lay out|point out|translate|give|fit|match|compute|calculate|tally|mark|make|put|look (?:at|for|over|through)|show|review|check|compare|help|assess|evaluate|explain|tell|flag|include|rank|sort|"
@@ -33,6 +33,7 @@ _REQUEST = re.compile(
     r"design|plan|outline|map|write|build|suggest|draft|prepare|recommend|list|identify"
     r")\b"
 )
+_REVIEW_ACTION = r"(?:review|inspect|examine|read|check|use|consult|study)"
 _CONTEXT_ONLY = _terms(
     r"(?:the|higher|top) priority|decid(?:e|ing) between|(?<!marked )(?<!labelled )(?<!labeled )either|torn between|"
     r"(?:(?:one|only|single) (?:submission|brief|deliverable|sign off)|(?:we|they) disagree on)|"
@@ -45,6 +46,12 @@ _CONTEXT_ONLY = _terms(
     r"what if|if we|suppose|hypothetically|not sure|not yet|not asking|never|no need|"
     r"don't(?! (?:belong|lead to)\b)|do not|haven't|have not|without (?!including\b|seeing\b|assuming\b|offsets?\b|losing\b)|doesn't (?:say|show)|"
     r"can't tell|aren't listed|hold off|never mind|cancel|(?:request|review|task) (?:was |is )?cancell?ed|"
+    # A follow-up question cannot supply permission explicitly withheld for this review.
+    rf"(?:no|lacks?|denied|refused|withdrew|revoked|wait(?:ing)? for) permission to {_REVIEW_ACTION}|"
+    rf"permission to {_REVIEW_ACTION} (?:\w+ ){{1,5}}(?:denied|refused|revoked|withdrawn)|"
+    rf"(?:we|i) (?:cannot|can't) {_REVIEW_ACTION} (?:this|the|that|these|those) "
+    r"(?:lists?|files?|rosters?|registers?|records?|documents?)|"
+    r"(?:if|once|until|unless|after|before) (?:\w+ ){0,3}permission (?:comes?|arrives?|is (?:granted|given))|"
     r"no request|(?:only|just) (?:sharing|discussing|quoting|an example|background|want to explain)|"
     r"anything unusual|(?:where|what|which) (?:to|should we) start|"
     # Document editing and locating an existing file do not ask for a review.
@@ -57,6 +64,33 @@ _CONTEXT_ONLY = _terms(
     r"what (?:does|the term) .{0,90}\bmeans?|definition of|meaning of|define (?:the )?(?:word|term|phrase|expression)"
 )
 _QUOTE = re.compile(r"""["“”‘\x60]|(?<!\w)['’]""")
+
+# Ask where access originates. “If permission comes through” describes a
+# condition, and “via mail” describes delivery. Neither asks about a grant.
+_GRANT = r"(?:grants?|access|permissions?)"
+_SOURCE_GROUP = r"(?:roles?|groups?|teams?|committees?)"
+# A second question word starts an embedded question, not a grant holder.
+_HOLDER_WORD = r"(?!(?:where|what|which|whether|whose|how|when|who)\b)[\w']+"
+_GRANT_SUBJECT = rf"(?:{_HOLDER_WORD} ){{0,6}}{_GRANT} (?:(?:on|in|for|to|of) (?:\w+ ){{1,2}})?"
+_SOURCE = (
+    rf"(?:from|through|via) (?:(?:\w+ ){{0,3}}{_SOURCE_GROUP}|"
+    r"(?:an? |the )?(?:direct|individual|separate|personal) (?:grant|permission))"
+)
+_ORIGIN = (
+    # Only the question or requested explanation counts. An invoice may
+    # mention where permission comes from without asking for a review.
+    r"(?:(?:^|, )(?:(?:please|kindly) )?(?:(?:can|could|would|will) you )?|and )"
+    r"(?:(?:tell|show)(?: me| us)? |(?:trace|explain|identify) )?(?:"
+    rf"(?:which|what|whose) (?:\w+ ){{0,3}}{_SOURCE_GROUP} (?:does|do|did) {_GRANT_SUBJECT}"
+    r"(?:originally )?come (?:through|via|from)|"
+    rf"from (?:which|what|whose) (?:\w+ ){{1,5}}{_GRANT} (?:(?:might|may|can|could|does|did) )?comes?|"
+    rf"(?:where|what|which of (?:those|these|them)) (?:does|do|did) {_GRANT_SUBJECT}"
+    r"(?:originally )?come (?:directly )?from|"
+    rf"(?:where|what(?= (?:this|the|that|our|these|those) )) {_GRANT_SUBJECT}"
+    r"(?:originally )?(?:comes?|came) (?:directly )?from|"
+    # Yes/no questions must name a source, e.g. a role or group.
+    rf"(?:does|do|did|whether) {_GRANT_SUBJECT}(?:comes?|derives?) {_SOURCE})"
+)
 
 # The left expression names a subject. The right expression identifies a
 # decision or an output, not a general action such as review or check.
@@ -164,9 +198,12 @@ _PAIRS = (
             r"broader than|beyond (?:\w+ ){0,3}required|standing privileges|"
             r"(?:let|allow) (?:someone|users?|people) (?:to )?(?:read|see|change|edit)|"
             r"(?:remain|still available) after|also approve|"
-            r"(?:request|submit|create) and approve|(?:business|current|valid) (?:reason|justification)|sponsor|"
+            r"(?:request|submit|create) and approve|(?:business|current|valid) (?:reason|justification)|"
+            r"(?:no|missing|without|lacks?|needs?) (?:an? )?(?:\w+ )?sponsor|"
+            r"(?:identify|name|who is) (?:the )?sponsor|"
             r"job (?:role|duties|description)|(?:scope|source) of (?:the |each )?(?:grants?|permissions?)|"
-            r"(?:grant|access|permission) (?:\w+ ){0,3}(?:comes?|comes from|derived|needed|justified)|"
+            r"(?:grant|access|permission) (?:\w+ ){0,3}(?:derived|needed|justified)|"
+            rf"{_ORIGIN}|"
             r"who (?:could|can) (?:change|edit|approve|update|modify|access)|"
             r"(?:review|check) (?:\w+ ){0,4}(?:permissions|grants|entitlements|role assignments)(?!\.\w)|"
             r"justify|justification|inherits?|job descriptions|still has permissions?|"

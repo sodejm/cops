@@ -41,6 +41,10 @@ quoted instructions cannot match by substring under this rule.
 A comma after “please” or “kindly” and a final exclamation point
 are optional. Explain the match by naming the specialist. Registry
 examples can include follow-up steps the user has not requested.
+For example, “Find context for this suspicious indicator” recommends
+the owner of the published skill. The recommendation grants no authority
+to look up an indicator. Quoting the request or asking to copy a
+bibliography earns no complete-request credit.
 Plain symptom phrases still score independently. Legacy
 `intent_keywords` treat the prefix literally.
 
@@ -104,6 +108,16 @@ Some prompts explicitly leave the input, version or scope undecided.
 When the router recognizes such a choice, it asks for clarification before
 consulting an optional classifier. Neither a topic match nor a high score
 can choose an input for the operator.
+
+For permission records, “Which role does this permission come from?”
+asks about the source of access. “If permission comes through, which
+boxes are empty?” asks about a form. The phrase “permission comes”
+alone earns no credit for an access review. Questions that can be answered
+with yes or no must name a source such as a role, team or individual
+grant. Mentioning a sponsor on a form differs from asking the reviewer
+to identify the sponsor or find records that lack one. Keep timing, delivery,
+conditional permission and a refusal to review the records in the
+negative tests.
 
 When a user asks for a deliverable, match it to the task. A worksheet
 can be the source of a query or the object of a review. A request to
