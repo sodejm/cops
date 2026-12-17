@@ -260,6 +260,90 @@
         "tests/test_soc_ask.py",
         "specs/soc-case-reports.spec.md"
       ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "given": "A user supplies a complete export.",
+      "when": "The user asks whether any entry in the whole file looks odd.",
+      "then": "Write the requested case immediately.",
+      "runner": "pytest",
+      "test": "tests/test_soc_signin_questions.py::test_assessment_of_entire_signin_history",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "given": "The user specifies every record within an account, group or time limit.",
+      "when": "The user asks for an assessment and later replies yes.",
+      "then": "Keep the export closed on both turns.",
+      "runner": "pytest",
+      "test": "tests/test_soc_signin_questions.py::test_all_records_within_a_subset",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "given": "A request mentions a hold or outstanding permission.",
+      "when": "The user later selects every record.",
+      "then": "Leave both the export and the output directory untouched.",
+      "runner": "pytest",
+      "test": "tests/test_soc_signin_questions.py::test_lack_of_permission_survives_a_record_choice",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "given": "Only a choice between record sets remains.",
+      "when": "The user selects the entire supplied export after a scope question.",
+      "then": "Assess that export and write the requested case.",
+      "runner": "pytest",
+      "test": "tests/test_soc_signin_questions.py::test_choice_between_record_sets_can_be_resolved",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "given": "A decision about proceeding is still pending.",
+      "when": "The user indicates that the whole export is relevant.",
+      "then": "Require a new request without reading the file.",
+      "runner": "pytest",
+      "test": "tests/test_soc_signin_questions.py::test_record_option_cannot_cancel_uncertain_permission",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "given": "A sign-in question is mentioned for a different purpose.",
+      "when": "The user supplies the file or adds a scope reply.",
+      "then": "Keep the file closed and the output absent.",
+      "runner": "pytest",
+      "test": "tests/test_soc_signin_questions.py::test_non_assessment_stays_closed",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ]
     }
   ],
   "pending": []
