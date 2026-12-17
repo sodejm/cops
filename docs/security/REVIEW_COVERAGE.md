@@ -64,6 +64,17 @@ date, checks and evidence, findings, disposition, residual acceptance and expiry
 and the next review trigger. Record third-party provenance and review separately.
 Review changed behavior under the [engineering review policy](../ENGINEERING_REVIEW.md).
 
+## Installed Detection Quality reports
+
+Before releasing [#428](https://github.com/sodejm/cops/issues/428), Justin
+Soderberg will review the integrated revision under R1 and R-DQ. Review is
+pending. Check the layout-specific example and rollback in
+`cops/skill_install.py`, the evaluator's exclusive file creation and receipt
+in `plugins/detection-hunting/detection-quality-workbench/detectionquality/cli.py`,
+and the corresponding metadata and tests. Include retries against an input
+or an existing report, simultaneous saves, and the possibility of a partial
+file after an interrupted write. The operator controls the parent directory.
+
 ## Squad tooling inventory
 
 `.squad/**`, generated client agents/MCP configuration and automatic orchestration

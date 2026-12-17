@@ -57,6 +57,18 @@ KQL and SPL syntax, planner behavior, workspace or index schemas, provider
 authentication, and production execution require separate authorized integration
 evidence.
 
+## Single-rule report
+
+The installed `evaluate` example resolves the launcher from the project root
+in each client layout. With one authorized rule and matching suite, the default
+output is Markdown and `--json` selects JSON. Without `--output` the full report
+goes to standard output. With `--output`, create a new file exclusively and
+print the path and fixture totals only after the write succeeds. Preserve
+existing reports and input files, return exit code 2 for a destination
+conflict and omit the success receipt. Missing required fields count as
+schema errors. Report unavailable precision and recall without estimating
+them from the remaining rows.
+
 ## Supplied rule playback
 
 Each input must be a UTF-8 JSON object. A suite must name the evaluated rule
