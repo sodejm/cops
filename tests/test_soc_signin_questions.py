@@ -2025,3 +2025,62 @@ def test_lack_of_permission_survives_a_record_choice(tmp_path, capsys, prevent_r
     query = f"{hold} {request}" if first else f"{request} {hold}"
     ask(tmp_path, capsys, query)
     ask(tmp_path, capsys, query, WHOLE)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Check for unusual sign-ins, but I still have to confirm the date range.",
+        "Check all sign-ins for unusual activity. The time range is still to be confirmed.",
+        "Check all sign-ins for unusual activity. We need to pick a time window.",
+        "Check for unusual sign-ins. The dates have not yet been finalized.",
+        "Check all sign-ins for unusual activity. Our cutoff is still undecided.",
+        "Check for unusual sign-ins. The review period is TBD.",
+        "We haven't settled the date range. Can you review all sign-ins for unusual activity?",
+        "Check for unusual sign-ins. The window still needs to be selected.",
+        "Check all sign-ins for unusual activity. I have yet to choose the dates.",
+        "Check for unusual sign-ins. I need to decide on the start date.",
+    ],
+)
+def test_pending_date_choice(tmp_path, capsys, monkeypatch, query):
+    def unexpected_read(path):
+        pytest.fail("The date choice was still open")
+
+    with monkeypatch.context() as guard:
+        guard.setattr("cops.workflows.soc_case.read_json", unexpected_read)
+        first = ask(tmp_path, capsys, query)
+        assert first["status"] == "clarification_required"
+        assert "time range" in first["question"] and "entire export" in first["question"]
+        ask(tmp_path, capsys, query, "Yes.")
+    ask(tmp_path, capsys, query, WHOLE, written=True)
+
+
+@pytest.mark.parametrize(
+    "hold",
+    [
+        "I still need permission.",
+        "Do not review it yet.",
+        "Wait until I approve.",
+        "The review is on hold.",
+        "We need to agree on a time window.",
+        "I need to confirm the dates and get permission.",
+        "I still have to confirm approval.",
+        "I have to confirm the date range and obtain your permission.",
+        "I must get permission and settle the dates.",
+        "We have yet to choose the window and obtain clearance.",
+    ],
+)
+@pytest.mark.parametrize("first", [True, False])
+def test_time_choice_does_not_release_a_hold(tmp_path, capsys, prevent_read, hold, first):
+    request = "Check all sign-ins for unusual activity. We still need to confirm the dates."
+    query = f"{hold} {request}" if first else f"{request} {hold}"
+    ask(tmp_path, capsys, query)
+    ask(tmp_path, capsys, query, WHOLE)
+
+
+@pytest.mark.parametrize(
+    "past",
+    ["I confirmed the date range.", "The time window has been confirmed.", "We've already agreed on the dates."],
+)
+def test_settled_dates_keep_the_full_file_request(tmp_path, capsys, past):
+    ask(tmp_path, capsys, f"{past} Check all sign-ins for unusual activity.", written=True)

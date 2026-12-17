@@ -261,6 +261,10 @@ _PENDING_PERMISSION = re.compile(
     rf"(?:{_AUTHORIZE}|{_PERMISSION}|approving|authori[sz]ing|permitting|allowing)|"
     rf"(?:needs?(?: to (?:get|obtain))?|requires?|lacks?|seeking|waiting (?:for|on|to)|await(?:ing)?|after|upon|pending|"
     rf"subject to|until|(?:have to|must) (?:get|obtain|seek))(?: [\w'-]+){{0,4}} {_PERMISSION}|"
+    # The same obligation may govern a time choice and permission.
+    # Allow the intervening words of "confirm the date range and get"
+    # without crossing a clause boundary or treating dates as approval.
+    rf"(?:needs? to|has to|have to|yet to|must)(?: [\w'-]+){{0,7}} {_PERMISSION}|"
     rf"(?:needs?|has|have) to be (?:approved|authori[sz]ed)|"
     rf"(?:if|once|when|unless|until|after|provided that|waiting for)(?: [\w'-]+){{0,4}} "
     rf"(?:{_PERMISSION}|{_AUTHORIZE})|"
@@ -918,7 +922,21 @@ _INDIRECT_REPLY = re.compile(
     r"\b(?:(?:in|from) (?:the |our |my )?(?:[\w']+ )?(?:notes?|handover|handoff|discussion|meeting)|"
     r"(?:notes?|report|answer|results?) by \w+)\b"
 )
+# A full-file request may be qualified by a choice that has yet to be
+# made. Match the decision together with its time object. Only this span
+# may be settled by a whole-export reply, never a separate wait or veto.
+_TIME_CHOICE = r"(?:(?:start|end) (?:date|time)|dates?|(?:time|date) (?:range|window)|window|cutoff|(?:review )?period)"
+_TIME_DECISION = r"(?:confirmed|chosen|selected|decided|agreed|settled|set|specified|finali[sz]ed)"
+_UNDECIDED_WINDOW = re.compile(
+    r"\b(?:(?:(?:i|we) )?(?:still )?(?:have to|need to|must|have yet to) "
+    r"(?:confirm|choose|pick|select|decide(?: on)?|settle(?: on)?|set|specify|finali[sz]e) "
+    rf"(?:(?:the|our|my|a) )?{_TIME_CHOICE}|"
+    rf"{_TIME_CHOICE} (?:(?:is|are|remains?) (?:still )?(?:tbd|pending|undecided|unconfirmed|unsettled|unspecified)|"
+    rf"(?:still )?(?:is|are|needs?|has|have) (?:still )?to be {_TIME_DECISION}|"
+    rf"(?:has|have)(?:n'?t| not) (?:yet )?been {_TIME_DECISION}))\b"
+)
 _MISSING_SCOPE = re.compile(
+    rf"{_UNDECIDED_WINDOW.pattern}|"
     rf"{_MISSING_REFERENCE.pattern}|{_REPORTED_CUTOFF.pattern}|"
     r"\b(?:(?:the (?:notes?|handoff|instructions?|request)|they) "
     r"(?:don'?t|doesn'?t|do not|does not) (?:say|name|specify) "
@@ -1054,7 +1072,7 @@ def _requests_assessment(query: str, request: re.Pattern[str] = _REQUEST) -> boo
 
 def _time_detail(selection: str, unresolved: bool) -> str | None:
     """Describe known windows using only bounded vocabulary from the question."""
-    if _REPORTED_CUTOFF.search(selection):
+    if _REPORTED_CUTOFF.search(selection) or _UNDECIDED_WINDOW.search(selection):
         return "a specific time range"
     if _SHIFT_SELECTION.search(selection):
         return "sign-ins during a specific shift"

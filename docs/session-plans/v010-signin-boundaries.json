@@ -14,7 +14,9 @@
         "specs/soc-case-reports.spec.md",
         "docs/getting-started.md",
         "docs/verification/v0.1.0.md",
-        "README.md"
+        "README.md",
+        "docs/COMPATIBILITY.md",
+        "docs/detection-quality-pilot.md"
       ],
       "verify": {
         "command": "python -m pytest -q tests/test_soc_signin_questions.py tests/test_soc_ask.py tests/test_soc_single_signin.py tests/step_defs/test_soc_case_reports_steps.py",
@@ -339,6 +341,48 @@
       "then": "Keep the file closed and the output absent.",
       "runner": "pytest",
       "test": "tests/test_soc_signin_questions.py::test_non_assessment_stays_closed",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "given": "The user still needs to confirm the date range.",
+      "when": "The user asks to review the export.",
+      "then": "Ask which dates to include. Require an explicit choice of the entire export before reading.",
+      "runner": "pytest",
+      "test": "tests/test_soc_signin_questions.py::test_pending_date_choice",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "given": "Both approval and date selection are still pending.",
+      "when": "The user selects every record.",
+      "then": "Keep the file closed until a fresh request.",
+      "runner": "pytest",
+      "test": "tests/test_soc_signin_questions.py::test_time_choice_does_not_release_a_hold",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "given": "The user has confirmed the dates.",
+      "when": "The user asks to check every sign-in.",
+      "then": "Review the entire file.",
+      "runner": "pytest",
+      "test": "tests/test_soc_signin_questions.py::test_settled_dates_keep_the_full_file_request",
       "paths": [
         "cops/workflows/signin_intake.py",
         "tests/test_soc_signin_questions.py",
