@@ -110,6 +110,15 @@ file can be clarified. A choice between morning entries and waiting
 requires a fresh request. A question about another subject or about how
 to word a request does not authorize an assessment of an attached file.
 
+Use the same initial-request check before offering a question and
+before accepting either a one-event or a whole-file reply. Recognized
+deferrals, questions about the file format and requests to edit review
+instructions return `input_required` without a question or a reply hint.
+An explicit but unresolved inclusion question can receive a scope
+question. Check intent before inspecting the file in either path.
+This English-language heuristic cannot verify access rights. An operator
+must have permission for the full supplied export.
+
 An unresolved reply
 returns guidance on choosing the whole export or supplying a file containing
 only the intended records. If the reply points to unavailable notes, an

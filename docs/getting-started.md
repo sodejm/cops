@@ -168,6 +168,12 @@ can confirm the entire file or start over with a smaller export. If you
 haven’t decided whether to proceed at all, wait. A reply choosing every
 record answers only the question about coverage.
 
+For example, “Check the file format” asks about the export itself. The
+sign-in review cannot perform that task. A reply choosing all records
+cannot turn a format check into an assessment. If you want a review
+later, ask for one in a new command. The same applies if you asked for
+help wording a question or said to wait until you return.
+
 This English-language check recognizes common requests to assess unusual
 sign-ins. It may ask you to rephrase. Only the clarified question contributes
 to the request digest. The command keeps no conversation between calls.
