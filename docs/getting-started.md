@@ -154,6 +154,14 @@ or a draft note, the command can return `input_required` without asking for
 a reply. It leaves the records unopened. If your goal changes, start a new
 request. A reply cannot override a recognized refusal.
 
+Supply an export only when you have permission to review every record in
+it. Leave off the file and output options when trying out a question or
+waiting for approval. The CLI recognizes some examples, quoted questions
+and requests to wait. It cannot determine whether you have authorization.
+If the command stops without asking a question, start a fresh request once
+you have permission. For example, ask “Review all sign-ins in this export
+for unusual activity.”
+
 This English-language check recognizes common requests to assess unusual
 sign-ins. It may ask you to rephrase. Only the clarified question contributes
 to the request digest. The command keeps no conversation between calls.
