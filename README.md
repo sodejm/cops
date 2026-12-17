@@ -26,7 +26,8 @@ human review of the release candidate are outstanding.
 
 When using [the sign-in review](docs/getting-started.md), attach only a
 redacted file you can review in full. Omit the file when discussing an
-example or waiting for permission.
+example or waiting for permission. A reply about which records to include
+cannot settle whether a review is allowed.
 
 The [AI asset inventory](docs/AI_ASSET_INVENTORY.md) documents the bounded, offline evidence graph contract.
 

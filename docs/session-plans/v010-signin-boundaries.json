@@ -6,7 +6,7 @@
   "constraints": "Use synthetic redacted records. No live access or additional dependencies.",
   "steps": [
     {
-      "action": "Reproduce early access for a suggested subset and an unspecified record. Ask about coverage before reading. Allow an explicit whole-file answer to carry forward the established assessment. Distinguish permission to proceed from the choice of records. Keep quoted questions, deferred reviews and pending approval out of both reply paths.",
+      "action": "Reproduce early access for a suggested subset and an unspecified record. Ask about coverage before reading. Allow an explicit whole-file answer to carry forward the established assessment. Distinguish permission to proceed from the choice of records. Keep quoted questions, deferred reviews and pending approval out of both reply paths. Check each alternative in a record choice and preserve undecided intent even when the second clause shares its subject with the first.",
       "paths": [
         "cops/workflows/signin_intake.py",
         "tests/test_soc_signin_questions.py",
@@ -17,7 +17,7 @@
       ],
       "verify": {
         "command": "python -m pytest -q tests/test_soc_signin_questions.py tests/test_soc_ask.py tests/test_soc_single_signin.py tests/step_defs/test_soc_case_reports_steps.py",
-        "expected": "Clear requests produce a case and report. Scope and objective choices pause before reading. A whole-file assessment needs an affirmative request. A review directive can inherit a clearly established activity assessment. File context never supplies scope or purpose by itself. A postponed or reported request cannot start a case. Dates in the evidence and granted approval still permit review after any needed scope clarification."
+        "expected": "Clear requests produce a case and report. Scope and objective choices pause before reading. A whole-file assessment needs an affirmative request. A review directive can inherit a clearly established activity assessment. File context never supplies scope or purpose by itself. A postponed or reported request cannot start a case. Dates in the evidence and granted approval still permit review after any needed scope clarification. Only a question about record selection can accept a scope reply. Unrelated questions and unresolved permission leave the file closed."
       }
     }
   ],
@@ -170,6 +170,34 @@
       "then": "Open the export only after clarification and save the case.",
       "runner": "pytest",
       "test": "tests/test_soc_signin_questions.py::test_record_timing_allows_a_scope_clarification",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "given": "A sign-in export accompanies a question about another subject, an editing request or an undecided assessment.",
+      "when": "The user sends the question alone or with a whole-file answer.",
+      "then": "Require a fresh request without accessing the export or inviting a scope reply.",
+      "runner": "pytest",
+      "test": "tests/test_soc_signin_questions.py::test_other_subjects_and_unmet_conditions_cannot_authorize_review",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops ask",
+      "given": "The user requests an assessment but has not chosen the records.",
+      "when": "The user gives an incomplete reply and then selects the entire export in a separate call.",
+      "then": "Ask one scope question, keep the file closed on the incomplete reply and save a case for the complete selection.",
+      "runner": "pytest",
+      "test": "tests/test_soc_signin_questions.py::test_undecided_inclusion_allows_only_an_explicit_selection",
       "paths": [
         "cops/workflows/signin_intake.py",
         "tests/test_soc_signin_questions.py",
