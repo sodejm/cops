@@ -165,6 +165,12 @@ to permit this,” a whole-file reply still leaves the file closed. Start
 again once you’ve decided and have permission. COPS recognizes specific
 phrases and cannot verify anyone’s authority to share the file.
 
+“Review morning sign-ins for unusual account access” asks about activity
+in the records. COPS asks which records to use before opening the file.
+If you have permission for the full export, you can reply “Review every
+sign-in in the attachment for unusual activity.”
+
+A limit on what you may share still applies after you reply.
 For example, “Permission covers the morning entries” limits access.
 Start again with a file containing only those entries. If the owner
 approved the entire export and you simply prefer to review the morning

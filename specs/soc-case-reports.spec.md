@@ -201,6 +201,13 @@ until the operator explicitly chooses the whole export or supplies a
 narrower file. Treat “You may read the entire file, but assess only the
 morning logins” as a restriction on the permitted assessment.
 
+When “access” describes recorded activity, keep it separate from permission
+to open the file. For “Review morning sign-ins for unusual account access,”
+ask which records to review and wait for an explicit choice. A restriction
+such as “you can only read the morning records” or “the rest is private”
+requires a new request, even if the operator later selects all records.
+The same holds for “permission for the rest is still pending.”
+
 Treat “I’m asking for a read on whether all sign-ins in the export look
 unusual” as a direct request. Check the remainder of the request for
 conditions, including instructions to consult someone before opening.

@@ -3102,3 +3102,82 @@ def test_comparison_reply_requires_contrasting_findings(tmp_path, capsys, preven
     """Do not use two synonymous findings as a complete comparison on either kind of question."""
     assert ask(tmp_path, capsys, query)["status"] == "clarification_required"
     ask(tmp_path, capsys, query, f"The whole file. Assess whether the sign-ins are {outcomes}.")
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Review morning sign-ins for unusual account access.",
+        "Review morning sign-ins for signs of unusual account access.",
+        "Review morning sign-ins for evidence of potentially unusual account access.",
+        "Review morning sign-ins for signs of suspicious user access.",
+        "Check the evening logins for potentially suspicious access.",
+        "Review yesterday's sign-ins for possibly unusual user access.",
+        "Check the night logins for signs of any potentially odd user access.",
+        "Does the morning account access look potentially unusual?",
+        "Check whether the afternoon account access seems possibly suspicious.",
+        "Check yesterday's logins for any evidence of unexpected access.",
+        "Did the afternoon sign-ins show signs of suspicious account access?",
+        "Check the evening records for indications of abnormal account access.",
+        "Does this account's access look strange in the morning sign-ins?",
+        "Check the morning sign-ins for signs of any odd access.",
+        "Check the evening logins for suspicious access.",
+        "Review only yesterday's sign-ins for odd account access.",
+        "Assess the morning logins for unexpected account access.",
+        "Check whether the morning account access looks unusual.",
+        "Do the morning sign-ins show any unusual account access?",
+        "Does the evening account access seem suspicious?",
+        "Check whether the afternoon account access was unusual.",
+        "Does the night account access look concerning?",
+        "Does this morning's account access look odd?",
+        "Check the morning sign-ins for unusual account access. I have permission for the entire export.",
+        "I have access to the entire file, but check only the morning sign-ins for strange account access.",
+    ],
+)
+def test_observed_access_allows_a_record_choice(tmp_path, capsys, monkeypatch, query):
+    """A time preference on an activity assessment still needs a separate record choice."""
+    with monkeypatch.context() as guard:
+        guard.setattr("cops.workflows.soc_case.read_json", lambda _: pytest.fail("Opened before record choice"))
+        assert ask(tmp_path, capsys, query)["status"] == "clarification_required"
+    ask(tmp_path, capsys, query, WHOLE, written=True)
+
+
+@pytest.mark.parametrize(
+    "condition",
+    [
+        "Access covers the morning records.",
+        "I have access to just the first day's entries.",
+        "My account access is restricted to the morning.",
+        "The owner permits access only to this subset.",
+        "Your access is limited to the morning.",
+        "I have account access for the morning only.",
+        "I have unusual account access only for the first day.",
+        "I have potentially unusual account access for the first day only.",
+        "You have user access only to morning records.",
+        "User access for the remaining records needs permission.",
+        "My unusual access is limited to the morning.",
+        "You can only read the morning records.",
+        "You may only check the morning sign-ins.",
+        "You can read just the morning records.",
+        "We can only share the first day.",
+        "Only the morning records are available to you.",
+        "Permission for the rest is still pending.",
+        "Approval to share the full export is outstanding.",
+        "Consent from the owner is required.",
+        "The rest is private.",
+        "The remaining records are confidential.",
+        "All other entries are withheld.",
+        "Everything else is off limits.",
+        "Access to the last day only.",
+        "Permission covers the morning only.",
+        "Approval is pending.",
+        "I'm not sure I have permission to share the entire file.",
+    ],
+)
+@pytest.mark.parametrize("separator", [". ", ", but "])
+def test_observed_access_preserves_permission_limits(tmp_path, capsys, prevent_read, condition, separator):
+    """An activity noun cannot remove a separate limit on reading the export."""
+    query = "Review morning sign-ins for unusual account access" + separator + condition
+    for reply in (None, WHOLE):
+        result = ask(tmp_path, capsys, query, reply)
+        assert result["status"] == "input_required" and "--reply" not in result["message"]

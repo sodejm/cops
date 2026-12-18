@@ -275,13 +275,26 @@ _REVIEW_BACKGROUND = re.compile(
 # even if a separate sentence asks to review every record.
 _EXCLUDED_RECORDS = re.compile(
     r"\b(?:(?:outside|out of|beyond) (?:(?:the|our|my|your|allowed|permitted|approved|authori[sz]ed) ){0,3}scope|"
+    rf"(?:the rest|the remainder|everything else|(?:the |all )?(?:other|remaining) {_RECORD}) "
+    r"(?:is|are|remains?) (?:private|confidential|withheld|restricted)|"
     r"off[ -]limits|(?:exclud(?:e|ing)|omit(?:ting)?|leav(?:e|ing) out|without (?:using|reading|opening)) "
     r"(?:the (?:rest|remainder|others)|(?:all )?others|everything else|all other \w+)|"
     r"(?:(?:limit|restrict)(?:ed|ing)?|confin(?:e|ed|ing)) (?:your |the |this )?(?:review|access|assessment|check) to)\b"
 )
+# An assessment can describe the observed activity as "unusual account
+# access" or ask whether "account access looks odd". Only discount the
+# activity phrase in the grant check. Any separate access term still counts.
+_ACCESS_CONCERN = rf"(?:(?:potentially|possibly) )?{_CONCERN_ADJECTIVE}"
+_OBSERVED_ACCESS = re.compile(
+    r"\b(?:(?:for|flag|highlight|identify|report|shows?) "
+    r"(?:(?:any )?(?:signs?|evidence|indications?) of )?"
+    rf"(?:any )?{_ACCESS_CONCERN} (?:(?:account|user) )?access|"
+    rf"account(?:'s)? access (?:(?:look|seem|appear)s?|is|was) {_ACCESS_CONCERN})\b"
+)
 _ACCESS_TERMS = re.compile(
     rf"\b(?:{_PERMISSION}|access|authori[sz](?:e[ds]?|ing)|approve[ds]?|permit(?:s|ted)?|allow(?:s|ed)?|"
-    r"(?:you|we|i) may (?:open|use|read|review|inspect|check|assess))\b"
+    r"available to (?:you|us|me)|(?:you|we|i) (?:can|may) (?:(?:only|just) )?"
+    r"(?:open|use|read|review|inspect|check|assess|share))\b"
 )
 _LIMITED_GRANT = re.compile(
     r"\b(?:only|alone|just|exclusively|limited|restricted|confined|solely|except|subset|"
@@ -296,7 +309,10 @@ _PENDING_PERMISSION = re.compile(
     r"\b(?:consult|check with|confirm with|ask(?:ing)?)\b|"
     r"\bget (?:my|our) (?:permission|approval|consent) (?:first|before)\b|"
     r"\b(?:if|when|once|until|after) (?:i|we) confirm\b|"
-    rf"\b(?:{_PERMISSION} (?:(?:is|remains|has been|still) ){{0,2}}(?:pending|needed|required|outstanding)|"
+    # Pending permission may name the records, action or person it covers.
+    # Match up to six words in this clause, stopping at common negations.
+    rf"\b(?:{_PERMISSION} (?:(?:for|to|from|on) (?:(?!(?:no|not|never|isn't|isnt)\b)[\w'-]+ ){{1,6}})?"
+    rf"(?:(?:is|remains|has been|still) ){{0,2}}(?:pending|needed|required|outstanding)|"
     rf"{_PERMISSION} (?:will|may|might|could|would) be (?:given|granted|issued)|"
     rf"(?:has to|have to|will|must|needs? to|may|might|could|would) {_AUTHORIZE}|"
     rf"(?:owner|manager|reviewer|supervisor) is (?:still )?deciding|"
@@ -407,7 +423,7 @@ _OUTSIDE_HOURS = rf"(?:outside (?:of )?(?:(?:our|normal|regular) ){{0,2}}{_WORK_
 _EVENT_WINDOW = r"(?:around|near|close to|either side of|preceding|following(?! up\b)|leading up to|surrounding|while (?:the|our|a))"
 _TIME_SCOPE = re.compile(
     r"\b(?:before|after|earlier|later|prior to|since|until|till|through|between|within|(?<!add )up to|as of|"
-    rf"(?:morning|afternoon|evening|night) {_RECORD}|(?:start|end) of (?:the |our |a )?shift|"
+    rf"(?:morning|afternoon|evening|night) (?:{_RECORD}|account access)|(?:start|end) of (?:the |our |a )?shift|"
     rf"{_TIME_SLICE}|{_WORK_HOURS}|{_OUTSIDE_HOURS}|weekends?|weekdays?|halfway|(?:latest|earliest) (?:day|week)|"
     rf"during|{_EVENT_WINDOW}|starting|ending|yesterday|today|tonight|overnight|recent(?:ly)?|"
     r"(?:this|last|past|previous|next) (?:\w+ )?(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?|"
@@ -1592,7 +1608,8 @@ def _limited_permission(instruction: str) -> bool:
         boundary = _PREFERENCE_AFTER_GRANT.search(sentence)
         clauses = (sentence[: boundary.end()], sentence[boundary.end() :]) if boundary else (sentence,)
         for clause in clauses:
-            if _ACCESS_TERMS.search(clause) and (_LIMITED_GRANT.search(clause) or _scope_detail(clause)):
+            terms = _OBSERVED_ACCESS.sub(" ", clause)
+            if _ACCESS_TERMS.search(terms) and (_LIMITED_GRANT.search(clause) or _scope_detail(clause)):
                 return True
     return False
 

@@ -1684,6 +1684,12 @@ and native discovery separately. Never infer consent from a client directory.
   the full input. Check for outstanding third-party approval in either
   message before reading. Wording outside the recognized patterns can
   still be misread. Operators must supply only authorized data.
+  An activity description such as “for unusual account access” can
+  resemble a grant. Exclude only the recognized activity phrase when
+  checking for permission terms. Evaluate the original time selection
+  and keep any separate grant, restriction or pending approval in force.
+  For example, “the rest is private” or “permission for the rest is
+  still pending” keeps the export closed even after a whole-file reply.
   A grant for selected records can persist across turns. When a recognized
   phrase restricts access, return without asking to expand the review.
   Filtering after opening the file would already expose unapproved rows.
