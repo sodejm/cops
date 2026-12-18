@@ -1,0 +1,57 @@
+{
+  "stage": "implementation",
+  "request": "Continue #336 by resolving explicit answers about the scope of a local sign-in assessment.",
+  "scope": "Clarification of local sign-in assessment requests and replies only. Broader routing qualification and the release decision remain open.",
+  "setup": "Use the repository development environment with the installed CLI and synthetic fixtures.",
+  "constraints": "Do not read records or create a case until the goal and scope are clear. Preserve refusals, restrictions and conditions.",
+  "steps": [
+    {
+      "action": "Reproduce the ten rejected whole-export replies, preserve the fourteen boundary cases and verify one question before a full review. Document which answer selects the entire export.",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md",
+        "README.md",
+        "CHANGELOG.md",
+        "docs/THREAT_MODEL.md",
+        "docs/getting-started.md",
+        "docs/verification/v0.1.0.md"
+      ],
+      "verify": {
+        "command": "python -m pytest -q tests/test_soc_signin_questions.py tests/test_soc_ask.py tests/test_soc_single_signin.py tests/step_defs/test_soc_case_reports_steps.py",
+        "expected": "All selected tests pass, including the ten full-export replies and fourteen withheld reads."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "cops ask",
+      "runner": "pytest",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ],
+      "given": "An approved local synthetic sign-in export and a question about one location.",
+      "when": "The operator specifically requests every sign-in in the file after a scope question.",
+      "then": "Ask exactly once before reading. Create a local case for the whole export after the explicit answer.",
+      "test": "tests/test_soc_signin_questions.py::test_inclusive_detail_with_full_review"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "runner": "pytest",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ],
+      "given": "An approved local synthetic sign-in export and a question about one location.",
+      "when": "The answer is incomplete, conditional, quoted, restricted or withdrawn.",
+      "then": "Report input_required without reading the file or creating a case.",
+      "test": "tests/test_soc_signin_questions.py::test_inclusive_detail_keeps_limits"
+    }
+  ],
+  "pending": []
+}

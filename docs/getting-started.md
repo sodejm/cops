@@ -137,6 +137,12 @@ does not start an assessment. This also applies to replies.
 The assessment uses the entire export. The command cannot select rows
 from a prior conversation or filter a file for you. If it asks about scope,
 prepare a redacted export containing only the records you want assessed.
+If the question concerns one location and you want every location reviewed,
+repeat the request with both file options and
+`--reply "Please use every row in the file and look for unusual logins."`
+Saying “Everyone, please” alone leaves the scope unclear. A restriction
+such as “from this morning” still requires a narrower export.
+
 For one event, repeat the request with both file options and
 `--reply "Check whether the single sign-in in the supplied file was unusual."`
 The file must contain exactly one sign-in and no other observations.

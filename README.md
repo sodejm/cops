@@ -132,7 +132,9 @@ The review covers the whole export. Supply a [redacted file](docs/getting-starte
 containing only the records you want assessed.
 If the goal or scope is unclear, COPS can ask one question before opening the
 file. [Repeat the request with your reply](docs/getting-started.md#clarify-a-sign-in-request)
-and both file options. A recognized refusal stops the review.
+and both file options. If you want the entire export reviewed, say
+“Please use every row in the file and look for unusual logins.”
+A recognized refusal stops the review.
 
 To check both bundled detection suites and see the gaps, run this local review.
 

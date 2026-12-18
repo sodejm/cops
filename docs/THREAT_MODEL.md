@@ -1667,6 +1667,9 @@ and native discovery separately. Never infer consent from a client directory.
   observation about suspicious records does not supply the goal for a
   format check. This heuristic cannot interpret arbitrary prose. Check
   limits on the original request and on replies before opening a file.
+  An inclusive phrase such as “Everyone, please” cannot grant access.
+  Only a separate, explicit full-export instruction can resolve that
+  scope. An exception, condition or withdrawal can still block the read.
   The operator must narrow the input before review. For a recognized
   one-event reply, the adapter checks the validated snapshot for exactly
   one observation from the sign-in source. Case creation uses the same

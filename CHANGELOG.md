@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Accept explicit replies asking to review every sign-in in an approved
+  export even when the operator first says “Everyone, please.” That phrase
+  alone leaves the file closed.
+
 - Reject Detection Quality playback when any expected match lacks required
   telemetry, even if other cases match. The direct suite flags the same rule
   for review. Restore the input and rerun to obtain a new passing summary.
