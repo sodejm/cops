@@ -15,6 +15,13 @@ must choose a private, trusted location. A write interruption can leave a
 partial report. Check for a successful exit before using it and retry with
 a new name.
 
+A repeat can collide with an earlier record on the same date and revision.
+Generate a separate run ID and create the record exclusively in a trusted
+worktree. Compare a handoff against the final case and its coverage rows.
+Matching identifiers alone cannot establish that a report is current.
+After failed playback, individual rule reports can survive from an earlier
+run. Check the exit status, current summary and input digests together.
+
 A fixture can omit required telemetry for an expected match while other
 cases still satisfy aggregate coverage checks. Both the direct suite and
 playback check each expected match for this gap. Playback removes the old

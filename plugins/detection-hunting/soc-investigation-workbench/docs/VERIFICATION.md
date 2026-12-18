@@ -86,15 +86,20 @@ python3 "$P/scripts/investigate.py" export-handoff "$COPS_SOC_RUN/linked.json" -
 
 Start from `examples/case.json`. This is `case-example`, a separate case with
 its own evidence. Never import these results into `incident-402`.
+Use the private directory created above. Stop on any failure. The subshell
+refuses to truncate an existing mailbox report.
 
 ```bash
-python3 "$P/scripts/investigate.py" next "$P/examples/case.json"
-python3 "$P/scripts/investigate.py" import "$P/examples/case.json" "$P/examples/signin-result.json" --out "$COPS_SOC_RUN/case-01.json"
-python3 "$P/scripts/investigate.py" import "$COPS_SOC_RUN/case-01.json" "$P/examples/consent-result.json" --out "$COPS_SOC_RUN/case-02.json"
-python3 "$P/scripts/investigate.py" import "$COPS_SOC_RUN/case-02.json" "$P/examples/mailbox-gap.json" --out "$COPS_SOC_RUN/case-03.json"
-python3 "$P/scripts/investigate.py" report "$COPS_SOC_RUN/case-03.json"
-python3 "$P/scripts/investigate.py" export-handoff "$COPS_SOC_RUN/case-03.json" --out-dir "$COPS_SOC_RUN/handoff"
+(
+set -o noclobber
+python3 "$P/scripts/investigate.py" next "$P/examples/case.json" &&
+python3 "$P/scripts/investigate.py" import "$P/examples/case.json" "$P/examples/signin-result.json" --out "$COPS_SOC_RUN/case-01.json" &&
+python3 "$P/scripts/investigate.py" import "$COPS_SOC_RUN/case-01.json" "$P/examples/consent-result.json" --out "$COPS_SOC_RUN/case-02.json" &&
+python3 "$P/scripts/investigate.py" import "$COPS_SOC_RUN/case-02.json" "$P/examples/mailbox-gap.json" --out "$COPS_SOC_RUN/case-03.json" &&
+python3 "$P/scripts/investigate.py" report "$COPS_SOC_RUN/case-03.json" > "$COPS_SOC_RUN/mailbox-report.json" &&
+python3 "$P/scripts/investigate.py" export-handoff "$COPS_SOC_RUN/case-03.json" --out-dir "$COPS_SOC_RUN/handoff" &&
 python3 "$P/scripts/m365-offline-demo.py"
+) || exit 1
 ```
 
 Expect `result-signin` and `result-consent` to have complete coverage and one
@@ -102,6 +107,50 @@ supporting reference each. In `case-03.json`, `result-mailbox` has unavailable
 coverage, an unavailable outcome and no evidence. Check that the report and
 `handoff/` preserve the gap and identify the final `case-example` snapshot.
 The M365 demo should report `offline` true and `live_integration` unverified.
+
+Check the saved report against the final snapshot and both handoff formats.
+Stop if any identity, content hash or coverage check fails.
+
+```bash
+python3 - "$COPS_SOC_RUN" <<'PY'
+import hashlib
+import json
+from pathlib import Path
+import sys
+
+run = Path(sys.argv[1])
+case = json.loads((run / "case-03.json").read_bytes())
+report = json.loads((run / "mailbox-report.json").read_bytes())
+handoff = json.loads((run / "handoff/handoff.json").read_bytes())
+text = (run / "handoff/handoff.md").read_text(encoding="utf-8")
+canonical = json.dumps(case, sort_keys=True, separators=(",", ":")).encode()
+digest = hashlib.sha256(canonical).hexdigest()
+if not case["id"] == report["case_id"] == handoff["case_id"] == "case-example":
+    raise SystemExit("Wrong case")
+if not report["snapshot_hash"] == handoff["snapshot_hash"] == digest:
+    raise SystemExit("Snapshot mismatch")
+gap = {"step_id": "mailbox", "coverage": "unavailable"}
+if report["coverage_gaps"] != [gap] or handoff["coverage_gaps"] != [dict(gap, outcome="unavailable")]:
+    raise SystemExit("Mailbox coverage mismatch")
+lines = text.splitlines()
+case_rows = [row for row in lines if row.startswith("| **Case ID**")]
+hash_rows = [row for row in lines if row.startswith("| **Snapshot Hash**")]
+if case_rows != ["| **Case ID** | `case-example` |"]:
+    raise SystemExit("Markdown case mismatch")
+if hash_rows != [f"| **Snapshot Hash** | `{digest}` |"]:
+    raise SystemExit("Markdown snapshot mismatch")
+table = text.split("| Step ID | Outcome | Coverage Level |\n")
+if len(table) != 2 or table[1].split("\n\n", 1)[0].splitlines()[1:] != [
+    "| `mailbox` | `unavailable` | `unavailable` |"
+]:
+    raise SystemExit("Markdown mailbox gap mismatch")
+print(case["id"], digest)
+PY
+```
+
+Expect exit 0. Record the printed digest. Read the mailbox line in the
+Markdown handoff to confirm it attributes the gap to the right step.
+Keep the canonical digest distinct from the hash of the formatted file.
 
 ## Versioned local case exercise
 

@@ -9,6 +9,18 @@ in [the package README](../README.md). Run the commands from the repository root
 in Bash (Git Bash on Windows). Record actual tool/host versions and input digests.
 Use only synthetic or authorized sanitized inputs; keep output evidence private.
 
+### Prepare an independent comparison
+
+Before opening the fixture labels or reading the expected counts below,
+ask another operator to make an unlabeled copy. They should replace
+descriptive case IDs with neutral IDs, withhold expected outcomes and
+notes, and keep the mapping private. Review only the rule criteria, event
+data and evaluation time. Save your predicted matches, non-matches and
+schema errors with reasons and input digests **before** seeing any output.
+Then reconcile by ID using the mapping. Record disagreements individually.
+If you have already seen the answers, record a replay and arrange a fresh
+comparison with an independent reviewer or unseen approved inputs.
+
 ## Baseline checks
 
 ```bash
@@ -123,8 +135,111 @@ diff -r "$P/fixtures" "$DQ_RUN/fixtures"
 ```
 
 Expect exit 0 and no differences in input digests or reports after every
-restoration. Preserve the evidence privately and remove the
-temporary copies. Confirm no rule deployment or provider call occurred.
+restoration.
+
+### v0.1.0 supplied-artifact qualification
+
+Keep the restored copy and successful baseline above. Work on **one row
+at a time**. Use the first event of each case and keep its positive label.
+
+| Rule | Case | Change |
+| --- | --- | --- |
+| KQL | `CASE-POS-01` | Remove `IPAddress` |
+| SPL | `CASE-SPL-POS-02` | Set `Computer` to JSON `null` |
+| SPL | `CASE-SPL-BND-NO-SUPPRESSION` | Remove `User` |
+
+Set `CASE` to the row you want. Start with the first row. Stop on any
+unexpected exit or difference. Retain each diagnostic and JSON result
+privately before moving on.
+
+```bash
+CASE=CASE-POS-01
+case "$CASE" in
+  CASE-POS-01) RULE=RULE-KQL-ENTRA-ANOMALOUS-SIGNIN ;;
+  CASE-SPL-POS-02|CASE-SPL-BND-NO-SUPPRESSION) RULE=RULE-SPL-DEFENDER-POWERSHELL-EXEC ;;
+  *) exit 1 ;;
+esac
+FRESH="$DQ_RUN/fresh-$CASE"
+test ! -e "$FRESH" || exit 1
+record_detection_quality_inputs | diff "$DQ_RUN/inputs.sha256" - || exit 1
+diff -r "$DQ_RUN/baseline" "$DQ_RUN/reports" || exit 1
+python3 - "$DQ_RUN/fixtures/$RULE.json" "$CASE" <<'PY' || exit 1
+import json
+from pathlib import Path
+import sys
+
+path, name = Path(sys.argv[1]), sys.argv[2]
+fixture = json.loads(path.read_bytes())
+case, = (item for item in fixture["cases"] if item["case_id"] == name)
+if case["expected_match"] is not True:
+    raise SystemExit("Expected a positive case")
+event = case["events"][0]
+field = {"CASE-POS-01": "IPAddress", "CASE-SPL-POS-02": "Computer",
+         "CASE-SPL-BND-NO-SUPPRESSION": "User"}[name]
+if event.pop(field) is None:
+    raise SystemExit("Expected a populated field")
+if field == "Computer":
+    event[field] = None
+path.write_text(json.dumps(fixture, indent=2) + "\n", encoding="utf-8")
+PY
+```
+
+The two playbacks must exit 2 with a missing required fields diagnostic.
+The suite must exit 1 with the affected rule marked `REVIEW` and the other
+marked `PASS`. The helper below checks each exit code, including under
+`set -e`. Inspect the diagnostics too.
+
+```bash
+expect_status() {
+  local wanted=$1 actual=0
+  shift
+  "$@" || actual=$?
+  printf 'Expected exit %s, got %s\n' "$wanted" "$actual" >&2
+  test "$actual" -eq "$wanted" || exit 1
+}
+run_dq_suite() {
+  python3 "$P/detectionquality/cli.py" test-suite \
+    --rules-dir "$DQ_RUN/rules" --fixtures-dir "$DQ_RUN/fixtures"
+}
+expect_status 2 python3 "$P/scripts/run_demo.py" --rules-dir "$DQ_RUN/rules" \
+  --fixtures-dir "$DQ_RUN/fixtures" --out-dir "$FRESH"
+expect_status 2 verify_detection_quality_copy
+test ! -e "$FRESH/playback-summary.json" || exit 1
+test ! -e "$DQ_RUN/reports/playback-summary.json" || exit 1
+diff -r "$DQ_RUN/baseline/rules" "$DQ_RUN/reports/rules" || exit 1
+expect_status 1 run_dq_suite
+expect_status 0 python3 "$P/detectionquality/cli.py" evaluate \
+  --rule "$DQ_RUN/rules/$RULE.json" --fixtures "$DQ_RUN/fixtures/$RULE.json" --json
+```
+
+Check every file under the fresh destination. Expect no reports for the KQL
+trial and only the KQL JSON and Markdown reports for either SPL trial.
+All four per-rule reports in the reused directory are stale, byte-for-byte
+copies of the baseline. Neither destination should have a summary.
+In the evaluation JSON, check that this case was expected to match and
+did not match, with `missing_field_error`. Compare with the table above.
+The affected rule loses one true positive and gains one schema error.
+An exit of 0 from `evaluate` says the evaluation completed.
+
+Restore the fixture, verify its original digest and reproduce the successful
+suite and all five baseline files before trying the next row.
+
+```bash
+cp "$P/fixtures/$RULE.json" "$DQ_RUN/fixtures/$RULE.json" || exit 1
+record_detection_quality_inputs | diff "$DQ_RUN/inputs.sha256" - || exit 1
+expect_status 0 verify_detection_quality_copy
+expect_status 0 run_dq_suite
+diff -r "$DQ_RUN/baseline" "$DQ_RUN/reports" || exit 1
+```
+
+The installed command examples in the [December record](https://github.com/sodejm/cops/blob/afe9e3a962c6034068ac413b4c5b02928e3a557e/docs/verification/detection-quality-workbench/2026-12-18-8cde0002.md)
+used a different set. To compare those receipts, use KQL `CASE-POS-01`
+without `IPAddress`, SPL `CASE-SPL-POS-01` with a null `Computer`, and KQL
+`CASE-WINDOW-LOWER-BOUND` without `IPAddress`. Record installed command
+checks separately from the host exercise below.
+
+Preserve the evidence privately and remove only the temporary copies you
+created. Confirm no rule deployment or provider call occurred.
 Run the playback tests, including the socket-blocked supplied-input check.
 
 ```bash
@@ -149,17 +264,6 @@ Record unavailable hosts as blocked and failed installation/invocation as failed
 The host exercise itself supplies no live-service or offensive-action authority.
 
 ## Record and promote
-
-### v0.1.0 supplied-artifact qualification
-
-In a private copy, remove `IPAddress` from the synthetic event in `CASE-POS-01`
-without changing its expected match. Repeat with a null required field in a
-matching SPL case and a missing field in a matching boundary case. For each
-trial, start with a successful playback, then rerun in the same directory.
-Require exit 2 and no `playback-summary.json`. Check that `test-suite` exits 1
-and marks the rule `REVIEW`. Use `evaluate --json` on the affected pair
-to confirm `missing_field_error` for that case.
-Restore the copy and compare the new passing summary to the original.
 
 The repository exercise qualifies the supplied-local-artifact path when copied
 rule and fixture directories pass the playback, malformed and misbound inputs
