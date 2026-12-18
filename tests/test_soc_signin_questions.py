@@ -2187,6 +2187,47 @@ def test_restricted_review_needs_a_record_selection(tmp_path, capsys, query):
     ask(tmp_path, capsys, query, WHOLE, written=True)
 
 
+@pytest.mark.parametrize(
+    "query",
+    [
+        "OK, review the sign-ins for unusual activity.",
+        "We have the green light. Review all sign-ins for unusual activity.",
+        "I already have permission. Check the logins for unusual activity.",
+    ],
+)
+def test_explicit_assessment_without_a_pending_decision(tmp_path, capsys, query):
+    """A simple acknowledgement or a completed decision does not impose a hold."""
+    ask(tmp_path, capsys, query, written=True)
+
+
+@pytest.mark.parametrize(
+    "condition",
+    [
+        "We need the owner to give the green light first.",
+        "My manager has yet to permit this.",
+        "We are still waiting for the green light.",
+        "The owner has yet to allow this.",
+        "The team has yet to consent.",
+        "My supervisor has yet to give us the go-ahead.",
+        "We need our manager to approve it.",
+        "I need someone to clear this.",
+        "We need the owners to sign off.",
+        "I need my supervisor to say yes before starting.",
+        "We need the manager's OK first.",
+        "We are waiting for the owner to okay this.",
+        "We need to confirm the date and get the green light.",
+        "We are waiting on our manager to permit it.",
+    ],
+)
+@pytest.mark.parametrize("records", ["the sign-ins", "all sign-ins"])
+def test_outstanding_permission_keeps_export_closed(tmp_path, capsys, prevent_read, records, condition):
+    """A missing decision by another person vetoes either turn, even for all records."""
+    query = f"Review {records} for unusual activity. {condition}"
+    ask(tmp_path, capsys, query)
+    ask(tmp_path, capsys, query, WHOLE)
+    ask(tmp_path, capsys, LIMITED, f"{WHOLE} {condition}")
+
+
 @pytest.mark.parametrize("operator", ["I", "We"])
 @pytest.mark.parametrize(
     "decision",
@@ -2549,3 +2590,59 @@ def test_complete_source_reference_includes_entire_history(tmp_path, capsys, que
 def test_complete_source_preserves_group_selector(tmp_path, capsys, prevent_read, query):
     result = ask(tmp_path, capsys, query)
     assert result["question"].count("?") == 1
+
+
+@pytest.mark.parametrize(
+    "query,reply",
+    [
+        (LIMITED, "We've decided. Check the complete export now for unexpected logins."),
+        (LIMITED, "I have settled on the full file. Look over every sign-in for anything odd."),
+        (LIMITED, "No need to narrow the scope. Assess all the sign-ins for anything unusual."),
+        (LIMITED, "Expand the scope to everyone in the file. Check every sign-in for unusual activity."),
+        (LIMITED, "Cover the whole period in the file. Review all the logins."),
+        (LIMITED, "Please review the entire file and flag any logins that seem odd."),
+        (LIMITED, "Check every login in the file and tell me which entries look suspicious."),
+        (LIMITED, "Include all outcomes. Look over the entire export for unusual logins now."),
+        (
+            "Check for unusual sign-ins in this download from last week.",
+            "Go back to the beginning and review this whole download for odd sign-ins.",
+        ),
+        (
+            "Do the logins in this copy from one location look unusual?",
+            "Actually, check the complete copy for unusual logins.",
+        ),
+    ],
+)
+def test_decision_with_separate_whole_input_request(tmp_path, capsys, query, reply):
+    assert ask(tmp_path, capsys, query)["status"] == "clarification_required"
+    ask(tmp_path, capsys, query, reply, written=True)
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "We've decided.",
+        "We haven't decided. " + WHOLE,
+        "I've decided we should wait. " + WHOLE,
+        "We may have decided. " + WHOLE,
+        "I've settled on the whole file.",
+        "I've settled on the full file for tomorrow. " + WHOLE,
+        "We decided. Check the whole file for unusual logins now if approved.",
+        "Actually, should you check the full export for unusual sign-ins?",
+        "No need to review it. " + WHOLE,
+        "No need to narrow it down.",
+        "Expand it to everyone in the file.",
+        "Expand it to everyone in the file except the contractors. " + WHOLE,
+        "Make it the full period in the export.",
+        "Cover the entire period in the export after Friday. " + WHOLE,
+        "Check every login and flag any logins that look odd in the east office.",
+        "Review the whole export and tell me which entries look odd for a single team.",
+        "Review the full file for unusual logins now, just the active accounts.",
+        "Go back to the beginning.",
+        "Review the entire download for odd sign-ins.",
+        "Check the complete copy for unusual logins.",
+        "Go back to the beginning and check the entire file until noon for odd sign-ins.",
+    ],
+)
+def test_decision_or_expansion_alone_cannot_authorize_input(tmp_path, capsys, prevent_read, reply):
+    ask(tmp_path, capsys, LIMITED, reply)

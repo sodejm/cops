@@ -156,10 +156,14 @@ if that is the review you want.
 
 If you ask “Look for unusual sign-ins in my export. The first day or the
 last week? I can’t decide,” a reply of “Yes” leaves the selection open.
-Use the whole-file reply above to include every row, or supply a file
-containing just the rows you choose. If you say “I cannot decide whether
-to proceed,” the file stays closed even with a whole-file reply. Start
-again once you’ve decided and have permission.
+To include every row, you can reply “We’ve decided. Check the complete
+export now for unexpected logins.” Otherwise, supply a file containing
+just the rows you choose.
+
+If you say “I cannot decide whether to proceed” or “My manager has yet
+to permit this,” a whole-file reply still leaves the file closed. Start
+again once you’ve decided and have permission. COPS recognizes specific
+phrases and cannot verify anyone’s authority to share the file.
 
 For one event, repeat the request with both file options and
 `--reply "Check whether the single sign-in in the supplied file was unusual."`

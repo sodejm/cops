@@ -11,8 +11,9 @@
 - Ask what to check when someone requests help with an attached sign-in
   export. A bare “yes” leaves the export closed.
 - Ask which sign-ins to include when the operator is choosing between
-  record groups. Keep the file closed if approval is still undecided,
-  even when the operator also mentions a choice of records.
+  record groups. Accept “We’ve decided” followed by an explicit request
+  to review the entire export. Keep the file closed when a decision
+  from someone else is still pending, even after a whole-file reply.
 
 - Reject Detection Quality playback when any expected match lacks required
   telemetry, even if other cases match. The direct suite flags the same rule

@@ -1680,6 +1680,10 @@ and native discovery separately. Never infer consent from a client directory.
   alternatives describe records or time ranges. Preserve a separate
   uncertainty about permission on either turn. In particular, choosing
   all records cannot override “I cannot decide whether to proceed.”
+  A decision such as “We’ve decided” needs a separate directive naming
+  the full input. Check for outstanding third-party approval in either
+  message before reading. Wording outside the recognized patterns can
+  still be misread. Operators must supply only authorized data.
   The operator must narrow the input before review. For a recognized
   one-event reply, the adapter checks the validated snapshot for exactly
   one observation from the sign-in source. Case creation uses the same
