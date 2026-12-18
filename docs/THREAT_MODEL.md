@@ -1661,6 +1661,12 @@ and native discovery separately. Never infer consent from a client directory.
   selection such as “one record” can trigger a scope question. Other
   recognized quotations require a new request, even if a reply asks
   for the entire export.
+  A preference can accompany an open choice between a period and the
+  whole file. The intake asks before opening either. It compares repeated
+  clock ranges with the stated zone and does not apply a time filter.
+  A separate period restriction alongside another period, an advice-only
+  request or pending permission blocks a whole-file reply. Test the limit
+  both before and after the choice using a reader that fails on access.
   If the parser misses a limit, the review can include records outside
   the requested scope. Restrict the export to approved records first.
   The intake checks for an assessment request within a clause. A separate

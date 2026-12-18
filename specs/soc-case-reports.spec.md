@@ -220,6 +220,20 @@ or unusual. These are possible findings about the same records. Check
 the remaining clauses for restrictions on both turns. A request to
 consult another person must stay on hold.
 
+A preference can leave the record choice open. For example, “Check
+whether the sign-ins look unusual. I prefer Monday, but the entire
+file is also an option.” Ask whether to use the entire export or a
+time range before reading it. Do not filter the file or assume the
+preferred period is authorized. An explicit, unconditional whole-file
+reply can resolve the choice. For a narrower review, ask for an export
+containing only the approved records.
+
+When the operator repeats a time range in a preference, compare both
+clock endpoints and any stated time zone. Leave the file closed for
+a mismatch, a separate instruction to use only one period, a request
+for advice only, or a pending decision about permission. A whole-file
+reply cannot resolve those conditions.
+
 An unresolved reply
 returns guidance on choosing the whole export or supplying a file containing
 only the intended records. If the reply points to unavailable notes, an
