@@ -1673,6 +1673,9 @@ and native discovery separately. Never infer consent from a client directory.
   Treat requests for instructions, past requests and pending permission
   as insufficient on either turn. Check the entire request before treating
   a phrase such as “from first to last” as an instruction to read all rows.
+  A request for guidance about a supplied export can invite a question.
+  Match the complete request and require an assessment objective in the
+  reply. An attachment declaration alone cannot enable this path.
   The operator must narrow the input before review. For a recognized
   one-event reply, the adapter checks the validated snapshot for exactly
   one observation from the sign-in source. Case creation uses the same

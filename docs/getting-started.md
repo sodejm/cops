@@ -145,7 +145,14 @@ such as “from this morning” still requires a narrower export.
 
 You can also start with “I need the full login export reviewed for
 suspicious activity.” If you add “Ask me first”, COPS leaves the file
-closed. Once you have permission, make a fresh request.
+closed. Once you have permission, start again with a new assessment
+request and both file options. Omit `--reply` on that first turn.
+
+If you start with “Here’s my login download. Could you help me with it?”,
+COPS asks what to check. “Yes” and “the whole file” leave that question
+open. Repeat your request with both file options and
+`--reply "Review every sign-in in the attachment for unusual activity."`
+if that is the review you want.
 
 For one event, repeat the request with both file options and
 `--reply "Check whether the single sign-in in the supplied file was unusual."`

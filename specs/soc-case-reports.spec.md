@@ -157,6 +157,12 @@ is also pending, the CLI requires a fresh request even after the user
 selects all records. A statement that the dates have already been
 confirmed does not block a clear request to review the entire export.
 
+Treat a request for help with an attached sign-in export as a question
+about the goal when the operator gives no assessment objective. Ask what
+to check. A bare “yes” or “the whole file” still supplies no objective.
+An attachment announcement alone, a quoted request, a condition on
+permission or a different task must not enable this reply path.
+
 An unresolved reply
 returns guidance on choosing the whole export or supplying a file containing
 only the intended records. If the reply points to unavailable notes, an

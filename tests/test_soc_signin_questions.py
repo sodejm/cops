@@ -339,6 +339,68 @@ def test_quoted_limit_in_assessment_reply_keeps_export_closed(tmp_path, capsys, 
     assert result["status"] == "input_required"
 
 
+@pytest.mark.parametrize(
+    "query",
+    [
+        "I've attached the sign-in export. Could you help me with it?",
+        "Here’s my login download. I could use some guidance on what to do with this.",
+        "I have a file of sign-ins. Can you give us a hand?",
+        "Here are the logins I exported. Please help me with these.",
+        "This is the sign-in log. What should I look at?",
+        "The login export is attached. Could you lend a hand?",
+        "I shared the sign-in file. Would you help with that?",
+        "These are our sign-ins. What should we do with them?",
+        "I have a login report and could use some guidance.",
+        "Can you help me make sense of this sign-in export?",
+        "What can you tell me about these sign-ins?",
+        "I could use a hand with the login list.",
+        "I have a copy of my sign-in records. Where should I start?",
+        "Could you sort this sign-in list out for me?",
+        "Here's the sign-in export. Can you help?",
+        "Can you walk me through this login export?",
+    ],
+)
+def test_help_requires_signin_objective(tmp_path, capsys, monkeypatch, query):
+    def unexpected_read(path):
+        pytest.fail("A request for guidance cannot authorize a file read")
+
+    with monkeypatch.context() as guard:
+        guard.setattr("cops.workflows.soc_case.read_json", unexpected_read)
+        first = ask(tmp_path, capsys, query)
+        assert first["status"] == "clarification_required"
+        assert first["question"].startswith("What should I check") and first["question"].count("?") == 1
+        for vague in ("The whole file.", "Yes, please."):
+            assert ask(tmp_path, capsys, query, vague)["status"] == "input_required"
+    ask(tmp_path, capsys, query, WHOLE, written=True)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "I attached my sign-in report.",
+        "Here are the sign-ins I exported.",
+        "This login file is here to illustrate an example.",
+        "I need help on a document. The login export is attached.",
+        "I shared the sign-in file. Do not open it. Can you help?",
+        "I have a login report. Could you help after approval?",
+        "I have a login report. The note says 'can you help with it?'",
+        "This is the sign-in log. I can help you with it.",
+        "I need an email and a sign-in export. Could you give me a hand?",
+        "I gave them the sign-in file. They asked for help with it.",
+        "Here are our sign-ins. Could you give us a hand with the chart?",
+        "I have a sign-in file. Can you help me with it when I say so?",
+        "I can't share the sign-in file. Can you help?",
+        "I have a login file. Can you help me with this other document?",
+        "I have a copy of my sign-in records. I'm not asking you to review them.",
+        "Here are the logins I exported. Could you help? Please wait.",
+    ],
+)
+def test_help_does_not_override_context(tmp_path, capsys, prevent_read, query):
+    for reply in (None, WHOLE):
+        result = ask(tmp_path, capsys, query, reply)
+        assert result["status"] == "input_required" and "--reply" not in result["message"]
+
+
 def test_whole_file_review_directive_inherits_assessment(tmp_path, capsys):
     ask(tmp_path, capsys, LIMITED, "Yes, please review the full file.", written=True)
 

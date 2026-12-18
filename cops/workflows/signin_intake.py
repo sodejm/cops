@@ -1471,11 +1471,45 @@ class _Request:
     blocked: bool
     scope: _Scope | None
     other_goal: bool
+    guidance_only: bool = False
+
+
+# A description and a request for guidance can occupy separate sentences.
+# Match the complete input. A third clause might be a veto, a record limit
+# or a different goal. These expressions can only invite a question.
+_SIGNIN_NOUN = r"(?:sign[ -]?in|log[ -]?in)"
+_HELP_RECORDS = (
+    rf"(?:(?:a copy of )?(?:(?:my|our|these|the|this|a) )?(?:attached |supplied )?"
+    rf"(?:{_SIGNIN_NOUN} (?:export|file|log|records|download|report|list)|"
+    rf"(?:file of )?{_SIGNIN_NOUN}s(?: (?:i|we) exported)?))"
+)
+_HELP_CONTEXT = (
+    rf"(?:(?:(?:i(?:'ve| have)?|we(?:'ve| have)?) (?:attached|shared|uploaded|included)|"
+    rf"(?:i|we) have|here(?:'s| is| are)|this is|these are) {_HELP_RECORDS}|"
+    rf"{_HELP_RECORDS} (?:is|are) (?:attached|included)|"
+    rf"(?:this|the) (?:export|file) (?:has|contains) (?:all )?{_HELP_RECORDS})"
+)
+_HELP_VOICE = r"(?:(?:can|could|would|will) you |please )"
+_HELP_ACTION = r"(?:help(?: (?:me|us))?|(?:give|lend)(?: (?:me|us))? a hand)"
+_HELP_NEED = r"(?:could use|need) (?:a hand|(?:some )?(?:guidance|help))"
+_HELP_REFERENCE = r"(?:it|this|that|these|them)"
+_HELP_WITH_EXPORT = re.compile(
+    rf"(?:{_HELP_CONTEXT}(?:[.!?,] |,? and | - )"
+    rf"(?:{_HELP_VOICE}{_HELP_ACTION}(?: with {_HELP_REFERENCE})?|"
+    rf"(?:(?:i|we) )?{_HELP_NEED}(?: on what to do with {_HELP_REFERENCE})?|"
+    rf"{_HELP_VOICE}make sense of {_HELP_REFERENCE}(?: for (?:me|us))?(?: somehow)?|"
+    rf"what should (?:i|we) (?:look at|do with {_HELP_REFERENCE})|where should (?:i|we) start)|"
+    rf"(?:(?:i|we) {_HELP_NEED} with |{_HELP_VOICE}{_HELP_ACTION} with |"
+    rf"what can you tell (?:me|us) about |{_HELP_VOICE}(?:help (?:me|us) make sense of |"
+    rf"walk (?:me|us) through )){_HELP_RECORDS}|"
+    rf"{_HELP_VOICE}sort {_HELP_RECORDS} out(?: for (?:me|us))?)[.?!]?"
+)
 
 
 def _interpret(text: str, *, allow_single: bool = False) -> _Request:
     """Classify the entire request before deciding whether a reply can help."""
     normalized = _normalize(text)
+    guidance_only = bool(_HELP_WITH_EXPORT.fullmatch(normalized))
     reported_scope = [
         match
         for match in _REPORTED_SCOPE.finditer(normalized)
@@ -1496,7 +1530,7 @@ def _interpret(text: str, *, allow_single: bool = False) -> _Request:
     query = re.sub(r"\bstand out, if any, (?=from )", "stand out ", query)
     different_assessment = _different_assessment(query)
     unset_objective = bool(_UNSET_OBJECTIVE.search(query))
-    assessment = not (different_assessment or unset_objective) and _requests_assessment(
+    assessment = not (guidance_only or different_assessment or unset_objective) and _requests_assessment(
         query, _SINGLE_REQUEST if allow_single else _REQUEST
     )
     signin = bool(_SIGNIN.search(query))
@@ -1505,7 +1539,13 @@ def _interpret(text: str, *, allow_single: bool = False) -> _Request:
         context = re.sub(r"(?:^|(?<=[.!?] ))what do you (?:find|see|think)\?(?= |$)", "", context)
     context = _MISSING_SCOPE.sub("", _SCOPE_TIME_CONTEXT.sub("", context))
     context = re.sub(r"^the handoff (?:mentions|describes|notes) [^.!?;]+[.] ", "", context)
-    scope = _scope_detail(_UNSET_OBJECTIVE.sub("", _HANDOFF_CONTEXT.sub("", query)), allow_single=allow_single)
+    # "Walk me through" and "a copy of my" do not select a time or subset
+    # in a complete guidance request. Keep normal scope checks everywhere else.
+    scope = (
+        None
+        if guidance_only
+        else _scope_detail(_UNSET_OBJECTIVE.sub("", _HANDOFF_CONTEXT.sub("", query)), allow_single=allow_single)
+    )
     if reported_scope and scope is None:
         scope = _Scope(_RECORD_ALTERNATIVE)
     return _Request(
@@ -1515,6 +1555,7 @@ def _interpret(text: str, *, allow_single: bool = False) -> _Request:
         different_assessment or _blocked(query, assessment and signin),
         scope,
         bool(_OTHER_GOAL.search(context)),
+        guidance_only,
     )
 
 
@@ -1547,7 +1588,9 @@ def _can_clarify(request: _Request) -> bool:
     """Require an initial request before a reply can narrow or expand it."""
     if request.blocked:
         return False
-    if request.signin and (request.assessment or (request.scope and _STATED_GOAL.search(request.query))):
+    if request.signin and (
+        request.guidance_only or request.assessment or (request.scope and _STATED_GOAL.search(request.query))
+    ):
         return True
     if _SCOPED_REVIEW.match(request.query) or _REVIEW_CHECK.fullmatch(request.query):
         return True
