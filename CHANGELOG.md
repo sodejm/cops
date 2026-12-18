@@ -8,6 +8,8 @@
 - Recognize direct requests to assess a full sign-in export. Keep the
   export closed for instructions quoted from an earlier request, pending
   permission or a restriction such as “for just one region”.
+- Ask what to check when someone requests help with an attached sign-in
+  export. A bare “yes” leaves the export closed.
 
 - Reject Detection Quality playback when any expected match lacks required
   telemetry, even if other cases match. The direct suite flags the same rule
