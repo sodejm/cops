@@ -3,7 +3,7 @@
   "request": "Record the current evidence for the three v0.1.0 workbenches and outstanding human decisions for #336.",
   "scope": "The public status, three dated partial records and regression checks for their evidence links and limitations.",
   "setup": "Use Python 3.14 with the project test dependencies and the checked-out Markdown files. The documentation tests need no external accounts.",
-  "constraints": "Keep private records out of Git. Distinguish fictional runs from saved display comparisons, independent qualification and release approval.",
+  "constraints": "Keep private records out of Git. Distinguish fictional runs from saved display comparisons, independent qualification and release approval. These release gates remain open outside the documentation checks. Independent representative workbench runs, human evidence review, the remaining #336 acceptance criteria and the release decision.",
   "steps": [
     {
       "action": "Publish the tested revisions and the limits of the recorded observations in the verification guide. Check all three records from the public documentation index.",
@@ -59,7 +59,5 @@
       ]
     }
   ],
-  "pending": [
-    "Independent representative workbench runs, human evidence review, the remaining #336 acceptance criteria and the release decision."
-  ]
+  "pending": []
 }
