@@ -1744,9 +1744,7 @@ _PREFERRED_TIME = (
     rf"(?:first|past|last) (?:hour|day|week)|{_CLOCK_RANGE})"
 )
 _PERIOD_LABEL = re.compile(rf"\b{_PREFERRED_TIME}\b")
-_PREFERRED_RECORDS = (
-    rf"(?:the )?{_PREFERRED_TIME}(?:'s)?(?: (?:{_RECORD_UNIT}|window|slice|interval|period))?"
-)
+_PREFERRED_RECORDS = rf"(?:the )?{_PREFERRED_TIME}(?:'s)?(?: (?:{_RECORD_UNIT}|window|slice|interval|period))?"
 # Match a complete instruction independently of the surrounding preferences.
 # A user can name the same period in a preference and a binding restriction.
 _ONLY_PERIOD = re.compile(

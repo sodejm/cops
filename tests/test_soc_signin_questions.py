@@ -3354,10 +3354,8 @@ def test_preferred_period_is_an_open_record_choice(tmp_path, capsys, monkeypatch
         "I prefer 06:00-08:00.",
         "Check for unusual sign-ins. I haven't chosen between 06:00–08:00 UTC and the whole file. "
         "I prefer 06:00-09:00 UTC.",
-        "Do the logins look odd? I haven't decided between 25:01–26:01 and the entire export. "
-        "I prefer 25:01–26:01.",
-        "Check for unusual sign-ins. I haven't decided between 04:00–05:60 and the whole file. "
-        "I prefer 04:00–05:60.",
+        "Do the logins look odd? I haven't decided between 25:01–26:01 and the entire export. I prefer 25:01–26:01.",
+        "Check for unusual sign-ins. I haven't decided between 04:00–05:60 and the whole file. I prefer 04:00–05:60.",
     ],
 )
 def test_preferred_period_cannot_clear_another_decision(tmp_path, capsys, prevent_read, query):
