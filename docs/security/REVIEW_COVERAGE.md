@@ -7,7 +7,7 @@ each scope to an exact file list for the revision under review.
 
 Justin Soderberg, the sole maintainer, identified himself as the human reviewer
 for v0.1.0. The owner column records that assignment for affected release paths.
-As of 2026-12-16, [#399](https://github.com/sodejm/cops/issues/399) records a completed
+As of 2026-12-18, [#399](https://github.com/sodejm/cops/issues/399) records a completed
 residual review for local stdio. Review of the v0.1.0 candidate remains open.
 Authorization to merge a PR does not approve a release or accept a residual risk.
 
@@ -74,6 +74,23 @@ in `plugins/detection-hunting/detection-quality-workbench/detectionquality/cli.p
 and the corresponding metadata and tests. Include retries against an input
 or an existing report, simultaneous saves, and the possibility of a partial
 file after an interrupted write. The operator controls the parent directory.
+
+Include [#438](https://github.com/sodejm/cops/pull/438) in that review.
+Check how `detectionquality/evaluator.py`, `detectionquality/cli.py` and
+`scripts/run_demo.py` under the same workbench distinguish a mismatch
+from missing fields. Confirm that a failed run cannot be mistaken for a
+successful suite when an earlier report still exists.
+
+## Sign-in review
+
+Justin Soderberg will review [#439](https://github.com/sodejm/cops/pull/439)
+under R1 and R-STATELESS-TOOLS before release. Review is pending. Follow
+the request and reply through `cops/workflows/signin_intake.py` and its
+callers. Compare `tests/test_soc_signin_questions.py` with the
+[observed limits](../verification/v0.1.0.md#sign-in-request-limits-on-18-december).
+Check that changing the requested records cannot grant missing permission,
+that a hold leaves the file closed and that the report preserves gaps.
+Record the exact revision, affected files and any remaining risk.
 
 ## Squad tooling inventory
 
