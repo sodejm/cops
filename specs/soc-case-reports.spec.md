@@ -168,6 +168,11 @@ ask for a selection before opening the export. Require an explicit
 whole-file choice or a new, narrowed file. If permission to proceed is
 uncertain, leave the file closed on both turns, even if the request also
 contains a record choice. Treat “cannot decide” and “can’t decide” alike.
+An introductory “We’ve decided” alone cannot authorize a read. Require
+a separate directive covering the supplied export. Reject approval still
+owed by a third party on either turn, including “My manager has yet to
+permit this.” A simple “OK” before an explicit assessment is compatible
+with the directive.
 
 An unresolved reply
 returns guidance on choosing the whole export or supplying a file containing

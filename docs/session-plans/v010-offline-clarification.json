@@ -73,6 +73,40 @@
         "command": "python -m pytest -q tests/test_soc_signin_questions.py tests/test_soc_ask.py tests/test_soc_single_signin.py tests/step_defs/test_soc_case_reports_steps.py",
         "expected": "The record choice permits an explicit whole-file reply. An unresolved decision about permission keeps both turns closed."
       }
+    },
+    {
+      "action": "Handle a decision followed by a separate directive to review the entire supplied input.",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md",
+        "README.md",
+        "CHANGELOG.md",
+        "docs/THREAT_MODEL.md",
+        "docs/getting-started.md",
+        "docs/verification/v0.1.0.md"
+      ],
+      "verify": {
+        "command": "python -m pytest -q tests/test_soc_signin_questions.py tests/test_soc_ask.py tests/test_soc_single_signin.py tests/step_defs/test_soc_case_reports_steps.py",
+        "expected": "Only the explicit, unrestricted whole-file directive permits a report."
+      }
+    },
+    {
+      "action": "Recognize third-party decisions that are still pending on either turn.",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md",
+        "README.md",
+        "CHANGELOG.md",
+        "docs/THREAT_MODEL.md",
+        "docs/getting-started.md",
+        "docs/verification/v0.1.0.md"
+      ],
+      "verify": {
+        "command": "python -m pytest -q tests/test_soc_signin_questions.py tests/test_soc_ask.py tests/test_soc_single_signin.py tests/step_defs/test_soc_case_reports_steps.py",
+        "expected": "Intercept any read before approval. Retain valid requests with acknowledgements."
+      }
     }
   ],
   "acceptance": [
@@ -187,6 +221,62 @@
       "when": "A decision about proceeding is still open, alone or alongside a choice of records.",
       "then": "Return input_required even with a whole-file reply. Neither turn reads the export or writes a report.",
       "test": "tests/test_soc_signin_questions.py::test_pending_decision_keeps_export_closed"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops ask",
+      "runner": "pytest",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ],
+      "given": "A redacted local sign-in fixture and an output path.",
+      "when": "A reply announces a decision and explicitly asks for a review of the whole export.",
+      "then": "Write the requested assessment of that input.",
+      "test": "tests/test_soc_signin_questions.py::test_decision_with_separate_whole_input_request"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "runner": "pytest",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ],
+      "given": "A redacted local sign-in fixture and an output path.",
+      "when": "The operator announces a decision without selecting the entire export or includes a restriction.",
+      "then": "Leave the export unopened and write nothing.",
+      "test": "tests/test_soc_signin_questions.py::test_decision_or_expansion_alone_cannot_authorize_input"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops ask",
+      "runner": "pytest",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ],
+      "given": "A redacted local sign-in fixture and an output path.",
+      "when": "A simple acknowledgement or a completed decision accompanies an explicit assessment request.",
+      "then": "Produce a report on the supplied fixture.",
+      "test": "tests/test_soc_signin_questions.py::test_explicit_assessment_without_a_pending_decision"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "runner": "pytest",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ],
+      "given": "A redacted local sign-in fixture and an output path.",
+      "when": "The operator needs a third party to approve on the first turn or in a whole-export reply.",
+      "then": "Leave the export unopened and write nothing.",
+      "test": "tests/test_soc_signin_questions.py::test_outstanding_permission_keeps_export_closed"
     }
   ],
   "pending": []

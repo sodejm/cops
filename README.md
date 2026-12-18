@@ -135,9 +135,10 @@ check before opening the file. [Repeat the request with your reply](docs/getting
 and both file options. To include the entire export, say “Please use
 every row in the file and look for unusual logins.” To limit the review,
 supply a file containing only the rows you choose.
-If you say “Ask me first” or “I cannot decide whether to proceed,”
-COPS keeps the file closed. Start a new request once you have permission.
-A recognized refusal stops the review.
+Only supply an export you have permission to review. COPS keeps the
+file closed for a recognized hold such as “Ask me first,” “I cannot
+decide whether to proceed” or “We need the owner to give the green
+light.” Start a new request once you have permission.
 
 To check both bundled detection suites and see the gaps, run this local review.
 

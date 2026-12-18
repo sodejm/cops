@@ -247,9 +247,12 @@ _DISCUSS_REQUEST = re.compile(
     r"(?:a|the|this) (?:request|question) to (?:look|check|review|assess)|"
     r"(?:file|export|attachment|records?) (?:i [a-z]+ )?(?:stays?|remains?|must (?:stay|remain)) closed)\b"
 )
-_PERMISSION = r"(?:approval|permission|consent|authori[sz]ation|clearance|sign[ -]?off|go[ -]?ahead|confirmation)"
+_PERMISSION = (
+    r"(?:approval|permission|consent|authori[sz]ation|clearance|sign[ -]?off|go[ -]?ahead|confirmation|green[ -]?light)"
+)
 _AUTHORIZE = (
-    r"(?:approv(?:es?|ed)|consents?|agrees?|authori[sz](?:es?|ed)|sign(?:s|ed)? off|clears? (?:it|this)|says? yes)"
+    r"(?:approv(?:es?|ed)|consents?|agrees?|authori[sz](?:es?|ed)|sign(?:s|ed)? off|clears? (?:it|this)|"
+    r"says? yes|permits?|allows?|ok(?:ay)?s?)"
 )
 # Only set aside complete background statements. A resolved condition
 # needs its own explicit resolution. Leave later refusals in place and
@@ -273,6 +276,10 @@ _PENDING_PERMISSION = re.compile(
     rf"{_PERMISSION} (?:will|may|might|could|would) be (?:given|granted|issued)|"
     rf"(?:has to|have to|will|must|needs? to|may|might|could|would) {_AUTHORIZE}|"
     rf"(?:owner|manager|reviewer|supervisor) is (?:still )?deciding|"
+    # An outstanding decision may name its owner between the obligation
+    # and the verb. Keep "OK" conditional so a simple acknowledgement
+    # does not veto an otherwise explicit request.
+    rf"(?:needs?|waiting (?:for|on)|awaiting)(?: [\w'-]+){{0,5}} (?:{_AUTHORIZE}|{_PERMISSION})|"
     rf"(?:may|might|could|would|will|plan to|going to) (?:(?:let|allow|permit) you|"
     rf"(?:get|have|seek|obtain)(?: [\w'-]+){{0,5}} (?:{_PERMISSION}|{_AUTHORIZE}|cleared))|"
     rf"(?:considering|deciding|thinking (?:of|about)|whether to)(?: [\w'-]+){{0,5}} "
@@ -565,7 +572,9 @@ _REVIEW_VERDICT = (
 )
 _FINDINGS_VERB = r"(?:flag|note|look for|point out|pick out|highlight)"
 _REPLY_GOAL = re.compile(
-    rf"(?:(?:(?:check|review|assess)(?: them)? )?{_REVIEW_PURPOSE}|"
+    rf"(?:(?:(?:check|review|assess)(?: them)? )?{_REVIEW_PURPOSE}(?: now)?|"
+    rf"(?:{_FINDINGS_VERB} (?:any )?{_RECORD_UNIT} that|(?:tell me|let me know) which {_RECORD_UNIT}) "
+    rf"(?:look|seem|are) {_ASSESS.pattern}|"
     rf"(?:when you |{_VOICE})?(?:determine|assess|check|see|judge|let me know|tell me|say) (?:whether|if) {_REVIEW_VERDICT}|"
     rf"do {_REVIEW_VERDICT}|"
     rf"{_FINDINGS_VERB} (?:(?:anything|something) {_ASSESS.pattern}|(?:any )?"
@@ -589,6 +598,12 @@ _REPLY_DETAIL = re.compile(
     rf"{_COORDINATED_GOAL.pattern}|"
     rf" (?=when you |with (?:all|every) |{_REVIEW_PURPOSE}|across {_WHOLE_INPUT}\b)"
 )
+# A decision can introduce a separate directive. It cannot grant access or
+# stand in for the requested input, and trailing material stays in scope.
+_DECISION_LEAD = re.compile(
+    rf"(?:actually|(?:i|we)(?:'ve| have)? (?:decided|settled on {_DETERMINER}{_COMPLETE} {_FILE})|"
+    r"no need to narrow (?:it down|the scope)|go back to the beginning)"
+)
 _SCOPE_COHORT = r"(?:accounts|people|locations|sites|offices|devices|computers)"
 # A broad inclusion can refer to the original subset ("all of them").
 # Accept it only as an aside alongside an independent whole-input selection.
@@ -606,7 +621,8 @@ _NOT_DISCUSSED = re.compile(rf"\bincluding the {_RECORD_UNIT} (?:we|i) (?:didn't
 _REPLY_SCOPE_CONTEXT = re.compile(
     rf"(?:drop the (?:cutoff|marker|boundary)|forget the reference to one {_RECORD}|"
     rf"(?:let's do |include )?all (?:the )?{_SCOPE_COHORT}(?: represented {_EVIDENCE_SOURCE})?|"
-    rf"cover the {_COMPLETE} (?:exported )?(?:time span|period|date range)|"
+    rf"(?:expand|widen|broaden) (?:the scope|it) to (?:everyone|everybody) {_EVIDENCE_SOURCE}|"
+    rf"(?:cover|make it) the {_COMPLETE} (?:exported )?(?:time span|period|date range)(?: {_EVIDENCE_SOURCE})?|"
     rf"including {_RECORD} (?:recorded )?(?:before|after) (?:the )?(?:handoff|handover|shift change)|"
     r"both sides of (?:the )?(?:handover|handoff|shift change)|"
     r"include the (?:earlier|later) (?:part|portion) (?:too|as well)|"
@@ -1730,6 +1746,12 @@ def _resolves_scope(original: _Request, reply: str) -> bool:
     choice = _normalize(reply)
     if _QUOTE_MARK.search(choice):
         return False
+    # Bind an alternate name to the source as described on the first turn.
+    # A new "copy" or "download" in the reply can be a different input.
+    source_names = set(re.findall(r"\b(?:this|the|my|our|sign[ -]?in|log[ -]?in) (copy|download)\b", original.query))
+    if len(source_names) == 1:
+        source = source_names.pop()
+        choice = re.sub(rf"\b({_COMPLETE}) {source}\b", r"\1 file", choice)
     choice = _SCOPE_INCLUSION.sub("", choice.removesuffix(".").removesuffix("!"))
     # Keep modifiers with their objects. A clause lifting a filter must also
     # name the entire supplied input in a separate affirmative directive.
@@ -1771,6 +1793,8 @@ def _resolves_scope(original: _Request, reply: str) -> bool:
             continue
         if "?" in punctuation:
             return False
+        if not selected and _DECISION_LEAD.fullmatch(clause):
+            continue
         widening = _WIDEN_SCOPE.fullmatch(clause)
         if _scope_context(clause) or (
             widening and not _blocked(widening["limit"] or widening["filter"], assessment=False)
