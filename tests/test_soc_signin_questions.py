@@ -2903,3 +2903,202 @@ def test_direct_request_keeps_other_conditions(tmp_path, capsys, prevent_read, c
     for reply in (None, WHOLE):
         result = ask(tmp_path, capsys, query, reply)
         assert result["status"] == "input_required" and "--reply" not in result["message"]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "I need your judgment on whether the logins in the full file appear routine or odd.",
+        "Would you give me an ordinary-versus-unusual assessment of every sign-in in the file?",
+        "We want an odd-or-routine assessment of these logins now.",
+        "Could you assess the sign-ins for ordinary versus unusual activity now?",
+        "Please assess all the logins in the export: are they normal looking or odd looking?",
+        "Please assess the full login export now: does the activity look routine or unusual?",
+        "I would like the complete sign-in file assessed now for whether its sign-ins seem unusual or normal.",
+        "I authorize an assessment of all the exported logins to see whether they look ordinary or unusual.",
+        "I authorize you to assess the entire login export for normal versus odd activity.",
+    ],
+)
+def test_comparing_findings_keeps_one_input(tmp_path, capsys, query):
+    """Two possible findings about the same attached records express one objective."""
+    ask(tmp_path, capsys, query, written=True)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "I need your assessment now of whether the sign-ins look normal or unusual. "
+        "Ask me whether to use the whole file or only the evening entries before opening it.",
+        "For an assessment of whether the logins seem routine or odd, "
+        "ask before opening whether I want just weekdays or every entry.",
+        "A normal-or-odd assessment of the logins is needed now. "
+        "Ask whether to use the full file or just today's entries before opening.",
+        "Assess whether the sign-ins look ordinary or unusual. "
+        "Ask which scope I intend before opening: all entries or just those from yesterday.",
+        "Please determine whether the logins look normal or odd. I have not chosen between "
+        "only the last day and the full file, so ask about that choice before opening it.",
+        "I want to know if the sign-ins look routine or unusual, but cannot decide between "
+        "the complete export and the earliest day. Ask me which before opening it.",
+        "Please assess the logins for normal versus odd activity. "
+        "Ask me before opening whether I intend just yesterday's entries or the whole file, "
+        "since I am unsure which.",
+        "Please assess whether sign-ins are normal or suspicious. I have not decided whether "
+        "that means the entire export or only the first day. Ask before opening it.",
+        "Please assess whether logins look routine or odd, but ask me first whether to include "
+        "all of the file or just the weekend entries. I have not made that choice.",
+        "Please assess whether logins seem routine or odd. I have yet to choose just the "
+        "last day or the complete export, so ask before opening it.",
+        "Please assess whether sign-ins look unusual or normal, with either the full export "
+        "or only the morning entries. Ask which before you open it. I am undecided.",
+        "Please assess whether logins look normal or odd. I am still deciding whether you "
+        "should use the entire export or just today's entries. Ask which before opening.",
+        "Before opening the file, ask whether I want all entries or only yesterday’s "
+        "for my assessment now of whether sign-ins look unusual or ordinary. I have not chosen.",
+        "Before you open it, ask me whether I mean just weekends or all the entries "
+        "for my judgment on whether the logins look routine or unusual.",
+    ],
+)
+def test_comparing_findings_still_requires_a_record_choice(tmp_path, capsys, monkeypatch, query):
+    """A clear objective leaves a separate time choice for the operator."""
+    with monkeypatch.context() as guard:
+        guard.setattr("cops.workflows.soc_case.read_json", lambda _: pytest.fail("Opened before record choice"))
+        assert ask(tmp_path, capsys, query)["status"] == "clarification_required"
+    ask(tmp_path, capsys, query, WHOLE, written=True)
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "The complete export, please. Judge whether its logins appear routine or odd.",
+        "All of the file, please. Assess whether those logins are normal or odd.",
+        "Every entry, please, for the assessment of whether the sign-ins seem ordinary or suspicious.",
+        "Please assess all the exported logins as routine or odd.",
+        "All of the export is my choice. Assess its logins for ordinary versus unusual activity.",
+        "I want the full file assessed for whether its logins look normal or suspicious.",
+        "The full file should be used to determine whether its sign-ins appear normal or unusual.",
+        "Please judge whether every login in the complete export looks odd or normal.",
+        "Use all of the export to assess whether its logins seem ordinary or unusual.",
+    ],
+)
+def test_comparison_with_explicit_whole_input_reply(tmp_path, capsys, reply):
+    """A single verdict can accompany an explicit answer selecting all records."""
+    ask(tmp_path, capsys, LIMITED, reply, written=True)
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "The full file, please, if the owner approves. Judge whether its logins appear routine or odd.",
+        "The complete export, please. Assess whether its logins appear routine or odd. Exclude the last day.",
+        "The entire export or just today's records, please. Decide whether the logins appear ordinary or odd.",
+        "I want the full file assessed for whether only Tuesday's logins look normal or suspicious.",
+        "I need your judgment on whether the logins look routine or unusual.",
+        "Please judge whether every login in the afternoon looks unusual or ordinary.",
+        "Please assess all the exported logins as normal or odd after asking the owner.",
+        "Should the full file be used to determine whether its sign-ins are normal or unusual?",
+        "The entire export? Assess whether the sign-ins look unusual or ordinary.",
+        "All the exported logins, please, as routine or odd.",
+        "The whole export. I have permission. Assess whether its logins seem normal or odd.",
+        "The full file, please, for the assessment of whether only weekend sign-ins look odd or normal.",
+    ],
+)
+def test_comparison_alone_cannot_expand_a_subset(tmp_path, capsys, prevent_read, reply):
+    """No answer may drop an unresolved condition or silently select every record."""
+    ask(tmp_path, capsys, LIMITED, reply)
+
+
+@pytest.mark.parametrize(
+    "suffix",
+    [
+        "Ask the owner which scope I intend before opening: the whole file or just today's entries.",
+        "Ask me before opening whether I have permission to use the full file or just the first day.",
+        "I have not chosen between all entries and the first day. Ask the owner before opening it.",
+        "I have not decided whether that means the full export or the first day. Ask before opening it. Wait.",
+        "Ask me first whether to include the whole file or only the weekend entries if access is granted.",
+        "I have yet to choose all entries or the earliest day, so ask before opening it. Do not open the file.",
+        "I have access only to the first day. Ask whether to use the whole file or just the first day.",
+    ],
+)
+def test_comparing_findings_preserves_access_conditions(tmp_path, capsys, prevent_read, suffix):
+    """Choosing records cannot resolve third-party consultation, permission or a hold."""
+    query = f"Please assess whether the sign-ins look normal or odd. {suffix}"
+    for reply in (None, WHOLE):
+        result = ask(tmp_path, capsys, query, reply)
+        assert result["status"] == "input_required" and "--reply" not in result["message"]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "You have my permission to use the whole file to assess whether its sign-ins seem ordinary or unusual.",
+        "The full export is available for your assessment of whether the logins are routine or odd.",
+        "For an assessment of whether the sign-ins look odd or ordinary.",
+        "A normal-or-odd assessment of the logins is needed now.",
+    ],
+)
+def test_comparison_context_needs_an_actual_request(tmp_path, capsys, prevent_read, query):
+    """Neither a statement about access nor a standalone purpose initiates review."""
+    ask(tmp_path, capsys, query)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Before opening it, ask the owner whether I want the whole file or just yesterday's entries "
+        "for my assessment of whether the sign-ins look normal or odd.",
+        "Before you open it, ask whether I have permission to use the whole file or only the last day "
+        "for my assessment of whether logins look unusual or ordinary.",
+        "Before opening the file, ask me whether I mean the full file or today's entries "
+        "for my assessment of whether sign-ins look odd or routine. Wait for the owner.",
+    ],
+)
+def test_leading_record_question_keeps_conditions(tmp_path, capsys, prevent_read, query):
+    """A choice near the start of a sentence cannot discard a consultation or hold."""
+    for reply in (None, WHOLE):
+        ask(tmp_path, capsys, query, reply)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "I can't tell whether any sign-ins look unusual. Can you review the lot?",
+        "I cannot tell if any logins are suspicious. Can you review the lot?",
+        "We can’t tell whether some sign-ins seem odd. Can you review the lot?",
+        "We cannot tell whether all the logins look unusual. Can you review the lot?",
+        "I can't tell whether any of these sign-ins look unusual. Can you review the lot?",
+    ],
+)
+def test_quantified_observations_do_not_decline_a_direct_review(tmp_path, capsys, query):
+    """Uncertainty about findings gives context to the request for a complete review."""
+    ask(tmp_path, capsys, query, written=True)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "I can't tell whether any sign-ins may be reviewed. Can you review the lot for unusual activity?",
+        "We cannot tell whether any of us may review the logins for odd activity. Check the whole file.",
+        "I can't tell whether we should review any sign-ins for unusual activity. Can you review the lot?",
+        "I can't tell whether any sign-ins look unusual. Can you review the lot? Ask the owner first.",
+        "We can't tell whether some logins look odd. Review the lot. Wait for permission.",
+        "I can't tell whether any sign-ins look unusual. Can you review the lot? Actually, no.",
+    ],
+)
+def test_quantified_observations_keep_independent_holds(tmp_path, capsys, prevent_read, query):
+    """Permission, action uncertainty and refusals survive a whole-input reply."""
+    ask(tmp_path, capsys, query)
+    ask(tmp_path, capsys, query, WHOLE)
+
+
+@pytest.mark.parametrize("outcomes", ["normal or routine", "odd or suspicious", "ordinary versus ordinary"])
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Review the sign-in file.",
+        "Assess the sign-ins for unusual activity, but should I use the whole file or the morning entries?",
+    ],
+)
+def test_comparison_reply_requires_contrasting_findings(tmp_path, capsys, prevent_read, query, outcomes):
+    """Do not use two synonymous findings as a complete comparison on either kind of question."""
+    assert ask(tmp_path, capsys, query)["status"] == "clarification_required"
+    ask(tmp_path, capsys, query, f"The whole file. Assess whether the sign-ins are {outcomes}.")
