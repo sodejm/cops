@@ -178,7 +178,16 @@ A grant tied to specific records, such as “Permission covers the morning
 entries,” or an explicit exclusion of the remaining records, must yield
 `input_required` without suggesting a whole-file reply. Neither turn
 may read the input or write a report. A full grant followed by a separate
-record preference may lead to a scope question.
+record preference may lead to a scope question. The two clauses may share
+a sentence, as in “I have permission to review the entire file, but assess
+only the morning sign-ins for unusual activity.” Keep the file closed
+until the operator explicitly chooses the whole export or supplies a
+narrower file. Treat “You may read the entire file, but assess only the
+morning logins” as a restriction on the permitted assessment.
+
+Treat “I’m asking for a read on whether all sign-ins in the export look
+unusual” as a direct request. Check the remainder of the request for
+conditions, including instructions to consult someone before opening.
 
 When an assessment explicitly asks the operator to choose the entire
 file or a time period before opening, ask which records to use. Keep

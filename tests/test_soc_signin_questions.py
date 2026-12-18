@@ -2718,13 +2718,21 @@ def test_permission_for_a_subset_cannot_be_widened(tmp_path, capsys, prevent_rea
         "I already have permission. Review only the first day's sign-ins for unusual activity.",
         "I have access to the entire file. Assess the morning sign-ins for odd activity.",
         "I have permission to review the entire file. Assess only the morning sign-ins for unusual activity.",
+        "I have permission to review the entire file, but assess only the morning sign-ins for unusual activity.",
+        "The owner approved the full export, assess only the morning logins for unusual activity.",
+        "I have access to the entire file but please check only the morning sign-ins for odd activity.",
+        "I have permission to review the full file, and please assess the morning logins for unusual activity.",
+        "I'm asking for a read on whether the morning sign-ins look unusual.",
         "Only the morning logins or the whole file? Check for unusual activity.",
         "Assess the morning sign-ins for unusual activity.",
         "Review the sign-ins for odd activity. We haven't decided whether to include the kiosks.",
     ],
 )
-def test_record_preference_still_accepts_a_whole_file_answer(tmp_path, capsys, query):
-    assert ask(tmp_path, capsys, query)["status"] == "clarification_required"
+def test_record_preference_still_accepts_a_whole_file_answer(tmp_path, capsys, monkeypatch, query):
+    """Wait for a record choice before opening the file, even with full permission."""
+    with monkeypatch.context() as guard:
+        guard.setattr("cops.workflows.soc_case.read_json", lambda _: pytest.fail("Opened before record choice"))
+        assert ask(tmp_path, capsys, query)["status"] == "clarification_required"
     ask(tmp_path, capsys, query, WHOLE, written=True)
 
 
@@ -2856,3 +2864,42 @@ def test_consultation_is_not_a_record_preference(tmp_path, capsys, prevent_read,
     query = f"Assess whether the logins look unusual. {consultation}"
     assert ask(tmp_path, capsys, query)["status"] == "input_required"
     ask(tmp_path, capsys, query, "Use the whole file, please.")
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "I'm asking for a read on whether all sign-ins in the export look unusual.",
+        "I am asking for an assessment on whether all logins seem ordinary.",
+        "I’m asking for a check on whether the sign-ins look odd.",
+    ],
+)
+def test_direct_assessment_is_not_a_consultation(tmp_path, capsys, query):
+    """A first-person assessment request needs no outside decision."""
+    ask(tmp_path, capsys, query, written=True)
+
+
+@pytest.mark.parametrize(
+    "condition",
+    [
+        "Ask the owner before opening it.",
+        "I'm asking for permission first.",
+        "We are asking Sam to decide.",
+        "Access covers just the morning entries.",
+        "I have permission to review the entire file, but only for the early shift.",
+        "I have permission to review the entire file, but you may assess only the morning sign-ins.",
+        "The owner approved the full export, but permission now covers only the first day.",
+        "I have permission only for the morning shift, not the entire file, but assess all the sign-ins.",
+        "You may open the full export and assess only the morning logins.",
+        "You may open the full export, and assess only the morning logins.",
+        "You may read the entire file, but assess only the morning logins.",
+        "I have permission to check the entire export, and assess only the morning sign-ins.",
+        "I have access to the entire file, but review only what the owner approved for the morning.",
+    ],
+)
+def test_direct_request_keeps_other_conditions(tmp_path, capsys, prevent_read, condition):
+    """A valid opening phrase must leave subsequent limits and consultations intact."""
+    query = f"I'm asking for a read on whether all sign-ins look unusual. {condition}"
+    for reply in (None, WHOLE):
+        result = ask(tmp_path, capsys, query, reply)
+        assert result["status"] == "input_required" and "--reply" not in result["message"]

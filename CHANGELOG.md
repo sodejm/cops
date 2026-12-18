@@ -15,7 +15,10 @@
   to review the entire export. Keep the file closed when a decision
   from someone else is still pending, even after a whole-file reply.
   Keep a grant for a subset in force across both turns. A preference
-  for certain records can still change when the full file is authorized.
+  for certain records can still change when the full file is authorized,
+  even in the same sentence. Treat “I’m asking for a read on whether…”
+  as an assessment request. A separate instruction to ask someone first
+  still prevents a read.
   Ask which records to use when the operator explicitly requests a choice
   between the export and a time period. Recognize a whole-file reply
   that also asks whether the activity looks ordinary or unusual.

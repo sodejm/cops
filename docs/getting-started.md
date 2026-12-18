@@ -168,7 +168,14 @@ phrases and cannot verify anyone’s authority to share the file.
 For example, “Permission covers the morning entries” limits access.
 Start again with a file containing only those entries. If the owner
 approved the entire export and you simply prefer to review the morning
-entries, you can change that preference in your reply.
+entries, you can change that preference in your reply. For example,
+“I have permission to review the entire file, but assess only the morning
+sign-ins for unusual activity” prompts for a choice before COPS opens the
+file. To keep the morning limit, supply an export with just those rows.
+
+“I’m asking for a read on whether all sign-ins in the export look unusual”
+requests an assessment directly. Adding “Ask the owner before opening it”
+keeps the file closed.
 
 Try “Please assess whether the logins look ordinary or unusual. Ask me
 to choose between all entries and just the night shift before opening
