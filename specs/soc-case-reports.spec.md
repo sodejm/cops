@@ -163,6 +163,12 @@ to check. A bare “yes” or “the whole file” still supplies no objective.
 An attachment announcement alone, a quoted request, a condition on
 permission or a different task must not enable this reply path.
 
+When the operator is deciding between record groups or time ranges,
+ask for a selection before opening the export. Require an explicit
+whole-file choice or a new, narrowed file. If permission to proceed is
+uncertain, leave the file closed on both turns, even if the request also
+contains a record choice. Treat “cannot decide” and “can’t decide” alike.
+
 An unresolved reply
 returns guidance on choosing the whole export or supplying a file containing
 only the intended records. If the reply points to unavailable notes, an

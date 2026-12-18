@@ -130,13 +130,14 @@ python3 -m cops ask "Review all sign-ins in this export for unusual activity." \
 The sample brief leaves the question unresolved because the evidence conflicts.
 The review covers the whole export. Supply a [redacted file](docs/getting-started.md)
 containing only the records you want assessed.
-A request like “I attached the sign-in file. Can you help?” leaves the
-goal open. COPS can ask what to check before opening the
-file. [Repeat the request with your reply](docs/getting-started.md#clarify-a-sign-in-request)
-and both file options. If you want the entire export reviewed, say
-“Please use every row in the file and look for unusual logins.”
-Adding “Ask me first” keeps the file closed. A recognized refusal stops
-the review.
+For “I attached the sign-in file. Can you help?”, COPS asks what to
+check before opening the file. [Repeat the request with your reply](docs/getting-started.md#clarify-a-sign-in-request)
+and both file options. To include the entire export, say “Please use
+every row in the file and look for unusual logins.” To limit the review,
+supply a file containing only the rows you choose.
+If you say “Ask me first” or “I cannot decide whether to proceed,”
+COPS keeps the file closed. Start a new request once you have permission.
+A recognized refusal stops the review.
 
 To check both bundled detection suites and see the gaps, run this local review.
 

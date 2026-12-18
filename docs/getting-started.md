@@ -154,6 +154,13 @@ open. Repeat your request with both file options and
 `--reply "Review every sign-in in the attachment for unusual activity."`
 if that is the review you want.
 
+If you ask “Look for unusual sign-ins in my export. The first day or the
+last week? I can’t decide,” a reply of “Yes” leaves the selection open.
+Use the whole-file reply above to include every row, or supply a file
+containing just the rows you choose. If you say “I cannot decide whether
+to proceed,” the file stays closed even with a whole-file reply. Start
+again once you’ve decided and have permission.
+
 For one event, repeat the request with both file options and
 `--reply "Check whether the single sign-in in the supplied file was unusual."`
 The file must contain exactly one sign-in and no other observations.
