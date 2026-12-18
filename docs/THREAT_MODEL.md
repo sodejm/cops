@@ -15,6 +15,12 @@ must choose a private, trusted location. A write interruption can leave a
 partial report. Check for a successful exit before using it and retry with
 a new name.
 
+A fixture can omit required telemetry for an expected match while other
+cases still satisfy aggregate coverage checks. Both the direct suite and
+playback check each expected match for this gap. Playback removes the old
+summary before evaluation. Use a fresh passing summary for the current
+inputs and verify the fixture labels independently.
+
 The archive custodian controls access to the pinned source independently of the
 installed pack. The [retirement decision](decisions/0002-lab-engine-retirement.md)
 records the source identity, restore checks and custody.

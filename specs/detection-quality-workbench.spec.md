@@ -33,7 +33,10 @@ The playback must:
 2. Evaluate every pair and require each platform to exercise a true positive,
    true negative, and schema-error path, including an actual
    `missing_field_error`.
-3. Require zero false positives and zero false negatives.
+3. Require zero false positives and zero false negatives. Reject any
+   `missing_field_error` on an expected match regardless of case category.
+   Keep the schema error separate from false negatives. The direct suite
+   must flag that rule for review.
 4. Write and parse versioned JSON reports, require nonempty paired Markdown
    reports, and write `cops.detection-quality-playback/v1`
    `playback-summary.json`.

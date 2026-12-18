@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Reject Detection Quality playback when any expected match lacks required
+  telemetry, even if other cases match. The direct suite flags the same rule
+  for review. Restore the input and rerun to obtain a new passing summary.
+
 - Avoid a spurious storage failure when concurrent starts of the same request
   overlap SQLite removing a private rollback journal.
 

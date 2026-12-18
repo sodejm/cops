@@ -173,7 +173,7 @@ flowchart LR
     P --> S[Static dependencies and schema checks]
     S --> E[Reference predicate evaluation]
     E --> J[JSON and Markdown reports]
-    J --> A[Assert TP, TN, schema error, zero FP/FN]
+    J --> A[Check expected matches, TP, TN, schema error and zero FP/FN]
     A --> D[Repeat and compare]
 ```
 
@@ -184,6 +184,20 @@ must be unique within a suite. Each packaged platform must exercise a true
 positive, true negative, and schema-error path, including an actual
 `missing_field_error`, with zero false positives and zero false negatives. The
 second pass must produce the same result.
+
+Check every case marked `expected_match=true`, including boundary cases. If a
+required field is missing or null, `test-suite` marks the rule `REVIEW` and
+exits 1. Playback exits 2 without a passing summary, even if other cases
+supply enough true positives. The missing case stays in the schema-error
+count. Intentional missing-field controls with `expected_match=false` can
+still exercise the error path.
+
+Run `evaluate --json` on the affected pair and inspect `case_results` for
+the case ID and missing fields. Generating a diagnostic report can succeed
+even when the suite requires review. Restore the approved input and rerun
+`test-suite` and playback. Require a fresh passing
+summary before using the playback reports. Individual report files can
+survive a failed run.
 
 For supplied local artifacts, pass private copies with `--rules-dir` and
 `--fixtures-dir`. The same checks and reports apply. The runner does not fetch

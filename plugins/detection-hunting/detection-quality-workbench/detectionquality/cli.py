@@ -9,11 +9,11 @@ from pathlib import Path
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-    from detectionquality.evaluator import evaluate_rule_suite
+    from detectionquality.evaluator import evaluate_rule_suite, regression_failure
     from detectionquality.models import FixtureSuite, QualityError, Rule
     from detectionquality.reporting import render_json_report, render_markdown_report
 else:
-    from .evaluator import evaluate_rule_suite
+    from .evaluator import evaluate_rule_suite, regression_failure
     from .models import FixtureSuite, QualityError, Rule
     from .reporting import render_json_report, render_markdown_report
 
@@ -188,17 +188,7 @@ def main(argv: list[str] | None = None) -> int:
                 prec = _percentage(metrics["precision_on_labeled_fixtures"])
                 rec = _percentage(metrics["recall_on_labeled_fixtures"])
                 errors = metrics["schema_error_cases"]
-                unexpected_schema_errors = any(
-                    result["outcome_classification"] == "missing_field_error" and result["expected_match"]
-                    for result in rep["case_results"]
-                )
-                status = (
-                    "PASS"
-                    if metrics["false_positives"] == 0
-                    and metrics["false_negatives"] == 0
-                    and not unexpected_schema_errors
-                    else "REVIEW"
-                )
+                status = "REVIEW" if regression_failure(rep) else "PASS"
                 if status == "REVIEW":
                     all_passed = False
 

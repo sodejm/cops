@@ -1,0 +1,63 @@
+{
+  "stage": "implementation",
+  "request": "Correct the Detection Quality playback verdict during v0.1.0 qualification.",
+  "scope": "Local synthetic fixtures, suite verdict and recovery documentation.",
+  "setup": "Use the repository development environment and private copies of packaged rules and labeled events.",
+  "constraints": "Keep schema errors separate from measured false negatives. Retain the deliberate missing-field controls.",
+  "steps": [
+    {
+      "action": "Apply a common rule-level decision to the direct suite and playback, then restore inputs and repeat.",
+      "paths": [
+        "plugins/detection-hunting/detection-quality-workbench/detectionquality/evaluator.py",
+        "plugins/detection-hunting/detection-quality-workbench/detectionquality/cli.py",
+        "plugins/detection-hunting/detection-quality-workbench/scripts/run_demo.py",
+        "plugins/detection-hunting/detection-quality-workbench/tests/test_detection_quality_playback.py",
+        "plugins/detection-hunting/detection-quality-workbench/docs/PLAYBOOK.md",
+        "plugins/detection-hunting/detection-quality-workbench/README.md",
+        "plugins/detection-hunting/detection-quality-workbench/docs/VERIFICATION.md",
+        "specs/detection-quality-workbench.spec.md",
+        "CHANGELOG.md",
+        "docs/THREAT_MODEL.md"
+      ],
+      "verify": {
+        "command": "python -m pytest -q plugins/detection-hunting/detection-quality-workbench/tests",
+        "expected": "All workbench tests pass, including the three copied-fixture regressions and recovery."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "python plugins/detection-hunting/detection-quality-workbench/scripts/run_demo.py",
+      "runner": "pytest",
+      "paths": [
+        "plugins/detection-hunting/detection-quality-workbench/detectionquality/evaluator.py",
+        "plugins/detection-hunting/detection-quality-workbench/detectionquality/cli.py",
+        "plugins/detection-hunting/detection-quality-workbench/scripts/run_demo.py",
+        "plugins/detection-hunting/detection-quality-workbench/tests/test_detection_quality_playback.py",
+        "specs/detection-quality-workbench.spec.md"
+      ],
+      "given": "A private copy of the bundled rules and synthetic fixtures.",
+      "when": "The complete fixtures are evaluated twice.",
+      "then": "Both rule reports and a fresh passing summary preserve the intended schema errors.",
+      "test": "plugins/detection-hunting/detection-quality-workbench/tests/test_detection_quality_playback.py::test_playback_writes_rule_reports_and_schema_failures"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "python plugins/detection-hunting/detection-quality-workbench/scripts/run_demo.py",
+      "runner": "pytest",
+      "paths": [
+        "plugins/detection-hunting/detection-quality-workbench/detectionquality/evaluator.py",
+        "plugins/detection-hunting/detection-quality-workbench/detectionquality/cli.py",
+        "plugins/detection-hunting/detection-quality-workbench/scripts/run_demo.py",
+        "plugins/detection-hunting/detection-quality-workbench/tests/test_detection_quality_playback.py",
+        "specs/detection-quality-workbench.spec.md"
+      ],
+      "given": "A private copy of the bundled rules and synthetic fixtures.",
+      "when": "One expected match loses a required field, including a null value or a matching boundary case.",
+      "then": "Playback exits 2 and leaves no summary. The direct suite reports REVIEW. Restoring the field restores the passing summary.",
+      "test": "plugins/detection-hunting/detection-quality-workbench/tests/test_detection_quality_playback.py::test_expected_match_needs_complete_telemetry"
+    }
+  ],
+  "pending": []
+}

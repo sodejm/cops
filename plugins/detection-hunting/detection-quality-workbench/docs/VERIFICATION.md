@@ -152,6 +152,15 @@ The host exercise itself supplies no live-service or offensive-action authority.
 
 ### v0.1.0 supplied-artifact qualification
 
+In a private copy, remove `IPAddress` from the synthetic event in `CASE-POS-01`
+without changing its expected match. Repeat with a null required field in a
+matching SPL case and a missing field in a matching boundary case. For each
+trial, start with a successful playback, then rerun in the same directory.
+Require exit 2 and no `playback-summary.json`. Check that `test-suite` exits 1
+and marks the rule `REVIEW`. Use `evaluate --json` on the affected pair
+to confirm `missing_field_error` for that case.
+Restore the copy and compare the new passing summary to the original.
+
 The repository exercise qualifies the supplied-local-artifact path when copied
 rule and fixture directories pass the playback, malformed and misbound inputs
 fail cleanly, stale anchored events remain non-matches, and a socket-blocked

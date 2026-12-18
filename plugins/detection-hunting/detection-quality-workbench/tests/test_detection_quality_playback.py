@@ -9,6 +9,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 PLUGIN_ROOT = Path(__file__).resolve().parent.parent
 RUNNER = PLUGIN_ROOT / "scripts" / "run_demo.py"
 
@@ -65,6 +67,65 @@ def test_playback_writes_rule_reports_and_schema_failures(tmp_path: Path) -> Non
         assert report["schema_version"] == "cops.detection-quality-report/v2"
         assert any(case["outcome_classification"] == "missing_field_error" for case in report["case_results"])
         assert (out_dir / item["markdown_report"]).is_file()
+
+
+@pytest.mark.parametrize(
+    ("rule", "case_id", "field", "null_value"),
+    [
+        ("RULE-KQL-ENTRA-ANOMALOUS-SIGNIN", "CASE-POS-01", "IPAddress", False),
+        ("RULE-SPL-DEFENDER-POWERSHELL-EXEC", "CASE-SPL-POS-02", "Computer", True),
+        ("RULE-SPL-DEFENDER-POWERSHELL-EXEC", "CASE-SPL-BND-NO-SUPPRESSION", "User", False),
+    ],
+)
+def test_expected_match_needs_complete_telemetry(
+    tmp_path: Path, rule: str, case_id: str, field: str, null_value: bool
+) -> None:
+    """One unscored expected match overrides other matches and an earlier pass."""
+    rules = PLUGIN_ROOT / "rules"
+    fixtures = shutil.copytree(PLUGIN_ROOT / "fixtures", tmp_path / "fixtures")
+    output = tmp_path / "playback"
+    summary = output / "playback-summary.json"
+    baseline = _run_playback(rules, fixtures, output)
+    assert baseline.returncode == 0, baseline.stderr
+    original = summary.read_bytes()
+
+    source = fixtures / f"{rule}.json"
+    raw = source.read_bytes()
+    suite = json.loads(raw)
+    case = next(item for item in suite["cases"] if item["case_id"] == case_id)
+    assert case["expected_match"] is True
+    event = case["events"][0]
+    assert event.pop(field) is not None
+    if null_value:
+        event[field] = None
+    source.write_text(json.dumps(suite), encoding="utf-8")
+
+    direct = subprocess.run(
+        [
+            sys.executable,
+            str(PLUGIN_ROOT / "detectionquality" / "cli.py"),
+            "test-suite",
+            "--rules-dir",
+            str(rules),
+            "--fixtures-dir",
+            str(fixtures),
+        ],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert direct.returncode == 1, direct.stderr
+    assert any(line.startswith(rule) and line.endswith("REVIEW") for line in direct.stdout.splitlines())
+    for target in (output, tmp_path / "fresh"):
+        rejected = _run_playback(rules, fixtures, target)
+        assert rejected.returncode == 2, rejected.stdout
+        assert f"{rule}: missing required fields for an expected match" in rejected.stderr
+        assert not (target / summary.name).exists()
+
+    source.write_bytes(raw)
+    restored = _run_playback(rules, fixtures, output)
+    assert restored.returncode == 0, restored.stderr
+    assert summary.read_bytes() == original
 
 
 def test_playbook_summary_matches_packaged_outputs(tmp_path: Path) -> None:
