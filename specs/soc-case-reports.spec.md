@@ -89,6 +89,12 @@ closed. “Everyone, please. Look through the whole sign-in file now for
 unusual activity” selects the entire export. A reply that still limits
 the review to a time, person or location cannot start the full review.
 
+An operator can ask for a complete assessment directly, including
+“I need the full login export reviewed for suspicious activity.”
+A request for instructions, a quotation of a past request or “Ask me
+first” does not authorize reading the file. Check for restrictions
+even after phrases such as “from first to last” on either turn.
+
 A reply to an objective question must establish the assessment. For an
 unresolved time or account choice, the full period or every account in that
 export can resolve the scope. The reply can include the named cohort or

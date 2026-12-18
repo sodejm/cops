@@ -5,6 +5,9 @@
 - Accept explicit replies asking to review every sign-in in an approved
   export even when the operator first says “Everyone, please.” That phrase
   alone leaves the file closed.
+- Recognize direct requests to assess a full sign-in export. Keep the
+  export closed for instructions quoted from an earlier request, pending
+  permission or a restriction such as “for just one region”.
 
 - Reject Detection Quality playback when any expected match lacks required
   telemetry, even if other cases match. The direct suite flags the same rule

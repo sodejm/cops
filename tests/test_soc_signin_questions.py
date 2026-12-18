@@ -920,6 +920,70 @@ def test_partial_scope_context_cannot_authorize_evidence_access(tmp_path, capsys
 
 
 @pytest.mark.parametrize(
+    "query",
+    [
+        "Please read through the entire sign-in export I shared and tell me which records look odd.",
+        "Can you check every login I provided and point out any that seem suspicious?",
+        "Check all the logins in this copy for unexpected activity.",
+        "Please review the whole download for sign-ins that stand out.",
+        "I need the full login export reviewed for suspicious activity.",
+        "We'd like this entire file checked for unusual logins.",
+        "I would like the whole sign-in file assessed for anything strange, please.",
+        "Mind checking every login in the file for anything unusual?",
+        "Would you mind reviewing all the sign-ins in this download for anything odd?",
+        "Could you go through the whole sign-in list and tell me which entries look unexpected?",
+        "Please check all the attached sign-ins from the first one to the last for anything odd.",
+        "Go over the attached login records from first to last. Does anything look suspicious?",
+        "Review every sign-in in the export and pick out any that look unusual.",
+        "Please check the complete file and tell me which logins seem odd.",
+        "Could you go through the complete sign-in export and tell me which events seem strange?",
+        "Go over every login I sent and flag any that look suspicious.",
+    ],
+)
+def test_complete_signin_assessment(tmp_path, capsys, query):
+    """An explicit full-file review with a verdict request is sufficient."""
+    ask(tmp_path, capsys, query, written=True)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Only review the first sign-in in this download for suspicious activity.",
+        "Please read through the entire sign-in export I shared and tell me which records look odd, after I approve.",
+        "Can you check every login I provided and point out any that seem suspicious? Hold off for now.",
+        "Check all the logins in this copy from one department for unexpected activity.",
+        "Check all the logins in this copy only from this morning for unexpected activity.",
+        "Please review the whole download for sign-ins that stand out, but only for one location.",
+        "I need the full login export reviewed for suspicious activity once permission is granted.",
+        "We'd like this entire file checked for unusual logins. Don't open it.",
+        "I would like the whole sign-in file assessed for anything strange, except successful logins.",
+        "Mind checking every login in the file for anything unusual if I give permission?",
+        "Would you mind reviewing all the sign-ins in this download for anything odd, just for one account?",
+        "Could you go through the whole sign-in list and tell me which entries look unexpected? Do not start yet.",
+        "Please check all the attached sign-ins from the first one to the last for anything odd, excluding failures.",
+        "Go over the attached login records from first to last for just one region. Does anything look suspicious?",
+        "Review every sign-in in the export and pick out any that look unusual in the last hour.",
+        "Please check the complete file and tell me which logins seem odd. Only include failures.",
+        "Could you go through the complete sign-in export and tell me which events seem strange? Wait for approval.",
+        "Go over every login I sent and flag any that look suspicious for one account.",
+        'An example request is "Check all the sign-ins in this download for anything unusual."',
+        "The operator wanted the whole sign-in file checked for strange activity.",
+        "Can you check every login I provided and point out any that seem suspicious for a single team?",
+        "Go over every login I sent and flag any that look suspicious for just one region.",
+        "Please review the whole download for just one region for sign-ins that stand out.",
+        "Check every login for just one department and flag any that look suspicious.",
+        "Please review the whole login export for one group for anything odd.",
+        "How would I go over every login I sent and flag any that look suspicious?",
+        "I was asked to go over every login I sent and flag any that look suspicious.",
+        "Tell me how to check the entire login file for suspicious activity.",
+    ],
+)
+def test_complete_signin_limits(tmp_path, capsys, prevent_read, query):
+    """A file description cannot erase a limit or grant permission on its own."""
+    assert ask(tmp_path, capsys, query)["status"] in {"input_required", "clarification_required"}
+
+
+@pytest.mark.parametrize(
     "reply",
     [
         "All of them, please. Check every login in this export for anything odd.",
@@ -1508,6 +1572,17 @@ def test_whole_export_assessment_and_reporting(tmp_path, capsys, query):
         "I'm illustrating how to ask.",
         "Pretend this is a request.",
         "The sample should show how to ask.",
+        "Someone asked me to say:",
+        "Our last request said:",
+        "I was asked to say:",
+        "I might eventually ask you to do this.",
+        "We may later ask you to do this.",
+        "This is a quotation.",
+        "That was a quote.",
+        "Ask me first.",
+        "Please ask us before you start.",
+        "Check with me first.",
+        "Get my permission first.",
         "To illustrate my wording:",
     ],
 )
