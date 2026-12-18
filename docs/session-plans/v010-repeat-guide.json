@@ -12,6 +12,7 @@
         "plugins/detection-hunting/soc-investigation-workbench/docs/VERIFICATION.md",
         "plugins/detection-hunting/detection-quality-workbench/docs/VERIFICATION.md",
         "tests/test_validate_docs.py",
+        "docs/session-plans/v010-signin-records.json",
         "docs/THREAT_MODEL.md",
         "CHANGELOG.md"
       ],
