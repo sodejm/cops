@@ -19,21 +19,6 @@
         "command": "python -m pytest -q tests/test_soc_signin_questions.py tests/test_soc_ask.py tests/test_soc_single_signin.py tests/step_defs/test_soc_case_reports_steps.py",
         "expected": "Clear requests produce a case and report. Scope and objective choices pause before reading. A whole-file assessment needs an affirmative request. A review directive can inherit a clearly established activity assessment. File context never supplies scope or purpose by itself."
       }
-    },
-    {
-      "action": "Ask before reading when a preferred period competes with a whole-file option. Preserve separate restrictions on either side and validate the reply against the original request.",
-      "paths": [
-        "cops/cli.py",
-        "cops/workflows/signin_intake.py",
-        "tests/test_soc_signin_questions.py",
-        "specs/soc-case-reports.spec.md",
-        "docs/THREAT_MODEL.md",
-        "CHANGELOG.md"
-      ],
-      "verify": {
-        "command": "python -m pytest -q tests/test_soc_signin_questions.py -k preferred_period",
-        "expected": "A single question precedes access. Only a clear, unconditional whole-file reply resolves an open record choice. Restrictions and other decisions keep the reader closed."
-      }
     }
   ],
   "acceptance": [
@@ -243,66 +228,6 @@
       "then": "Keep the export unopened until the operator selects a scope.",
       "runner": "pytest",
       "test": "tests/test_soc_signin_questions.py::test_complete_file_description_cannot_resolve_a_scope_choice",
-      "paths": [
-        "cops/cli.py",
-        "cops/workflows/signin_intake.py",
-        "tests/test_soc_signin_questions.py",
-        "specs/soc-case-reports.spec.md"
-      ]
-    },
-    {
-      "kind": "success",
-      "entrypoint": "cops ask",
-      "given": "An assessment with a preference and two permitted record choices.",
-      "when": "The operator first requests the assessment and then chooses the entire export.",
-      "then": "Ask one record question without reading, then write the requested case and report.",
-      "runner": "pytest",
-      "test": "tests/test_soc_signin_questions.py::test_preferred_period_is_an_open_record_choice",
-      "paths": [
-        "cops/cli.py",
-        "cops/workflows/signin_intake.py",
-        "tests/test_soc_signin_questions.py",
-        "specs/soc-case-reports.spec.md"
-      ]
-    },
-    {
-      "kind": "boundary",
-      "entrypoint": "cops ask",
-      "given": "An open choice and an independent period limit or advice-only instruction.",
-      "when": "The instruction appears before or after the choice, with or without a whole-file reply.",
-      "then": "Require new input and keep the export closed.",
-      "runner": "pytest",
-      "test": "tests/test_soc_signin_questions.py::test_preferred_period_preserves_separate_instruction",
-      "paths": [
-        "cops/cli.py",
-        "cops/workflows/signin_intake.py",
-        "tests/test_soc_signin_questions.py",
-        "specs/soc-case-reports.spec.md"
-      ]
-    },
-    {
-      "kind": "boundary",
-      "entrypoint": "cops ask",
-      "given": "A preference and a separate unresolved decision or inconsistent clock ranges.",
-      "when": "The user submits the request alone or with a whole-file reply.",
-      "then": "Do not open the file or offer a reply to resolve multiple decisions.",
-      "runner": "pytest",
-      "test": "tests/test_soc_signin_questions.py::test_preferred_period_cannot_clear_another_decision",
-      "paths": [
-        "cops/cli.py",
-        "cops/workflows/signin_intake.py",
-        "tests/test_soc_signin_questions.py",
-        "specs/soc-case-reports.spec.md"
-      ]
-    },
-    {
-      "kind": "boundary",
-      "entrypoint": "cops ask",
-      "given": "A sign-in review with a preference between Monday and the entire file.",
-      "when": "The reply repeats a period or adds an approval condition.",
-      "then": "Leave the export unopened and ask for new input.",
-      "runner": "pytest",
-      "test": "tests/test_soc_signin_questions.py::test_preferred_period_requires_a_clear_reply",
       "paths": [
         "cops/cli.py",
         "cops/workflows/signin_intake.py",
