@@ -23,6 +23,17 @@
         "command": "python -m pytest -q plugins/detection-hunting/detection-quality-workbench/tests",
         "expected": "All workbench tests pass, including the three copied-fixture regressions and recovery."
       }
+    },
+    {
+      "verify": {
+        "command": "python scripts/agent/check_headless_operations.py",
+        "expected": "The generated operation inventories validate without any stale paths."
+      },
+      "action": "Rebuild the operation digests after changing the CLI, and verify the catalog.",
+      "paths": [
+        "catalog/features.json",
+        "plugins/detection-hunting/detection-quality-workbench/org.cops/operations.json"
+      ]
     }
   ],
   "acceptance": [
@@ -57,6 +68,19 @@
       "when": "One expected match loses a required field, including a null value or a matching boundary case.",
       "then": "Playback exits 2 and leaves no summary. The direct suite reports REVIEW. Restoring the field restores the passing summary.",
       "test": "plugins/detection-hunting/detection-quality-workbench/tests/test_detection_quality_playback.py::test_expected_match_needs_complete_telemetry"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "python scripts/agent/check_headless_operations.py",
+      "runner": "pytest",
+      "paths": [
+        "catalog/features.json",
+        "plugins/detection-hunting/detection-quality-workbench/org.cops/operations.json"
+      ],
+      "given": "The Detection Quality CLI now uses the shared playback decision.",
+      "when": "The package and feature inventories are compared with the shipped source.",
+      "then": "All four affected operation fingerprints in both inventories match the revised implementation.",
+      "test": "tests/test_headless_inventory.py::test_generated_metadata_is_closed_current_and_truthful"
     }
   ],
   "pending": []
