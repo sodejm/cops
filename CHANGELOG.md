@@ -12,6 +12,10 @@
   for the three beta workbenches, including which examples used installed
   commands and which results came from saved displays.
 
+- Give each verification run its own branch and record name. Explain how
+  to compare the SOC mailbox handoff with its source and how to recognize
+  stale Detection Quality reports after a failed replay.
+
 - Ask which records to use for “Review morning sign-ins for unusual
   account access.” Keep separate permission limits in force even after
   a reply requesting the whole export.

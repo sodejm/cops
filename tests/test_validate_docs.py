@@ -418,3 +418,57 @@ def test_partial_workbench_records_keep_independent_review_open():
         else:
             assert "| Fresh repeat and second operator | blocked |" in content
             assert "## Review decision\n\n**Pending.**" in content
+
+
+def test_repeat_records_separate_runs_without_replacing_an_existing_record():
+    """Check the documented branch and file conventions without running pasted shell code."""
+    guide = (validate_docs.ROOT / "docs/plugin-verification.md").read_text(encoding="utf-8")
+    prepare, record = guide.split("## Record the run", 1)
+    assert "RUN_ID=$(python3" in prepare
+    assert '"codex/qualify-${PLUGIN_ID:?}-${RUN_ID:?}" origin/HEAD &&' in record
+    assert '/${RUN_DATE:?}-${TESTED_SHORT_REVISION:?}-$RUN_ID.md"' in record
+    assert 'record.open("xb")' in record
+    assert (validate_docs.ROOT / "docs/templates/PLUGIN_VERIFICATION_RECORD.md").is_file()
+
+
+def test_mailbox_comparison_follows_the_supplied_case_and_gap():
+    """Match the Markdown gap row to the bundled result and the saved report name."""
+    package = validate_docs.ROOT / "plugins/detection-hunting/soc-investigation-workbench"
+    guide = (package / "docs/VERIFICATION.md").read_text(encoding="utf-8")
+    check = guide.split("### Check an independent mailbox gap", 1)[1].split("\n## ", 1)[0]
+    case = json.loads((package / "examples/case.json").read_bytes())
+    gap = json.loads((package / "examples/mailbox-gap.json").read_bytes())
+    row = " | ".join(f"`{gap[key]}`" for key in ("step_id", "outcome", "coverage"))
+    assert f"| {row} |" in check
+    assert f"| **Case ID** | `{case['id']}` |" in check
+    assert '> "$COPS_SOC_RUN/mailbox-report.json"' in check
+    assert 'run / "mailbox-report.json"' in check
+    assert 'report["snapshot_hash"] == handoff["snapshot_hash"] == digest' in check
+
+
+def test_detection_quality_trials_start_with_matched_populated_events():
+    """Verify that each documented negative trial changes a real positive fixture."""
+    package = validate_docs.ROOT / "plugins/detection-hunting/detection-quality-workbench"
+    guide = (package / "docs/VERIFICATION.md").read_text(encoding="utf-8")
+    assert guide.index("### Prepare an independent comparison") < guide.index("## Baseline checks")
+    section = guide.split("### v0.1.0 supplied-artifact qualification", 1)[1]
+    commands, clients = section.split("The installed command examples", 1)
+    kql = "RULE-KQL-ENTRA-ANOMALOUS-SIGNIN"
+    spl = "RULE-SPL-DEFENDER-POWERSHELL-EXEC"
+    for rule, name, field, instructions in (
+        (kql, "CASE-POS-01", "IPAddress", commands),
+        (spl, "CASE-SPL-POS-02", "Computer", commands),
+        (spl, "CASE-SPL-BND-NO-SUPPRESSION", "User", commands),
+        (kql, "CASE-POS-01", "IPAddress", clients),
+        (spl, "CASE-SPL-POS-01", "Computer", clients),
+        (kql, "CASE-WINDOW-LOWER-BOUND", "IPAddress", clients),
+    ):
+        assert f"`{name}`" in instructions and f"`{field}`" in instructions
+        suite = json.loads((package / "fixtures" / f"{rule}.json").read_bytes())
+        assert suite["target_rule_id"] == rule
+        (case,) = (item for item in suite["cases"] if item["case_id"] == name)
+        assert case["expected_match"] is True
+        assert case["events"][0][field] is not None
+    assert 'test ! -e "$FRESH/playback-summary.json"' in commands
+    assert 'test ! -e "$DQ_RUN/reports/playback-summary.json"' in commands
+    assert 'diff -r "$DQ_RUN/baseline" "$DQ_RUN/reports"' in commands

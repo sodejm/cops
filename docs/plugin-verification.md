@@ -58,16 +58,18 @@ selects Detection Quality Workbench.
 PLUGIN_ID=detection-quality-workbench
 PLAYBOOK=plugins/detection-hunting/detection-quality-workbench/docs/VERIFICATION.md
 RUN_DATE=$(date -u +%Y-%m-%d)
+RUN_ID=$(python3 -c 'import secrets; print(secrets.token_hex(6))') || exit 1
 TESTED_REVISION=$(git rev-parse HEAD)
 TESTED_SHORT_REVISION=$(git rev-parse --short "$TESTED_REVISION")
-printf '%s\n' "$PLUGIN_ID" "$PLAYBOOK" "$RUN_DATE" "$TESTED_REVISION" "$TESTED_SHORT_REVISION"
+printf '%s\n' "$PLUGIN_ID" "$PLAYBOOK" "$RUN_DATE" "$RUN_ID" "$TESTED_REVISION" "$TESTED_SHORT_REVISION"
 python3 --version
 git status --short --branch
 python3 -m cops doctor
 python3 -m cops info "$PLUGIN_ID"
 ```
 
-Save those values in your run notes before changing branches or shells. Also
+Save those values before changing branches or shells. Generate a new
+`RUN_ID` for each operator and repeat, even on the same day. Also
 record the package version, working-tree state, Python version, OS, host
 name/version, and input digests. Qualify a clean revision. If you test local
 changes, identify the exact patch and repeat the run on the review revision.
@@ -176,19 +178,33 @@ contract. A run record can document observations without changing those fields.
 ## Record the run
 
 Copy [the verification record template](templates/PLUGIN_VERIFICATION_RECORD.md)
-to `docs/verification/<plugin-id>/<date>-<short-commit>.md` on a fresh,
+to `docs/verification/<plugin-id>/<date>-<short-commit>-<run-id>.md` on a fresh,
 dedicated branch based on the fetched remote default branch. Use an isolated
 worktree when the current checkout serves another task. Use the `PLUGIN_ID`,
-`RUN_DATE`, and `TESTED_SHORT_REVISION` saved at the start of the run. In a new
+`RUN_DATE`, `RUN_ID` and `TESTED_SHORT_REVISION` saved at the start of the run. In a new
 shell, restore those values from your run notes before continuing.
 
 ```bash
-git fetch origin
-git switch -c codex/qualify-detection-quality-workbench origin/HEAD
-mkdir -p "docs/verification/$PLUGIN_ID"
-COPS_RECORD="docs/verification/$PLUGIN_ID/$RUN_DATE-$TESTED_SHORT_REVISION.md"
-cp docs/templates/PLUGIN_VERIFICATION_RECORD.md "$COPS_RECORD"
+git fetch origin &&
+git switch -c "codex/qualify-${PLUGIN_ID:?}-${RUN_ID:?}" origin/HEAD &&
+mkdir -p "docs/verification/$PLUGIN_ID" &&
+COPS_RECORD="docs/verification/$PLUGIN_ID/${RUN_DATE:?}-${TESTED_SHORT_REVISION:?}-$RUN_ID.md" &&
+python3 - "$COPS_RECORD" <<'PY'
+from pathlib import Path
+import sys
+
+template = Path("docs/templates/PLUGIN_VERIFICATION_RECORD.md").read_bytes()
+record = Path(sys.argv[1])
+with record.open("xb") as output:
+    output.write(template)
+print(record)
+PY
 ```
+
+Continue only after a successful exit and a printed path. A branch or
+file collision stops the sequence. Check the saved values and preserve
+existing records, including any partial file from an interrupted write.
+Use a fresh ID for a new attempt and record the change in your notes.
 
 Fill every field. Record the saved full `TESTED_REVISION` and the playbook path
 at that revision. Include command exit codes, expected and observed results,

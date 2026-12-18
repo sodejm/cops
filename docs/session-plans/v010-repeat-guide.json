@@ -1,0 +1,66 @@
+{
+  "stage": "implementation",
+  "request": "Make the v0.1.0 repeat instructions usable for the reviewer and preserve evidence of separate runs.",
+  "scope": "Shared record creation, the synthetic SOC mailbox handoff and offline Detection Quality regression instructions.",
+  "setup": "Use a clean checkout with Python 3.14, pytest and Git. Use disposable copies for each fictional example.",
+  "constraints": "Record actual results and preserve existing records. Never execute Markdown in CI. Approved representative examples, second-operator testing, host checks and the final human decision remain open.",
+  "steps": [
+    {
+      "action": "Check the cited input fields, output comparisons and safe record creation in the three guides. Repeat the fictional exercises in private temporary directories.",
+      "paths": [
+        "docs/plugin-verification.md",
+        "plugins/detection-hunting/soc-investigation-workbench/docs/VERIFICATION.md",
+        "plugins/detection-hunting/detection-quality-workbench/docs/VERIFICATION.md",
+        "tests/test_validate_docs.py",
+        "docs/THREAT_MODEL.md",
+        "CHANGELOG.md"
+      ],
+      "verify": {
+        "command": "python3 -m pytest -q tests/test_validate_docs.py",
+        "expected": "The guides refer to the supplied inputs, require separate evidence for each repeat and check stale files after a failed playback."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "boundary",
+      "entrypoint": "docs/plugin-verification.md",
+      "given": "Two operators repeat a comparison on the same revision and day.",
+      "when": "They follow the record creation guide.",
+      "then": "The run ID distinguishes branches and files and the exclusive write preserves existing evidence.",
+      "runner": "pytest",
+      "test": "tests/test_validate_docs.py::test_repeat_records_separate_runs_without_replacing_an_existing_record",
+      "paths": [
+        "docs/plugin-verification.md",
+        "tests/test_validate_docs.py"
+      ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "plugins/detection-hunting/soc-investigation-workbench/docs/VERIFICATION.md",
+      "given": "An operator has retained the mailbox report and handoff.",
+      "when": "They check the identifiers, snapshot digest and coverage.",
+      "then": "The guide identifies the supplied case, its unavailable step and the matching report file.",
+      "runner": "pytest",
+      "test": "tests/test_validate_docs.py::test_mailbox_comparison_follows_the_supplied_case_and_gap",
+      "paths": [
+        "plugins/detection-hunting/soc-investigation-workbench/docs/VERIFICATION.md",
+        "tests/test_validate_docs.py"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "plugins/detection-hunting/detection-quality-workbench/docs/VERIFICATION.md",
+      "given": "An operator changes a positive case in a private fixture copy.",
+      "when": "They compare fresh and reused playback and restore the copy.",
+      "then": "The instructions identify populated fields in each supplied positive case and check summary removal and recovery.",
+      "runner": "pytest",
+      "test": "tests/test_validate_docs.py::test_detection_quality_trials_start_with_matched_populated_events",
+      "paths": [
+        "plugins/detection-hunting/detection-quality-workbench/docs/VERIFICATION.md",
+        "tests/test_validate_docs.py"
+      ]
+    }
+  ],
+  "pending": []
+}
