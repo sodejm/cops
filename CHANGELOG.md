@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Ask which sign-in records to review when a preferred time range and the
+  entire export are both options. A whole-file answer leaves the file
+  closed if a separate period limit or an advice-only request still applies.
+
 - Document [the offline checks and remaining work](docs/verification/v0.1.0.md#workbench-results-on-18-december)
   for the three beta workbenches, including which examples used installed
   commands and which results came from saved displays.

@@ -242,7 +242,7 @@ _POSTPONED_REVIEW = re.compile(
 _DISCUSS_REQUEST = re.compile(
     r"\b(?:proofread\w*|description|passage|line breaks?|margins?|editing|(?:wording|phrasing)(?! for )|punctuation|formatting|spelling|grammar|page numbers?|"
     r"(?:this|that|the|a|an) (?:sentence|line|phrase)|(?:file|export|attachment) ?name|"
-    r"font|buttons?|mockups?|screen|columns?(?! headings?))\b|"
+    r"font|buttons?|mockups?|screen|columns?(?! headings?)|advice|guidance only|only guidance)\b|"
     r"\b(?:(?:title|headings?|subject line|agenda item|outline) "
     r"(?:ideas?|for|about|from|of)|(?:help (?:me |us )?with|suggest|propose|check|review|verify|provide|choose) "
     r"(?:(?:a|an|the|my|our|this|that|some|meeting|calendar) ){0,3}"
@@ -1643,6 +1643,7 @@ def _blocked(query: str, assessment: bool) -> bool:
         or _EXAMPLE_REQUEST.search(instruction)
         or _POSTPONED_REVIEW.search(instruction)
         or _EXCLUDED_RECORDS.search(query)
+        or _competing_period_limit(query)
         or _limited_permission(instruction)
         or _PENDING_PERMISSION.search(_DIRECT_ASSESSMENT.sub(" ", _ASK_DIMENSION.sub("", instruction)))
         or _DISCUSS_REQUEST.search(instruction)
@@ -1731,6 +1732,152 @@ _PERIOD_CHOICE = re.compile(
 )
 
 
+# A preference can leave a choice open. Both options must name records.
+# Keep these clauses closed so "whether to share" or "once approved" can
+# never be consumed as part of the choice.
+# These are labels, not timestamps to filter on. Compare both endpoints and
+# the explicit zone. Never infer a zone, shift a time or apply a preferred range.
+_CLOCK = r"(?:[01][0-9]|2[0-3]):[0-5][0-9]"
+_CLOCK_RANGE = rf"{_CLOCK}(?: ?[-–] ?| to ){_CLOCK}(?: utc)?"
+_PREFERRED_TIME = (
+    rf"(?:{_WEEKDAY}|(?:this )?{_DAY_PART}|weekend|weekday|midday|noon|early hours|yesterday|today|"
+    rf"(?:first|past|last) (?:hour|day|week)|{_CLOCK_RANGE})"
+)
+_PERIOD_LABEL = re.compile(rf"\b{_PREFERRED_TIME}\b")
+_PREFERRED_RECORDS = (
+    rf"(?:the )?{_PREFERRED_TIME}(?:'s)?(?: (?:{_RECORD_UNIT}|window|slice|interval|period))?"
+)
+# Match a complete instruction independently of the surrounding preferences.
+# A user can name the same period in a preference and a binding restriction.
+_ONLY_PERIOD = re.compile(
+    rf"(?:^|[.!?;,] )(?:(?:and|but) )?(?:please )?(?:(?:assess|check|review|use|include) (?:only|just)|"
+    rf"(?:only|just) (?:assess|check|review|use|include)) {_PREFERRED_RECORDS}(?=[.!?;,]|$)"
+)
+_SOFTENER = r"(?:(?:slight|tentative|soft|mild|gentle) )?"
+_PREFERENCE = re.compile(
+    rf"(?:(?:(?:i(?:'d| would)? )?(?:slightly |tentatively |mildly |softly )?"
+    rf"(?:prefer|favou?r|favou?ring|lean towards?|rather focus on)|i(?:'m| am) (?:inclined|leaning) towards?|"
+    rf"my {_SOFTENER}preference is|(?:with|i have) a {_SOFTENER}preference for) {_PREFERRED_RECORDS}|"
+    rf"{_PREFERRED_RECORDS} (?:(?:is|are|would be) my (?:preference|first choice)|sounds? preferable|appeals? to me))"
+    r"(?: without deciding| if possible| but (?:i )?have(?:n't| not) chosen)?"
+)
+_PREFERRED_REFERENCE = r"(?:those|them|that(?: day| period| slice)?)"
+_FULL_ALTERNATIVE = (
+    rf"(?:{_ALL_RECORDS}(?: (?:in|from) the {_FILE})?|all of (?:them|the {_FILE})|the {_COMPLETE} "
+    rf"(?:(?:fictional|supplied|attached|local|sign[ -]?in) )?{_FILE})"
+)
+_CONSIDERING = r"(?:(?:i'm|i am) (?:still )?|still )"
+_UNDECIDED = (
+    rf"(?:{_CONSIDERING}(?:torn|choosing|deciding|undecided)|(?:i )?have(?:n't| not) (?:chosen|decided)) "
+    rf"between {_PREFERRED_REFERENCE} and"
+)
+_ALTERNATIVE = re.compile(
+    rf"(?:{_UNDECIDED} {_FULL_ALTERNATIVE}|"
+    rf"{_CONSIDERING}undecided about (?:using|including) {_FULL_ALTERNATIVE}|"
+    rf"(?:i )?have(?:n't| not) decided whether to (?:use|include|review) {_FULL_ALTERNATIVE}|"
+    rf"{_FULL_ALTERNATIVE} is (?:(?:also|still) )?an option|"
+    rf"i (?:may|might) want {_FULL_ALTERNATIVE}(?: assessed| reviewed)? instead|"
+    rf"either {_PREFERRED_REFERENCE} or {_FULL_ALTERNATIVE} could be (?:assessed|reviewed)|"
+    rf"{_CONSIDERING}considering {_FULL_ALTERNATIVE}(?: for the (?:assessment|review))?)[.!]?"
+)
+_NOT_DECIDED = r"i have(?:n't| not) (?:chosen|decided|settled)"
+_PERIOD_OPTIONS = re.compile(
+    rf"(?:{_CONSIDERING}(?:(?:torn|choosing|deciding|undecided) between|weighing|"
+    rf"not sure whether to (?:use|include|cover))|i (?:still )?need to choose between|"
+    rf"{_NOT_DECIDED} (?:between|on|whether (?:the scope is|you should (?:examine|review|use)))|"
+    rf"the scope is (?:still )?undecided between|i am not yet decided between|"
+    rf"should (?:we|the review|the assessment) (?:cover|include|use)|in either) {_RECORD_OPTIONS}"
+)
+_FULL_OPTION = re.compile(rf"(?:checking )?{_FULL_ALTERNATIVE}")
+_TIME_OPTION = re.compile(rf"(?:checking )?(?:only |just )?{_PREFERRED_RECORDS}")
+# "Access" also denotes permission. Recognize only a complete question
+# about observed activity, and only alongside a separate record choice.
+_NAMED_ACCOUNT = r"(?:this|the|my) (?:(?:fictional|made-up|sample) )?account"
+_ACCOUNT_ACTIVITY = rf"(?:{_NAMED_ACCOUNT}(?:'s)? access|the access (?:to|(?:recorded|shown) for) {_NAMED_ACCOUNT})"
+_ACCESS_PREDICATE = (
+    r"(?:does|did|(?:could|would) you say|(?:please )?"
+    r"(?:judge|assess|check|i'm curious|(?:could|would) you tell me) "
+    rf"(?:if|whether)) {_ACCOUNT_ACTIVITY} (?:looks?|seems?|appears?|is|was)"
+)
+_ACCESS_QUESTION = re.compile(
+    rf"(?:(?:{_ACCESS_PREDICATE}|is {_ACCOUNT_ACTIVITY}) "
+    rf"(?:{_FINDING_PAIR}|{_CONCERN_ADJECTIVE}|out of the ordinary)(?: across the export)?|"
+    rf"for {_ACCOUNT_ACTIVITY}, (?:judge (?:if|whether) {_PAIRED_VERDICT}|"
+    rf"check for (?:{_CONCERN_ADJECTIVE}|{_FINDING_PAIR}) {_VERDICT_RECORDS}))"
+)
+
+# A named assessment must identify both the requested finding and its
+# subject. These forms can ask about scope but cannot authorize a file read.
+_ACTIVITY_RECORDS = rf"(?:(?:the|these) )?(?:supplied )?(?:fictional )?{_SIGNIN_NOUN}(?:s| activity)"
+_RECORD_SOURCE = rf"(?:this|the|my) (?:supplied |attached |provided )?(?:fictional )?(?:local )?{_FILE}"
+_NAMED_ASSESSMENT = re.compile(
+    rf"(?:(?:please )?{_VOICE}?(?:(?:check|assess|review) {_ACTIVITY_RECORDS} for unusualness|"
+    rf"look for unusualness in {_ACTIVITY_RECORDS}|"
+    rf"(?:tell me|assess|check) (?:whether|if) {_VERDICT_RECORDS} (?:in|from) {_RECORD_SOURCE} "
+    rf"(?:look|seem|are) {_CONCERN_ADJECTIVE})|"
+    rf"{_OPERATOR_INTENT} an unusualness assessment of {_ACTIVITY_RECORDS}|"
+    rf"{_ACTIVITY_RECORDS} needs? an unusualness assessment|"
+    rf"the requested assessment is about {_CONCERN_ADJECTIVE} {_ACTIVITY_RECORDS})(?:, please)?"
+)
+
+
+def _paired_period(match: re.Match[str], whole: re.Pattern[str], period: re.Pattern[str]) -> str | None:
+    """Extract the period from a two-option ``pair`` in either order.
+
+    The caller supplies patterns for whole-file and time options. Exactly
+    one connector (and, or, versus, against) must separate full matches.
+    """
+    pair = re.split(r" (?:and|or|versus|against) ", match["pair"])
+    if len(pair) == 2:
+        for source, subset in (pair, reversed(pair)):
+            if whole.fullmatch(source) and period.fullmatch(subset):
+                return subset
+    return None
+
+
+def _competing_period_limit(query: str) -> bool:
+    """Keep a separate period limit binding even when the other wording is unfamiliar."""
+    limit = _ONLY_PERIOD.search(query)
+    if limit is None:
+        return False
+    # Check both sides without joining unrelated words into a new period.
+    return bool(_PERIOD_LABEL.search(query, 0, limit.start()) or _PERIOD_LABEL.search(query, limit.end()))
+
+
+def _period_label(clause: str) -> str | None:
+    """Compare clock separators consistently while retaining any stated zone."""
+    if label := _PERIOD_LABEL.search(clause):
+        return re.sub(r" ?[-–] ?| to ", "-", label[0])
+    return None
+
+
+def _prefers_one_period(options: str, preference: str) -> bool:
+    """A preference must refer to the period offered alongside the whole file."""
+    choice = _PERIOD_OPTIONS.fullmatch(options)
+    preference = preference.removeprefix("i haven't decided which, but ")
+    if not choice or not _PREFERENCE.fullmatch(preference):
+        return False
+    period = _paired_period(choice, _FULL_OPTION, _TIME_OPTION)
+    return bool(period and (label := _period_label(period)) and label == _period_label(preference))
+
+
+def _preferred_period_objective(query: str) -> str | None:
+    """Return the original objective only for a complete, undecided period preference."""
+    parts = re.split(r"[.?!;] | (?=in either )|, (?:though|but) ", query, maxsplit=1)
+    if len(parts) != 2:
+        return None
+    objective, choice = parts
+    clauses = re.split(r", (?:(?:but|though|although|while|yet|and) )?|[.?!;] ", choice, maxsplit=1)
+    if len(clauses) != 2:
+        return None
+    first, second = clauses
+    second = second.removesuffix(".").removesuffix("!")
+    preference_first = _PREFERENCE.fullmatch(first) and _ALTERNATIVE.fullmatch(second)
+    if not preference_first and not _prefers_one_period(first, second):
+        return None
+    return objective
+
+
 def _before_record_choice(query: str) -> str:
     """Separate a whole-file versus time selection from the original objective."""
     match = (
@@ -1740,17 +1887,20 @@ def _before_record_choice(query: str) -> str:
         or _CHOICE_BEFORE_REQUEST.search(query)
     )
     if match is None:
+        objective = _preferred_period_objective(query)
+        if objective is None:
+            return query
+        # Normalize only a complete observed-activity question. Keep any
+        # permission clause in the objective for the original veto checks.
+        if _ACCESS_QUESTION.fullmatch(objective) or _NAMED_ASSESSMENT.fullmatch(objective):
+            return "do the sign-ins look unusual"
+        return objective
+    if not _paired_period(match, _WHOLE_CHOICE, _PERIOD_CHOICE):
         return query
-    options = re.split(r" (?:and|or|versus) ", match["pair"])
-    if len(options) == 2:
-        for whole, period in (options, reversed(options)):
-            if _WHOLE_CHOICE.fullmatch(whole) and _PERIOD_CHOICE.fullmatch(period):
-                # A leading choice is valid only with a complete assessment
-                # after the two options. Carry that goal into the question.
-                if goal := match.groupdict().get("goal"):
-                    return f"for an {goal}"
-                return query[: match.start()].rstrip()
-    return query
+    # A leading choice must retain the stated assessment after the options.
+    if goal := match.groupdict().get("goal"):
+        return f"for an {goal}"
+    return query[: match.start()].rstrip()
 
 
 def _interpret(text: str, *, allow_single: bool = False) -> _Request:
@@ -1802,7 +1952,9 @@ def _interpret(text: str, *, allow_single: bool = False) -> _Request:
     # decision in the prefix (for example, "Should I assess ...?").
     if explicit_choice and (scope is not None or not (assessment and signin)):
         return _Request(original, assessment=False, signin=signin, blocked=True, scope=None, other_goal=False)
-    if (reported_scope or explicit_choice) and scope is None:
+    if explicit_choice:
+        scope = _Scope("or only a specific time range")
+    elif reported_scope and scope is None:
         scope = _Scope(_RECORD_ALTERNATIVE)
     return _Request(
         query,

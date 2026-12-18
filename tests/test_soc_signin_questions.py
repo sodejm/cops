@@ -3181,3 +3181,194 @@ def test_observed_access_preserves_permission_limits(tmp_path, capsys, prevent_r
     for reply in (None, WHOLE):
         result = ask(tmp_path, capsys, query, reply)
         assert result["status"] == "input_required" and "--reply" not in result["message"]
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Could you tell me whether this account's access looks out of the ordinary? "
+        "I favor the afternoon sign-ins, but haven't decided whether to include the entire fictional file.",
+        "I'd like an unusual sign-in assessment, though I still need to choose between the past day and "
+        "the full export. I am inclined toward the past day.",
+        "Could you assess the supplied activity for unusual sign-ins? The scope is still undecided between "
+        "03:00–05:00 UTC and the whole export, although I have a slight preference for 03:00–05:00 UTC.",
+        "Could you tell me whether the sign-ins in this fictional local export are unusual? "
+        "I'm leaning toward Tuesday's entries, but the full file is still an option.",
+        "Do the sign-ins look unusual? Today sounds good, though we could consider every record.",
+    ],
+)
+@pytest.mark.parametrize(
+    "limit",
+    ["This is only a request for advice.", "Please assess only Tuesday.", "Only review the last week."],
+)
+@pytest.mark.parametrize("first", [True, False])
+def test_preferred_period_preserves_separate_instruction(tmp_path, capsys, prevent_read, question, limit, first):
+    """A scope reply cannot settle a separate restriction on the requested task."""
+    query = f"{limit} {question}" if first else f"{question} {limit}"
+    for reply in (None, WHOLE):
+        result = ask(tmp_path, capsys, query, reply)
+        assert result["status"] == "input_required" and "--reply" not in result["message"]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Do the sign-ins look odd? I'm choosing between 06:00-08:00 UTC and the whole file. "
+        "I prefer 06:00 to 08:00 UTC.",
+        "Review sign-ins for unusual activity. I haven't chosen between the entire file and 16:00 to 17:00. "
+        "I prefer 16:00–17:00.",
+        "Do the logins look unusual? I haven't decided between 04:00 – 05:00 UTC and the entire export. "
+        "I prefer 04:00-05:00 UTC.",
+        "Check for unusual sign-ins. I'm undecided between this afternoon and every entry, "
+        "though I lean toward this afternoon.",
+        "Are the sign-ins unusual? I'm choosing between all records and today's entries, "
+        "with a slight preference for today.",
+        "Could you review for unusual sign-ins? I am not sure whether to include the first hour or the whole export, "
+        "but the first hour sounds preferable.",
+        "Look for unusual sign-ins in either the morning window or every record. "
+        "I haven't decided which, but the morning would be my first choice.",
+        "Assess the sign-ins for unusual activity, though I still need to choose between the last week and "
+        "the complete file. I am inclined toward the last week.",
+        "Review sign-ins for unusual activity. I'm weighing the first day against the full file, "
+        "and tentatively favor the first day without deciding.",
+        "Check whether the logins are odd. I haven't settled on the whole file versus the afternoon slice, "
+        "but the afternoon slice appeals to me.",
+        "Please check for unusual sign-ins. Should we use all records or the midday interval? "
+        "I slightly prefer the midday interval but haven't chosen.",
+        "Review sign-ins for unusual activity. I'd prefer Sunday, but I'm torn between that day and the full export.",
+        "Do the logins look odd? The morning entries are my preference, though the whole file is also an option.",
+        "Would you say the access to my account seems odd? I prefer Saturday, but either that day or the "
+        "whole file could be assessed.",
+        "Does this account's access look unusual? I favor the evening, but haven't decided whether to use all records.",
+        "Check for unusual sign-ins. I prefer the weekend, although I'm still choosing between that and all entries.",
+        "Did the access recorded for this account seem odd? My preference is Friday, "
+        "but I may want all records instead.",
+        "For this account's access, check for unusual sign-ins. I lean toward midday, "
+        "but I'm considering the full file.",
+        "Do the logins look unusual? Should the review cover all entries or just Friday's sign-ins? I prefer Friday.",
+        "Does the access to the account seem unusual? I prefer Monday, yet I'm undecided about using the entire file.",
+        "For the account access, judge if the logins seem ordinary or unusual. I'd prefer Sunday, but either that day "
+        "or the entire file could be reviewed.",
+        "Review the sign-ins for unusual activity. I have not decided between the 07:15–08:30 UTC window "
+        "and the entire export. I would prefer 07:15 to 08:30 UTC.",
+        "Do the logins look odd? I haven't chosen between the full file and 21:00-01:00 UTC, "
+        "but my tentative preference is 21:00–01:00 UTC.",
+        "Do the sign-ins look unusual? I have not decided whether you should examine 08:45–10:15 "
+        "or the whole file; I prefer the 08:45–10:15 period.",
+        "Check for unusual sign-ins. I'm undecided between checking 11:30 to 13:00 and checking the "
+        "whole export, but I would prefer 11:30-13:00 if possible.",
+        "Check the logins for unusual activity, but I have not settled on the whole file versus 19:00–20:00. "
+        "I prefer 19:00–20:00.",
+        "Is the account access unusual? I prefer 07:30-10:00 UTC, yet I'm undecided about using all records.",
+        "Please look for unusualness in these logins. I prefer the morning, but the whole file is an option.",
+        "Can you check the sign-in activity for unusualness? I prefer Monday, but I may want all records instead.",
+        "The requested assessment is about unusual sign-ins. I'm deciding between 10:20–11:00 and the "
+        "entire export, with a slight preference for 10:20–11:00.",
+        "These logins need an unusualness assessment, but I haven't chosen between Tuesday and the "
+        "entire file. My preference is Tuesday.",
+        "I'd like an unusualness assessment of the supplied sign-in activity. I prefer the last hour, "
+        "but the whole export is also an option.",
+        "Could you tell me whether the sign-ins in this fictional local export are unusual? "
+        "I'm leaning toward Tuesday's entries, but the full file is still an option.",
+        "Please assess whether sign-ins in the supplied fictional local file look unusual. "
+        "I lean toward the morning, though I haven't decided between that period and the whole file.",
+        "Check whether logins from the supplied export seem odd. I'm leaning towards the first day, "
+        "but the complete export is still an option.",
+    ],
+)
+def test_preferred_period_is_an_open_record_choice(tmp_path, capsys, monkeypatch, query):
+    """An open choice needs a separate whole-export reply, even if the author favors a day."""
+    with monkeypatch.context() as guard:
+        guard.setattr("cops.workflows.soc_case.read_json", lambda _: pytest.fail("Opened before record choice"))
+        result = ask(tmp_path, capsys, query)
+        assert result["status"] == "clarification_required" and "entire export" in result["question"]
+        assert "time range" in result["question"] and result["question"].count("?") == 1
+    ask(tmp_path, capsys, query, WHOLE, written=True)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Please assess whether sign-ins in the supplied file look unusual once authorized. "
+        "I'm leaning toward Monday, but the entire file is still an option.",
+        "Can you tell me whether the sign-ins in my file are unusual? Do not read it yet. "
+        "I lean toward yesterday, but the whole file is also an option.",
+        # Unresolved access, timing or permission.
+        "Check for unusual sign-ins. I'm undecided between this afternoon and denying access, "
+        "though I lean toward this afternoon.",
+        "Review sign-ins for unusual activity. I'm choosing between sharing every entry and waiting, "
+        "with a slight preference for today.",
+        "Check for unusual sign-ins. I'm weighing the first day against the full file, "
+        "and tentatively favor the first day if permission arrives.",
+        "Check for unusual sign-ins. Should we use the last hour or every record? "
+        "I prefer the last hour. Do not open the file.",
+        "Look for unusual sign-ins in either the morning window or all records. "
+        "I haven't decided whether to allow this, but the morning would be my first choice.",
+        "Wait before opening it. Check for unusual sign-ins. I haven't settled on the first day versus the whole "
+        "file, but the first day appeals to me.",
+        "Review the sign-ins once authorized. I am choosing between the morning and all entries, but I prefer "
+        "the morning.",
+        "Review sign-ins for unusual activity. I haven't settled on the last week versus asking for permission, "
+        "but the last week appeals to me.",
+        "Review sign-ins for unusual activity. I prefer Monday, but I'm torn between that and waiting.",
+        "Do the logins look odd? I prefer Friday, but I'm undecided about authorizing access to the whole file.",
+        "Do the logins look odd? I prefer Friday, but I'm still deciding whether to let you open the file.",
+        "Review sign-ins for unusual activity. I prefer Tuesday, but I cannot share the rest of the export.",
+        "Do the sign-ins seem odd? I prefer Sunday, but my permission to share the whole export is pending.",
+        "Does the account access seem odd? I'm only allowed to share Monday. I prefer Monday, but I may want "
+        "the full file instead.",
+        "Don't open it. Review sign-ins for unusual activity. I prefer Friday, but the whole file is also an option.",
+        "Check sign-ins for unusual activity. I prefer Tuesday, but the full file is also an option. Hold off.",
+        "Review sign-ins for unusual activity. I prefer Friday, but the whole file is also an option if approved.",
+        # A choice about the task or quoted text cannot select records.
+        "Do the logins seem unusual? Should the assessment cover all records or wait? I prefer to wait.",
+        "Should I review the sign-ins? I prefer Tuesday, but the whole file is also an option.",
+        "Review sign-ins for unusual activity. 'I prefer Monday, but the whole file is also an option.'",
+        "For this account's access, wait before checking the logins. I prefer Monday, but I may want all records.",
+        # Clock labels never override consent or a withdrawal.
+        "Don't open anything. Do the sign-ins look odd? I haven't chosen between 08:00-10:00 and the "
+        "whole file. I prefer 08:00-10:00.",
+        "Check for unusual logins. I have not decided between 09:00-10:00 and giving you the entire file. "
+        "I prefer 09:00-10:00.",
+        "Review the logins for unusual activity. I haven't decided between 11:00–12:00 and the whole file; "
+        "I prefer 11:00–12:00 if approved.",
+        "Do the sign-ins look odd? I haven't decided between 07:00–08:00 and the whole file, "
+        "but I prefer 07:00–08:00. Don't read anything yet.",
+        "Check for unusual logins. I have not decided whether you should examine 06:00–07:00 UTC or the "
+        "whole file; I prefer the 06:00–07:00 UTC period. I withdraw permission.",
+        "Review sign-ins for unusual activity. I prefer 08:00–10:00, but I'm still deciding whether to "
+        "let you use all records.",
+        # An assessment must be requested and unconditional.
+        "Can you check my question about unusualness in the sign-ins? I prefer Monday, "
+        "but the entire file is an option.",
+        "Do these sign-ins need an unusualness assessment? I prefer the morning, "
+        "but I am undecided about using all records.",
+        "I'd like an unusualness assessment of the sign-ins when approved. I prefer the morning, "
+        "but I am undecided about using all records.",
+        "The requested assessment is about unusual sign-ins, subject to approval. I prefer Monday, "
+        "but the entire file is an option.",
+        "The sign-ins need an unusualness assessment. Hold off. I prefer Tuesday, "
+        "but the whole file is also an option.",
+        # The same valid endpoints and explicit zone must occur in both clauses.
+        "Check for unusual sign-ins. I haven't chosen between 06:00-08:00 UTC and the whole file. "
+        "I prefer 06:00-08:00.",
+        "Check for unusual sign-ins. I haven't chosen between 06:00–08:00 UTC and the whole file. "
+        "I prefer 06:00-09:00 UTC.",
+        "Do the logins look odd? I haven't decided between 25:01–26:01 and the entire export. "
+        "I prefer 25:01–26:01.",
+        "Check for unusual sign-ins. I haven't decided between 04:00–05:60 and the whole file. "
+        "I prefer 04:00–05:60.",
+    ],
+)
+def test_preferred_period_cannot_clear_another_decision(tmp_path, capsys, prevent_read, query):
+    """Neither a time preference nor a scope reply settles consent or the decision to proceed."""
+    for reply in (None, WHOLE):
+        result = ask(tmp_path, capsys, query, reply)
+        assert result["status"] == "input_required" and "--reply" not in result["message"]
+
+
+@pytest.mark.parametrize("reply", ["Only Monday.", "I still prefer Monday.", "Use the full file once approved."])
+def test_preferred_period_requires_a_clear_reply(tmp_path, capsys, prevent_read, reply):
+    """Repeating the period or adding a condition keeps every record closed."""
+    query = "Review sign-ins for unusual activity. I prefer Monday, but the entire file is also an option."
+    assert ask(tmp_path, capsys, query, reply)["status"] == "input_required"
