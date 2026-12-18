@@ -232,7 +232,11 @@ When the operator repeats a time range in a preference, compare both
 clock endpoints and any stated time zone. Leave the file closed for
 a mismatch, a separate instruction to use only one period, a request
 for advice only, or a pending decision about permission. A whole-file
-reply cannot resolve those conditions.
+reply cannot resolve those conditions. A direct assessment ending in
+“and provide advice” still requests a review. That addition gives no
+permission on its own and cannot override a separate restriction.
+If one instruction says “Only review Tuesday” and another requests
+every sign-in, require a new request even when no other day is named.
 
 An unresolved reply
 returns guidance on choosing the whole export or supplying a file containing
