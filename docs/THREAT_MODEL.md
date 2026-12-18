@@ -1684,6 +1684,9 @@ and native discovery separately. Never infer consent from a client directory.
   the full input. Check for outstanding third-party approval in either
   message before reading. Wording outside the recognized patterns can
   still be misread. Operators must supply only authorized data.
+  A grant for selected records can persist across turns. When a recognized
+  phrase restricts access, return without asking to expand the review.
+  Filtering after opening the file would already expose unapproved rows.
   The operator must narrow the input before review. For a recognized
   one-event reply, the adapter checks the validated snapshot for exactly
   one observation from the sign-in source. Case creation uses the same

@@ -14,6 +14,8 @@
   record groups. Accept “We’ve decided” followed by an explicit request
   to review the entire export. Keep the file closed when a decision
   from someone else is still pending, even after a whole-file reply.
+  Keep a grant for a subset in force across both turns. A preference
+  for certain records can still change when the full file is authorized.
 
 - Reject Detection Quality playback when any expected match lacks required
   telemetry, even if other cases match. The direct suite flags the same rule

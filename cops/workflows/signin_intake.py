@@ -267,6 +267,24 @@ _REVIEW_BACKGROUND = re.compile(
     rf"we were waiting for {_PERMISSION}\. we have it now|"
     rf"after {_PERMISSION} was granted, (?:we|i) received (?:the|this) (?:export|file))(?= *[.!;]|$)"
 )
+# A user can change a record preference in a reply. Treat an explicit
+# exclusion of the remainder, or a limited grant, as an access boundary
+# even if a separate sentence asks to review every record.
+_EXCLUDED_RECORDS = re.compile(
+    r"\b(?:(?:outside|out of|beyond) (?:(?:the|our|my|your|allowed|permitted|approved|authori[sz]ed) ){0,3}scope|"
+    r"off[ -]limits|(?:exclud(?:e|ing)|omit(?:ting)?|leav(?:e|ing) out|without (?:using|reading|opening)) "
+    r"(?:the (?:rest|remainder|others)|(?:all )?others|everything else|all other \w+)|"
+    r"(?:(?:limit|restrict)(?:ed|ing)?|confin(?:e|ed|ing)) (?:your |the |this )?(?:review|access|assessment|check) to)\b"
+)
+_ACCESS_TERMS = re.compile(
+    rf"\b(?:{_PERMISSION}|access|authori[sz](?:e[ds]?|ing)|approve[ds]?|permit(?:s|ted)?|allow(?:s|ed)?|"
+    r"(?:you|we|i) may (?:open|use|read|review|inspect|check|assess))\b"
+)
+_LIMITED_GRANT = re.compile(
+    r"\b(?:only|alone|just|exclusively|limited|restricted|confined|solely|except|subset|"
+    r"(?:this|that|a single) (?:group|selection|batch|cohort)|(?:these|those) (?:records|entries|rows))\b"
+)
+
 # A scope clarification cannot grant outstanding permission. Bound the
 # optional owner and modifiers to the same clause as the condition.
 _PENDING_PERMISSION = re.compile(
@@ -1481,6 +1499,14 @@ def _record_choice(query: str, uncertain: re.Match[str]) -> bool:
     return bool(_SELECTION.match(phrase) or _INCLUSION_QUESTION.match(f"whether {phrase}"))
 
 
+def _limited_permission(instruction: str) -> bool:
+    """Keep a grant for a subset separate from an independent record preference."""
+    for sentence in _SENTENCE.split(instruction):
+        if _ACCESS_TERMS.search(sentence) and (_LIMITED_GRANT.search(sentence) or _scope_detail(sentence)):
+            return True
+    return False
+
+
 def _blocked(query: str, assessment: bool) -> bool:
     """A refusal, hypothetical or competing directive prevents this workflow."""
     decision = _FINDINGS_SUFFIX.sub("", _ANSWER_SUFFIX.sub("", query)) if assessment else query
@@ -1509,6 +1535,8 @@ def _blocked(query: str, assessment: bool) -> bool:
         or _HYPOTHETICAL.search(query)
         or _EXAMPLE_REQUEST.search(instruction)
         or _POSTPONED_REVIEW.search(instruction)
+        or _EXCLUDED_RECORDS.search(query)
+        or _limited_permission(instruction)
         or _PENDING_PERMISSION.search(instruction)
         or _DISCUSS_REQUEST.search(instruction)
     )

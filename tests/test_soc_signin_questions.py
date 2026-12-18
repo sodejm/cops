@@ -2646,3 +2646,83 @@ def test_decision_with_separate_whole_input_request(tmp_path, capsys, query, rep
 )
 def test_decision_or_expansion_alone_cannot_authorize_input(tmp_path, capsys, prevent_read, reply):
     ask(tmp_path, capsys, LIMITED, reply)
+
+
+@pytest.mark.parametrize(
+    "condition",
+    [
+        "The rest of the export is outside the authorized scope.",
+        "The remainder is out of scope.",
+        "The other records are beyond our permitted scope.",
+        "All other entries are off-limits.",
+        "I authorize only that subset.",
+        "Only those records are authorised.",
+        "We have permission just for that group.",
+        "I have access only to those records.",
+        "The owner approved that subset only.",
+        "Our approval covers the first day alone.",
+        "You may read only those rows.",
+        "You are permitted to review the afternoon entries exclusively.",
+        "With permission limited to that subset.",
+        "Limit your assessment to that subset alone.",
+        "Excluding all others.",
+        "Leave out everything else.",
+        "Exclude the rest of the export.",
+        "Without using the rest of the file.",
+    ],
+)
+def test_record_choice_cannot_expand_limited_access(tmp_path, capsys, prevent_read, condition):
+    """A scope reply can select records, but cannot amend a restriction on access."""
+    query = f"Assess the morning sign-ins for unusual activity. {condition}"
+    for initial, reply in (
+        (query, "The whole file, please."),
+        (query, WHOLE),
+        (query, None),
+        (LIMITED, f"{WHOLE} {condition}"),
+    ):
+        result = ask(tmp_path, capsys, initial, reply)
+        assert result["status"] == "input_required" and "question" not in result
+        assert "--reply" not in result["message"]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "I authorize a review of the morning sign-ins for unusual activity.",
+        "The owner approved checking yesterday's logins for unusual activity.",
+        "Assess all sign-ins for unusual activity. Permission covers the morning entries.",
+        "Permission is for the first day. Examine the sign-ins for odd activity.",
+        "You may assess the office group's sign-ins for unusual activity.",
+        "I have access to the morning sign-ins. Review all sign-ins for unusual activity.",
+        "Check for unusual sign-ins from today. Permission applies to this subset.",
+        "Check every login for unusual activity. I authorize the review of the last day.",
+        "Review the morning logins for odd activity. The owner approved this group.",
+        "I have permission to assess yesterday's sign-ins for unusual activity.",
+        "Assess the sign-ins for unusual activity. You may review entries from the morning.",
+        "Permission covers these records. Check the morning logins for odd activity.",
+        "Assess all logins for unusual activity. Access is for a single group.",
+        "Review all sign-ins for unusual activity. I have approval for a subset.",
+    ],
+)
+def test_permission_for_a_subset_cannot_be_widened(tmp_path, capsys, prevent_read, query):
+    """A grant attached to a subset persists even without the word 'only'."""
+    for reply in (None, WHOLE):
+        result = ask(tmp_path, capsys, query, reply)
+        assert result["status"] == "input_required" and "--reply" not in result["message"]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "The owner approved the full export. Assess only the morning logins for unusual activity.",
+        "I already have permission. Review only the first day's sign-ins for unusual activity.",
+        "I have access to the entire file. Assess the morning sign-ins for odd activity.",
+        "I have permission to review the entire file. Assess only the morning sign-ins for unusual activity.",
+        "Only the morning logins or the whole file? Check for unusual activity.",
+        "Assess the morning sign-ins for unusual activity.",
+        "Review the sign-ins for odd activity. We haven't decided whether to include the kiosks.",
+    ],
+)
+def test_record_preference_still_accepts_a_whole_file_answer(tmp_path, capsys, query):
+    assert ask(tmp_path, capsys, query)["status"] == "clarification_required"
+    ask(tmp_path, capsys, query, WHOLE, written=True)
