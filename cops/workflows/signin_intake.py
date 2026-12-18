@@ -237,6 +237,12 @@ _POSTPONED_REVIEW = re.compile(
     r"later, (?:once|when|after)|(?:after|when|once) (?:i|we)(?:'m|'ve|'re| have| are| am)? "
     r"(?:(?:get |come )?back|finish(?:ed)?|return|ready|free|done))\b"
 )
+# Exempt only a trailing, additive request for suggestions from the
+# discussion check. It cannot supply an assessment or waive another limit.
+_ADDITIONAL_ADVICE = re.compile(
+    r"\band (?:please |also )?(?:provide|give|offer|include|share) "
+    r"(?:(?:me|us) )?(?:(?:some|your) )?advice(?: on next steps)?[.!?]*$"
+)
 # Editing or discussing the request itself gives no permission to inspect
 # the records. Retain this context even when an example looks imperative.
 _DISCUSS_REQUEST = re.compile(
@@ -1646,7 +1652,7 @@ def _blocked(query: str, assessment: bool) -> bool:
         or _competing_period_limit(query)
         or _limited_permission(instruction)
         or _PENDING_PERMISSION.search(_DIRECT_ASSESSMENT.sub(" ", _ASK_DIMENSION.sub("", instruction)))
-        or _DISCUSS_REQUEST.search(instruction)
+        or _DISCUSS_REQUEST.search(_ADDITIONAL_ADVICE.sub("", instruction) if assessment else instruction)
     )
 
 
@@ -1838,6 +1844,10 @@ def _competing_period_limit(query: str) -> bool:
     limit = _ONLY_PERIOD.search(query)
     if limit is None:
         return False
+    # A directive to use only one period conflicts with an explicit
+    # whole-file request even when no second period appears.
+    if _WHOLE_SCOPE.search(query):
+        return True
     # Check both sides without joining unrelated words into a new period.
     return bool(_PERIOD_LABEL.search(query, 0, limit.start()) or _PERIOD_LABEL.search(query, limit.end()))
 

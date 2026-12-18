@@ -1664,8 +1664,11 @@ and native discovery separately. Never infer consent from a client directory.
   A preference can accompany an open choice between a period and the
   whole file. The intake asks before opening either. It compares repeated
   clock ranges with the stated zone and does not apply a time filter.
-  A separate period restriction alongside another period, an advice-only
-  request or pending permission blocks a whole-file reply. Test the limit
+  An explicit review can include a closing request for advice. Only the
+  discussion check ignores that addition. A whole-file reply cannot
+  override a separate instruction to use only one period when another
+  period or all records were requested. Advice-only requests and pending
+  permission also keep the file closed. Test the limit
   both before and after the choice using a reader that fails on access.
   If the parser misses a limit, the review can include records outside
   the requested scope. Restrict the export to approved records first.

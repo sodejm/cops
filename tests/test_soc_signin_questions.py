@@ -3370,3 +3370,71 @@ def test_preferred_period_requires_a_clear_reply(tmp_path, capsys, prevent_read,
     """Repeating the period or adding a condition keeps every record closed."""
     query = "Review sign-ins for unusual activity. I prefer Monday, but the entire file is also an option."
     assert ask(tmp_path, capsys, query, reply)["status"] == "input_required"
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        "and provide advice.",
+        "and give me advice on next steps.",
+        "and include some advice.",
+        "and also offer advice.",
+        "and share your advice.",
+        "and please provide advice.",
+    ],
+)
+def test_ancillary_advice_preserves_direct_assessment(tmp_path, capsys, extra):
+    """A request for advice can accompany a direct assessment."""
+    ask(tmp_path, capsys, f"Please review all sign-ins for unusual activity {extra}", written=True)
+
+
+@pytest.mark.parametrize(
+    "limit",
+    [
+        "Advice only.",
+        "I want only advice about whether to do this.",
+        "This is only a request for advice.",
+        "We need advice on the wording first.",
+        "I need permission first.",
+        "Do not open the export.",
+        "Only review Tuesday.",
+        "Please postpone this review.",
+    ],
+)
+@pytest.mark.parametrize("first", [True, False])
+def test_ancillary_advice_preserves_restrictions(tmp_path, capsys, prevent_read, limit, first):
+    """A second request for advice cannot supersede a separate hold or limit."""
+    review = "Please review all sign-ins for unusual activity and provide advice."
+    query = f"{limit} {review}" if first else f"{review} {limit}"
+    for reply in (None, WHOLE):
+        result = ask(tmp_path, capsys, query, reply)
+        assert result["status"] == "input_required" and "--reply" not in result["message"]
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        "and provide advice only.",
+        "and only give me advice.",
+        "and provide advice about whether to request that review.",
+        "and provide advice about phrasing.",
+    ],
+)
+def test_advice_only_is_not_ancillary(tmp_path, capsys, prevent_read, extra):
+    """Asking about the request itself gives no authority to read the file."""
+    for reply in (None, WHOLE):
+        result = ask(tmp_path, capsys, f"Please review all sign-ins for unusual activity {extra}", reply)
+        assert result["status"] == "input_required" and "--reply" not in result["message"]
+
+
+@pytest.mark.parametrize(
+    "limit", ["Only review Tuesday.", "Please assess only the last day.", "Use just this morning."]
+)
+@pytest.mark.parametrize("first", [True, False])
+def test_conflicting_record_limit_needs_a_new_request(tmp_path, capsys, prevent_read, limit, first):
+    """A whole-file reply cannot settle two conflicting instructions about scope."""
+    query = f"{limit} {WHOLE}" if first else f"{WHOLE} {limit}"
+    result = ask(tmp_path, capsys, query, WHOLE)
+    assert result["status"] == "input_required" and "--reply" not in result["message"]
+    result = ask(tmp_path, capsys, query)
+    assert result["status"] == "input_required" and "--reply" not in result["message"]
