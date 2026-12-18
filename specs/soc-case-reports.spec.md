@@ -84,6 +84,11 @@ limit on those records still requires clarification. Asking to highlight
 events that do not look ordinary describes the findings. An instruction to
 keep the file closed or a withdrawal on either turn stops the review.
 
+After a location question, “Everyone, please” alone leaves the file
+closed. “Everyone, please. Look through the whole sign-in file now for
+unusual activity” selects the entire export. A reply that still limits
+the review to a time, person or location cannot start the full review.
+
 A reply to an objective question must establish the assessment. For an
 unresolved time or account choice, the full period or every account in that
 export can resolve the scope. The reply can include the named cohort or

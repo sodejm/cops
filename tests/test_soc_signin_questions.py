@@ -920,6 +920,55 @@ def test_partial_scope_context_cannot_authorize_evidence_access(tmp_path, capsys
 
 
 @pytest.mark.parametrize(
+    "reply",
+    [
+        "All of them, please. Check every login in this export for anything odd.",
+        "Let's cover every location. Please review all the attached sign-ins for unusual activity.",
+        "Everyone, please. Look through the whole sign-in file now for unusual activity.",
+        "Include the rest as well. Check the full file and point out any unusual sign-ins.",
+        "Please use every row in the file and look for unusual logins.",
+        "Use the whole export now and flag any suspicious sign-ins.",
+        "Check all the sign-ins in this file for strange activity at any time.",
+        "Include all outcomes and go over the entire attachment for suspicious sign-ins.",
+        "Cover every date and time in the file. Review every login for anything unexpected.",
+        "Let's include every entry instead. Please check the complete file for odd logins.",
+    ],
+)
+def test_inclusive_detail_with_full_review(tmp_path, capsys, monkeypatch, reply):
+    """Only the answer selecting the full export can start a case."""
+    with monkeypatch.context() as guards:
+        guards.setattr("cops.workflows.soc_case.read_json", lambda _: pytest.fail("Opened before scope was clear"))
+        first = ask(tmp_path, capsys, LIMITED)
+    assert first["status"] == "clarification_required"
+    assert first["question"].count("?") == 1 and "location" in first["question"]
+    ask(tmp_path, capsys, LIMITED, reply, written=True)
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "All of them, please.",
+        "Include the rest as well.",
+        "Everyone, please. Look for strange sign-ins.",
+        "Let's cover every location. Check for anything strange.",
+        "Include all outcomes and go over the last part of the file for suspicious sign-ins.",
+        "Use the whole file now and look for unusual sign-ins in the other office.",
+        "Use all the attached sign-ins from this morning and flag any suspicious sign-ins.",
+        "Every location? Review the whole sign-in file now for unusual activity.",
+        "Use every row in the file and look for unusual logins once I approve.",
+        "Everyone, please. Use the whole file and point out unusual sign-ins. Actually, wait.",
+        "Include the rest as well, except one account. Check the full export for unusual logins.",
+        "Include all outcomes. Review every login for anything odd and count the rows.",
+        "All of them. Don't check the entire file now.",
+        'All of them. "Use every row in the file and look for unusual sign-ins."',
+    ],
+)
+def test_inclusive_detail_keeps_limits(tmp_path, capsys, prevent_read, reply):
+    """An aside, an unanswered question or a veto cannot grant whole-file access."""
+    assert ask(tmp_path, capsys, LIMITED, reply)["status"] == "input_required"
+
+
+@pytest.mark.parametrize(
     ("query", "topic", "reply"),
     [
         (

@@ -479,7 +479,7 @@ _WHOLE_SCOPE = re.compile(rf"\b{_WHOLE}\b")
 _SCOPE_ANSWER = r"(?:(?:yes[, ]+)?(?:please )?(?:just )?|for the scope, (?:please )?)"
 _SCOPE_ACTION = (
     rf"(?:(?:{_VOICE}|{_OPERATOR_INTENT} (?:you )?to )?"
-    rf"(?:go with|go ahead with|do|take|cover|include|work through|{_REVIEW_VERB}|read)|"
+    rf"(?:go with|go ahead with|go over|do|take|cover|include|work through|{_REVIEW_VERB}|read)|"
     r"(?:i|we) mean|run the (?:check|review|assessment) (?:across|on|over)|"
     r"base the (?:review|assessment) on|(?:let's )?(?:widen|broaden) (?:this|it|the scope) to|"
     r"(?:switch|change) (?:this|that|it|the scope) to(?: an? (?:review|assessment) of)?|"
@@ -490,10 +490,14 @@ _SCOPE_ASSESSMENT = (
     rf"{_OPERATOR_INTENT} an? {_REVIEW_NOUN} (?:across|of|on)|"
     rf"(?:judge|assess|evaluate) (?:the )?{_ASSESS.pattern} (?:sign[ -]?in )?activity (?:across|using))"
 )
+# Only the reply can refer to all the attached records this way. Keep the
+# source adjective beside the record noun so it cannot hide a group selector.
+_SUPPLIED_RECORDS = rf"all (?:the )?(?:attached|supplied|provided) {_RECORD_UNIT}"
+_REPLY_WHOLE = rf"(?:{_WHOLE}|{_SUPPLIED_RECORDS})"
 _SCOPE_DIRECTIVE = re.compile(
     rf"{_SCOPE_ANSWER}(?:{_SCOPE_ACTION} all (?:sign[ -]?in|log[ -]?in) outcomes {_EVIDENCE_SOURCE}|"
     rf"(?:{_SCOPE_ACTION}|{_SCOPE_ASSESSMENT}) "
-    rf"(?:both (?:shifts|groups|outcomes) and )?{_WHOLE}|"
+    rf"(?:both (?:shifts|groups|outcomes) and )?{_REPLY_WHOLE}(?: now)?|"
     rf"(?:{_SCOPE_ACTION} )?across {_BOUND_INPUT} {_EVIDENCE_SOURCE}|"
     rf"{_BOUND_INPUT} {_EVIDENCE_SOURCE} (?:is|are) in scope|"
     rf"(?:the scope is )?{_BOUND_INPUT} {_EVIDENCE_SOURCE}|"
@@ -531,16 +535,18 @@ _REPLY_INCLUSION = re.compile(
 _REVIEW_PURPOSE = (
     rf"for (?:(?:anything|something) {_ASSESS.pattern}|"
     rf"{_ASSESS.pattern} (?:(?:sign[ -]?in|log[ -]?in) activity|activity|sign[ -]?ins|log[ -]?ins))"
+    r"(?: at any time)?"
 )
 _REVIEW_VERDICT = (
     rf"(?:(?:any |the |these )?{_RECORD_UNIT}(?: in {_WHOLE_INPUT})?|"
     rf"any(?: of (?:them|the sign-ins|the logins))?|they) (?:(?:look|seem|are) )?{_ASSESS.pattern}"
 )
+_FINDINGS_VERB = r"(?:flag|note|look for|point out|pick out|highlight)"
 _REPLY_GOAL = re.compile(
     rf"(?:(?:(?:check|review|assess)(?: them)? )?{_REVIEW_PURPOSE}|"
     rf"(?:when you |{_VOICE})?(?:determine|assess|check|see|judge|let me know|tell me|say) (?:whether|if) {_REVIEW_VERDICT}|"
     rf"do {_REVIEW_VERDICT}|"
-    rf"(?:flag|note) (?:(?:anything|something) {_ASSESS.pattern}|"
+    rf"{_FINDINGS_VERB} (?:(?:anything|something) {_ASSESS.pattern}|(?:any )?"
     rf"{_ASSESS.pattern} (?:sign[ -]?in activity|sign[ -]?ins|login activity|logins))|"
     rf"(?:check|review|assess) (?:all )?(?:the )?(?:sign[ -]?ins|log[ -]?ins) {_REVIEW_PURPOSE}|"
     rf"the question is whether (?:anything|something) {_ASSESS.pattern} in (?:the )?{_RECORD_UNIT}|"
@@ -553,13 +559,24 @@ _WIDEN_SCOPE = re.compile(
 _REPLY_RELATION = re.compile(
     r"(?:for (?:the |this )?(?:check|review|assessment)|for that|in it|together|as (?:a whole|one batch))\b"
 )
-_COORDINATED_GOAL = re.compile(r" and (?=(?:assess|check|review|determine|see|tell me|let me know|say|flag|note)\b)")
+_COORDINATED_GOAL = re.compile(
+    rf" and (?=(?:assess|check|review|determine|see|tell me|let me know|say|{_FINDINGS_VERB})\b)"
+)
 _REPLY_DETAIL = re.compile(
     rf"[,.!?;]+| (?:and )?(?=includ(?:e|ing)\b)|"
     rf"{_COORDINATED_GOAL.pattern}|"
     rf" (?=when you |with (?:all|every) |{_REVIEW_PURPOSE}|across {_WHOLE_INPUT}\b)"
 )
 _SCOPE_COHORT = r"(?:accounts|people|locations|sites|offices|devices|computers)"
+# A broad inclusion can refer to the original subset ("all of them").
+# Accept it only as an aside alongside an independent whole-input selection.
+_INCLUSIVE_DETAIL = re.compile(
+    r"(?:(?:let's )?(?:include|cover|use) )?"
+    r"(?:all of them|everyone|everybody|the rest (?:too|as well)|"
+    r"every (?:account|team|location|site|device|computer|outcome)|all (?:the )?outcomes|"
+    rf"(?:every date and time|all (?:the )?(?:dates and hours|hours and dates)) {_EVIDENCE_SOURCE}|"
+    rf"(?:every {_RECORD_UNIT}|all (?:the )?{_RECORD_UNIT}) instead)"
+)
 # A past conversation about rows is distinct from a request to exclude rows.
 _NOT_DISCUSSED = re.compile(rf"\bincluding the {_RECORD_UNIT} (?:we|i) (?:didn't|did not) discuss(?=[.!;,]|$)")
 # These scope-only clauses can accompany a complete directive. They never
@@ -1528,7 +1545,10 @@ def requests_single_signin(text: str) -> bool:
 def _scope_context(clause: str) -> bool:
     """Check a compatible scope detail that cannot authorize a read by itself."""
     return bool(
-        (_REPLY_SCOPE_CONTEXT.fullmatch(clause) and not _blocked(clause, assessment=False))
+        (
+            (_REPLY_SCOPE_CONTEXT.fullmatch(clause) or _INCLUSIVE_DETAIL.fullmatch(clause))
+            and not _blocked(clause, assessment=False)
+        )
         or _TIME_SELECTION.fullmatch(clause)
         or _ACCOUNT_SELECTION.fullmatch(clause)
         or re.fullmatch(_ALL_KINDS, clause)
@@ -1598,7 +1618,7 @@ def _resolves_scope(original: _Request, reply: str) -> bool:
     choice = re.sub(r"^yes,? ", "", choice)
     # Coordinate affirmative directives without treating their conjunction
     # as a blanket authorization. Each clause must still pass in full.
-    choice = re.sub(rf" and (?={_SCOPE_ACTION} {_WHOLE}\b)", ". ", choice)
+    choice = re.sub(rf" and (?={_SCOPE_ACTION} {_REPLY_WHOLE}\b)", ". ", choice)
     scope = original.scope
     if scope:
         choice = _SCOPE_NAMED_CHOICE.sub(
