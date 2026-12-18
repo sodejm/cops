@@ -1687,6 +1687,9 @@ and native discovery separately. Never infer consent from a client directory.
   A grant for selected records can persist across turns. When a recognized
   phrase restricts access, return without asking to expand the review.
   Filtering after opening the file would already expose unapproved rows.
+  An instruction to consult another person cannot be answered with
+  a record choice. Recognize a request to select records only when
+  the question has a known scope and no unresolved conditions.
   The operator must narrow the input before review. For a recognized
   one-event reply, the adapter checks the validated snapshot for exactly
   one observation from the sign-in source. Case creation uses the same

@@ -288,7 +288,10 @@ _LIMITED_GRANT = re.compile(
 # A scope clarification cannot grant outstanding permission. Bound the
 # optional owner and modifiers to the same clause as the condition.
 _PENDING_PERMISSION = re.compile(
-    r"\b(?:(?:ask|check with) (?:me|us)|get (?:my|our) (?:permission|approval|consent)) (?:first|before)\b|"
+    # The explicit record choices are separated before this check. Requests to
+    # consult someone else, including a named person, must stay unresolved.
+    r"\b(?:consult|check with|confirm with|ask(?:ing)?)\b|"
+    r"\bget (?:my|our) (?:permission|approval|consent) (?:first|before)\b|"
     r"\b(?:if|when|once|until|after) (?:i|we) confirm\b|"
     rf"\b(?:{_PERMISSION} (?:(?:is|remains|has been|still) ){{0,2}}(?:pending|needed|required|outstanding)|"
     rf"{_PERMISSION} (?:will|may|might|could|would) be (?:given|granted|issued)|"
@@ -542,7 +545,9 @@ _SCOPE_ASSESSMENT = (
 _SUPPLIED_RECORDS = rf"all (?:the )?(?:attached|supplied|provided) {_RECORD_UNIT}"
 _REPLY_WHOLE = rf"(?:{_WHOLE}|{_SUPPLIED_RECORDS})"
 _SCOPE_DIRECTIVE = re.compile(
-    rf"{_SCOPE_ANSWER}(?:{_SCOPE_ACTION} all (?:sign[ -]?in|log[ -]?in) outcomes {_EVIDENCE_SOURCE}|"
+    rf"{_SCOPE_ANSWER}(?:(?:(?:i |we )?(?:pick|choose)|my choice is) {_REPLY_WHOLE}|"
+    rf"{_REPLY_WHOLE} (?:is|are) (?:my choice|the scope)|"
+    rf"{_SCOPE_ACTION} all (?:sign[ -]?in|log[ -]?in) outcomes {_EVIDENCE_SOURCE}|"
     rf"(?:{_SCOPE_ACTION}|{_SCOPE_ASSESSMENT}) "
     rf"(?:both (?:shifts|groups|outcomes) and )?{_REPLY_WHOLE}(?: now)?|"
     rf"(?:{_SCOPE_ACTION} )?across {_BOUND_INPUT} {_EVIDENCE_SOURCE}|"
@@ -589,8 +594,25 @@ _REVIEW_VERDICT = (
     rf"any(?: of (?:them|the sign-ins|the logins))?|they) (?:(?:look|seem|are) )?{_ASSESS.pattern}"
 )
 _FINDINGS_VERB = r"(?:flag|note|look for|point out|pick out|highlight)"
+# Distinguish two possible findings about the same records from two
+# possible inputs. Match only a complete purpose. The separate directive
+# must still select all records, and additional clauses must still pass.
+_FINDING_PAIR = (
+    r"(?:ordinary|normal|routine|unusual|odd|suspicious)(?:[ -]looking)?"
+    r"[ -](?:or|versus)[ -](?:ordinary|normal|routine|unusual|odd|suspicious)(?:[ -]looking)?"
+)
+_VERDICT_RECORDS = r"(?:(?:the|these|those|its|their) )?(?:sign[ -]?ins|log[ -]?ins)"
+_PAIRED_VERDICT = (
+    rf"(?:{_VERDICT_RECORDS} (?:look|seem|appear|are)|the activity (?:looks|seems|appears|is)) {_FINDING_PAIR}"
+)
+_PAIRED_PURPOSE = (
+    rf"(?:(?:(?:to )?(?:assess|decide|determine|judge|tell me|say)|in assessing|for(?: the assessment of)?) "
+    rf"(?:whether|if) {_PAIRED_VERDICT}|"
+    rf"(?:assess {_VERDICT_RECORDS} )?(?:as {_FINDING_PAIR}|for {_FINDING_PAIR} activity)|"
+    rf"for the {_FINDING_PAIR} assessment)"
+)
 _REPLY_GOAL = re.compile(
-    rf"(?:(?:(?:check|review|assess)(?: them)? )?{_REVIEW_PURPOSE}(?: now)?|"
+    rf"(?:{_PAIRED_PURPOSE}|(?:(?:check|review|assess)(?: them)? )?{_REVIEW_PURPOSE}(?: now)?|"
     rf"(?:{_FINDINGS_VERB} (?:any )?{_RECORD_UNIT} that|(?:tell me|let me know) which {_RECORD_UNIT}) "
     rf"(?:look|seem|are) {_ASSESS.pattern}|"
     rf"(?:when you |{_VOICE})?(?:determine|assess|check|see|judge|let me know|tell me|say) (?:whether|if) {_REVIEW_VERDICT}|"
@@ -1125,6 +1147,13 @@ _SCOPE_DIMENSION = re.compile(
     r"teams?|departments?|divisions?|groups?|regions?|sites?|locations?|offices?|"
     r"devices?|accounts?|users?|branches|branch)\b"
 )
+# Keep the exception to "ask" narrow. A request for a known record
+# dimension is a scope question. "Ask what the owner thinks" still needs
+# a decision, even if the operator later says "the whole file".
+_ASK_DIMENSION = re.compile(
+    rf"\bask (?:me |us )?{_SCOPE_DIMENSION.pattern}(?:'s {_RECORD_UNIT}| range)?"
+    r"(?: to (?:use|review|check|cover|include))?(?: first)?[.!?]?$"
+)
 _SCOPE_INSTRUCTIONS = re.compile(
     r"\b(?:one (?:team|account)|that account|newer (?:rows|entries|records)|"
     r"(?:time range|cutoff|window) (?:is|was) (?:blank|missing|unset))\b"
@@ -1537,7 +1566,7 @@ def _blocked(query: str, assessment: bool) -> bool:
         or _POSTPONED_REVIEW.search(instruction)
         or _EXCLUDED_RECORDS.search(query)
         or _limited_permission(instruction)
-        or _PENDING_PERMISSION.search(instruction)
+        or _PENDING_PERMISSION.search(_ASK_DIMENSION.sub("", instruction))
         or _DISCUSS_REQUEST.search(instruction)
     )
 
@@ -1587,6 +1616,43 @@ _HELP_WITH_EXPORT = re.compile(
 )
 
 
+# Treat only a complete, closed record-choice question as a selection.
+# In particular, never consume an unknown name, an access condition, or
+# arbitrary trailing text as part of the second option.
+_BEFORE_OPEN = r"before (?:opening|you open)(?: it| the (?:export|file))?"
+_DECISION = r"(?:i (?:have not (?:chosen|decided|settled it)|am undecided|have yet to choose))"
+_CHOICE_REQUEST = re.compile(
+    rf"[.!?,;] (?:but )?(?:{_BEFORE_OPEN},? )?(?:first )?ask(?:ing)?(?: me| us)?(?: first| {_BEFORE_OPEN})? "
+    r"(?:(?:whether|if) (?:(?:i|we) (?:mean|want|intend)|to (?:use|include|cover)|the scope is)|to choose(?: between)?) "
+    rf"(?P<pair>[^;,.!?]{{1,150}}?)(?: {_BEFORE_OPEN})?"
+    rf"(?:(?:[;,.] (?:since |as )?| because ){_DECISION})?[.!?]?$"
+)
+_CHOICE_BEFORE_REQUEST = re.compile(
+    r"[.!?,;] (?:but )?(?:i (?:am (?:still )?(?:choosing|undecided) between|"
+    r"have not (?:chosen between|settled on))|the scope (?:is undecided between|(?:could|might) be)|the options are) "
+    rf"(?P<pair>[^;,.!?]{{1,150}}?)(?:, so |[.;] )ask(?: me| us)?(?: which| about scope)? {_BEFORE_OPEN}[.!?]?$"
+)
+_WHOLE_CHOICE = re.compile(rf"(?:{_WHOLE}|all of the (?:file|export)|the whole thing)")
+_PERIOD_CHOICE = re.compile(
+    rf"(?:only |just )?(?:the )?(?:(?:{_DAY_PART}|weekends?|weekdays?|(?:yesterday|today)'s)"
+    rf"(?: (?:{_RECORD_UNIT}|ones|subset|shift))?|(?:those|{_RECORD_UNIT}) from "
+    rf"(?:the )?(?:{_DAY_PART}|weekend|today|yesterday)|(?:first|last|earliest|latest|most recent) day)"
+)
+
+
+def _before_record_choice(query: str) -> str:
+    """Separate a whole-file versus time selection from the original objective."""
+    match = _CHOICE_REQUEST.search(query) or _CHOICE_BEFORE_REQUEST.search(query)
+    if match is None:
+        return query
+    options = re.split(r" (?:and|or|versus) ", match["pair"])
+    if len(options) == 2:
+        for whole, period in (options, reversed(options)):
+            if _WHOLE_CHOICE.fullmatch(whole) and _PERIOD_CHOICE.fullmatch(period):
+                return query[: match.start()].rstrip()
+    return query
+
+
 def _interpret(text: str, *, allow_single: bool = False) -> _Request:
     """Classify the entire request before deciding whether a reply can help."""
     normalized = _normalize(text)
@@ -1603,7 +1669,9 @@ def _interpret(text: str, *, allow_single: bool = False) -> _Request:
     # a new request even if the surrounding words authorize the whole file.
     if _QUOTE_MARK.search(normalized):
         return _Request(normalized, assessment=False, signin=False, blocked=True, scope=None, other_goal=False)
-    query = normalized.strip()
+    original = normalized.strip()
+    query = original if allow_single else _before_record_choice(original)
+    explicit_choice = query != original
     # A parenthesis inside a finding question is not an access condition.
     # Require both commas and the verb. Keep "if any <group>..." intact.
     query = re.sub(r"\b(sign[ -]?ins|log[ -]?ins|ones), if any, (?=(?:look|seem|appear) )", r"\1 ", query)
@@ -1627,7 +1695,11 @@ def _interpret(text: str, *, allow_single: bool = False) -> _Request:
         if guidance_only
         else _scope_detail(_UNSET_OBJECTIVE.sub("", _HANDOFF_CONTEXT.sub("", query)), allow_single=allow_single)
     )
-    if reported_scope and scope is None:
+    # Answering one record question cannot settle a separate open
+    # decision in the prefix (for example, "Should I assess ...?").
+    if explicit_choice and (scope is not None or not (assessment and signin)):
+        return _Request(original, assessment=False, signin=signin, blocked=True, scope=None, other_goal=False)
+    if (reported_scope or explicit_choice) and scope is None:
         scope = _Scope(_RECORD_ALTERNATIVE)
     return _Request(
         query,

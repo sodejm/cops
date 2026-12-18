@@ -170,6 +170,12 @@ Start again with a file containing only those entries. If the owner
 approved the entire export and you simply prefer to review the morning
 entries, you can change that preference in your reply.
 
+Try “Please assess whether the logins look ordinary or unusual. Ask me
+to choose between all entries and just the night shift before opening
+it.” COPS waits for your choice. To use every row, repeat the request
+with `--reply "I choose the complete export."` If another person needs
+to decide, get their decision first and start a new request.
+
 For one event, repeat the request with both file options and
 `--reply "Check whether the single sign-in in the supplied file was unusual."`
 The file must contain exactly one sign-in and no other observations.
