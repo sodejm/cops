@@ -19,7 +19,8 @@ description: "Explore 23 local security packages, preview a specialist recommend
   </div>
 </div>
 
-**v0.1.0 is in draft.** [Review offline results and remaining checks](verification/v0.1.0.md).
+**v0.1.0 is in draft.** All three workbenches remain beta.
+[Review offline results and remaining checks](verification/v0.1.0.md).
 
 ## Why COPS?
 

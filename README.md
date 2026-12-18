@@ -19,10 +19,12 @@
 for Detection Quality, SOC Investigation and Exposure Triage. All three are
 beta. The examples use bundled synthetic data.
 
-[Qualification results](docs/verification/v0.1.0.md) cover the offline workflows
-and their limits. [Everyday request routing](https://github.com/sodejm/cops/issues/336)
-still misses clear requests. Representative inputs, host qualification and
-human review of the release candidate are outstanding.
+The [workbench results](docs/verification/v0.1.0.md#workbench-results-on-18-december)
+cover fictional examples, saved reports and selected installed commands.
+[Everyday request routing](https://github.com/sodejm/cops/issues/336) still
+misses clear requests and some questions about which records to include.
+Each workbench still needs representative examples, an independent repeat
+and host qualification. Human review of the release candidate is pending.
 
 When using [the sign-in review](docs/getting-started.md), attach only a
 redacted file you can review in full. Omit the file when discussing an

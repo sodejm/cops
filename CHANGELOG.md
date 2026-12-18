@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Document [the offline checks and remaining work](docs/verification/v0.1.0.md#workbench-results-on-18-december)
+  for the three beta workbenches, including which examples used installed
+  commands and which results came from saved displays.
+
 - Ask which records to use for “Review morning sign-ins for unusual
   account access.” Keep separate permission limits in force even after
   a reply requesting the whole export.
