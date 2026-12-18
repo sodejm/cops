@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Ask which records to use for “Review morning sign-ins for unusual
+  account access.” Keep separate permission limits in force even after
+  a reply requesting the whole export.
+
 - Accept explicit replies asking to review every sign-in in an approved
   export even when the operator first says “Everyone, please.” That phrase
   alone leaves the file closed.
