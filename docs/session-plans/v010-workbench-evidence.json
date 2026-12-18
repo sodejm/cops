@@ -1,0 +1,65 @@
+{
+  "stage": "implementation",
+  "request": "Record the current evidence for the three v0.1.0 workbenches and outstanding human decisions for #336.",
+  "scope": "The public status, three dated partial records and regression checks for their evidence links and limitations.",
+  "setup": "Use Python 3.14 with the project test dependencies and the checked-out Markdown files. The documentation tests need no external accounts.",
+  "constraints": "Keep private records out of Git. Distinguish fictional runs from saved display comparisons, independent qualification and release approval.",
+  "steps": [
+    {
+      "action": "Publish the tested revisions and the limits of the recorded observations in the verification guide. Check all three records from the public documentation index.",
+      "paths": [
+        "CHANGELOG.md",
+        "README.md",
+        "docs/index.md",
+        "docs/security/REVIEW_COVERAGE.md",
+        "docs/verification/v0.1.0.md",
+        "docs/verification/detection-quality-workbench/2026-12-18-8cde0002.md",
+        "docs/verification/soc-investigation-workbench/2026-12-18-8cde0002.md",
+        "docs/verification/exposure-triage-workbench/2026-12-18-f464c54c.md",
+        "tests/test_validate_docs.py"
+      ],
+      "verify": {
+        "command": "python3 -m pytest -q tests/test_validate_docs.py",
+        "expected": "Every public workbench link reaches the dated record for that revision. The limits of each historic run stay visible."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "Public documentation index and v0.1.0 verification guide",
+      "given": "A reader opens the 18 December results from the project documentation.",
+      "when": "They follow each workbench link.",
+      "then": "The record identifies the selected workbench and its full tested commit, including the earlier revision for the saved display comparison.",
+      "runner": "pytest",
+      "test": "tests/test_validate_docs.py::test_release_workbench_links_identify_the_reviewed_revision",
+      "paths": [
+        "tests/test_validate_docs.py",
+        "docs/verification/v0.1.0.md",
+        "docs/verification/detection-quality-workbench/2026-12-18-8cde0002.md",
+        "docs/verification/soc-investigation-workbench/2026-12-18-8cde0002.md",
+        "docs/verification/exposure-triage-workbench/2026-12-18-f464c54c.md",
+        "docs/index.md"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "Dated verification records",
+      "given": "An operator needs to decide whether the partial exercises establish independent qualification.",
+      "when": "They inspect each decision and its independent repeat status.",
+      "then": "Each record retains its beta status and the blocked independent repeat. The saved display comparison is limited to existing documents. The other decisions remain pending in these historical records.",
+      "runner": "pytest",
+      "test": "tests/test_validate_docs.py::test_partial_workbench_records_keep_independent_review_open",
+      "paths": [
+        "tests/test_validate_docs.py",
+        "docs/verification/v0.1.0.md",
+        "docs/verification/detection-quality-workbench/2026-12-18-8cde0002.md",
+        "docs/verification/soc-investigation-workbench/2026-12-18-8cde0002.md",
+        "docs/verification/exposure-triage-workbench/2026-12-18-f464c54c.md"
+      ]
+    }
+  ],
+  "pending": [
+    "Independent representative workbench runs, human evidence review, the remaining #336 acceptance criteria and the release decision."
+  ]
+}

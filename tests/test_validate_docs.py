@@ -380,3 +380,41 @@ def test_internal_links_include_package_readme_and_practitioner_playbook(tmp_pat
     validate_docs.validate_internal_links(errors)
     assert len(errors) == 2
     assert all("Broken relative link to: absent.md" in error for error in errors)
+
+
+_DECEMBER_18_RECORDS = (
+    ("detection-quality", "Detection Quality", "8cde0002ad2b4557f6842f75cf1d5e2da79324a5"),
+    ("soc-investigation", "SOC Investigation", "8cde0002ad2b4557f6842f75cf1d5e2da79324a5"),
+    ("exposure-triage", "Exposure Triage", "f464c54c49523c100f2f5f9a16ecc5d8cb4c0f0d"),
+)
+
+
+def test_release_workbench_links_identify_the_reviewed_revision():
+    """Follow the public index to each dated record and check its tested revision."""
+    docs = validate_docs.ROOT / "docs"
+    page = docs / "verification/v0.1.0.md"
+    assert "(verification/v0.1.0.md)" in (docs / "index.md").read_text(encoding="utf-8")
+    results = page.read_text(encoding="utf-8").split("### Workbench results on 18 December\n", 1)
+    assert len(results) == 2
+    table = results[1].split("\n#", 1)[0]
+    for package, title, revision in _DECEMBER_18_RECORDS:
+        path = f"{package}-workbench/2026-12-18-{revision[:8]}.md"
+        assert f"[{title}]({path})" in table
+        content = (page.parent / path).read_text(encoding="utf-8")
+        assert f"# {title}" in content
+        assert f"`{revision}`" in content
+
+
+def test_partial_workbench_records_keep_independent_review_open():
+    """Distinguish the archived, partial checks from any later qualification."""
+    root = validate_docs.ROOT / "docs/verification"
+    for package, _, revision in _DECEMBER_18_RECORDS:
+        path = root / f"{package}-workbench/2026-12-18-{revision[:8]}.md"
+        content = path.read_text(encoding="utf-8")
+        assert "**Beta.**" in content
+        if package == "exposure-triage":
+            assert "The comparison examined existing documents only." in content
+            assert "No new package run" in content and "second-operator repeat" in content
+        else:
+            assert "| Fresh repeat and second operator | blocked |" in content
+            assert "## Review decision\n\n**Pending.**" in content
