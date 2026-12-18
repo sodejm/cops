@@ -143,6 +143,10 @@ repeat the request with both file options and
 Saying “Everyone, please” alone leaves the scope unclear. A restriction
 such as “from this morning” still requires a narrower export.
 
+You can also start with “I need the full login export reviewed for
+suspicious activity.” If you add “Ask me first”, COPS leaves the file
+closed. Once you have permission, make a fresh request.
+
 For one event, repeat the request with both file options and
 `--reply "Check whether the single sign-in in the supplied file was unusual."`
 The file must contain exactly one sign-in and no other observations.

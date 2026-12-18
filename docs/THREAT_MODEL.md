@@ -1670,6 +1670,9 @@ and native discovery separately. Never infer consent from a client directory.
   An inclusive phrase such as “Everyone, please” cannot grant access.
   Only a separate, explicit full-export instruction can resolve that
   scope. An exception, condition or withdrawal can still block the read.
+  Treat requests for instructions, past requests and pending permission
+  as insufficient on either turn. Check the entire request before treating
+  a phrase such as “from first to last” as an instruction to read all rows.
   The operator must narrow the input before review. For a recognized
   one-event reply, the adapter checks the validated snapshot for exactly
   one observation from the sign-in source. Case creation uses the same

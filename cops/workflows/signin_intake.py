@@ -184,12 +184,17 @@ _DECLINED = re.compile(
     r"set(?:ting)? (?:this|that|the) [^.!?;]{0,30}\baside|nothing to (?:do|review) here|hypothetic(?:al|ally))\b"
 )
 _HYPOTHETICAL = re.compile(
+    r"\b(?:i|we) (?:might|may|could|will) (?:eventually |later |someday )?ask you to\b|"
+    r"\bhow (?:would|could|can|do) (?:i|we)\b|"
     r"(?:^|[.,!?;] *)suppose\b|\b(?:can|could|would) (?:i|we) (?:ask|request) (?:you )?(?:whether|if|for)\b"
 )
 # An example of a request is not permission to act. Keep the qualifier
 # attached to the request so that "the file contains example data" works.
 _SPEECH = r"(?:request|question|instruction|prompt|sentence|wording|script|heading|title)"
 _EXAMPLE_REQUEST = re.compile(
+    r"\b(?:(?:i was|we were) asked to|asked (?:me|us) to say|"
+    rf"(?:last|previous|original) {_SPEECH} (?:said|read|was)|"
+    r"(?:that|this|it) (?:is|was) (?:just )?a (?:quote|quotation))\b|"
     r"\b(?:for (?:example|illustration|illustrative purposes)|pretend|illustrat(?:e|ing)|"
     r"(?:advice|help|suggestions?) (?:on|about|with) (?:the )?(?:wording|phrasing)|"
     r"(?:wording|phrasing) (?:suggestions?|advice|help)|"
@@ -253,6 +258,7 @@ _REVIEW_BACKGROUND = re.compile(
 # A scope clarification cannot grant outstanding permission. Bound the
 # optional owner and modifiers to the same clause as the condition.
 _PENDING_PERMISSION = re.compile(
+    r"\b(?:(?:ask|check with) (?:me|us)|get (?:my|our) (?:permission|approval|consent)) (?:first|before)\b|"
     r"\b(?:if|when|once|until|after) (?:i|we) confirm\b|"
     rf"\b(?:{_PERMISSION} (?:(?:is|remains|has been|still) ){{0,2}}(?:pending|needed|required|outstanding)|"
     rf"{_PERMISSION} (?:will|may|might|could|would) be (?:given|granted|issued)|"
@@ -434,6 +440,8 @@ _SOURCE_DESCRIPTION = re.compile(
 )
 # The first "for" can name a population and the second the assessment.
 _POPULATION = re.compile(
+    r"\b(?:for|from|in|within) (?:just |only )?(?:one|a single) "
+    r"(?:team|department|division|group|region|site|location|office|shift|account|device)\b|"
     rf"\b(?:{_RECORD} for (?:[\w'-]+ ){{1,5}}for (?:anything|something|any|{_ASSESS.pattern})|"
     # A population can follow the review goal. Stay within the same phrase.
     rf"(?:{_RECORD}|{_FILE}) (?:[\w'-]+ ){{0,6}}(?:among(?:st)?|belonging to))\b"
@@ -707,6 +715,33 @@ _EVIDENCE_QUESTION = re.compile(
     rf"(?:in|across|looking (?:at|over|across))\b[^.;!?]{{1,110}}, (?:any|anything|what))\b"
     rf"[^.;!?]{{0,120}}{_ASSESS.pattern})"
 )
+# These additional forms require the complete sentence. The list of
+# records, requested action and verdict must be adjacent. In particular,
+# a quoted example or an extra condition cannot authorize a read.
+_FULL_SUBJECT = (
+    rf"(?:{_WHOLE_INPUT}|{_SUPPLIED_RECORDS}|"
+    rf"{_DETERMINER}{_COMPLETE} (?:sign[ -]?in|log[ -]?in) list{_SUPPLIED_BY_USER})"
+)
+_REPORT_VERB = r"(?:tell me|let me know|say)"
+_FULL_REVIEW_INTENT = re.compile(
+    rf"(?:(?:(?:i|we)(?:'d like| would like| need| want) {_FULL_SUBJECT} (?:checked|reviewed|assessed)|"
+    rf"(?:(?:would|do) you )?mind (?:checking|reviewing|assessing) {_FULL_SUBJECT}) {_REVIEW_PURPOSE}|"
+    rf"(?:please )?{_VOICE}?(?:go (?:over|through)|read through|look through|check|review|assess) "
+    rf"{_FULL_SUBJECT} and (?:{_REPORT_VERB} which (?:entries|records|events|ones|rows|attempts)|"
+    rf"{_FINDINGS_VERB} any that) (?:seem|look|appear) {_CONCERN_ADJECTIVE})"
+    r"(?:, please)?[?.!]?"
+)
+# A copy or an ordered list can describe the supplied batch. Consume the
+# source phrase only within a complete request ending in a verdict. An extra
+# clause such as "for just one region" must leave the scope unresolved.
+_BATCH_ORIGIN = re.compile(
+    rf"(?P<action>(?:please )?{_VOICE}?(?:check|review|assess|go (?:over|through)|look through)|"
+    r"(?:(?:would|do) you )?mind (?:checking|reviewing|assessing)) "
+    rf"(?:(?P<copy>{_ALL_RECORDS}) in (?:this|the) (?:copy|download)|"
+    rf"(?P<ordered>{_ALL_RECORDS}|{_SUPPLIED_RECORDS}|(?:the )?(?:attached|supplied|provided) {_RECORD_UNIT}) "
+    r"from (?:first to last|the first (?:one )?to the last))"
+    rf"(?P<verdict> {_REVIEW_PURPOSE}|[.?] does anything (?:look|seem) {_CONCERN_ADJECTIVE})[?.!]?"
+)
 # Keep the review object and its requested finding together. A generic
 # activity description needs an adjacent statement that names the export.
 _SIGNIN_RECORDS = (
@@ -725,7 +760,6 @@ _EXPORTED_SIGNINS = re.compile(
     r"(?:the|this|my|our) (?:redacted )?(?:sign[ -]?in|log[ -]?in) "
     r"(?:export|file|history|log|records?) (?:is|are) (?:attached|supplied|provided)[.]"
 )
-_REPORT_VERB = r"(?:tell me|let me know|say)"
 _FINDING_LOCATION = (
     rf"{_REPORT_VERB} where (?:you )?(?:see|find|notice) "
     rf"(?:anything {_ASSESS.pattern}|{_ASSESS.pattern} activity)"
@@ -1079,7 +1113,9 @@ def _requests_assessment(query: str, request: re.Pattern[str] = _REQUEST) -> boo
     # A clock abbreviation can separate the records from the verdict
     # adjective. Preserve the original time limit for scope detection.
     query = re.sub(rf"\b(\d{{1,2}}) ([ap])\.m\. (?={_CONCERN_ADJECTIVE}\b)", r"\1 \2m ", query)
-    if request is _REQUEST and (_VERDICT_QUESTION.match(query) or _BATCH_QUESTION.search(query)):
+    if request is _REQUEST and (
+        _VERDICT_QUESTION.match(query) or _BATCH_QUESTION.search(query) or _FULL_REVIEW_INTENT.fullmatch(query)
+    ):
         return True
     named_concern = False
     query = _COVERAGE_CONTEXT.sub("", query)
@@ -1209,7 +1245,11 @@ def _scope_detail(query: str, *, allow_single: bool = False) -> _Scope | None:
     conditions = re.sub(r"^(?:i|we) only (?:need|want) a (?:quick|short) (?:rundown|review|answer)[.] ", "", conditions)
     conditions = _ANSWER_CHOICES.sub("", _VERDICT_UNCERTAINTY.sub("", conditions))
     conditions = _OBSERVED_EVENT.sub(r"\1", conditions)
-    selection = _REVIEW_CONTEXT.sub("", _FINDINGS_SUFFIX.sub("", query))
+    selection = query
+    if origin := _BATCH_ORIGIN.fullmatch(query):
+        records = origin["copy"] or origin["ordered"]
+        selection = f"{origin['action']} {records}{origin['verdict']}"
+    selection = _REVIEW_CONTEXT.sub("", _FINDINGS_SUFFIX.sub("", selection))
     # A request to point out findings does not restrict the input. Remove
     # only the complete reporting phrase so separate "where" filters survive.
     selection = re.sub(rf"\b{_FINDING_LOCATION}(?=[.?!]|$)", "", selection)

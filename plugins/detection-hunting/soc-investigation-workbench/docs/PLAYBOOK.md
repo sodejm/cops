@@ -15,7 +15,8 @@ The workbench operates on local JSON. It does not query Microsoft Sentinel, exec
 
 ## Run the standalone demo
 
-From an installed COPS environment, run the package demo through the stable dispatcher:
+From the repository root with the checkout dependencies installed, run
+the demo through the dispatcher.
 
 ```bash
 python3 -m cops demo soc-investigation-workbench

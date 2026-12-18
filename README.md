@@ -134,7 +134,8 @@ If the goal or scope is unclear, COPS can ask one question before opening the
 file. [Repeat the request with your reply](docs/getting-started.md#clarify-a-sign-in-request)
 and both file options. If you want the entire export reviewed, say
 “Please use every row in the file and look for unusual logins.”
-A recognized refusal stops the review.
+Adding “Ask me first” keeps the file closed. A recognized refusal stops
+the review.
 
 To check both bundled detection suites and see the gaps, run this local review.
 
