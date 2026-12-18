@@ -21,6 +21,9 @@ description: "Explore 23 local security packages, preview a specialist recommend
 
 **v0.1.0 is in draft.** All three workbenches remain beta.
 [Review offline results and remaining checks](verification/v0.1.0.md).
+One local model omitted seven detection cases and made an unsupported
+claim about case integrity. Compare any assistant summary with the
+saved report.
 
 ## Why COPS?
 

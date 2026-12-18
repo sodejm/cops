@@ -382,7 +382,14 @@ def test_internal_links_include_package_readme_and_practitioner_playbook(tmp_pat
     assert all("Broken relative link to: absent.md" in error for error in errors)
 
 
+_DECEMBER_18_REPLAYS = (
+    ("detection-quality", "Detection Quality", "762d6d9d942c9dd2ba92b75cfea57e98661b57a9"),
+    ("soc-investigation", "SOC Investigation", "762d6d9d942c9dd2ba92b75cfea57e98661b57a9"),
+)
+
+
 _DECEMBER_18_RECORDS = (
+    *_DECEMBER_18_REPLAYS,
     ("detection-quality", "Detection Quality", "8cde0002ad2b4557f6842f75cf1d5e2da79324a5"),
     ("soc-investigation", "SOC Investigation", "8cde0002ad2b4557f6842f75cf1d5e2da79324a5"),
     ("exposure-triage", "Exposure Triage", "f464c54c49523c100f2f5f9a16ecc5d8cb4c0f0d"),
@@ -418,6 +425,29 @@ def test_partial_workbench_records_keep_independent_review_open():
         else:
             assert "| Fresh repeat and second operator | blocked |" in content
             assert "## Review decision\n\n**Pending.**" in content
+
+
+def test_replay_records_keep_client_results_separate_from_commands():
+    """Readers can find the failed interpretation checks and their recorded inputs."""
+    root = validate_docs.ROOT / "docs/verification"
+    for package, _, revision in _DECEMBER_18_REPLAYS:
+        page = root / f"{package}-workbench/2026-12-18-{revision[:8]}.md"
+        text = page.read_text(encoding="utf-8")
+        assert "`0ae84130b0e3c6f3c0bc1db70a6b3f1968d1d18507bb82edf440c500a9f7c3e9`" in text
+        assert "`33b00d9bc7848807042e23361f77d2e194e18cd22d099806760a26bc66d83456`" in text
+        reading = text.split("## Reading the saved reports", 1)[1].split("\n## ", 1)[0]
+        assert "local model" in reading
+        assert "tool calls" in reading
+        score = "3/10" if package == "soc-investigation" else "21/28"
+        for source in ("Direct", "Codex", "OpenCode"):
+            assert f"| {source} | {score} | Fail |" in reading
+        if package == "soc-investigation":
+            assert "approval scope" in reading
+            assert "integrity" in reading
+        else:
+            assert "seven SPL" in reading
+            assert "15 evaluated" in text
+            assert "suite exited 1" in text
 
 
 def test_repeat_records_separate_runs_without_replacing_an_existing_record():

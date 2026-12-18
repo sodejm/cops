@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Record the [18 December repeats](docs/verification/v0.1.0.md#workbench-results-on-18-december)
+  at `762d6d9d`. The two offline builds agreed. One local model misread
+  both the SOC Investigation and Detection Quality reports in direct,
+  Codex and OpenCode trials.
+
 - Ask which sign-in records to review when a preferred time range and the
   entire export are both options. A whole-file answer leaves the file
   closed if a separate period limit or an advice-only request still applies.

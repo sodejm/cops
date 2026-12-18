@@ -83,7 +83,9 @@ successful suite when an earlier report still exists.
 
 ## Sign-in review
 
-Justin Soderberg will review [#439](https://github.com/sodejm/cops/pull/439)
+Justin Soderberg will review [#439](https://github.com/sodejm/cops/pull/439),
+[#441](https://github.com/sodejm/cops/pull/441) and
+[#442](https://github.com/sodejm/cops/pull/442)
 under R1 and R-STATELESS-TOOLS before release. Review is pending. Follow
 the request and reply through `cops/workflows/signin_intake.py` and its
 callers. Compare `tests/test_soc_signin_questions.py` with the
@@ -91,6 +93,14 @@ callers. Compare `tests/test_soc_signin_questions.py` with the
 Check that changing the requested records cannot grant missing permission,
 that a hold leaves the file closed and that the report preserves gaps.
 Record the exact revision, affected files and any remaining risk.
+
+Check advice-only requests, combined requests for review and advice, and
+replies that retain a time limit. Compare the original and repeated
+reports, including the handling of an existing destination. In the
+[18 December results](../verification/v0.1.0.md#workbench-results-on-18-december),
+the local model invented an integrity assurance, lost an approval question
+and omitted seven detection cases. Assess the impact on decisions made
+from summaries and record any necessary correction or control.
 
 ## Squad tooling inventory
 

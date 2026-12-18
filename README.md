@@ -21,6 +21,9 @@ beta. The examples use bundled synthetic data.
 
 The [workbench results](docs/verification/v0.1.0.md#workbench-results-on-18-december)
 cover fictional examples, saved reports and selected installed commands.
+In a separate test, one local model missed seven detection cases and
+claimed a sign-in case was intact without supporting evidence. Check
+the source reports before relying on a summary.
 [Everyday request routing](https://github.com/sodejm/cops/issues/336) still
 misses clear requests and some questions about which records to include.
 Each workbench still needs representative examples, an independent repeat

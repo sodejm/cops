@@ -1,0 +1,74 @@
+{
+  "stage": "implementation",
+  "request": "Record the 18 December offline replays at 762d6d9d and explain the failed model readings for #336.",
+  "scope": "Report two reruns in the documentation and test the dated evidence links, recorded outcomes and limitations.",
+  "setup": "Use Python 3.14 with the project test dependencies and the checked-out Markdown files. The documentation tests need no external accounts.",
+  "constraints": "Keep private inputs and run logs out of the public record. Preserve the earlier results and distinguish repeats by automated clients from representative independent review. This documentation change does not qualify a release or close #336.",
+  "steps": [
+    {
+      "action": "Link and describe both reruns. Separate command results, saved report readings and outstanding decisions.",
+      "paths": [
+        "CHANGELOG.md",
+        "README.md",
+        "docs/index.md",
+        "docs/security/REVIEW_COVERAGE.md",
+        "docs/verification/v0.1.0.md",
+        "tests/test_validate_docs.py",
+        "docs/verification/detection-quality-workbench/2026-12-18-762d6d9d.md",
+        "docs/verification/soc-investigation-workbench/2026-12-18-762d6d9d.md"
+      ],
+      "verify": {
+        "command": "python3 -m pytest -q tests/test_validate_docs.py",
+        "expected": "Every public workbench link reaches the dated record for that revision. The limits of each historic run stay visible."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "Public documentation index and v0.1.0 verification guide",
+      "given": "A reader opens the 18 December results from the project documentation.",
+      "when": "They follow each workbench link.",
+      "then": "The record identifies the selected workbench and its full tested commit, including the earlier revision for the saved display comparison.",
+      "runner": "pytest",
+      "test": "tests/test_validate_docs.py::test_release_workbench_links_identify_the_reviewed_revision",
+      "paths": [
+        "tests/test_validate_docs.py",
+        "docs/verification/v0.1.0.md",
+        "docs/index.md",
+        "docs/verification/detection-quality-workbench/2026-12-18-762d6d9d.md",
+        "docs/verification/soc-investigation-workbench/2026-12-18-762d6d9d.md"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "Dated verification records",
+      "given": "An operator needs to decide whether the partial exercises establish independent qualification.",
+      "when": "They inspect each decision and its independent repeat status.",
+      "then": "Each record retains its beta status and the blocked independent repeat. The saved display comparison is limited to existing documents. The other decisions remain pending in these historical records.",
+      "runner": "pytest",
+      "test": "tests/test_validate_docs.py::test_partial_workbench_records_keep_independent_review_open",
+      "paths": [
+        "tests/test_validate_docs.py",
+        "docs/verification/v0.1.0.md",
+        "docs/verification/detection-quality-workbench/2026-12-18-762d6d9d.md",
+        "docs/verification/soc-investigation-workbench/2026-12-18-762d6d9d.md"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "18 December verification records for the two offline replays",
+      "given": "A reader checks whether matching reports imply that a client correctly read them.",
+      "when": "They compare client answers and direct readings with the pre-recorded expectations.",
+      "then": "Both records retain the exact artifact hashes, failed scores and material omissions, separately from command results.",
+      "runner": "pytest",
+      "test": "tests/test_validate_docs.py::test_replay_records_keep_client_results_separate_from_commands",
+      "paths": [
+        "tests/test_validate_docs.py",
+        "docs/verification/detection-quality-workbench/2026-12-18-762d6d9d.md",
+        "docs/verification/soc-investigation-workbench/2026-12-18-762d6d9d.md"
+      ]
+    }
+  ],
+  "pending": []
+}
