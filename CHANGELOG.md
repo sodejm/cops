@@ -16,6 +16,9 @@
   from someone else is still pending, even after a whole-file reply.
   Keep a grant for a subset in force across both turns. A preference
   for certain records can still change when the full file is authorized.
+  Ask which records to use when the operator explicitly requests a choice
+  between the export and a time period. Recognize a whole-file reply
+  that also asks whether the activity looks ordinary or unusual.
 
 - Reject Detection Quality playback when any expected match lacks required
   telemetry, even if other cases match. The direct suite flags the same rule

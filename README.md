@@ -141,6 +141,9 @@ decide whether to proceed” or “We need the owner to give the green
 light.” Start a new request once you have permission.
 If permission covers only part of the file, supply a separate export
 containing just the approved rows. A reply cannot expand that permission.
+If the whole file is authorized, you can ask COPS to let you choose
+between the full export and a time period before opening it. “Ask the
+owner first” keeps the file closed even if you later choose every row.
 
 To check both bundled detection suites and see the gaps, run this local review.
 

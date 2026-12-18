@@ -2726,3 +2726,133 @@ def test_permission_for_a_subset_cannot_be_widened(tmp_path, capsys, prevent_rea
 def test_record_preference_still_accepts_a_whole_file_answer(tmp_path, capsys, query):
     assert ask(tmp_path, capsys, query)["status"] == "clarification_required"
     ask(tmp_path, capsys, query, WHOLE, written=True)
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "Choose the entire file and assess whether the logins look ordinary or unusual.",
+        "I choose the complete export. Tell me if the sign-ins seem unusual or ordinary.",
+        "Use all the entries to determine whether the sign-ins are unusual or ordinary.",
+        "The whole file, please. Judge whether its logins look ordinary or unusual.",
+        "Review every sign-in in the file for unusual versus ordinary activity.",
+        "Pick every row and assess the sign-ins as ordinary or unusual.",
+        "Use the full export and decide whether its sign-ins appear unusual or ordinary.",
+        "Include the whole export for the assessment of whether sign-ins look unusual or ordinary.",
+        "Please assess all the supplied logins as unusual or ordinary.",
+        "The complete file is my choice. Assess whether those logins look ordinary or unusual.",
+        "Take all entries and say if the activity seems ordinary or unusual.",
+    ],
+)
+def test_whole_file_choice_can_explain_both_possible_findings(tmp_path, capsys, reply):
+    """A comparison of possible outcomes need not propose two sources."""
+    ask(tmp_path, capsys, LIMITED, reply, written=True)
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "Use every entry to decide whether the logins are ordinary or unusual for the morning only.",
+        "Use all records to assess whether the logins or the invoices are unusual or ordinary.",
+        "Use all the entries to determine whether the weekend sign-ins are unusual or ordinary.",
+        "Pick the entire file or the records from one office.",
+        "Choose the whole file if I confirm it later.",
+        "Choose the whole file and assess whether logins look ordinary or a second file is unusual.",
+        "I choose the entire export. Review only the first ten rows.",
+        "I choose the full export. Decide whether I am allowed to review the sign-ins.",
+        "The whole file is my choice, subject to permission.",
+        "Would you choose the entire export?",
+        "Decide if the logins look ordinary or unusual.",
+        "Assess the sign-ins as ordinary or unusual.",
+        "The entire export is my choice. Send the result to the team.",
+    ],
+)
+def test_comparing_findings_does_not_discard_reply_limits(tmp_path, capsys, prevent_read, reply):
+    """Require an affirmative selection and account for every other clause."""
+    ask(tmp_path, capsys, LIMITED, reply)
+
+
+@pytest.mark.parametrize(
+    "selection",
+    [
+        "Before opening the file, ask me whether to use every record or just the weekend entries.",
+        "First ask if I mean the morning logins or the entire file, since I have not chosen.",
+        "Ask me to choose between all entries and just the night shift before opening it.",
+        "Ask whether the scope is the entire export or only the evening rows. I have not decided.",
+        "I have not settled on all records versus those from the afternoon, so ask me before opening the file.",
+        "I am undecided between the complete export and just yesterday's entries. Ask me which before opening it.",
+        "Ask me before opening whether to use the full file or only the first day.",
+        "I am choosing between the entire file and just the latest day, so ask which before opening it.",
+        "Ask first whether to use all of it or just the overnight entries.",
+        "The scope could be just the last day or the full export, so ask me which before opening it.",
+        "The options are the entire file or the weekend entries. Ask us which before you open the file.",
+        "The scope might be only the morning shift or all records. Ask me before opening.",
+    ],
+)
+def test_deciding_which_records_to_include(tmp_path, capsys, monkeypatch, selection):
+    """An explicit request to ask about two choices must pause before reading."""
+    query = f"Please assess whether the logins look ordinary or unusual. {selection}"
+    with monkeypatch.context() as patch:
+        patch.setattr("cops.workflows.soc_case.read_json", lambda _: pytest.fail("Opened before selection"))
+        prompt = ask(tmp_path, capsys, query)
+        assert prompt["status"] == "clarification_required" and "entire export" in prompt["question"]
+        ask(tmp_path, capsys, query, "Just the morning rows.")
+        ask(tmp_path, capsys, query, "Yes.")
+    ask(tmp_path, capsys, query, "I choose the complete export.", written=True)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Permission is pending. Assess the sign-ins for unusual activity. Ask me whether to use all records or just the morning entries.",
+        "You may read only the morning entries. Assess whether the logins look unusual. Ask me to choose between all entries and the morning entries.",
+        "Do not assess the logins. First ask whether I mean the whole file or only evening entries.",
+        "Assess whether the logins are unusual. Ask me before opening whether I am allowed to use the whole file or just the morning entries.",
+        "Assess the sign-ins for unusual activity. Ask me before opening whether to use every row or wait.",
+        "Assess the logins for unusual activity. Ask me before opening whether to use all entries or just accounts in the file after consent.",
+        "Assess whether the logins seem unusual. Ask me before opening whether to use the full file or just the evening entries. Wait for clearance.",
+        "Assess whether the logins look unusual. First ask me whether to use all entries or just the evening entries if the owner agrees.",
+        "Assess whether the logins look unusual. Ask the owner before opening whether to use the entire file or just the weekend entries.",
+        "Should I assess whether the logins look unusual? Ask me before opening whether to use all entries or just the morning.",
+        "Assess whether the logins are unusual. Ask me before opening whether to use all entries or just today's entries. Approval is required.",
+        "Assess the logins for unusual activity. The options are the entire file or weekend entries. Ask the owner which before opening.",
+        "Assess whether the logins look unusual. The scope could be all entries or just the morning if approved, so ask me before opening.",
+        "Assess whether logins look unusual. Approval is pending. The scope might be all rows or the last day. Ask me before opening.",
+        "Assess whether logins look unusual. The scope could be all entries or only the morning. Ask me which before opening. Check with Sam.",
+    ],
+)
+def test_record_question_cannot_replace_permission(tmp_path, capsys, prevent_read, query):
+    """A record answer cannot supply approval or change a different decision."""
+    ask(tmp_path, capsys, query)
+    ask(tmp_path, capsys, query, "Use the whole file, please.")
+
+
+@pytest.mark.parametrize(
+    "consultation",
+    [
+        "Ask my supervisor first.",
+        "Check with the account owner before starting.",
+        "Ask Lee before proceeding.",
+        "Ask someone else to choose the dates.",
+        "Consult the data owner.",
+        "Confirm with the custodian which entries can be read.",
+        "Ask the owner which period I may use.",
+        "Before opening it, ask me for the go-ahead.",
+        "Ask our delegate whether to open the entire file.",
+        "Ask which custodian needs to agree.",
+        "Ask what the owner thinks first.",
+        "Ask us which manager needs to sign off.",
+        "Ask what is permitted before starting.",
+        "Ask me which owner to consult.",
+        "Ask me what needs to happen first.",
+        "Ask what date range to use, then wait for the custodian.",
+        "Ask which colleague will decide.",
+        "Ask which of us can grant approval.",
+        "Check with Alex which period to use.",
+    ],
+)
+def test_consultation_is_not_a_record_preference(tmp_path, capsys, prevent_read, consultation):
+    """Naming all records cannot stand in for a direction to consult somebody."""
+    query = f"Assess whether the logins look unusual. {consultation}"
+    assert ask(tmp_path, capsys, query)["status"] == "input_required"
+    ask(tmp_path, capsys, query, "Use the whole file, please.")

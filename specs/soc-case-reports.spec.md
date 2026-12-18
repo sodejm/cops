@@ -180,6 +180,14 @@ entries,” or an explicit exclusion of the remaining records, must yield
 may read the input or write a report. A full grant followed by a separate
 record preference may lead to a scope question.
 
+When an assessment explicitly asks the operator to choose the entire
+file or a time period before opening, ask which records to use. Keep
+the file closed on a partial answer or simple acknowledgement. An
+explicit whole-file answer may ask whether the sign-ins look ordinary
+or unusual. These are possible findings about the same records. Check
+the remaining clauses for restrictions on both turns. A request to
+consult another person must stay on hold.
+
 An unresolved reply
 returns guidance on choosing the whole export or supplying a file containing
 only the intended records. If the reply points to unavailable notes, an
