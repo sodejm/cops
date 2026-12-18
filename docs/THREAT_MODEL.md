@@ -1694,6 +1694,12 @@ and native discovery separately. Never infer consent from a client directory.
   whole-file grant and check both clauses for limits. Keep restrictions
   governed by “you may” together. Recognize a request to select records only when
   the question has a known scope and no unresolved conditions.
+  Treat uncertainty as context only when the subject is the records
+  and the operator is asking about the findings. Keep doubt about the
+  decision to review, withdrawals and permission checks in force.
+  Match comparisons against the entire request or answer. Require
+  contrasting outcomes in a paired answer and check who must choose
+  the records before separating a time preference from the objective.
   The operator must narrow the input before review. For a recognized
   one-event reply, the adapter checks the validated snapshot for exactly
   one observation from the sign-in source. Case creation uses the same

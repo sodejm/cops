@@ -167,7 +167,8 @@ _UNCERTAIN_COUNT = re.compile(rf"({_UNCERTAIN_SCOPE.pattern}) (?:(?:about )?coun
 # remove the negative when the records themselves are the subject. A later
 # mention of unusual activity cannot resolve "I can't tell if we should".
 _VERDICT_UNCERTAINTY = re.compile(
-    rf"\b(?:i|we) {_CANNOT} tell (?:whether|if) (?=(?:any of )?(?:the |these |those |my |our )?"
+    rf"\b(?:i|we) {_CANNOT} tell (?:whether|if) (?=(?:(?:any|some|all)(?: of)? )?"
+    rf"(?:the |these |those |my |our )?"
     rf"{_SIGNIN.pattern} (?:are|were|look|seem|add up to) (?:anything |something )?{_ASSESS.pattern})"
 )
 # A scope without filters does not decline a review. Leave any other
@@ -551,8 +552,9 @@ _SCOPE_ASSESSMENT = (
 )
 # Only the reply can refer to all the attached records this way. Keep the
 # source adjective beside the record noun so it cannot hide a group selector.
-_SUPPLIED_RECORDS = rf"all (?:the )?(?:attached|supplied|provided) {_RECORD_UNIT}"
-_REPLY_WHOLE = rf"(?:{_WHOLE}|{_SUPPLIED_RECORDS})"
+_SUPPLIED_RECORDS = rf"all (?:the )?(?:attached|supplied|provided|exported) {_RECORD_UNIT}"
+_ENTIRE_SOURCE = r"all of the (?:file|export)"
+_REPLY_WHOLE = rf"(?:{_WHOLE}|{_SUPPLIED_RECORDS}|{_ENTIRE_SOURCE})"
 _SCOPE_DIRECTIVE = re.compile(
     rf"{_SCOPE_ANSWER}(?:(?:(?:i |we )?(?:pick|choose)|my choice is) {_REPLY_WHOLE}|"
     rf"{_REPLY_WHOLE} (?:is|are) (?:my choice|the scope)|"
@@ -606,9 +608,16 @@ _FINDINGS_VERB = r"(?:flag|note|look for|point out|pick out|highlight)"
 # Distinguish two possible findings about the same records from two
 # possible inputs. Match only a complete purpose. The separate directive
 # must still select all records, and additional clauses must still pass.
+_ORDINARY_FINDING = r"(?:ordinary|normal|routine)(?:[ -]looking)?"
+_UNUSUAL_FINDING = r"(?:unusual|odd|suspicious)(?:[ -]looking)?"
+_FINDING_JOIN = r"[ -](?:or|versus)[ -]"
 _FINDING_PAIR = (
-    r"(?:ordinary|normal|routine|unusual|odd|suspicious)(?:[ -]looking)?"
-    r"[ -](?:or|versus)[ -](?:ordinary|normal|routine|unusual|odd|suspicious)(?:[ -]looking)?"
+    rf"(?:{_ORDINARY_FINDING}{_FINDING_JOIN}{_UNUSUAL_FINDING}|"
+    rf"{_UNUSUAL_FINDING}{_FINDING_JOIN}{_ORDINARY_FINDING})"
+)
+_REPEATED_FINDING = re.compile(
+    rf"\b(?:{_ORDINARY_FINDING}{_FINDING_JOIN}{_ORDINARY_FINDING}|"
+    rf"{_UNUSUAL_FINDING}{_FINDING_JOIN}{_UNUSUAL_FINDING})\b"
 )
 _VERDICT_RECORDS = r"(?:(?:the|these|those|its|their) )?(?:sign[ -]?ins|log[ -]?ins)"
 _PAIRED_VERDICT = (
@@ -631,6 +640,44 @@ _REPLY_GOAL = re.compile(
     rf"(?:check|review|assess) (?:all )?(?:the )?(?:sign[ -]?ins|log[ -]?ins) {_REVIEW_PURPOSE}|"
     rf"the question is whether (?:anything|something) {_ASSESS.pattern} in (?:the )?{_RECORD_UNIT}|"
     rf"{_OPERATOR_INTENT} a determination of whether {_REVIEW_VERDICT})"
+)
+# Only a complete comparison about one source settles the objective. Limit
+# the source to unqualified sign-ins or a whole file. In particular, "or"
+# elsewhere may separate record sets, a decision or a different task.
+_COMPARISON_TIME = r"(?: (?:right now|now|at once))?"
+_COMPARISON_SOURCE = rf"(?: (?:in|from) the (?:{_COMPLETE} )?(?:file|export))?"
+_EVERY_SIGNIN = rf"every (?:sign[ -]?in|log[ -]?in){_COMPARISON_SOURCE}"
+_ALL_SIGNINS = rf"all (?:the )?(?:exported )?(?:sign[ -]?ins|log[ -]?ins){_COMPARISON_SOURCE}"
+_SIGNIN_FILE = rf"the {_COMPLETE} (?:sign[ -]?in|log[ -]?in) (?:file|export)"
+_COMPARED_RECORDS = rf"(?:{_ALL_SIGNINS}|{_EVERY_SIGNIN}|{_VERDICT_RECORDS}{_COMPARISON_SOURCE})"
+_COMPARED_FINDINGS = (
+    rf"(?:whether|if) (?:{_VERDICT_RECORDS}{_COMPARISON_SOURCE} (?:look|seem|appear|are)|"
+    rf"{_EVERY_SIGNIN} (?:looks|seems|appears|is)) {_FINDING_PAIR}"
+)
+_NAMED_COMPARISON = rf"an? {_FINDING_PAIR} assessment of {_COMPARED_RECORDS}"
+_ASSESSMENT_OF = rf"(?:assessment|judg(?:e)?ment){_COMPARISON_TIME} (?:of|on) {_COMPARED_FINDINGS}"
+_DIRECT_COMPARISON = re.compile(
+    rf"(?:please )?(?:"
+    rf"{_OPERATOR_INTENT} (?:(?:your|an?) {_ASSESSMENT_OF}|{_NAMED_COMPARISON}|"
+    rf"{_SIGNIN_FILE} assessed{_COMPARISON_TIME} for {_COMPARED_FINDINGS})|"
+    rf"{_VOICE}?give (?:me|us) {_NAMED_COMPARISON}|"
+    rf"(?:{_VOICE}|i authorize you to )?(?:review|assess|judge|determine){_COMPARISON_TIME} "
+    rf"(?:{_COMPARED_FINDINGS}|(?:{_COMPARED_RECORDS}|{_SIGNIN_FILE}){_COMPARISON_TIME} "
+    rf"(?:for {_FINDING_PAIR} activity|as {_FINDING_PAIR}))|"
+    rf"assess (?:{_ALL_SIGNINS}{_COMPARISON_TIME}: are they|"
+    rf"{_SIGNIN_FILE}{_COMPARISON_TIME}: does the activity (?:look|seem|appear)) {_FINDING_PAIR}|"
+    rf"i authorize an assessment of {_ALL_SIGNINS} to see whether they (?:look|seem|appear|are) {_FINDING_PAIR}"
+    rf"){_COMPARISON_TIME}[.!?]?"
+)
+# A purpose or reported need only supplies context for an explicit request
+# to ask about records. Neither can initiate a review on its own.
+_CHOICE_PURPOSE = re.compile(rf"(?:for an {_ASSESSMENT_OF}|{_NAMED_COMPARISON} is needed{_COMPARISON_TIME})")
+_WHOLE_COMPARISON = re.compile(
+    rf"(?:please )?(?:{_OPERATOR_INTENT} {_REPLY_WHOLE} assessed for {_COMPARED_FINDINGS}|"
+    rf"{_REPLY_WHOLE}(?:,? please)?[.;,] (?:please )?"
+    rf"(?:(?:judge|decide|determine|assess)|for the assessment of) {_COMPARED_FINDINGS}|"
+    rf"{_REPLY_WHOLE} should be used to (?:assess|judge|decide|determine) {_COMPARED_FINDINGS}|"
+    rf"(?:judge|decide|determine|assess) whether {_EVERY_SIGNIN} (?:looks|seems|appears|is) {_FINDING_PAIR})[.!]?"
 )
 _WIDEN_SCOPE = re.compile(
     r"(?:(?:don't|do not) limit (?:it|the (?:review|scope)) to (?P<limit>[\w -]{1,50})|"
@@ -1634,19 +1681,32 @@ _HELP_WITH_EXPORT = re.compile(
 # In particular, never consume an unknown name, an access condition, or
 # arbitrary trailing text as part of the second option.
 _BEFORE_OPEN = r"before (?:opening|you open)(?: it| the (?:export|file))?"
-_DECISION = r"(?:i (?:have not (?:chosen|decided|settled it)|am undecided|have yet to choose))"
+_DECISION = (
+    r"i (?:have not (?:chosen|decided|settled it|made that choice)|am (?:undecided|unsure which)|have yet to choose)"
+)
+_CHOICE_REASON = rf"(?:(?:[;,.] (?:since |as )?| because ){_DECISION})?[.!?]?$"
+_RECORD_OPTIONS = r"(?P<pair>[^;,.!?]{1,150}?)"
 _CHOICE_REQUEST = re.compile(
     rf"[.!?,;] (?:but )?(?:{_BEFORE_OPEN},? )?(?:first )?ask(?:ing)?(?: me| us)?(?: first| {_BEFORE_OPEN})? "
     r"(?:(?:whether|if) (?:(?:i|we) (?:mean|want|intend)|to (?:use|include|cover)|the scope is)|to choose(?: between)?) "
-    rf"(?P<pair>[^;,.!?]{{1,150}}?)(?: {_BEFORE_OPEN})?"
-    rf"(?:(?:[;,.] (?:since |as )?| because ){_DECISION})?[.!?]?$"
+    rf"{_RECORD_OPTIONS}(?: {_BEFORE_OPEN})?{_CHOICE_REASON}"
+)
+_SCOPE_QUESTION = re.compile(
+    rf"[.!?,;] (?:but )?ask(?: me)? which scope i (?:mean|intend|want) {_BEFORE_OPEN}: "
+    rf"{_RECORD_OPTIONS}{_CHOICE_REASON}"
 )
 _CHOICE_BEFORE_REQUEST = re.compile(
-    r"[.!?,;] (?:but )?(?:i (?:am (?:still )?(?:choosing|undecided) between|"
-    r"have not (?:chosen between|settled on))|the scope (?:is undecided between|(?:could|might) be)|the options are) "
-    rf"(?P<pair>[^;,.!?]{{1,150}}?)(?:, so |[.;] )ask(?: me| us)?(?: which| about scope)? {_BEFORE_OPEN}[.!?]?$"
+    r"[.!?,;] (?:but )?(?:i (?:am (?:still )?(?:(?:choosing|undecided) between|deciding whether you should use)|"
+    r"have not (?:chosen between|settled on|decided whether that means)|have yet to choose)|"
+    r"(?:i )?cannot decide between|with either|the scope (?:is undecided between|(?:could|might) be)|the options are) "
+    rf"{_RECORD_OPTIONS}(?:, so |[.;] )ask(?: me| us)?(?: which| about (?:scope|that choice))? "
+    rf"{_BEFORE_OPEN}{_CHOICE_REASON}"
 )
-_WHOLE_CHOICE = re.compile(rf"(?:{_WHOLE}|all of the (?:file|export)|the whole thing)")
+_LEADING_CHOICE = re.compile(
+    rf"{_BEFORE_OPEN},? ask(?: me)? whether i (?:want|intend|mean) {_RECORD_OPTIONS} "
+    rf"for my (?P<goal>{_ASSESSMENT_OF}){_CHOICE_REASON}"
+)
+_WHOLE_CHOICE = re.compile(rf"(?:{_WHOLE}|{_ENTIRE_SOURCE}|the whole thing)")
 _PERIOD_CHOICE = re.compile(
     rf"(?:only |just )?(?:the )?(?:(?:{_DAY_PART}|weekends?|weekdays?|(?:yesterday|today)'s)"
     rf"(?: (?:{_RECORD_UNIT}|ones|subset|shift))?|(?:those|{_RECORD_UNIT}) from "
@@ -1656,13 +1716,22 @@ _PERIOD_CHOICE = re.compile(
 
 def _before_record_choice(query: str) -> str:
     """Separate a whole-file versus time selection from the original objective."""
-    match = _CHOICE_REQUEST.search(query) or _CHOICE_BEFORE_REQUEST.search(query)
+    match = (
+        _LEADING_CHOICE.fullmatch(query)
+        or _CHOICE_REQUEST.search(query)
+        or _SCOPE_QUESTION.search(query)
+        or _CHOICE_BEFORE_REQUEST.search(query)
+    )
     if match is None:
         return query
     options = re.split(r" (?:and|or|versus) ", match["pair"])
     if len(options) == 2:
         for whole, period in (options, reversed(options)):
             if _WHOLE_CHOICE.fullmatch(whole) and _PERIOD_CHOICE.fullmatch(period):
+                # A leading choice is valid only with a complete assessment
+                # after the two options. Carry that goal into the question.
+                if goal := match.groupdict().get("goal"):
+                    return f"for an {goal}"
                 return query[: match.start()].rstrip()
     return query
 
@@ -1691,10 +1760,13 @@ def _interpret(text: str, *, allow_single: bool = False) -> _Request:
     query = re.sub(r"\b(sign[ -]?ins|log[ -]?ins|ones), if any, (?=(?:look|seem|appear) )", r"\1 ", query)
     query = re.sub(r"\bwhere, if anywhere, (?=you (?:see|notice|find) )", "whether ", query)
     query = re.sub(r"\bstand out, if any, (?=from )", "stand out ", query)
-    different_assessment = _different_assessment(query)
+    comparison = not allow_single and bool(
+        _DIRECT_COMPARISON.fullmatch(query) or (explicit_choice and _CHOICE_PURPOSE.fullmatch(query))
+    )
+    different_assessment = not comparison and _different_assessment(query)
     unset_objective = bool(_UNSET_OBJECTIVE.search(query))
-    assessment = not (guidance_only or different_assessment or unset_objective) and _requests_assessment(
-        query, _SINGLE_REQUEST if allow_single else _REQUEST
+    assessment = not (guidance_only or different_assessment or unset_objective) and (
+        comparison or _requests_assessment(query, _SINGLE_REQUEST if allow_single else _REQUEST)
     )
     signin = bool(_SIGNIN.search(query))
     context = _VERDICT_QUESTION.sub("", _HANDOFF_CONTEXT.sub("", _REVIEW_CONTEXT.sub("", query)))
@@ -1706,7 +1778,7 @@ def _interpret(text: str, *, allow_single: bool = False) -> _Request:
     # in a complete guidance request. Keep normal scope checks everywhere else.
     scope = (
         None
-        if guidance_only
+        if guidance_only or comparison
         else _scope_detail(_UNSET_OBJECTIVE.sub("", _HANDOFF_CONTEXT.sub("", query)), allow_single=allow_single)
     )
     # Answering one record question cannot settle a separate open
@@ -1860,6 +1932,8 @@ def _resolves_scope(original: _Request, reply: str) -> bool:
     choice = _normalize(reply)
     if _QUOTE_MARK.search(choice):
         return False
+    if _WHOLE_COMPARISON.fullmatch(choice):
+        return True
     # Bind an alternate name to the source as described on the first turn.
     # A new "copy" or "download" in the reply can be a different input.
     source_names = set(re.findall(r"\b(?:this|the|my|our|sign[ -]?in|log[ -]?in) (copy|download)\b", original.query))
@@ -1939,6 +2013,10 @@ def accepts_reply(question: str, reply: str | None) -> bool:
     """A reply may clarify intent. Broadening a review requires explicit scope."""
     original = _interpret(question)
     if reply is None or not _can_clarify(original):
+        return False
+    # A comparison in a clarification must supply two distinct outcomes.
+    # Check before interpreting a reply as a fresh direct assessment.
+    if _REPEATED_FINDING.search(_normalize(reply)):
         return False
     if original.scope is None and asks_for_assessment(reply):
         return True

@@ -156,6 +156,36 @@
         "command": "python -m pytest -q tests/test_soc_signin_questions.py tests/test_soc_ask.py tests/test_soc_single_signin.py tests/step_defs/test_soc_case_reports_steps.py",
         "expected": "Direct assessments work. Preferences prompt before opening. Actual restrictions stay in force on both turns."
       }
+    },
+    {
+      "action": "Separate comparisons of possible findings from whole-file versus period choices in local sign-in requests and replies.",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md",
+        "CHANGELOG.md",
+        "docs/THREAT_MODEL.md",
+        "docs/getting-started.md"
+      ],
+      "verify": {
+        "command": "python -m pytest -q tests/test_soc_signin_questions.py tests/test_soc_ask.py tests/test_soc_single_signin.py tests/step_defs/test_soc_case_reports_steps.py",
+        "expected": "Recognize direct comparisons. Ask before reading when the period is undecided. Require a whole-input answer and preserve all separate access conditions."
+      }
+    },
+    {
+      "action": "Exercise uncertainty about findings and access separately. Require distinct outcomes for a comparison reply.",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md",
+        "CHANGELOG.md",
+        "docs/THREAT_MODEL.md",
+        "docs/getting-started.md"
+      ],
+      "verify": {
+        "command": "python -m pytest -q tests/test_soc_signin_questions.py tests/test_soc_ask.py tests/test_soc_single_signin.py tests/step_defs/test_soc_case_reports_steps.py",
+        "expected": "A direct request can describe uncertainty about the findings. Keep both turns closed on a separate hold and reject a repeated outcome in a comparison reply."
+      }
     }
   ],
   "acceptance": [
@@ -466,6 +496,146 @@
       "when": "The same direct request includes a consultation, unresolved grant or restriction on the assessment.",
       "then": "Do not offer a whole-file reply. Keep the input closed even if the operator tries one.",
       "test": "tests/test_soc_signin_questions.py::test_direct_request_keeps_other_conditions"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops ask",
+      "runner": "pytest",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ],
+      "given": "A redacted local sign-in fixture and an output path.",
+      "when": "The operator requests one assessment comparing two possible findings about the same sign-ins.",
+      "then": "Review the local file once and report the evidence without implying a verdict beyond it.",
+      "test": "tests/test_soc_signin_questions.py::test_comparing_findings_keeps_one_input"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops ask",
+      "runner": "pytest",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ],
+      "given": "A redacted local sign-in fixture and an output path.",
+      "when": "The operator names two possible findings and asks to choose the time period before opening.",
+      "then": "Ask one question without reading. Proceed only after the operator selects the complete file.",
+      "test": "tests/test_soc_signin_questions.py::test_comparing_findings_still_requires_a_record_choice"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops ask",
+      "runner": "pytest",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ],
+      "given": "A redacted local sign-in fixture and an output path.",
+      "when": "The operator selects the full input and asks for a comparison of possible findings.",
+      "then": "Accept an explicit whole-input answer with a complete comparison.",
+      "test": "tests/test_soc_signin_questions.py::test_comparison_with_explicit_whole_input_reply"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "runner": "pytest",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ],
+      "given": "A redacted local sign-in fixture and an output path.",
+      "when": "A reply leaves the subset open or adds a condition.",
+      "then": "Do not read the records or write a case.",
+      "test": "tests/test_soc_signin_questions.py::test_comparison_alone_cannot_expand_a_subset"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "runner": "pytest",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ],
+      "given": "A redacted local sign-in fixture and an output path.",
+      "when": "An assessment comparing two findings requires permission, a third party or a wait.",
+      "then": "Keep both turns closed. A whole-file answer cannot settle that condition.",
+      "test": "tests/test_soc_signin_questions.py::test_comparing_findings_preserves_access_conditions"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "runner": "pytest",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ],
+      "given": "A redacted local sign-in fixture and an output path.",
+      "when": "The operator states availability, permission or an assessment purpose alone.",
+      "then": "Do not open the file or create a case.",
+      "test": "tests/test_soc_signin_questions.py::test_comparison_context_needs_an_actual_request"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "runner": "pytest",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ],
+      "given": "A redacted local sign-in fixture and an output path.",
+      "when": "A leading record choice also asks for consultation, requires permission or includes a wait.",
+      "then": "Keep the file closed even after a full-input reply.",
+      "test": "tests/test_soc_signin_questions.py::test_leading_record_question_keeps_conditions"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops ask",
+      "runner": "pytest",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ],
+      "given": "A redacted local sign-in fixture and an output path.",
+      "when": "A direct request describes uncertainty about whether any sign-ins look unusual.",
+      "then": "Review the supplied export and write the case.",
+      "test": "tests/test_soc_signin_questions.py::test_quantified_observations_do_not_decline_a_direct_review"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "runner": "pytest",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ],
+      "given": "A redacted local sign-in fixture and an output path.",
+      "when": "A quantified subject occurs with uncertain permission, an undecided action or a refusal.",
+      "then": "Keep the file closed on both turns.",
+      "test": "tests/test_soc_signin_questions.py::test_quantified_observations_keep_independent_holds"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "runner": "pytest",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ],
+      "given": "A redacted local sign-in fixture and an output path.",
+      "when": "An answer to a scope or goal question offers a pair of equivalent outcomes.",
+      "then": "Do not use the repeated outcome to authorize a read.",
+      "test": "tests/test_soc_signin_questions.py::test_comparison_reply_requires_contrasting_findings"
     }
   ],
   "pending": []

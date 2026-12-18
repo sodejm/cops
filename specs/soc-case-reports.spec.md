@@ -95,6 +95,22 @@ A request for instructions, a quotation of a past request or “Ask me
 first” does not authorize reading the file. Check for restrictions
 even after phrases such as “from first to last” on either turn.
 
+A request to judge whether the same sign-ins look routine or unusual names
+two possible findings. It still has one objective. If the operator asks
+to choose between the complete export and one period before opening it,
+ask for that choice without reading. A reply can select the full file and
+state the comparison separately. A comparison alone cannot broaden a
+subset. A separate permission limit, wait or request to consult someone
+survives both turns.
+A paired answer must contrast routine and unusual findings, in either
+order. Synonyms alone do not resolve the question. A direct question
+about a single finding still counts as a goal.
+
+Uncertainty about whether any, some or all sign-ins look unusual can
+explain a request to review the lot. It cannot authorize a review by
+itself. Doubt about whether a review is allowed or should take place,
+a refusal and a request to wait each keep the file closed on both turns.
+
 A reply to an objective question must establish the assessment. For an
 unresolved time or account choice, the full period or every account in that
 export can resolve the scope. The reply can include the named cohort or

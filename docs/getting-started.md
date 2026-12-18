@@ -183,6 +183,14 @@ it.” COPS waits for your choice. To use every row, repeat the request
 with `--reply "I choose the complete export."` If another person needs
 to decide, get their decision first and start a new request.
 
+You can also say “I can’t tell whether any sign-ins look unusual.
+Can you review the lot?” Here the doubt concerns the result. If you
+are unsure whether you may review the records, COPS leaves them closed.
+When answering a question, give a clear objective such as “The whole
+file. Assess whether the sign-ins are routine or unusual.” Two words
+for the same outcome, such as “normal or routine,” leave the question
+unanswered.
+
 For one event, repeat the request with both file options and
 `--reply "Check whether the single sign-in in the supplied file was unusual."`
 The file must contain exactly one sign-in and no other observations.

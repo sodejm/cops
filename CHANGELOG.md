@@ -22,6 +22,10 @@
   Ask which records to use when the operator explicitly requests a choice
   between the export and a time period. Recognize a whole-file reply
   that also asks whether the activity looks ordinary or unusual.
+  Distinguish “I can’t tell whether any sign-ins look unusual” from
+  uncertainty about permission. Accept a direct request to compare
+  possible findings. Keep the file closed if a paired answer repeats
+  the same outcome or someone else must decide which records to use.
 
 - Reject Detection Quality playback when any expected match lacks required
   telemetry, even if other cases match. The direct suite flags the same rule
