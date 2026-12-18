@@ -60,6 +60,8 @@ _OPERATOR_INTENT = (
 )
 _VOICE = r"(?:(?:can|could|would|will) you |we should |let's |go ahead and )"
 _CONCERN_ADJECTIVE = r"(?:unusual|suspicious|abnormal|odd|strange|unexpected|concerning|questionable|risky)"
+_ASKING_FOR_ASSESSMENT = r"i(?:'m| am) asking for (?:a |an )?(?:read|assessment|check) on"
+_DIRECT_ASSESSMENT = re.compile(rf"\b{_ASKING_FOR_ASSESSMENT}\b")
 _REQUEST = re.compile(
     rf"^(?:please |first )?(?:{_VOICE}?(?:{_REVIEW_VERB}|examine)|take a look|give|"
     rf"{_OPERATOR_INTENT} (?:the |these |those )?{_SIGNIN.pattern} (?:checked|assessed|reviewed) for|"
@@ -67,7 +69,7 @@ _REQUEST = re.compile(
     rf"(?:{_CONCERN_ADJECTIVE} (?:sign[ -]?in|log[ -]?in) )?(?:{_REVIEW_NOUN}|quick take)|for)|"
     r"(?:can|could) we (?:review|check|assess)|"
     r"(?:can|could) (?:i|we) get an (?:unusual|odd)[ -]activity (?:check|review|assessment) (?:of|on)|"
-    r"i(?:'m| am) asking for (?:a |an )?(?:read|assessment|check) on|"
+    rf"{_ASKING_FOR_ASSESSMENT}|"
     r"(?:can|could) (?:i|we) get (?:a|an|your) (?:read|assessment) on (?:if|whether)|"
     rf"{_VOICE}(?:tell (?:me )?(?:which|whether|if)|do (?:an? )?(?:sweep of|{_CONCERN_ADJECTIVE}[ -](?:log[ -]?in|sign[ -]?in) check))|"
     r"what(?:'s| is) (?=(?:odd|worth|out of|unusual)\b)|"
@@ -288,8 +290,8 @@ _LIMITED_GRANT = re.compile(
 # A scope clarification cannot grant outstanding permission. Bound the
 # optional owner and modifiers to the same clause as the condition.
 _PENDING_PERMISSION = re.compile(
-    # The explicit record choices are separated before this check. Requests to
-    # consult someone else, including a named person, must stay unresolved.
+    # Remove only the recognized assessment wording and explicit record choices
+    # before this check. A separate request to consult someone still blocks access.
     r"\b(?:consult|check with|confirm with|ask(?:ing)?)\b|"
     r"\bget (?:my|our) (?:permission|approval|consent) (?:first|before)\b|"
     r"\b(?:if|when|once|until|after) (?:i|we) confirm\b|"
@@ -524,6 +526,13 @@ _WHOLE_INPUT = (
 )
 _WHOLE = rf"(?:{_WHOLE_INPUT}|them all|all of it)"
 _WHOLE_SCOPE = re.compile(rf"\b{_WHOLE}\b")
+# Allow an independent preference after an explicit, completed grant. Keep
+# modal verbs ("you may ...") and coordinated permission limits together.
+_PREFERENCE_AFTER_GRANT = re.compile(
+    rf"\b(?:{_PERMISSION} (?:to (?:open|read|review|check|assess|use)|for|covers)|access to|approved) "
+    rf"{_WHOLE_INPUT}(?=(?:(?:, (?:but |so )?| (?:but|so) )(?:please )?|,? and please )"
+    r"(?:assess|review|check|examine)\b)"
+)
 # Scope is a complete object plus an action or a reference to the supplied
 # source. A bare "yes" cannot resolve a question offering multiple choices.
 _SCOPE_ANSWER = r"(?:(?:yes[, ]+)?(?:please )?(?:just )?|for the scope, (?:please )?)"
@@ -1531,8 +1540,13 @@ def _record_choice(query: str, uncertain: re.Match[str]) -> bool:
 def _limited_permission(instruction: str) -> bool:
     """Keep a grant for a subset separate from an independent record preference."""
     for sentence in _SENTENCE.split(instruction):
-        if _ACCESS_TERMS.search(sentence) and (_LIMITED_GRANT.search(sentence) or _scope_detail(sentence)):
-            return True
+        if not _ACCESS_TERMS.search(sentence):
+            continue
+        boundary = _PREFERENCE_AFTER_GRANT.search(sentence)
+        clauses = (sentence[: boundary.end()], sentence[boundary.end() :]) if boundary else (sentence,)
+        for clause in clauses:
+            if _ACCESS_TERMS.search(clause) and (_LIMITED_GRANT.search(clause) or _scope_detail(clause)):
+                return True
     return False
 
 
@@ -1566,7 +1580,7 @@ def _blocked(query: str, assessment: bool) -> bool:
         or _POSTPONED_REVIEW.search(instruction)
         or _EXCLUDED_RECORDS.search(query)
         or _limited_permission(instruction)
-        or _PENDING_PERMISSION.search(_ASK_DIMENSION.sub("", instruction))
+        or _PENDING_PERMISSION.search(_DIRECT_ASSESSMENT.sub(" ", _ASK_DIMENSION.sub("", instruction)))
         or _DISCUSS_REQUEST.search(instruction)
     )
 
