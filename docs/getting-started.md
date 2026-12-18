@@ -165,6 +165,11 @@ to permit this,” a whole-file reply still leaves the file closed. Start
 again once you’ve decided and have permission. COPS recognizes specific
 phrases and cannot verify anyone’s authority to share the file.
 
+For example, “Permission covers the morning entries” limits access.
+Start again with a file containing only those entries. If the owner
+approved the entire export and you simply prefer to review the morning
+entries, you can change that preference in your reply.
+
 For one event, repeat the request with both file options and
 `--reply "Check whether the single sign-in in the supplied file was unusual."`
 The file must contain exactly one sign-in and no other observations.

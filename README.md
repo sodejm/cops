@@ -139,6 +139,8 @@ Only supply an export you have permission to review. COPS keeps the
 file closed for a recognized hold such as “Ask me first,” “I cannot
 decide whether to proceed” or “We need the owner to give the green
 light.” Start a new request once you have permission.
+If permission covers only part of the file, supply a separate export
+containing just the approved rows. A reply cannot expand that permission.
 
 To check both bundled detection suites and see the gaps, run this local review.
 

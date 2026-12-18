@@ -174,6 +174,12 @@ owed by a third party on either turn, including “My manager has yet to
 permit this.” A simple “OK” before an explicit assessment is compatible
 with the directive.
 
+A grant tied to specific records, such as “Permission covers the morning
+entries,” or an explicit exclusion of the remaining records, must yield
+`input_required` without suggesting a whole-file reply. Neither turn
+may read the input or write a report. A full grant followed by a separate
+record preference may lead to a scope question.
+
 An unresolved reply
 returns guidance on choosing the whole export or supplying a file containing
 only the intended records. If the reply points to unavailable notes, an
