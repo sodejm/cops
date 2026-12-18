@@ -16,7 +16,7 @@
       ],
       "verify": {
         "command": "python -m pytest -q tests/test_soc_signin_questions.py -k \"preferred_period or advice or conflicting_record_limit\"",
-        "expected": "For an open record choice, a single question precedes access. Only a clear, unconditional whole-file reply resolves that choice. A direct assessment can end in “and provide advice”. Restrictions and other decisions keep the reader closed."
+        "expected": "A single question precedes access. Only a clear, unconditional whole-file reply resolves an open record choice. Restrictions and other decisions keep the reader closed."
       }
     }
   ],

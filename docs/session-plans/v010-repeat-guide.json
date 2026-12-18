@@ -6,13 +6,12 @@
   "constraints": "Record actual results and preserve existing records. Never execute Markdown in CI. Approved representative examples, second-operator testing, host checks and the final human decision remain open.",
   "steps": [
     {
-      "action": "Check the cited input fields, output comparisons and safe record creation in the three guides. Repeat the fictional exercises in private temporary directories.",
+      "action": "Check the cited input fields, output comparisons and safe record creation in the three guides. Distinguish an open choice of records from an explicit assessment ending with “and provide advice”. Repeat the fictional exercises in private temporary directories.",
       "paths": [
         "docs/plugin-verification.md",
         "plugins/detection-hunting/soc-investigation-workbench/docs/VERIFICATION.md",
         "plugins/detection-hunting/detection-quality-workbench/docs/VERIFICATION.md",
         "tests/test_validate_docs.py",
-        "docs/session-plans/v010-signin-records.json",
         "docs/THREAT_MODEL.md",
         "CHANGELOG.md"
       ],
