@@ -192,6 +192,24 @@ def evaluate_fixture_case(case: FixtureCase, rule: Rule) -> CaseResult:
     )
 
 
+def regression_failure(report: dict[str, Any]) -> str | None:
+    """Explain why an evaluated suite needs review in either command.
+
+    Missing telemetry is counted outside the confusion matrix. Even when
+    other cases match, an unscored expected match prevents a pass. This
+    also applies to boundary cases whose expected_match flag is true.
+    """
+    if any(
+        case["outcome_classification"] == "missing_field_error" and case["expected_match"]
+        for case in report["case_results"]
+    ):
+        return "missing required fields for an expected match"
+    metrics = report["metrics"]
+    if metrics["false_positives"] or metrics["false_negatives"]:
+        return "unexpected fixture regression"
+    return None
+
+
 def evaluate_rule_suite(
     rule: Rule, suite: FixtureSuite, environment: str = "offline_reference_evaluator"
 ) -> dict[str, Any]:

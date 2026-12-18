@@ -16,7 +16,7 @@ PLUGIN_ROOT = Path(__file__).resolve().parent.parent
 if str(PLUGIN_ROOT) not in sys.path:
     sys.path.insert(0, str(PLUGIN_ROOT))
 
-from detectionquality.evaluator import evaluate_rule_suite  # noqa: E402
+from detectionquality.evaluator import evaluate_rule_suite, regression_failure  # noqa: E402
 from detectionquality.models import FixtureSuite, QualityError, Rule  # noqa: E402
 from detectionquality.reporting import render_json_report, render_markdown_report  # noqa: E402
 
@@ -92,13 +92,14 @@ def run_playback(rules_dir: Path, fixtures_dir: Path, out_dir: Path) -> dict[str
     reports = _load_reports(rules_dir, fixtures_dir)
     rule_results: list[dict[str, object]] = []
     for name, report in reports.items():
+        failure = regression_failure(report)
+        if failure:
+            raise QualityError(f"{name}: {failure}")
         metrics = report["metrics"]
         if metrics["true_positives"] < 1 or metrics["true_negatives"] < 1:
             raise QualityError(f"{name}: fixtures must exercise positive and benign outcomes")
         if metrics["schema_error_cases"] < 1:
             raise QualityError(f"{name}: fixtures must exercise schema-drift failure")
-        if metrics["false_positives"] or metrics["false_negatives"]:
-            raise QualityError(f"{name}: unexpected fixture regression")
         if not any(case["outcome_classification"] == "missing_field_error" for case in report["case_results"]):
             raise QualityError(f"{name}: schema-drift case did not fail closed")
         report_dir = out_dir / "rules" / name

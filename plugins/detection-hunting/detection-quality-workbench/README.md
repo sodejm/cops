@@ -70,6 +70,7 @@ Rule contracts declare detection intent and telemetry dependencies. The referenc
    - **True Negatives (TN)**: Expected baseline operations correctly ignored.
    - **False Negatives (FN)**: Target attacks missed by strict query conditions.
    - **Schema Error Cases**: Cases with missing or null required telemetry are counted separately. Precision and recall are `N/A` while any such case is present.
+     If the case should match, missing telemetry forces `REVIEW` in the direct suite and fails playback. Follow the [recovery steps](docs/PLAYBOOK.md#data-flow-and-decisions) before accepting a new summary.
 3. **Telemetry Dependency & Schema Drift Analysis**: Scans telemetry records to verify all required fields are present. Flags missing fields and schema changes before rules are pushed to production SIEMs.
 4. **Automated Regression Baselines**: Enables automated test-suite runs in CI/CD pipelines to ensure rule revisions never degrade existing detection coverage.
 
