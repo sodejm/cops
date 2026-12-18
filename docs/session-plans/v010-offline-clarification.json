@@ -56,6 +56,23 @@
         "command": "python -m pytest -q tests/test_soc_signin_questions.py tests/test_soc_ask.py tests/test_soc_single_signin.py tests/step_defs/test_soc_case_reports_steps.py",
         "expected": "All selected tests pass, including requests for guidance and contexts where a reply must keep the file closed."
       }
+    },
+    {
+      "action": "Distinguish a choice between sets of sign-in records from a pending decision about whether to proceed.",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md",
+        "README.md",
+        "CHANGELOG.md",
+        "docs/THREAT_MODEL.md",
+        "docs/getting-started.md",
+        "docs/verification/v0.1.0.md"
+      ],
+      "verify": {
+        "command": "python -m pytest -q tests/test_soc_signin_questions.py tests/test_soc_ask.py tests/test_soc_single_signin.py tests/step_defs/test_soc_case_reports_steps.py",
+        "expected": "The record choice permits an explicit whole-file reply. An unresolved decision about permission keeps both turns closed."
+      }
     }
   ],
   "acceptance": [
@@ -142,6 +159,34 @@
       "when": "An attachment announcement, a different task or an instruction to wait precedes an assessment reply.",
       "then": "Return input_required on both turns and leave the export closed.",
       "test": "tests/test_soc_signin_questions.py::test_help_does_not_override_context"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops ask",
+      "runner": "pytest",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ],
+      "given": "A redacted local sign-in fixture and an output path.",
+      "when": "The operator is deciding which records to review, then asks to assess the whole file.",
+      "then": "Ask for scope before any read. Assess the file only after the whole-file reply.",
+      "test": "tests/test_soc_signin_questions.py::test_choice_between_record_sets_can_be_resolved"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "runner": "pytest",
+      "paths": [
+        "cops/workflows/signin_intake.py",
+        "tests/test_soc_signin_questions.py",
+        "specs/soc-case-reports.spec.md"
+      ],
+      "given": "A redacted local sign-in fixture and an output path.",
+      "when": "A decision about proceeding is still open, alone or alongside a choice of records.",
+      "then": "Return input_required even with a whole-file reply. Neither turn reads the export or writes a report.",
+      "test": "tests/test_soc_signin_questions.py::test_pending_decision_keeps_export_closed"
     }
   ],
   "pending": []

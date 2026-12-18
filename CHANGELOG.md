@@ -10,6 +10,9 @@
   permission or a restriction such as “for just one region”.
 - Ask what to check when someone requests help with an attached sign-in
   export. A bare “yes” leaves the export closed.
+- Ask which sign-ins to include when the operator is choosing between
+  record groups. Keep the file closed if approval is still undecided,
+  even when the operator also mentions a choice of records.
 
 - Reject Detection Quality playback when any expected match lacks required
   telemetry, even if other cases match. The direct suite flags the same rule

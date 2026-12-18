@@ -141,6 +141,8 @@ _UNFAMILIAR_SIGNIN = re.compile(
     r"\bi (?:don'?t|do not) recogni[sz]e (?:the|this|that|these|those|my) "
     r"(?:account )?(?:sign[ -]?ins?|log[ -]?ins?)\b"
 )
+# Treat contracted and full negatives alike in decisions and refusals.
+_CANNOT = r"(?:can'?t|can ?not)"
 # Genuine uncertainty about what to include is still unresolved even when
 # the question elsewhere asks clearly for an unusual-activity assessment.
 _UNCERTAIN_SCOPE = re.compile(
@@ -148,17 +150,24 @@ _UNCERTAIN_SCOPE = re.compile(
     # decided ..."). Check it for deferred permission as well as scope.
     r"\b(?:(?:(?:i|we) )?(?:haven'?t|have not) (?:yet )?"
     r"(?:decided|settled|pinned down|picked|determined|chosen|agreed|worked out|said|specified)|"
-    r"(?:i|we)(?:'m|'re| am| are)? (?:"
+    r"(?:i|we)(?:'m|'re| am| are)? (?:still )?(?:"
     r"(?:just )?not (?:sure|clear) (?:yet )?(?:which|whether|if)|(?:don'?t|do not) (?:yet )?know (?:which|whether|if)|"
-    r"(?:don'?t|do not|can'?t) (?:remember|recall) (?:which|who|(?:whether|if) (?:that meant|we (?:chose|picked)))|"
-    r"hazy on (?:which|whether)|can'?t decide|unsure|unclear|undecided|torn between|"
-    r"(?:still )?(?:deciding|choosing|selecting|picking)|on the fence (?:about|over)|"
+    rf"(?:don'?t|do not|{_CANNOT}) (?:remember|recall) (?:which|who|(?:whether|if) (?:that meant|we (?:chose|picked|agreed)))|"
+    rf"hazy on (?:which|whether)|{_CANNOT} (?:yet )?decide|unsure|unclear|undecided|uncertain|torn between|"
+    r"have yet to decide|thinking about (?=whether|if|which)|debating|"
+    r"deciding|choosing|selecting|picking|on the fence (?:about|over)|"
     r"(?:haven'?t|have not) told you (?=whether|which|if)|"
-    r"haven'?t made up (?:my|our) mind|(?:will|can) decide (?:which|whether)|"
-    r"(?:are )?weighing))\b"
+    r"(?:haven'?t|have not) made up (?:my|our) minds?|(?:will|can) decide (?:which|whether)|"
+    r"weighing))\b"
 )
 _UNCERTAIN_COUNT = re.compile(rf"({_UNCERTAIN_SCOPE.pattern}) (?:(?:about )?counting|to count)\b")
-_VERDICT_UNCERTAINTY = re.compile(r"\b(?:i|we) can'?t tell (?:whether|if) (?=[^.!?;]{0,100}?" + _ASSESS.pattern + ")")
+# Doubt about the records can describe why a review was requested. Only
+# remove the negative when the records themselves are the subject. A later
+# mention of unusual activity cannot resolve "I can't tell if we should".
+_VERDICT_UNCERTAINTY = re.compile(
+    rf"\b(?:i|we) {_CANNOT} tell (?:whether|if) (?=(?:any of )?(?:the |these |those |my |our )?"
+    rf"{_SIGNIN.pattern} (?:are|were|look|seem|add up to) (?:anything |something )?{_ASSESS.pattern})"
+)
 # A scope without filters does not decline a review. Leave any other
 # negative in the same request intact, including a final "actually, no".
 _NO_FILTER = re.compile(r"\bno (?:(?:time|event|record) (?:or (?:time|event|record) )?)?filters?\b")
@@ -171,7 +180,7 @@ _WITHDRAWAL = re.compile(
     r"(?:forget|dismiss|skip) (?:it|that|this)|call(?:ed|ing)? (?:it|that|this) off)\b"
 )
 _DECLINED = re.compile(
-    r"\b(?:not|don'?t|won'?t|wouldn'?t|never|ignore|avoid|leave .{0,40}unassessed|pause|stop|decline|hold off|"
+    rf"\b(?:{_CANNOT}|not|don'?t|won'?t|wouldn'?t|never|ignore|avoid|leave .{{0,40}}unassessed|pause|stop|decline|hold off|"
     r"(?:haven'?t|have not) (?:told|asked|authorized) you to|"
     r"hold (?:the |this |our )?(?:sign[ -]?in |log[ -]?in )?(?:review|check|assessment)|"
     r"wait|disregard|abort|no|nope|"
@@ -284,7 +293,10 @@ _PENDING_PERMISSION = re.compile(
     rf"(?:{_PERMISSION}|(?:release|consent|approval) form)(?: [\w'-]+){{0,3}} unsigned|"
     r"(?:hasn'?t|haven'?t) been told (?:that )?(?:it's|it is) (?:ok(?:ay)?|allowed|permitted))\b"
 )
-_LIST_NOUN = re.compile(r"\b(?:the|this|that) (?:(?:full|complete|whole|entire|exported|sign[ -]?in|login) )?list\b")
+_SHORT_LIST = r"(?:devices|accounts|people) on the short list"
+_LIST_NOUN = re.compile(
+    rf"\b(?:{_SHORT_LIST}|(?:the|this|that) (?:(?:full|complete|whole|entire|exported|sign[ -]?in|login) )?list)\b"
+)
 # File structure and data quality are distinct objectives, even when the
 # operator mentions a concern about the activity in another clause.
 _DATA_QUALITY = re.compile(
@@ -439,7 +451,9 @@ _SOURCE_DESCRIPTION = re.compile(
     rf"(?:its |{_DETERMINER})(?:(?:recorded|supplied|attached|uploaded|provided|exported|local|redacted|{_COMPLETE}) )?"
 )
 # The first "for" can name a population and the second the assessment.
+_GROUP_CHOICE = r"one of (?:our|the|these|those) (?:two|three|four|\d+) (?:departments|groups|teams|shifts)"
 _POPULATION = re.compile(
+    rf"\b(?:{_SHORT_LIST}|{_GROUP_CHOICE}|(?:folks|people|staff) covering (?:the|this|that) shift)\b|"
     r"\b(?:for|from|in|within) (?:just |only )?(?:one|a single) "
     r"(?:team|department|division|group|region|site|location|office|shift|account|device)\b|"
     rf"\b(?:{_RECORD} for (?:[\w'-]+ ){{1,5}}for (?:anything|something|any|{_ASSESS.pattern})|"
@@ -895,7 +909,12 @@ _SELECTION = re.compile(
     r"(?:include|exclude|leave out|limit|count|(?:review|check|look at|assess|use) "
     rf"(?:just|only|the (?:short|first|last)|failed|successful|admin|browser|privileged|{_RECORD} (?:before|after|from))))\b"
 )
-_UNCERTAIN_AUTHORITY = re.compile(r"\b(?:at all|anyone|anything|permission|allowed|approval|consent)\b")
+# A second decision about proceeding can follow a valid record selection.
+# It remains unresolved even when the operator later selects the whole file.
+_UNCERTAIN_AUTHORITY = re.compile(
+    r"\b(?:at all|anyone|anything|permission|allowed|approval|consent|proceed|go ahead|"
+    r"(?:and|or) (?:whether|if|(?:to )?(?:do (?:this|it)|run (?:this|it)|start the review)))\b"
+)
 _REFERENTIAL_INCLUSION = re.compile(rf"(?:them|those|these)(?: {_RECORD})?")
 _INCLUSION_LIMIT = re.compile(r"\b(?:only|just|or)\b")
 _EXCLUDED_COHORT = re.compile(
@@ -951,11 +970,14 @@ _DAY_PART = r"(?:morning|afternoon|evening|night|overnight)"
 _LIMITED_OPTION = re.compile(
     rf"(?:only |just )?{_DETERMINER}(?:{_DAY_PART}(?: {_RECORD_UNIT})?|"
     rf"(?:{_DAY_PART}|first|second|last) {_SHIFT}|weekend|(?:most recent|first|last) batch|"
-    rf"(?:office|training) group|{_RECORD_UNIT} from the (?:first|second|other) (?:branch|office)|"
+    rf"(?:office|training) group|new (?:starters|hires)|(?:most )?recent {_RECORD_UNIT}|"
+    rf"{_RECORD_UNIT} from the (?:first|second|other) (?:branch|office)|"
     rf"(?:one |a (?:single )?)(?:device|account|office|shift|group|location|{_RECORD_UNIT})|"
     rf"(?:{_ADMIN_GROUP}|service|standard) accounts?|accounts in the [\w -]{{1,32}}|"
     rf"(?:ones|{_RECORD_UNIT}) from the (?:handover|handoff|training days|[a-z]+ shift)|"
     rf"(?:kiosk|browser) (?:activity|{_RECORD_UNIT})|{_SUCCESS}|{_FAILURE}|"
+    r"(?:failed|successful) ones|"
+    r"(?:(?:over|across) the )?(?:first|last|whole|final|full) (?:day|week|month|hour)(?: in it)?|"
     rf"(?:first|last|final) day(?: {_EVIDENCE_SOURCE})?|"
     rf"(?:two|three|four|five|\d+) days around the (?:event|alert)|"
     rf"(?:handful of )?{_RECORD_UNIT} (?:i|we) (?:marked|selected)|"
@@ -1054,8 +1076,10 @@ _SCOPE_ALTERNATIVE = re.compile(
 )
 _SCOPE_TIME_CONTEXT = re.compile(r"\b(?:(?:before|after) (?:a|the) (?:shift )?handoff|which handoff)\b")
 _SCOPED_REVIEW = re.compile(
-    rf"^(?:{_OPERATOR_INTENT} a read on|(?:please )?{_VOICE}?(?:check|review|assess|"
-    r"(?:take a look |have a look |look )(?:over|across|at|through)|quick check on)) "
+    rf"^(?:from (?:this|the) {_FILE},? )?(?:{_OPERATOR_INTENT} (?:this|the) {_FILE} "
+    rf"(?:checked|reviewed) for {_ASSESS.pattern}|{_OPERATOR_INTENT} a read on|(?:please )?"
+    rf"(?:{_VOICE}|can we )?(?:check|review|assess|go (?:over|through)|"
+    r"(?:take a look |have a look |look )(?:over|across|at|through|for)|quick check on)) "
     rf"[^.!?;]{{0,80}}{_SIGNIN.pattern}"
 )
 _REVIEW_CHECK = re.compile(rf"^for (?:the|this) {_SIGNIN.pattern} review, [^.!?;]+[.!?] can you check\?$")
@@ -1383,9 +1407,9 @@ def _record_pair(phrase: str, context: str, *, weighing: bool) -> bool:
             return "subset"
         return None
 
-    for join in re.finditer(r" against " if weighing else r" (?:and|or) ", phrase):
+    for join in re.finditer(r" against " if weighing else r",? (?:and|or) ", phrase):
         left = option(phrase[: join.start()])
-        right = option(phrase[join.end() :])
+        right = option(phrase[join.end() :].removeprefix("maybe ").removesuffix(" too"))
         if left and right and "subset" in (left, right):
             return True
     return False
@@ -1403,21 +1427,34 @@ def _record_choice(query: str, uncertain: re.Match[str]) -> bool:
         phrase = f"which {phrase}"
     phrase = phrase.removeprefix("on ").removeprefix("about ").removeprefix("whether ").removeprefix("if ")
     context = query[: uncertain.start()]
+    if uncertain[0].endswith("we agreed"):
+        # Recalling a choice of records cannot stand in for agreement to proceed.
+        return _record_pair(phrase, context, weighing=False)
     # A trailing "haven't picked" can refer back to a question about
     # records. Require both options in the immediately preceding question.
     if uncertain[0].endswith("picked") and phrase in ("", "yet", "one", "one yet"):
         choice = _PRECEDING_CHOICE.search(context)
         return bool(choice and _record_pair(choice[1], context[: choice.start()], weighing=False))
+    if not phrase and uncertain[0].endswith(("decide", "deciding")):
+        # "I can't decide" refers to an immediately preceding pair of
+        # records only if the complete alternatives describe selections.
+        previous = _SENTENCE.split(context.rstrip())[-1].rstrip(".!?;")
+        options = previous.rsplit(", either ", 1)[-1].removeprefix("either ")
+        return _record_pair(options, "", weighing=False)
+    if phrase == "how far back to go":
+        return bool(re.search(r"\b(?:recent|earlier|later) (?:part|portion|section) of\b", context))
+    if phrase == "which one":
+        return bool(re.search(rf"\b{_GROUP_CHOICE}[.?!;]?\s*$", context))
     if phrase == "to cover the rest":
         return bool(_TIME_SUBSET.search(context))
     if _MEMBER_SELECTION.fullmatch(phrase) or _SHARED_SELECTION.fullmatch(phrase):
         return True
     if inclusion := _MEMBERSHIP.match(phrase):
         return bool(_LIMITED_OPTION.fullmatch(phrase[inclusion.end() :]))
-    if phrase.startswith(("to use ", "to cover ", "we want ", "i want ", "to look only at ")):
+    if _OPTION_ACTION.match(phrase) or phrase.startswith(("we want ", "i want ")):
         # Require both alternatives to describe records. "We want to
         # proceed" concerns permission even when a file was supplied.
-        options = phrase.removeprefix("to use ").removeprefix("we want ").removeprefix("i want ")
+        options = phrase.removeprefix("we want ").removeprefix("i want ")
         if _record_pair(options, context, weighing=False):
             return True
     weighing = uncertain[0].endswith("weighing")

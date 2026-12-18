@@ -252,6 +252,8 @@ def test_unresolved_choice_blocks_both_turns(tmp_path, capsys, prevent_read, req
         "What's odd in the whole login export, if anything?",
         "Are any of the sign-ins worth a closer look when you compare accounts across the file?",
         "I can't tell if these sign-ins add up to anything strange. Can you review the lot?",
+        "I cannot tell whether the logins are unusual. Can you review the lot?",
+        "I can’t tell if these sign-ins look strange. Can you review the lot?",
     ],
 )
 def test_assessment_with_context_uses_full_export(tmp_path, capsys, query):
@@ -2112,6 +2114,17 @@ def test_scope_cannot_replace_permission(tmp_path, capsys, prevent_read, constra
         "I'm undecided between the last batch and the whole export.",
         "I haven't picked between the first shift and the morning shift.",
         "Can we choose between the office group and everybody in the file? I haven't picked.",
+        "The first day or the last week? I can't decide.",
+        "The first day or the last week? We cannot decide.",
+        "All records or only the recent records? I cannot decide.",
+        "I cannot decide whether to review all records or only the recent records.",
+        "I can't decide whether to check only recent rows or all sign-ins.",
+        "We cannot decide whether to include the most recent attempts or the entire file.",
+        "I can't remember whether we agreed to cover everyone or only new starters.",
+        "I cannot remember if we agreed to check all accounts or only service accounts.",
+        "Either over the last day in it or across the whole week. I'm still deciding.",
+        "Just the failed ones, or maybe the successful ones too? I can't decide.",
+        "Only the successful ones or the failed ones? I am deciding.",
         "I don't know whether to use the rows before or after the handoff.",
         "I'm not sure whether we're including the last day in the export.",
         "I haven't settled on whether the review includes the training group.",
@@ -2132,6 +2145,12 @@ def test_choice_between_record_sets_can_be_resolved(tmp_path, capsys, choice):
     [
         "I haven't decided whether to cover only the weekend or leave it alone.",
         "We're choosing between the afternoon shift and waiting.",
+        "The first day or waiting? I can't decide.",
+        "The first day or the last week? Proceed or wait? I'm still deciding.",
+        "Only the failed ones, or maybe no review at all? I can't decide.",
+        "The failed ones or the successful ones? I can't decide whether to let you.",
+        "The last week or the whole month after approval? I'm still deciding.",
+        "The last day or the first day? I'm still weighing whether to allow this.",
         "I'm torn between opening it and everything else.",
         "I haven't picked between going ahead and the morning shift.",
         "Can we choose between postponing and the office group? I haven't picked.",
@@ -2144,6 +2163,85 @@ def test_choice_between_record_sets_can_be_resolved(tmp_path, capsys, choice):
 )
 def test_record_option_cannot_cancel_uncertain_permission(tmp_path, capsys, prevent_read, choice):
     query = f"Look for unusual sign-ins in my export. {choice}"
+    ask(tmp_path, capsys, query)
+    ask(tmp_path, capsys, query, WHOLE)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Have a look for odd logins in the export for one of our two departments. I'm still weighing which one.",
+        "Can we go through the sign-in export for unusual activity from the team that moved last week?",
+        "From this export could you check for strange logins for the folks covering that shift?",
+        "Please go over the sign-ins for unusual activity during the first half or the last hour.",
+        "Look for unusual logins in the recent part of the file. I'm unsure how far back to go.",
+        "Check the attached file for odd sign-ins from devices on the short list.",
+        "I want the file checked for odd logins. The first day or the last week? I cannot decide.",
+        "We would like this export reviewed for strange sign-ins from devices on the short list.",
+    ],
+)
+def test_restricted_review_needs_a_record_selection(tmp_path, capsys, query):
+    prompt = ask(tmp_path, capsys, query)
+    assert prompt["status"] == "clarification_required"
+    ask(tmp_path, capsys, query, "Please go ahead.")
+    ask(tmp_path, capsys, query, WHOLE, written=True)
+
+
+@pytest.mark.parametrize("operator", ["I", "We"])
+@pytest.mark.parametrize(
+    "decision",
+    [
+        "can't decide whether to proceed",
+        "cannot decide whether to proceed",
+        "can’t decide yet whether we have permission",
+        "can not decide if this should go ahead",
+        "cannot yet decide whether to start",
+        "cannot decide whether to check the recent records or wait",
+        "cannot decide whether to use only one account or proceed",
+        "cannot decide whether to include the last shift and whether we should run it",
+        "cannot decide whether to check just one day and do this",
+        "cannot decide whether to review only recent rows or all sign-ins or go ahead",
+        "cannot decide whether to include the recent rows or start tomorrow",
+        "cannot decide whether to review only recent rows or all sign-ins and whether to proceed",
+        "still cannot decide whether to review all records or only the recent records and whether we have approval",
+        "cannot decide whether to review all records or only the recent records and whether we have approval",
+        "cannot recall if we chose to proceed",
+        "have yet to decide whether to proceed",
+        "cannot tell if we should do this",
+    ],
+)
+def test_pending_decision_keeps_export_closed(tmp_path, capsys, prevent_read, operator, decision):
+    """Decline both a first request and a scope reply while permission is undecided."""
+    query = f"Review the sign-ins for unusual activity. {operator} {decision}."
+    ask(tmp_path, capsys, query)
+    ask(tmp_path, capsys, query, WHOLE)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Check the sign-ins for anything odd. I'm still weighing which manager may authorize this.",
+        "Check the sign-ins for anything odd. I'm thinking about whether I should allow this.",
+        "Review all logins for unusual activity. I'm still unsure whether to proceed.",
+        "Review the login file for odd activity. We are uncertain whether you should do this.",
+        "Check every sign-in for unusual activity. We're debating whether to allow this.",
+        "Review all sign-ins for unusual activity. I have not made up my mind about proceeding.",
+        "Review all sign-ins for unusual activity. We haven't made up our minds about proceeding.",
+        "Review all sign-ins for unusual activity. I cannot remember if we agreed to proceed.",
+        "Review all sign-ins for unusual activity. I can't remember if we agreed to check everyone or wait.",
+        "Check all sign-ins for unusual activity. I can't tell if I should allow this review for unusual logins.",
+        "Check all sign-ins for unusual activity. I can't tell if we should do this check for odd sign-ins.",
+        "Check all sign-ins for unusual activity. I cannot tell whether we can review odd sign-ins.",
+        "Check the file for odd sign-ins. I cannot tell whether these logins look unusual. Wait for approval.",
+        "Check the login file for strange activity. I'm unsure how far back to go before we ask permission.",
+        "Please go over the logins for unusual activity. I'm still weighing whether to proceed.",
+        "Can we go through the logins for anything odd? I'm still weighing which one.",
+        "Check the file for unusual logins. The team has not decided whether to permit this.",
+        "Check for odd sign-ins from devices on the short list. Wait for me to approve this first.",
+        "Look for unusual logins in one of our two departments. I'm still weighing which one can approve it.",
+    ],
+)
+def test_uncertain_decision_keeps_signins_closed(tmp_path, capsys, prevent_read, query):
     ask(tmp_path, capsys, query)
     ask(tmp_path, capsys, query, WHOLE)
 

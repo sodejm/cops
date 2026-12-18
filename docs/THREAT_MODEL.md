@@ -1676,6 +1676,10 @@ and native discovery separately. Never infer consent from a client directory.
   A request for guidance about a supplied export can invite a question.
   Match the complete request and require an assessment objective in the
   reply. An attachment declaration alone cannot enable this path.
+  Resolve uncertainty about which records to include only when the
+  alternatives describe records or time ranges. Preserve a separate
+  uncertainty about permission on either turn. In particular, choosing
+  all records cannot override “I cannot decide whether to proceed.”
   The operator must narrow the input before review. For a recognized
   one-event reply, the adapter checks the validated snapshot for exactly
   one observation from the sign-in source. Case creation uses the same
