@@ -16,8 +16,9 @@
 **COPS — Cyber Operations Playbook Suite** is a source-available catalog of 23 defensive cybersecurity plugins, 27 specialist agent profiles, 37 canonical scenarios, and deterministic offline verification tools. The current registries reconcile these sources into 87 capabilities.
 
 **v0.1.0 is in draft.** Start with the [local playbooks](docs/verification/v0.1.0.md#reproduce-from-a-checkout)
-for Detection Quality, SOC Investigation and Exposure Triage. All three are
-beta. The examples use bundled synthetic data.
+for Detection Quality, SOC Investigation and Foundry Agent Review.
+These workflows still need independent qualification. Exposure Triage
+remains available in beta outside the release scope. The examples use synthetic data.
 
 The [workbench results](docs/verification/v0.1.0.md#workbench-results-on-18-december)
 cover fictional examples, saved reports and selected installed commands.
@@ -159,6 +160,19 @@ python3 -m cops ask "Check whether our Sentinel and Splunk detections catch the 
 The [Detection Quality pilot](docs/detection-quality-pilot.md) explains how to
 resume a terminal review and try the optional Copilot integration. Native chat
 and chat resume remain unverified.
+
+To reconcile a saved Foundry Agent Review report, try the synthetic example
+from the checkout. For an installed copy, supply the path to your own report.
+
+```bash
+python3 -m cops ask "Review this saved Foundry report" --foundry-report cops/pack_assets/inventory/foundry_gates.json --json
+```
+
+The reader checks recorded outcomes and authorization counts against the
+findings. It does not run an agent or establish whether authorization was
+valid. With the same flag, “Review this report” asks for clarification before
+opening the file. Repeat the command with `--reply "Foundry Agent Review"`
+to continue or `--reply cancel` to stop.
 
 For a persistent local headless review of the same bundled suites, discover and
 start the fixed operation with one JSON request on stdin:
