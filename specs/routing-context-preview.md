@@ -8,6 +8,12 @@ Legacy `intent_keywords` remain a compatibility input while registries migrate.
 Routing is deterministic by default and combines exact phrases, extracted artifact
 features, BM25 term relevance, and conservative fuzzy matching.
 
+A complete question about whether a login was typical for an account routes
+to SOC Investigation. Questions about missed test cases or false alarms from
+rules route to Detection Quality. Keep quoted, withdrawn and ambiguous
+requests paused. When supplied evidence points to a different outcome, ask
+which outcome to prioritize before selecting a specialist.
+
 A request for an offline document review needs both a subject and an
 outcome. The single-sentence rules cover Active Directory, API, application
 patches, cloud, exercise logs, host baselines, Kubernetes, network policy,

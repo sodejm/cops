@@ -8,6 +8,14 @@ untrusted. Verify the recorded digest and signer before attributing an action,
 retain uncertainty for incomplete evidence, and redact sensitive fields in
 exports. The CLI rejects retired execution requests before creating job state.
 
+For `cops ask --foundry-report`, resolve the requested review and check for
+cancellation before reading the file. Use a stable directory under operator
+control. A check of the final path cannot prevent concurrent path replacement.
+The reader requires a regular file, rejects final symlinks and duplicate JSON
+keys, and limits input to 1 MiB. Reconcile totals before reporting aggregate
+counts. Counts cannot establish provenance or live authorization. The review
+contacts no provider and changes no policy. See `tests/test_foundry_ask.py`.
+
 The Detection Quality `evaluate` command creates its report exclusively.
 This preserves a pre-existing file on retries, including an input selected
 as the destination. The operator still controls the parent directory and

@@ -65,6 +65,21 @@ _CONTEXT_ONLY = _terms(
 )
 _QUOTE = re.compile(r"""["“”‘\x60]|(?<!\w)['’]""")
 
+_LOGIN = r"(?:this|that|these|those|the|our|my) (?:sign ins?|logins?)"
+_LOGIN_COMPARISON = re.compile(
+    rf"(?:(?:(?:was|were|is|are) {_LOGIN}|(?:does|do|did) {_LOGIN} (?:look|seem)) "
+    r"(?:out of character|different from the usual pattern|"
+    r"(?:normal|typical|unusual|out of character) for (?:this|that|the) (?:user|account))|"
+    r"what (?:did|do) (?:these|those|the|our) (?:sign ins|logins) have in common)[.?!]?"
+)
+_RULE_RESULTS = re.compile(
+    r"(?:(?:did|(?:please )?check whether) (?:our|the|these|those) "
+    r"(?:(?:sentinel and splunk|splunk and sentinel|sentinel|splunk) )?"
+    r"(?:detections?|(?:alert |detection )?rules?) (?:catch|miss) (?:any |the )?(?:bundled|test|labelled|labeled) cases?|"
+    r"which (?:detections?|(?:alert |detection )?rules?) missed expected matches|"
+    r"how many false alarms did (?:our|the|these|those) (?:alert |detection )?rules? (?:produce|generate))[.?!]?"
+)
+
 # Ask where access originates. “If permission comes through” describes a
 # condition, and “via mail” describes delivery. Neither asks about a grant.
 _GRANT = r"(?:grants?|access|permissions?)"
@@ -482,6 +497,12 @@ def requested_outcomes(text: str) -> frozenset[str]:
         if " without " in normalized and not _CONTEXT_ONLY.search(normalized.replace(" without ", " lacking ", 1)):
             return paperwork_outcomes(normalized.rstrip(".!?"))
         return frozenset()
+    # Comparisons with generic nouns ("rules", "normal") need both a
+    # specific object and a complete question. Never borrow a second clause.
+    if _LOGIN_COMPARISON.fullmatch(normalized):
+        return frozenset({"cops-soc-analyst"})
+    if _RULE_RESULTS.fullmatch(normalized):
+        return frozenset({"cops-detection-engineer"})
     # Only a complete retrospective question can supply intent here. A second
     # goal, quoted request or withdrawn review must still go through clarification.
     if re.fullmatch(

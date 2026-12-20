@@ -14,3 +14,7 @@ Feature: Clarify a security request using its evidence category
   Scenario: A critical specialist can propose independent offline review
     When I select the incident response specialist without a routing receipt
     Then the router proposes incident timeline, impact, and evidence review roles for the supplied records
+
+  Scenario: A concrete comparison conflicts with the supplied evidence
+    When I ask if our rules missed any test cases but supply a source diff
+    Then the router asks which outcome to prioritize without selecting a comparison specialist
