@@ -108,3 +108,9 @@ before starting the evaluators. Copilot continues automatically, reports
 the verified fixture gaps, and can resume the same run using its chat history.
 Only a completed suite with a valid receipt may be reused. If the conversation
 does not identify a unique run, the agent asks which review to resume.
+
+## Combined local review
+
+A bundled `ask` review identifies every case by rule, case ID and observed
+outcome. Match and nonmatch totals exclude missing-field errors. Resuming
+an accepted review preserves its case outcomes.

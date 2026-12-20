@@ -138,3 +138,9 @@ dependency rejection, and with a locked snapshot of the canonical Sentinel
 package. Passing the SOC package gate confirms snapshot integrity and the
 upstream qualification result recorded by that package; it does not claim live
 provider execution.
+
+## Local intake verification
+
+The `ask` response preserves conflicting records in the brief and distinguishes
+a snapshot digest from independent integrity or provenance checks. Proposed
+actions remain proposals. Saved report templates retain their existing format.
