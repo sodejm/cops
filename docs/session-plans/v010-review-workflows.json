@@ -78,6 +78,16 @@
         "command": "python -m pytest tests/test_defensive_routing.py::test_retrospective_soc_boundary",
         "expected": "Avoid a direct retrospective SOC assignment"
       }
+    },
+    {
+      "action": "Exercise all candidates outside the checkout",
+      "paths": [
+        "tests/test_headless_distribution.py"
+      ],
+      "verify": {
+        "command": "python -m pytest tests/test_headless_distribution.py::test_foreign_directory_wheel_exports_bundle_with_work_run_and_delegation",
+        "expected": "Both packages agree on all case outcomes, the saved SOC brief and Foundry counts. Inconsistent totals fail privately."
+      }
     }
   ],
   "acceptance": [
@@ -165,6 +175,18 @@
       "paths": [
         "cops/routing/_outcomes.py",
         "tests/test_defensive_routing.py"
+      ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "Installed cops ask and standalone launcher",
+      "given": "A wheel and its exported standalone bundle",
+      "when": "Run three synthetic workflows and repeat the detection review",
+      "then": "Both packages agree on all case outcomes, the saved SOC brief and Foundry counts. Inconsistent totals fail privately.",
+      "runner": "pytest",
+      "test": "tests/test_headless_distribution.py::test_foreign_directory_wheel_exports_bundle_with_work_run_and_delegation",
+      "paths": [
+        "tests/test_headless_distribution.py"
       ]
     }
   ],

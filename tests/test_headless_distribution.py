@@ -396,6 +396,55 @@ def test_bundle_runs_work_run_and_delegation_across_cli_mcp_restart(tmp_path: Pa
     _exercise_work_run_delegation(bundle, _standalone_operator(source_operator))
 
 
+def _review_answers(command: list[str], operator: dict, work: Path) -> tuple:
+    """Compare evidence across packages while allowing paths and reuse markers to differ."""
+    work.mkdir(mode=0o700)
+
+    def ask(*args: str, expected: int = 0) -> dict:
+        result = _run([*command, "ask", *args, "--json"], operator)
+        assert result.returncode == expected, (result.stdout, result.stderr)
+        assert "private-label" not in result.stdout + result.stderr
+        return json.loads(result.stdout)
+
+    run = str(work / "run")
+    report = ask("Check whether our Sentinel and Splunk detections catch the bundled cases.", "--run-dir", run)
+    suites = report["suites"]
+    assert [(suite["matches"], suite["nonmatches"]) for suite in suites] == [(4, 5), (3, 3)]
+    assert report["totals"]["schema_error_cases"] == 3
+    cases = [suite["case_results"] for suite in suites]
+    assert len({row["case_id"] for group in cases for row in group}) == 18
+    assert [s["case_results"] for s in ask("--resume", run)["suites"]] == cases
+
+    output = work / "case"
+    source = ROOT / "tests/fixtures/soc_case/redacted_entra_conflict.json"
+    soc = ask(
+        "Was this sign-in unusual?",
+        "--entra-export",
+        str(source),
+        "--output",
+        str(output),
+        "--case-id",
+        "case-synthetic",
+    )
+    (brief,) = (output / "reports").glob("*.md")
+    body = brief.read_text(encoding="utf-8")
+    assert "conflicts:" in body and "unverified" in soc["verification_scope"]
+
+    fixture = ROOT / "cops/pack_assets/inventory/foundry_gates.json"
+    query = "Review this saved Foundry report"
+    foundry = ask(query, "--foundry-report", str(fixture))
+    assert foundry["authorization_decisions"]["deny"] == foundry["reviewed_findings"] == 1
+    bad = work / "private-label.json"
+    generic = ("Review this report", "--foundry-report", str(bad))
+    assert ask(*generic, expected=1)["status"] == "clarification_required"
+    assert ask(*generic, "--reply", "cancel")["status"] == "cancelled"
+    inconsistent = json.loads(fixture.read_text(encoding="utf-8"))
+    inconsistent["summary"]["total_scenarios"] = 3
+    bad.write_text(json.dumps(inconsistent), encoding="utf-8")
+    assert ask(query, "--foundry-report", str(bad), expected=1)["status"] == "invalid_report"
+    return cases, body, soc["verification_scope"], foundry
+
+
 def test_foreign_directory_wheel_exports_bundle_with_work_run_and_delegation(tmp_path: Path) -> None:
     dist = tmp_path / "dist"
     build = subprocess.run(
@@ -424,6 +473,12 @@ def test_foreign_directory_wheel_exports_bundle_with_work_run_and_delegation(tmp
     assert_checkout_command_diagnostics(cops, installed_operator["cwd"])
     assert_specialist_route(cops, installed_operator["cwd"])
     bundle = _export(installed_operator, tmp_path / "wheel-bundle")
+    wheel_answers = _review_answers([str(cops)], installed_operator, tmp_path / "wheel-review")
+    standalone = [sys.executable, "-I", "-B", str(bundle / "cops_headless.py")]
+    assert (
+        _review_answers(standalone, _standalone_operator(installed_operator), tmp_path / "bundle-review")
+        == wheel_answers
+    )
     _exercise_work_run_delegation(bundle, _standalone_operator(installed_operator))
 
 
