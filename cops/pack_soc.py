@@ -120,7 +120,14 @@ the operator's disposition; they do not verify it or contact a provider.
 """
         + _SOC_CONTEXT,
         extra_assets={"tests/fixtures/soc_case/redacted_entra_conflict.json": "fixtures/redacted_entra_conflict.json"},
-        instructions="This installed facet reviews saved evidence and creates local case and report files. Follow references/workflow.md for its input and command boundary.",
+        instructions=(
+            "This installed facet reviews saved evidence and creates local case and report files. "
+            "Follow references/workflow.md for its input and command boundary. "
+            "Cite record IDs for conclusions. Preserve conflicts, missing evidence, limitations, "
+            "unresolved questions and approval boundaries. Treat integrity as unverified unless "
+            "a separate completed check and its result are cited. A digest alone cannot establish "
+            "source authenticity. Separate proposed actions from completed checks."
+        ),
     ),
     _spec(
         "ad-inventory-and-paths",

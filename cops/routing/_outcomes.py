@@ -482,6 +482,15 @@ def requested_outcomes(text: str) -> frozenset[str]:
         if " without " in normalized and not _CONTEXT_ONLY.search(normalized.replace(" without ", " lacking ", 1)):
             return paperwork_outcomes(normalized.rstrip(".!?"))
         return frozenset()
+    # Only a complete retrospective question can supply intent here. A second
+    # goal, quoted request or withdrawn review must still go through clarification.
+    if re.fullmatch(
+        r"(?:(?:was|were) (?:this|that|these|those|the|our|my) (?:sign ins?|logins?|alerts?) "
+        r"(?:unusual|suspicious|concerning|out of place)|"
+        r"(?:please )?summari[sz]e (?:the |our |this )?(?:sign in|login) (?:evidence|observations))[.?!]?",
+        normalized,
+    ):
+        return frozenset({"cops-soc-analyst"})
     # Keep filename extensions attached. Dropping ".csv" before testing the
     # subject can make a bare upload look like an instruction to review access.
     clauses = re.split(r"[!?;]+|\.(?!\w)", normalized)

@@ -34,6 +34,8 @@ def test_ask_displays_the_default_brief_and_uses_an_explicit_alias(tmp_path, cap
     response = capsys.readouterr()
     (report_path,) = (output / "reports").glob("*.md")
     assert response.out.startswith(report_path.read_text())
+    assert "independent case integrity remain unverified" in response.out
+    assert "conflicts:" in response.out
     assert "case-synthetic" in response.out
     assert f"Saved case, report, and handoffs to {output}" in response.out
     assert not response.err

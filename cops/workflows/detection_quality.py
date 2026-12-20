@@ -192,6 +192,9 @@ def run_review(package: Path, directory: Path | None, resume: bool, *, announce:
             print(f"Detection Quality run directory: {directory}", file=sys.stderr, flush=True)
         for stage in STAGES:
             report, receipt, disposition = stage_report(db, package, binding, stage)
+            evaluated = [
+                case for case in report["case_results"] if case["outcome_classification"] != "missing_field_error"
+            ]
             suites.append(
                 {
                     "rule_id": stage,
@@ -200,6 +203,9 @@ def run_review(package: Path, directory: Path | None, resume: bool, *, announce:
                     "receipt_digest": receipt,
                     "metrics": report["metrics"],
                     "missing_fields": report["static_checks"]["missing_fields"],
+                    "matches": sum(case["actual_match"] is True for case in evaluated),
+                    "nonmatches": sum(case["actual_match"] is False for case in evaluated),
+                    "case_results": report["case_results"],
                     "gaps": [case for case in report["case_results"] if case["outcome_classification"] in GAPS],
                 }
             )
@@ -226,6 +232,8 @@ def render(result: dict) -> str:
     totals = result["totals"]
     lines = [
         "Verified offline fixture review for Sentinel and Splunk",
+        f"{sum(s['matches'] for s in result['suites'])} matches, "
+        f"{sum(s['nonmatches'] for s in result['suites'])} nonmatches.",
         f"{totals['evaluated_cases']} of {totals['total_cases']} synthetic cases evaluated. "
         f"{totals['schema_error_cases']} schema errors, {totals['false_positives']} false positives, "
         f"{totals['false_negatives']} false negatives.",
@@ -233,8 +241,15 @@ def render(result: dict) -> str:
     for suite in result["suites"]:
         metrics = suite["metrics"]
         lines.append(f"{suite['rule_id']} ({suite['disposition']})")
-        for gap in suite["gaps"]:
-            lines.append(f"  {gap['case_id']} [{gap['outcome_classification']}]: {gap['details']}")
+        lines.append(
+            f"  {suite['matches']} matches, {suite['nonmatches']} nonmatches, {metrics['schema_error_cases']} schema errors."
+        )
+        for case in suite["case_results"]:
+            outcome = case["outcome_classification"]
+            decision = (
+                "unevaluated" if outcome == "missing_field_error" else ("match" if case["actual_match"] else "nonmatch")
+            )
+            lines.append(f"  {case['case_id']} [{outcome}] ({decision}): {case['details']}")
         if metrics["schema_error_cases"]:
             lines.append("  Fixture precision and recall withheld until missing telemetry is supplied.")
         else:

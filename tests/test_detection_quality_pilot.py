@@ -142,6 +142,14 @@ class PilotTests(unittest.TestCase):
                 dict(total_cases=18, evaluated_cases=15, schema_error_cases=3, false_positives=0, false_negatives=0),
             )
             sentinel, splunk = report["suites"]
+            self.assertEqual([(s["matches"], s["nonmatches"]) for s in (sentinel, splunk)], [(4, 5), (3, 3)])
+            rows = [c["case_id"] for s in report["suites"] for c in s["case_results"]]
+            self.assertEqual(len(rows), 18)
+            self.assertEqual(len(set(rows)), 18)
+            rendered = pilot.render(report)
+            self.assertIn("7 matches, 8 nonmatches", rendered)
+            for row in rows:
+                self.assertIn(f"  {row} [", rendered)
             for suite, expected_field, case_ids in (
                 (sentinel, "IPAddress", ["CASE-BND-MISSING-FIELD", "CASE-BND-NULL-IP"]),
                 (splunk, "ScriptBlockText", ["CASE-SPL-BND-MISSING"]),

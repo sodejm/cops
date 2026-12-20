@@ -1,0 +1,172 @@
+{
+  "stage": "implementation",
+  "request": "Finish offline review workflows for the three selected v0.1.0 candidates.",
+  "scope": "Detection Quality, SOC Investigation and Foundry Agent Review through cops ask and installed guidance.",
+  "setup": "Use Python 3.14, contributor dependencies and bundled fictional exports.",
+  "constraints": "Read only local evidence. Preserve unverified facts and missing fields. Keep publication and independent qualification pending.",
+  "steps": [
+    {
+      "action": "Ask for Foundry Agent Review",
+      "paths": [
+        "cops/cli.py",
+        "cops/pack_assets/inventory/foundry_gates.py",
+        "cops/pack_assets/inventory/reader_cli.py",
+        "cops/workflows/foundry_review.py",
+        "tests/test_foundry_ask.py"
+      ],
+      "verify": {
+        "command": "python -m pytest tests/test_foundry_ask.py::test_review",
+        "expected": "Return only a bounded aggregate summary"
+      }
+    },
+    {
+      "action": "Ask to review the saved report",
+      "paths": [
+        "cops/cli.py",
+        "cops/pack_assets/inventory/foundry_gates.py",
+        "cops/pack_assets/inventory/reader_cli.py",
+        "cops/workflows/foundry_review.py",
+        "tests/test_foundry_ask.py"
+      ],
+      "verify": {
+        "command": "python -m pytest tests/test_foundry_ask.py::test_reject_inconsistent",
+        "expected": "Reject the report without printing its contents"
+      }
+    },
+    {
+      "action": "Run the offline detection review",
+      "paths": [
+        "cops/skill_install.py",
+        "cops/workflows/detection_quality.py",
+        "tests/test_detection_quality_pilot.py"
+      ],
+      "verify": {
+        "command": "python -m pytest tests/test_detection_quality_pilot.py::PilotTests::test_one_ask_reports_verified_gaps",
+        "expected": "List case outcomes and preserve missing evidence separately"
+      }
+    },
+    {
+      "action": "Ask for the investigation brief",
+      "paths": [
+        "cops/pack_soc.py",
+        "cops/workflows/soc_case.py",
+        "tests/test_soc_ask.py"
+      ],
+      "verify": {
+        "command": "python -m pytest tests/test_soc_ask.py::test_ask_displays_the_default_brief_and_uses_an_explicit_alias",
+        "expected": "Display the brief with the limits of verification"
+      }
+    },
+    {
+      "action": "Route the request locally",
+      "paths": [
+        "cops/routing/_outcomes.py",
+        "tests/test_defensive_routing.py"
+      ],
+      "verify": {
+        "command": "python -m pytest tests/test_defensive_routing.py::test_retrospective_soc_question",
+        "expected": "Select the SOC review specialist"
+      }
+    },
+    {
+      "action": "Route the request locally",
+      "paths": [
+        "cops/routing/_outcomes.py",
+        "tests/test_defensive_routing.py"
+      ],
+      "verify": {
+        "command": "python -m pytest tests/test_defensive_routing.py::test_retrospective_soc_boundary",
+        "expected": "Avoid a direct retrospective SOC assignment"
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "cops ask",
+      "given": "A saved review report has consistent totals",
+      "when": "Ask for Foundry Agent Review",
+      "then": "Return only a bounded aggregate summary",
+      "runner": "pytest",
+      "test": "tests/test_foundry_ask.py::test_review",
+      "paths": [
+        "cops/cli.py",
+        "cops/pack_assets/inventory/foundry_gates.py",
+        "cops/pack_assets/inventory/reader_cli.py",
+        "cops/workflows/foundry_review.py",
+        "tests/test_foundry_ask.py"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "given": "A saved report has inconsistent counts",
+      "when": "Ask to review the saved report",
+      "then": "Reject the report without printing its contents",
+      "runner": "pytest",
+      "test": "tests/test_foundry_ask.py::test_reject_inconsistent",
+      "paths": [
+        "cops/cli.py",
+        "cops/pack_assets/inventory/foundry_gates.py",
+        "cops/pack_assets/inventory/reader_cli.py",
+        "cops/workflows/foundry_review.py",
+        "tests/test_foundry_ask.py"
+      ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops ask",
+      "given": "Bundled Sentinel and Splunk cases are available",
+      "when": "Run the offline detection review",
+      "then": "List case outcomes and preserve missing evidence separately",
+      "runner": "pytest",
+      "test": "tests/test_detection_quality_pilot.py::PilotTests::test_one_ask_reports_verified_gaps",
+      "paths": [
+        "cops/skill_install.py",
+        "cops/workflows/detection_quality.py",
+        "tests/test_detection_quality_pilot.py"
+      ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops ask",
+      "given": "An offline case contains exported evidence",
+      "when": "Ask for the investigation brief",
+      "then": "Display the brief with the limits of verification",
+      "runner": "pytest",
+      "test": "tests/test_soc_ask.py::test_ask_displays_the_default_brief_and_uses_an_explicit_alias",
+      "paths": [
+        "cops/pack_soc.py",
+        "cops/workflows/soc_case.py",
+        "tests/test_soc_ask.py"
+      ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops ask",
+      "given": "A user asks a retrospective sign-in question",
+      "when": "Route the request locally",
+      "then": "Select the SOC review specialist",
+      "runner": "pytest",
+      "test": "tests/test_defensive_routing.py::test_retrospective_soc_question",
+      "paths": [
+        "cops/routing/_outcomes.py",
+        "tests/test_defensive_routing.py"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops ask",
+      "given": "A question falls outside retrospective review",
+      "when": "Route the request locally",
+      "then": "Avoid a direct retrospective SOC assignment",
+      "runner": "pytest",
+      "test": "tests/test_defensive_routing.py::test_retrospective_soc_boundary",
+      "paths": [
+        "cops/routing/_outcomes.py",
+        "tests/test_defensive_routing.py"
+      ]
+    }
+  ],
+  "pending": []
+}
