@@ -9,8 +9,9 @@ from cops.cli import main
 
 
 @scenario("../../specs/features/offline_review_answers.feature", "Review three separate synthetic inputs")
-def test_review_answers():
+def test_review_answers(request):
     """Each review must state only what its inputs support."""
+    assert len(request.getfixturevalue("answers")) == 3
 
 
 @given(
