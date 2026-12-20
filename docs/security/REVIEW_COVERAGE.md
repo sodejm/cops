@@ -9,6 +9,11 @@ Justin Soderberg, the sole maintainer, identified himself as the human reviewer
 for v0.1.0. The owner column records that assignment for affected release paths.
 As of 2026-12-18, [#399](https://github.com/sodejm/cops/issues/399) records a completed
 residual review for local stdio. Review of the v0.1.0 candidate remains open.
+Include the `ask` dispatch and saved Foundry reader in candidate review.
+Check clarification before file access, bounded JSON input, rejection of
+inconsistent totals and exclusion of free text from output. Review case-level
+detection output and SOC verification limits in both installed formats.
+
 Authorization to merge a PR does not approve a release or accept a residual risk.
 
 The [review policy](../ENGINEERING_REVIEW.md#retroactive-review-of-existing-code)
