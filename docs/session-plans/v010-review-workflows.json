@@ -88,6 +88,17 @@
         "command": "python -m pytest tests/test_headless_distribution.py::test_foreign_directory_wheel_exports_bundle_with_work_run_and_delegation",
         "expected": "Both packages agree on all case outcomes, the saved SOC brief and Foundry counts. Inconsistent totals fail privately."
       }
+    },
+    {
+      "action": "Run the three review scenario",
+      "paths": [
+        "tests/step_defs/test_offline_review_answers.py",
+        "specs/features/offline_review_answers.feature"
+      ],
+      "verify": {
+        "command": "python -m pytest tests/step_defs/test_offline_review_answers.py::test_review_answers",
+        "expected": "Each review preserves evidence limits and returns the expected synthetic results."
+      }
     }
   ],
   "acceptance": [
@@ -187,6 +198,19 @@
       "test": "tests/test_headless_distribution.py::test_foreign_directory_wheel_exports_bundle_with_work_run_and_delegation",
       "paths": [
         "tests/test_headless_distribution.py"
+      ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops ask --json",
+      "given": "Three separate fictional inputs",
+      "when": "Request each review independently",
+      "then": "Each review preserves evidence limits and returns the expected synthetic results.",
+      "runner": "pytest",
+      "test": "tests/step_defs/test_offline_review_answers.py::test_review_answers",
+      "paths": [
+        "tests/step_defs/test_offline_review_answers.py",
+        "specs/features/offline_review_answers.feature"
       ]
     }
   ],

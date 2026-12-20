@@ -43,3 +43,12 @@ Windows. Worker startup, live dispatch and lab commands are withdrawn. A request
 for a retired command must exit unsuccessfully before it allocates state or
 starts a service. The [retirement decision](../docs/decisions/0002-lab-engine-retirement.md)
 records the independent clean-install and historical reader acceptance criteria.
+
+## Local review requests
+
+For a saved Foundry Agent Review, `cops ask` accepts a single
+`--foundry-report` JSON object of at most 1 MiB. A generic report request
+requires clarification before reading. Cancellation leaves the file closed.
+The reader compares scenario and outcome totals with the findings and checks
+supplied authorization counts. It returns aggregate counts and evidence scope
+without echoing findings or invoking an agent. Inconsistent counts fail privately.
