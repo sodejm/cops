@@ -362,3 +362,54 @@ def test_retrospective_soc_question(question):
 )
 def test_retrospective_soc_boundary(question):
     assert route_request(question).status == "clarification_required"
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Does this sign-in look out of character?",
+        "Was that login normal for this user?",
+        "Was this sign-in out of character?",
+        "Were those logins typical for that account?",
+        "Did this login look normal for the user?",
+        "Was this login different from the usual pattern?",
+        "What did these sign-ins have in common?",
+    ],
+)
+def test_login_comparison(question):
+    decision = route_request(question)
+    assert decision.status == "routed"
+    assert decision.primary_profile.id == "cops-soc-analyst"
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Check whether our Sentinel and Splunk detections catch the bundled cases.",
+        "Did our detections catch the bundled cases?",
+        "Which alert rules missed expected matches?",
+        "Did our rules miss any test cases?",
+        "How many false alarms did our rules produce?",
+        "Which detections missed expected matches?",
+    ],
+)
+def test_rule_results(question):
+    decision = route_request(question)
+    assert decision.status == "routed"
+    assert decision.primary_profile.id == "cops-detection-engineer"
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Did our rules miss any court cases?",
+        "Did our rules miss any cases or should we rewrite them?",
+        "Was this sign-in out of character or was it a policy exception?",
+        "Did the detections miss any test cases? Hold the review.",
+        "Do not check whether our rules miss any test cases.",
+        "Was this login normal for the training exercise?",
+        'She asked "Did our rules miss any test cases?"',
+    ],
+)
+def test_comparison_needs_clear_goal(question):
+    assert route_request(question).status == "clarification_required"

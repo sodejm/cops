@@ -74,3 +74,15 @@ def propose_incident_review(decision):
     assert "chain of custody" in plan.auditor.review_focus
     assert len({member.specialist_id for member in (plan.primary, plan.skeptic, plan.auditor)}) == 3
     assert "no execution access" in plan.handoff_steps[-1]
+
+
+@when("I ask if our rules missed any test cases but supply a source diff", target_fixture="decision")
+def comparison_with_diff():
+    return route_request("Did our rules miss any test cases?", input_kinds=("source-diff",))
+
+
+@then("the router asks which outcome to prioritize without selecting a comparison specialist")
+def clarify_comparison(decision):
+    assert decision.status == "clarification_required"
+    assert decision.primary_profile is None
+    assert decision.clarification["question"] == "Which outcome should the review prioritize?"

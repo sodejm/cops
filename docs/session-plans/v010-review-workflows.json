@@ -99,6 +99,41 @@
         "command": "python -m pytest tests/step_defs/test_offline_review_answers.py::test_review_answers",
         "expected": "Each review preserves evidence limits and returns the expected synthetic results."
       }
+    },
+    {
+      "action": "Compare sign-ins with typical behavior",
+      "paths": [
+        "cops/routing/_outcomes.py",
+        "tests/test_defensive_routing.py"
+      ],
+      "verify": {
+        "command": "python -m pytest tests/test_defensive_routing.py::test_login_comparison",
+        "expected": "Route to the SOC analyst."
+      }
+    },
+    {
+      "action": "Ask which rules missed test cases",
+      "paths": [
+        "cops/routing/_outcomes.py",
+        "tests/test_defensive_routing.py"
+      ],
+      "verify": {
+        "command": "python -m pytest tests/test_defensive_routing.py::test_rule_results",
+        "expected": "Route to the detection engineer."
+      }
+    },
+    {
+      "action": "Check whether a review is requested",
+      "paths": [
+        "cops/routing/_outcomes.py",
+        "tests/test_defensive_routing.py",
+        "specs/features/routing_clarification.feature",
+        "tests/step_defs/test_routing_clarification_steps.py"
+      ],
+      "verify": {
+        "command": "python -m pytest tests/test_defensive_routing.py::test_comparison_needs_clear_goal tests/step_defs/test_routing_clarification_steps.py",
+        "expected": "Pause for clarification."
+      }
     }
   ],
   "acceptance": [
@@ -211,6 +246,47 @@
       "paths": [
         "tests/step_defs/test_offline_review_answers.py",
         "specs/features/offline_review_answers.feature"
+      ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops route",
+      "given": "A question about a login pattern",
+      "when": "Compare sign-ins with typical behavior",
+      "then": "Route to the SOC analyst.",
+      "runner": "pytest",
+      "test": "tests/test_defensive_routing.py::test_login_comparison",
+      "paths": [
+        "cops/routing/_outcomes.py",
+        "tests/test_defensive_routing.py"
+      ]
+    },
+    {
+      "kind": "success",
+      "entrypoint": "cops route",
+      "given": "A question about detection results",
+      "when": "Ask which rules missed test cases",
+      "then": "Route to the detection engineer.",
+      "runner": "pytest",
+      "test": "tests/test_defensive_routing.py::test_rule_results",
+      "paths": [
+        "cops/routing/_outcomes.py",
+        "tests/test_defensive_routing.py"
+      ]
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "cops route",
+      "given": "An unclear, quoted or withdrawn request",
+      "when": "Check whether a review is requested",
+      "then": "Pause for clarification.",
+      "runner": "pytest",
+      "test": "tests/test_defensive_routing.py::test_comparison_needs_clear_goal",
+      "paths": [
+        "cops/routing/_outcomes.py",
+        "tests/test_defensive_routing.py",
+        "specs/features/routing_clarification.feature",
+        "tests/step_defs/test_routing_clarification_steps.py"
       ]
     }
   ],
