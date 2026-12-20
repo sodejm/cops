@@ -599,9 +599,12 @@ def build_parser() -> argparse.ArgumentParser:
     cov_parser.add_argument("--output-flow", type=Path, help="write Attack Flow bundle to file")
     cov_parser.add_argument("--json", action="store_true", help="output structured JSON")
 
-    ask = subparsers.add_parser("ask", help="start a local SOC case or a bundled Detection Quality review")
+    ask = subparsers.add_parser(
+        "ask", allow_abbrev=False, help="review local SOC, Detection Quality or Foundry evidence"
+    )
+    ask.add_argument("--foundry-report", type=Path, help="read one saved Foundry review report offline")
     selection = ask.add_mutually_exclusive_group(required=True)
-    selection.add_argument("query", nargs="?", help="plain-language sign-in question or fixture review request")
+    selection.add_argument("query", nargs="?", help="plain-language offline review request")
     selection.add_argument("--resume", type=Path, metavar="RUN_DIR", help="resume a saved Detection Quality review")
     ask.add_argument("--reply", help="your answer to the clarification, with the original query")
     ask.add_argument("--run-dir", type=Path, help="start a Detection Quality review in this new directory")
@@ -996,6 +999,11 @@ def main(argv: list[str] | None = None, *, root: Path = ROOT) -> int:
                 root=root,
             )
         if args.command == "ask":
+            from .workflows.foundry_review import handles_foundry, review_foundry
+
+            if handles_foundry(args):
+                return review_foundry(args)
+
             from .workflows.signin_intake import (
                 accepts_reply,
                 asks_for_assessment,

@@ -341,3 +341,24 @@ def test_review_after_context_question(question: str) -> None:
     """An affirmative review clause after a context question supplies the missing objective."""
     decision = route_request(question)
     assert decision.primary_profile and decision.primary_profile.id == "cops-incident-responder"
+
+
+@pytest.mark.parametrize(
+    "question", ["Was this sign-in unusual?", "Were those logins suspicious?", "Summarize the sign-in evidence."]
+)
+def test_retrospective_soc_question(question):
+    decision = route_request(question)
+    assert decision.status == "routed"
+    assert decision.primary_profile.id == "cops-soc-analyst"
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Was this sign-in unusual or should we change the policy?",
+        "Do not summarize the sign-in evidence.",
+        "Were those logins in the file?",
+    ],
+)
+def test_retrospective_soc_boundary(question):
+    assert route_request(question).status == "clarification_required"

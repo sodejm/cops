@@ -151,6 +151,10 @@ python3 {layout}/{spec.name}/scripts/run.py evaluate --rule detection.json --fix
 
 On success, report the saved path and use the printed totals. Read the saved
 JSON before explaining individual cases. Compare `case_results` with `metrics`.
+List every case ID under its rule, including nonmatches. Count matches,
+nonmatches and schema errors separately for each rule and across all reports.
+Check that the rows add up to total_cases. If a suite or row is missing, say
+which results are incomplete. Cite the report for each conclusion.
 Report missing required fields as schema errors, separate from missed detections.
 Null precision or recall means unavailable. Correct the missing data before
 recalculating. These results describe the supplied fixtures only.

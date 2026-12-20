@@ -119,9 +119,14 @@ def command_ask_soc(args: Namespace) -> int:
         print('{"error":"invalid_local_evidence"}', file=sys.stderr)
         return 2
 
+    result["verification_scope"] = (
+        "The report cites supplied records. A snapshot digest identifies the evidence used. "
+        "Source authenticity and independent case integrity remain unverified. Next actions are proposals."
+    )
     if args.json:
         print(json.dumps(result, sort_keys=True, allow_nan=False))
     else:
         print(result["answer"], end="")
+        print(result["verification_scope"])
         print(f"\nSaved case, report, and handoffs to {output}")
     return 0
