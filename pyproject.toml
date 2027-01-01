@@ -20,7 +20,7 @@ Documentation = "https://sodejm.github.io/cops/"
 cops = "cops.cli:main"
 
 [project.optional-dependencies]
-crypto = ["cryptography==50.0.2"]
+crypto = ["cryptography==51.0.1"]
 evtx = ["python-evtx==0.8.1", "hexdump==3.3"]
 
 [tool.setuptools.package-data]
